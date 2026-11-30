@@ -196,5 +196,5 @@
     };
     form.querySelector('[data-clear-eligibility]').onclick=clear;
   }
-  window.Eligibility={init,active,matches,explain,summary,clear};
+  window.Eligibility={init,active,matches,explain,summary,clear,preference:field=>prefs[field]||''};
 })();
