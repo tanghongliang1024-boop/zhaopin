@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>向企就业 · 央国企招聘看板</title>
-  <meta name="description" content="查询20家央企和地方国企的招聘岗位、工作地点、专业要求和报名期限，查看招聘原文。">
-  <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261130-roles">
+  <meta name="description" content="查询100家央国企招聘信息，按湖南、湖北、江西的招聘企业及岗位工作地点筛选，核对专业要求和报名期限。">
+  <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261130-regions">
 </head>
 <body>
   <header class="top"><div class="shell topinner">
@@ -21,11 +21,16 @@
         <div class="herometrics" id="metrics"></div>
       </div>
     </section>
+    <section class="regionbar" id="regionBar" aria-labelledby="regionTitle">
+      <h2 id="regionTitle">企业所在地</h2>
+      <div class="regionlinks" id="regionLinks"></div>
+    </section>
     <div class="workspace" id="workspace">
       <aside class="filterbox" id="filterBox"><div class="filterhead"><h2><span data-icon="filter"></span>筛选条件</h2><button class="textbtn" id="reset">重置</button></div>
         <fieldset><legend>企业性质</legend><div id="ownFilters"></div></fieldset>
         <fieldset><legend>招聘类型</legend><div id="kindFilters"></div></fieldset>
         <fieldset><legend><label for="companyFilter">招聘企业</label></legend><select id="companyFilter"><option value="">全部企业</option></select></fieldset>
+        <fieldset id="placeField"><legend><label for="placeFilter">岗位工作地</label></legend><select id="placeFilter"><option value="">全部工作地</option><option>湖南</option><option>湖北</option><option>江西</option></select></fieldset>
         <fieldset><legend><label for="industry">所属行业</label></legend><select id="industry"><option value="">全部行业</option></select></fieldset>
         <fieldset><legend><label for="deadlineFilter">报名期限</label></legend><select id="deadlineFilter"><option value="">全部期限</option><option value="future">尚未到截止时间</option><option value="unknown">截止时间见原文</option><option value="past">已截止</option></select></fieldset>
         <div class="verified"><span data-icon="shield"></span><div><b>官方来源核验</b><small>本期采集 · 2026.11.30</small></div></div>
@@ -40,7 +45,7 @@
     </div>
     <section id="guideView" hidden></section>
   </main>
-  <footer class="shell"><span>向企就业</span><span>岗位采集于 2026.11.30 · 报名以招聘原文为准</span></footer>
+  <footer class="shell"><span>向企就业</span><span>集团及法人子公司按招聘主体计数 · 岗位采集于 2026.11.30 · 报名以招聘原文为准</span></footer>
   <dialog id="detail"><div id="detailBody"></div></dialog>
-  <script src="./jobs.js?v=20261130-roles"></script><script src="./positions.js?v=20261130-roles"></script><script src="./art.js"></script><script src="./app.js?v=20261130-roles"></script>
+  <script src="./jobs.js?v=20261130-regions"></script><script src="./positions.js?v=20261130-regions"></script><script src="./art.js"></script><script src="./app.js?v=20261130-regions"></script>
 </body></html>
