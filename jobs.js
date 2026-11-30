@@ -29,7 +29,7 @@ window.RECRUITMENT = [
     "industry": "现代农业",
     "title": "2027届校园招聘公告",
     "published": "2026-11-02",
-    "deadline": null,
+    "deadline": "2026-11-16",
     "summary": "招聘计划247人，覆盖14家二级企业。岗位涉及经营管理、科技、技能和党建方向，专业涵盖食品科学、机械机电、动物医学等。",
     "url": "http://www.sasac.gov.cn/n2588035/n2588325/n2588350/c36108870/content.html",
     "location": "以岗位公告为准",

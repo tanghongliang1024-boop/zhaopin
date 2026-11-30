@@ -24,11 +24,25 @@ const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 // Mapped by legal entity so changing display order never breaks the name or a bookmark.
 const aliases = {'国家电网有限公司':'国家电网','中国南方电网有限责任公司':'南方电网','中国农业发展集团有限公司':'中国农发集团','中国煤炭地质总局':'中国煤炭地质总局','中国移动通信集团有限公司':'中国移动','中国电信集团有限公司':'中国电信','中国融通资产管理集团有限公司':'中国融通','中国长江三峡集团有限公司':'三峡集团','中国航空器材集团有限公司':'中国航材','中国物流集团有限公司':'中国物流','中国南方航空集团有限公司':'南方航空','中国建筑集团有限公司':'中国建筑','国家数据集团有限公司':'国家数据集团','中国海洋石油集团有限公司':'中国海油','山东省国有资产投资控股有限公司':'山东国投','重庆市地质矿产勘查开发集团有限公司':'重庆地勘集团','上海机场（集团）有限公司':'上海机场','北京汽车集团有限公司':'北汽集团','浙江省交通投资集团有限公司':'浙江交通集团','陕西煤业化工集团有限责任公司':'陕煤集团'};
 const jobs=window.RECRUITMENT.map((row,i)=>({...row,index:i,name:aliases[row.company]||row.company}));
+const companies=new Map(jobs.map(j=>[j.company,j]));
+const positions=window.POSITIONS.map((row,i)=>{
+  const parent=companies.get(row.company);
+  return {...row,index:jobs.length+i,isPosition:true,name:parent.name,industry:parent.industry,
+    ownership:parent.ownership,url:row.source,deadlineTime:row.time,
+    bookmarkKey:JSON.stringify([row.company,row.unit,row.title,row.batch,row.code||'',row.location||'',row.major||''])};
+});
+const entries=[...jobs,...positions];
+const positionsByCompany=new Map(jobs.map(j=>[j.company,positions.filter(p=>p.company===j.company)]));
+function savedKey(j){return j.bookmarkKey||j.url}
+function viewPool(){
+  if(state.view==='saved')return entries.filter(j=>saved.has(savedKey(j)));
+  return state.view==='positions'?positions:jobs;
+}
 function getStore(key){try {const v=JSON.parse(localStorage.getItem(key)||'[]');return new Set(Array.isArray(v)?v:[])}catch{return new Set()}}
 function writeStore(key,set){try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}}
 const saved=getStore('xiangqi:bookmarks:1'), checks=getStore('xiangqi:checklist:1');
-const state={own:'',kind:'',industry:'',deadline:'',q:'',sort:'new',page:1,view:'board'};
-const titles={board:'招聘公告',companies:'企业名录',saved:'我的收藏',guide:'求职指南'};
+const state={own:'',kind:'',industry:'',company:'',deadline:'',q:'',sort:'new',page:1,view:'board'};
+const titles={positions:'招聘岗位',board:'招聘公告',companies:'企业名录',saved:'我的收藏',guide:'求职指南'};
 const tracks=[
   {r:/电力|能源|石油|化工/,ic:'power',color:'#14816c',bg:'#e4f4ee'},
   {r:/矿|勘探/,ic:'geo',color:'#af6329',bg:'#fff0df'},
@@ -42,49 +56,70 @@ function companyLine(j){
   const t=tracks.find(t=>t.r.test(j.industry))||{ic:'building',color:'#345fa6',bg:'#e8effd'};
   return '<div class="companyline"><span class="emblem" style="--tone:'+t.color+';--tint:'+t.bg+'">'+icon(t.ic)+'</span><div class="companytext"><strong>'+esc(j.name)+'</strong><small>'+esc(j.industry)+'</small></div></div>';
 }
+const shanghaiDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 function timeLabel(j){
-  if(!j.deadline)return '截止见原文';
-  const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  const past=j.deadline<localDay || (j.deadline===localDay && j.deadlineTime && Date.now()>Date.parse(j.deadline+'T'+j.deadlineTime+':00+08:00'));
+  if(j.closed)return '已截止';
+  if(!j.deadline)return j.timingNote||'截止见原文';
+  const localDay=shanghaiDate.format(new Date());
+  const past=j.deadline<localDay || (j.deadline===localDay && j.deadlineTime && Date.now()>=Date.parse(j.deadline+'T'+j.deadlineTime+':00+08:00'));
   return past?'已截止':j.deadline===localDay?'今日截止':j.deadline.slice(5).replace('-','.')+' 截止';
 }
 function chips(j){return '<div class="chiprow"><span class="chip '+(j.ownership==='央企'?'central':'local')+'">'+esc(j.ownership)+'</span><span class="chip '+(j.kind==='校园招聘'?'campus':'social')+'">'+esc(j.kind)+'</span><span class="chip">'+esc(timeLabel(j))+'</span></div>'}
 function saveButton(j){
-  const on=saved.has(j.url);return '<button type="button" class="savebtn '+(on?'on':'')+'" data-save="'+j.index+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏':'收藏')+esc(j.name)+'公告">'+icon('bookmark')+'</button>';
+  const on=saved.has(savedKey(j));return '<button type="button" class="savebtn '+(on?'on':'')+'" data-save="'+j.index+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏':'收藏')+esc(j.isPosition?j.title:j.name+'公告')+'">'+icon('bookmark')+'</button>';
 }
 function card(j){
   const companyView=state.view==='companies';
-  return '<article class="card"><div class="titleline">'+companyLine(j)+saveButton(j)+'</div><button class="articlebtn" data-detail="'+j.index+'">'+esc(companyView?j.company:j.title)+'</button>'+chips(j)+'<div class="metarow"><span>'+icon(companyView?'file':'calendar')+(companyView?'本期收录 1 条公告':esc(j.published.replaceAll('-','.'))+' 发布')+'</span><button class="detail-link" data-detail="'+j.index+'">'+(companyView?'查看招聘':'公告详情')+'</button></div></article>';
+  const roles=positionsByCompany.get(j.company);
+  const facts=[j.location,j.education,j.count?j.count+'人':null].filter(Boolean);
+  const preview=j.isPosition
+    ? '<p class="cardunit">'+esc(j.unit||j.company)+'</p>'+(facts.length?'<p class="cardfacts">'+facts.map(esc).join(' · ')+'</p>':'')
+    : '<p class="cardunit">该企业收录 '+roles.length+' 个岗位</p>';
+  const date=j.published?j.published.replaceAll('-','.')+' 发布':'发布日期见原文';
+  return '<article class="card"><div class="titleline">'+companyLine(j)+saveButton(j)+'</div><button class="articlebtn" data-detail="'+j.index+'">'+esc(companyView?j.company:j.title)+'</button>'+preview+chips(j)+'<div class="metarow"><span>'+icon(companyView?'file':'calendar')+(companyView?'本期收录 1 条公告':esc(date))+'</span><button class="detail-link" data-detail="'+j.index+'">'+(companyView?'查看招聘':j.isPosition?'岗位详情':'公告详情')+'</button></div></article>';
 }
 function matches(j){
-  const query=[j.name,j.company,j.title,j.summary,j.industry,j.location,j.kind,j.ownership].join(' ').toLowerCase();
-  const period=!j.deadline?'unknown':timeLabel(j)==='已截止'?'past':'future';
-  return (!state.deadline||state.deadline===period)&&(!state.own||j.ownership===state.own)&&(!state.kind||j.kind===state.kind)&&(!state.industry||j.industry===state.industry)&&state.q.trim().toLowerCase().split(/\s+/).every(k=>query.includes(k));
+  const query=[j.name,j.company,j.title,j.summary,j.industry,j.location,j.kind,j.ownership,j.major,j.unit,j.education,j.requirements,j.batch].join(' ').toLowerCase();
+  const period=timeLabel(j)==='已截止'?'past':j.deadline?'future':'unknown';
+  return (!state.company||j.company===state.company)&&(!state.deadline||state.deadline===period)&&(!state.own||j.ownership===state.own)&&(!state.kind||j.kind===state.kind)&&(!state.industry||j.industry===state.industry)&&state.q.trim().toLowerCase().split(/\s+/).every(k=>query.includes(k));
 }
 function choices(target,field,label,values){
-  const pool=state.view==='saved'?jobs.filter(j=>saved.has(j.url)):jobs;
+  const pool=viewPool();
   $(target).innerHTML=['',...values].map(v=>'<label class="choice"><input type="radio" name="'+field+'" data-field="'+field+'" value="'+esc(v)+'" '+(state[field]===v?'checked':'')+'><span>'+esc(v||label)+'</span><small>'+pool.filter(j=>!v||(field==='own'?j.ownership:j.kind)===v).length+'</small></label>').join('');
 }
 function filters(){
   choices('ownFilters','own','全部性质',['央企','地方国企']);
-  choices('kindFilters','kind','全部类型',[...new Set(jobs.map(j=>j.kind))].sort());
-  $('industry').value=state.industry;$('deadlineFilter').value=state.deadline;$('search').value=state.q;$('sort').value=state.sort;
+  choices('kindFilters','kind','全部类型',[...new Set(viewPool().map(j=>j.kind))].sort());
+  $('companyFilter').value=state.company;$('industry').value=state.industry;$('deadlineFilter').value=state.deadline;$('search').value=state.q;$('sort').value=state.sort;
 }
 function render(){
   const guide=state.view==='guide';
   $('workspace').hidden=guide;$('guideView').hidden=!guide;
-  document.querySelectorAll('[data-nav]').forEach(el=>{el.classList.toggle('active',el.dataset.nav===state.view);if(el.dataset.nav===state.view)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+  const navView=state.view==='positions'?'board':state.view;
+  document.querySelectorAll('[data-nav]').forEach(el=>{el.classList.toggle('active',el.dataset.nav===navView);if(el.dataset.nav===navView)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+  $('boardTabs').hidden=!['positions','board'].includes(state.view);
+  for(const a of $('boardTabs').children){
+    if(a.hash==='#'+state.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  }
+  const prompt=state.view==='positions'?'搜索岗位、单位、地点或专业':state.view==='companies'?'搜索企业、行业或地点':'搜索企业、标题或关键词';
+  $('search').placeholder=prompt;$('search').setAttribute('aria-label',prompt);
   $('savedCount').textContent=saved.size?String(saved.size):'';
   if(guide){showGuide();return}
-  const list=jobs.filter(j=>matches(j)&&(state.view!=='saved'||saved.has(j.url)));
-  list.sort((a,b)=>state.sort==='company'?a.name.localeCompare(b.name,'zh-CN'):state.sort==='old'?a.published.localeCompare(b.published):b.published.localeCompare(a.published));
+  const list=viewPool().filter(matches);
+  list.sort((a,b)=>{
+    if(state.sort==='company')return a.name.localeCompare(b.name,'zh-CN');
+    if(!a.published||!b.published)return Number(Boolean(b.published))-Number(Boolean(a.published));
+    return state.sort==='old'?a.published.localeCompare(b.published):b.published.localeCompare(a.published);
+  });
   const pages=Math.max(1,Math.ceil(list.length/8));
   state.page=Math.min(pages,state.page);
   $('viewTitle').textContent=titles[state.view];$('resultCount').textContent=list.length;
   $('cards').innerHTML=list.slice((state.page-1)*8,state.page*8).map(card).join('');
   $('empty').hidden=!!list.length;
-  $('empty').innerHTML=state.view==='saved'&&!saved.size?'还没有收藏的公告。<br><a class="textbtn" href="#board">去招聘看板选择公告</a>':'没有匹配的结果。<button data-reset="1">清除筛选条件</button>';
-  $('pager').innerHTML=pages<2?'':'<button data-page="'+(state.page-1)+'" '+(state.page===1?'disabled':'')+'>上一页</button>'+Array.from({length:pages},(_,i)=>'<button data-page="'+(i+1)+'" '+(i+1===state.page?'aria-current="page"':'')+'>'+(i+1)+'</button>').join('')+'<button data-page="'+(state.page+1)+'" '+(state.page===pages?'disabled':'')+'>下一页</button>';
+  $('empty').innerHTML=state.view==='saved'&&!saved.size?'还没有收藏的岗位或公告。<br><a class="textbtn" href="#positions">查看招聘岗位</a>':'没有匹配的结果。<button data-reset="1">清除筛选条件</button>';
+  const visiblePages=[...new Set([1,state.page-1,state.page,state.page+1,pages])].filter(n=>n>0&&n<=pages).sort((a,b)=>a-b);
+  const numbers=visiblePages.map((n,i)=>(i&&n-visiblePages[i-1]>1?'<span aria-hidden="true">…</span>':'')+'<button data-page="'+n+'" '+(n===state.page?'aria-current="page"':'')+'>'+n+'</button>').join('');
+  $('pager').innerHTML=pages<2?'':'<button data-page="'+(state.page-1)+'" '+(state.page===1?'disabled':'')+'>上一页</button>'+numbers+'<button data-page="'+(state.page+1)+'" '+(state.page===pages?'disabled':'')+'>下一页</button>';
 }
 function sourceName(url){
   const host=new URL(url).hostname;
@@ -95,17 +130,46 @@ function sourceName(url){
   if(host.endsWith('jinan.gov.cn'))return '济南市人力资源和社会保障局';
   return '企业官方渠道';
 }
-let activeJob=null,focusReturn=null;
+let activeJob=null,focusReturn=null,parentDetail=null;
 function detailContent(j){
-  $('detailBody').innerHTML='<div class="modalhead">'+companyLine(j)+'<button class="close" id="closeDialog" aria-label="关闭公告详情">×</button></div><h2 class="modal-title" id="dialogTitle">'+esc(j.title)+'</h2>'+chips(j)+'<p class="summary">'+esc(j.summary)+'</p><dl class="facts"><dt>企业全称</dt><dd>'+esc(j.company)+'</dd><dt>工作地点</dt><dd>'+esc(j.location)+'</dd><dt>发布日期</dt><dd>'+esc(j.published)+'</dd><dt>报名截止</dt><dd>'+esc(j.deadline?j.deadline+(j.deadlineTime?' '+j.deadlineTime+'（北京时间）':''):'未列统一日期，请核对官方原文')+'</dd><dt>公告来源</dt><dd>'+esc(sourceName(j.url))+'</dd></dl><div class="modalactions"><a class="source-link" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+icon('external')+'查看官方原文</a><button class="modalbtn" data-save="'+j.index+'">'+icon('bookmark')+(saved.has(j.url)?'取消收藏':'收藏公告')+'</button></div>';
+  const deadline=j.deadline?j.deadline+(j.deadlineTime?' '+j.deadlineTime+'（北京时间）':''):(j.timingNote||'日期见招聘原文');
+  const fields=j.isPosition?[
+    ['招聘单位',j.unit],['所属集团',j.company],['招聘批次',j.batch],['来源标识',j.code],
+    ['工作地点',j.location],['学历要求',j.education],['专业要求',j.major],
+    ['招聘人数',j.count?j.count+'人':null],['发布日期',j.published],['报名开始',j.opens],['报名截止',deadline],
+    ['岗位来源',j.sourceLabel]
+  ]:[['企业全称',j.company],['工作地点',j.location],['发布日期',j.published],['报名截止',deadline],['公告来源',sourceName(j.url)]];
+  const facts=fields.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
+  const companyRoles=positionsByCompany.get(j.company);
+  const related=j.isPosition?'':'<section class="related"><h3>该企业收录岗位 <span class="count">'+companyRoles.length+'</span></h3>'+companyRoles.slice(0,4).map(p=>'<button data-detail="'+p.index+'"><strong>'+esc(p.title)+'</strong><span>'+esc([p.unit,p.batch].filter(Boolean).join(' · '))+'</span></button>').join('')+'<a class="companyroles" href="#positions?company='+encodeURIComponent(j.company)+'">查看该企业全部岗位</a></section>';
+  const intro=j.isPosition?j.requirements:j.summary;
+  const back=parentDetail&&j.isPosition?'<button class="textbtn" id="backDetail">返回企业公告</button>':'';
+  const attachments=j.attachment?'<a class="modalbtn" href="'+esc(j.attachment)+'" target="_blank" rel="noopener noreferrer">原始岗位表</a>':'';
+  const apply=j.applyUrl&&timeLabel(j)!=='已截止'?'<a class="modalbtn" href="'+esc(j.applyUrl)+'" target="_blank" rel="noopener noreferrer">前往报名平台</a>':'';
+  $('detailBody').innerHTML=back+'<div class="modalhead">'+companyLine(j)+'<button class="close" id="closeDialog" aria-label="关闭详情">×</button></div><h2 class="modal-title" id="dialogTitle">'+esc(j.title)+'</h2>'+chips(j)+(intro?'<p class="summary">'+esc(intro)+'</p>':'')+'<dl class="facts">'+facts+'</dl><div class="modalactions"><a class="source-link" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+icon('external')+(j.isPosition?'查看岗位原文':'查看公告原文')+'</a>'+attachments+apply+'<button class="modalbtn" data-save="'+j.index+'">'+icon('bookmark')+(saved.has(savedKey(j))?'取消收藏':j.isPosition?'收藏岗位':'收藏公告')+'</button></div>'+related;
 }
 function openDetail(j){
-  focusReturn=document.activeElement;activeJob=j;detailContent(j);$('detail').setAttribute('aria-labelledby','dialogTitle');$('detail').showModal();
+  const dlg=$('detail');
+  if(dlg.open){if(!activeJob.isPosition&&j.isPosition)parentDetail=activeJob}
+  else{focusReturn=document.activeElement;parentDetail=null}
+  activeJob=j;detailContent(j);dlg.setAttribute('aria-labelledby','dialogTitle');
+  if(!dlg.open)dlg.showModal();
+  dlg.scrollTop=0;$('closeDialog').focus({preventScroll:true});
 }
-function reset(){Object.assign(state,{q:'',own:'',kind:'',industry:'',deadline:'',page:1});filters();render()}
+function clearFilters(){Object.assign(state,{q:'',own:'',kind:'',industry:'',company:'',deadline:'',page:1})}
+function reset(){
+  clearFilters();
+  if(location.hash.startsWith('#positions?'))history.replaceState(null,'','#positions');
+  filters();render();
+}
 function route(){
-  const key=location.hash.slice(1);state.view=Object.hasOwn(titles,key)?key:'board';
-  if($('detail').open)$('detail').close();reset();
+  const [key,params]=location.hash.slice(1).split('?');
+  state.view=Object.hasOwn(titles,key)?key:'positions';
+  if($('detail').open)$('detail').close();
+  clearFilters();
+  const company=new URLSearchParams(params).get('company');
+  if(state.view==='positions'&&companies.has(company))state.company=company;
+  filters();render();
 }
 const guides=[
   {name:'选定求职方向',icon:'book',desc:'读一份目标单位的招聘公告，逐项核对个人条件。',tasks:['记录目标单位和招聘主体','核对毕业届别、学历和专业','写下报名入口与截止时间']},
@@ -115,8 +179,14 @@ const guides=[
 function showGuide(){
   $('guideView').innerHTML='<div class="resulthead"><div><h2>求职准备清单</h2><span class="count">'+checks.size+' / 9</span></div></div><div class="guidelayout">'+guides.map((g,i)=>'<article class="guidecard"><span>'+icon(g.icon)+'</span><h3>'+g.name+'</h3><p>'+g.desc+'</p>'+g.tasks.map((t,k)=>'<label><input type="checkbox" data-check="'+i+'-'+k+'" '+(checks.has(i+'-'+k)?'checked':'')+'>'+t+'</label>').join('')+'</article>').join('')+'</div><p class="guidefoot">准备进度保存在当前浏览器。</p>';
 }
-$('metrics').innerHTML='<span><b>'+jobs.length+'</b> 家企业</span><span><b>'+jobs.filter(j=>j.ownership==='央企').length+'</b> 家央企</span><span><b>'+jobs.filter(j=>j.ownership==='地方国企').length+'</b> 家地方国企</span>';
+$('metrics').innerHTML='<span><b>'+positions.length+'</b> 条岗位信息</span><span><b>'+jobs.filter(j=>j.ownership==='央企').length+'</b> 家央企</span><span><b>'+jobs.filter(j=>j.ownership==='地方国企').length+'</b> 家地方国企</span>';
 for(const name of [...new Set(jobs.map(j=>j.industry))].sort((a,b)=>a.localeCompare(b,'zh-CN')))$('industry').add(new Option(name,name));
+for(const j of [...jobs].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')))$('companyFilter').add(new Option(j.name,j.company));
+$('companyFilter').addEventListener('change',e=>{
+  state.company=e.target.value;state.page=1;
+  if(state.view==='positions')history.replaceState(null,'','#positions'+(state.company?'?company='+encodeURIComponent(state.company):''));
+  render();
+});
 $('search').addEventListener('input',e=>{state.q=e.target.value;state.page=1;render()});
 $('sort').addEventListener('change',e=>{state.sort=e.target.value;state.page=1;render()});
 $('industry').addEventListener('change',e=>{state.industry=e.target.value;state.page=1;render()});
@@ -128,14 +198,15 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('button');if(!el)return;
-  if(el.dataset.detail!==undefined)openDetail(jobs[Number(el.dataset.detail)]);
+  if(el.dataset.detail!==undefined)openDetail(entries[Number(el.dataset.detail)]);
   else if(el.dataset.save!==undefined){
-    const j=jobs[Number(el.dataset.save)];saved.has(j.url)?saved.delete(j.url):saved.add(j.url);writeStore('xiangqi:bookmarks:1',saved);filters();render();
+    const j=entries[Number(el.dataset.save)],key=savedKey(j);saved.has(key)?saved.delete(key):saved.add(key);writeStore('xiangqi:bookmarks:1',saved);filters();render();
     if($('detail').open){detailContent(j);$('detail').querySelector('[data-save]').focus()}else{document.querySelector('[data-save="'+j.index+'"]')?.focus()}
   } else if(el.dataset.reset)reset();
   else if(el.dataset.page){state.page=Number(el.dataset.page);render();$('results').scrollIntoView({block:'start'});}
+  else if(el.id==='backDetail'&&parentDetail){const previous=activeJob;openDetail(parentDetail);parentDetail=null;$('detailBody').querySelector('[data-detail="'+previous.index+'"]')?.focus()}
   else if(el.id==='closeDialog')$('detail').close();
 });
 $('detail').addEventListener('click',e=>{if(e.target===$('detail')){const b=$('detail').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('detail').close()}});
-$('detail').addEventListener('close',()=>{if(focusReturn?.isConnected)focusReturn.focus();else if(activeJob)document.querySelector('[data-detail="'+activeJob.index+'"]')?.focus();activeJob=null});
+$('detail').addEventListener('close',()=>{if(focusReturn?.isConnected)focusReturn.focus();else if(activeJob)document.querySelector('[data-detail="'+(parentDetail||activeJob).index+'"]')?.focus();activeJob=null;parentDetail=null});
 window.addEventListener('hashchange',route);route();
