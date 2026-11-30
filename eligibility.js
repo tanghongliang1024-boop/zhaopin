@@ -46,7 +46,7 @@
     return years;
   }
   function yearCheck(role){
-    const notice=notices.get(role.company)?.get(role.source);
+    const notice=notices.get(role.company)?.get(role.source)||notices.get(role.listedBy)?.get(role.source);
     const roleRule=norm(role.requirements);
     const direct=cohortYears(roleRule);
     const batchRule=[role.batch,role.title].filter(Boolean).join('。');
