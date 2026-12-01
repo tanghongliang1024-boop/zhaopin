@@ -57,6 +57,9 @@
     const {data,error} = await client.auth.signUp({
       email:email.trim(),password,options:{emailRedirectTo:location.origin+location.pathname}
     });
+    if (error?.status === 500 && error.code === 'unexpected_failure' && error.message === 'Error sending confirmation email') {
+      throw fail('验证邮件发送失败，注册未完成。若重试后仍有问题，请联系高就管理员。', 'confirmation_email_failed');
+    }
     if (error) throw authError(error);
     if (data.session) update(data.session);
     return {needsConfirmation:!data.session};
