@@ -7,6 +7,7 @@
   <meta property="og:site_name" content="高就">
   <meta name="description" content="按学历、毕业届别、专业和工作地查找央国企岗位，查看报名截止时间、添加日历提醒，记录投递和面试进度。">
   <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261130-career">
+  <link rel="stylesheet" href="./career-tools.css?v=1">
 </head>
 <body>
   <header class="top"><div class="shell topinner">
@@ -23,6 +24,7 @@
         <div class="herometrics" id="metrics"></div>
       </div>
     </section>
+    <nav class="ct-nav" id="careerToolsNav" aria-label="求职工具"></nav>
     <p id="unavailableJob" role="status" hidden>这个分享链接对应的岗位已移出当前岗位库，或链接不完整。<a href="#positions">浏览当前岗位</a></p>
     <details id="eligibilityBox" class="eligibility-box"><summary><span><strong>按我的条件找岗位</strong><small id="eligibilitySummary">选择毕业届别、学历、专业和意向工作地</small></span><span class="adjust-pref">设置条件</span></summary><div id="eligibilityPanel"></div></details>
     <section class="regionbar" id="regionBar" aria-labelledby="regionTitle">
@@ -59,4 +61,6 @@
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
   <script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./art.js"></script><script src="./eligibility.js?v=20261130-career-sort-employer"></script><script src="./deadlines.js?v=20261130-career"></script><script src="./tracker.js?v=20261130-career"></script><script src="./compare.js?v=20261130-career"></script><script src="./guidance.js?v=20261130-career"></script><script src="./app.js?v=20261130-career-sort-employer"></script>
+  <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
+  <script src="./tool-profile.js?v=1"></script><script src="./tool-papers.js?v=1"></script><script src="./tool-guide.js?v=1"></script><script src="./career-tools.js?v=1"></script>
 </body></html>
