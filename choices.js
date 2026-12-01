@@ -11,7 +11,9 @@
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const empty = () => ({revision:0, base:null, value:null, pending:false});
   let account, owner = null, generation = 0, running, pull = false, again = false;
-  let retryTimer, retryDelay = 2000, phase = 'guest';
+  let retryTimer, retryDelay = 2000, phase = 'loading';
+  let sessionReady = false, restoring, unsubscribe;
+  const loadedOwners = new Set();
 
   function keysFor(id) {
     const prefix = id ? accountPrefix(id) : '';
@@ -77,6 +79,7 @@
   }
   function describe() {
     return ({
+      loading:'正在恢复登录状态…',
       guest:'访客选择保存在此浏览器，登录后可导入账号。', syncing:'正在同步个人记录…',
       synced:'个人记录已同步到账号。', offline:'当前离线，联网后会同步此设备上的更改。',
       error:'个人记录同步未完成，将自动重试。'
@@ -88,22 +91,32 @@
       if (!allowed(key)) continue;
       const old = record(id, key);
       if (revision <= old.revision) continue;
-      const value = old.pending ? merge(key, old.base, old.value, remote) : remote;
-      put(id, key, {base:remote, revision, value, pending:!same(value, remote)});
+      let value = old.pending ? merge(key, old.base, old.value, remote) : remote;
+      // Re-confirming the cached default is still an explicit choice, even when its
+      // value did not change locally. Keep that intent through an offline conflict.
+      if (key === 'gaojiu:portal:1' && old.pending && ['admissions','careers'].includes(old.identityIntent)) {
+        value = {...(isObject(value) ? value : {}), identity:old.identityIntent};
+      }
+      put(id, key, {base:remote, revision, value, pending:!same(value, remote), identityIntent:old.identityIntent});
       if (!same(value, old.value)) changed.push(key);
     }
     if (changed.length) announce(changed);
   }
   async function synchronize(id, version) {
     const active = () => generation === version && account.user()?.id === id;
+    if (!active()) return;
     async function readRemote() {
       const rows = await account.readChoices(id);
-      if (active()) receive(id, rows);
+      if (active()) {
+        loadedOwners.add(id);
+        receive(id, rows);
+        document.dispatchEvent(new Event('gaojiu:choices-status'));
+      }
     }
     setPhase('syncing');
     do {
       again = false;
-      if (pull) { pull = false; await readRemote(); }
+      if (pull || !loadedOwners.has(id)) { pull = false; await readRemote(); }
       if (!active()) return;
       for (const key of keysFor(id)) {
         if (!active()) return;
@@ -123,7 +136,7 @@
         const latest = record(id, key);
         if (latest.revision < revision) {
           const pending = !same(latest.value, sent.value);
-          put(id, key, {base:sent.value, revision, value:latest.value, pending});
+          put(id, key, {base:sent.value, revision, value:latest.value, pending, identityIntent:latest.identityIntent});
           if (pending) again = true;
         }
       }
@@ -138,22 +151,45 @@
     const id = owner, version = generation;
     running = Promise.resolve().then(() => synchronize(id, version)).catch(() => {
       if (generation !== version) return;
+      pull = true;
       setPhase(navigator.onLine ? 'error' : 'offline');
       retryTimer = setTimeout(refresh, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 60000);
     }).finally(() => { if (generation === version) running = null; });
     return running;
   }
-  function refresh() { pull = true; return run(); }
+  function restoreSession() {
+    if (sessionReady) return Promise.resolve();
+    if (restoring) return restoring;
+    if (!account) return Promise.resolve();
+    const service = account;
+    setPhase('loading');
+    // Never await account APIs from an auth-state callback. Its work starts after it returns.
+    restoring = Promise.resolve().then(() => service.ready()).then(() => {
+      if (account !== service) return;
+      sessionReady = true;
+      changeOwner(service.user());
+      if (!owner) setPhase('guest');
+    }).catch(() => {
+      if (account === service) setPhase(navigator.onLine ? 'error' : 'offline');
+    }).finally(() => { if (account === service) restoring = null; });
+    return restoring;
+  }
+  function refresh() {
+    if (!sessionReady) return restoreSession().then(() => sessionReady ? refresh() : undefined);
+    pull = true;
+    return run();
+  }
   function changeOwner(user) {
     const next = user?.id || null;
     if (next === owner) return;
     generation++;
     owner = next;
+    loadedOwners.delete(next);
     clearTimeout(retryTimer);
     running = null; again = false; pull = true; retryDelay = 2000;
-    announce(null, true);
     setPhase(next ? 'syncing' : 'guest');
+    announce(null, true);
     if (next) run();
   }
   function getItem(key) {
@@ -162,7 +198,7 @@
     const value = record(owner, key).value;
     return value === null ? null : JSON.stringify(value);
   }
-  function write(key, value) {
+  function write(key, value, confirmIdentity = false) {
     if (!allowed(key)) throw new Error('无法保存此类记录。');
     if (!owner) {
       if (value === null) localStorage.removeItem(key);
@@ -170,8 +206,9 @@
       return;
     }
     const old = record(owner, key);
-    if (same(value, old.value)) return;
-    put(owner, key, {...old, value, pending:true});
+    const explicitIdentity = key === 'gaojiu:portal:1' && confirmIdentity && ['admissions','careers'].includes(value?.identity);
+    if (same(value, old.value) && !explicitIdentity) return;
+    put(owner, key, {...old, value, pending:true, ...(explicitIdentity ? {identityIntent:value.identity} : {})});
     run();
   }
   function guestCount() {
@@ -187,6 +224,13 @@
       let guest;
       try { guest = JSON.parse(localStorage.getItem(key)); } catch { continue; }
       if (guest == null) continue;
+      // A default identity is an explicit account choice, never a guest-record import.
+      if (key === 'gaojiu:portal:1') {
+        if (!isObject(guest)) continue;
+        guest = {...guest};
+        delete guest.identity;
+        if (!Object.keys(guest).length) continue;
+      }
       const row = record(owner, key);
       // A saved deletion belongs to the account as much as a saved selection.
       if (row.revision && row.value === null) continue;
@@ -216,13 +260,21 @@
   window.addEventListener('offline', () => { if (owner) setPhase('offline'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && owner) refresh(); });
   window.GaojiuChoices = {
-    getItem, setItem:(key, raw) => write(key, JSON.parse(raw)), removeItem:key => write(key, null),
+    getItem, setItem:(key, raw, options) => write(key, JSON.parse(raw), options?.confirmIdentity === true), removeItem:key => write(key, null),
     keys:() => keysFor(owner).filter(key => getItem(key) !== null), describe, guestCount, importGuest, refresh,
+    status:() => ({owner, phase, loaded:sessionReady && (!owner || loadedOwners.has(owner))}),
     connect(service) {
       if (account === service) return;
+      if (typeof unsubscribe === 'function') unsubscribe();
+      sessionReady = false;
+      restoring = null;
+      loadedOwners.clear();
       account = service;
-      account.subscribe(changeOwner);
-      changeOwner(account.user());
+      unsubscribe = account.subscribe(user => {
+        if (sessionReady) changeOwner(user);
+        else restoreSession();
+      });
+      restoreSession();
     }
   };
 })();

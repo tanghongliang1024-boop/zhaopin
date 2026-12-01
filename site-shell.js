@@ -1,8 +1,19 @@
 (() => {
   'use strict';
   const sections = {home:document.getElementById('portalApp'),admissions:document.getElementById('admissionsApp'),careers:document.getElementById('careersApp'),my:document.getElementById('myApp')};
+  const identity = window.GaojiuIdentity;
+  const names = {admissions:'高考志愿',careers:'招聘就业'};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const record = key => { try { return JSON.parse(window.GaojiuChoices.getItem(key)); } catch { return null; } };
+  const record = key => {try {return JSON.parse(window.GaojiuChoices.getItem(key));} catch {return null;}};
+  let previous = identity.state(), landingAfterAccount = false;
+  const chooser = document.createElement('dialog');
+  chooser.id = 'identityDialog';
+  chooser.setAttribute('aria-labelledby','identityDialogTitle');
+  document.body.append(chooser);
+  const context = document.createElement('div');
+  context.className = 'gj-identity-context';
+  context.hidden = true;
+  document.getElementById('siteMain').prepend(context);
   function moduleForHash() {
     const key = location.hash.slice(1).split('?')[0];
     if (!key || key === 'home') return 'home';
@@ -19,58 +30,120 @@
     if (!p || ![p.year,p.education,p.major,p.city].some(Boolean)) return '设置毕业届别、学历、实际专业与意向工作地。';
     return [p.year?p.year+'届':'',p.education,p.major,p.city?'意向工作地 '+p.city:''].filter(Boolean).join(' · ');
   }
-  function home() {
-    const last = record('gaojiu:portal:1')?.lastModule;
-    const continuation = last === 'admissions' ? ['#admissions','继续上次的志愿规划'] : last === 'careers' ? ['#positions','继续上次的求职准备'] : null;
-    sections.home.innerHTML = `<div class="gj-portal"><div class="gj-welcome"><p class="gj-eyebrow">从选择专业，到找到工作</p><h1>你的下一步，从高就开始</h1><p>为高考做选择，为职业做准备。</p></div>
-      <div class="gj-entry-grid"><article class="gj-entry-card gj-admission-entry"><span class="gj-audience">高中生与家长</span><h2>高考志愿</h2><p>查院校、选专业，整理自己的志愿方案。</p><div class="gj-entry-links"><a href="#admissions/schools">查大学</a><a href="#admissions/majors">查专业</a><a href="#admissions/plans">我的志愿草稿</a></div><a class="gj-primary" href="#admissions">进入高考志愿</a></article>
-      <article class="gj-entry-card"><span class="gj-audience">大学生与毕业生</span><h2>央国企招聘</h2><p>找岗位、准备考试，跟进每一次投递。</p><div class="gj-entry-links"><a href="#positions">找岗位</a><a href="#companies">查企业</a><button type="button" data-shell-action="papers">历年试卷</button></div><a class="gj-primary" href="#positions">进入央国企招聘</a></article></div>
-      <section class="gj-topic-strip"><div><h2>专业与职业，放在一起看</h2><p>了解专业方向，再查看近期央国企岗位的具体要求。</p><div class="gj-inline-actions"><a href="#positions?major=${encodeURIComponent('电气')}">电气相关岗位</a><a href="#positions?major=${encodeURIComponent('计算机')}">计算机相关岗位</a></div></div><a class="gj-secondary" href="#admissions/majors">了解专业与就业</a></section>
-      <div class="gj-section-heading"><h2>继续你的准备</h2>${continuation?`<a href="${continuation[0]}">${continuation[1]}</a>`:''}</div>
-      <div class="gj-profile-grid"><section class="gj-profile-card"><h3>我的高考资料</h3><p>${esc(candidateSummary())}</p><div class="gj-inline-actions"><a href="#admissions/profile">完善考生档案</a><a href="#admissions/plans">查看志愿草稿</a></div></section><section class="gj-profile-card"><h3>我的求职资料</h3><p>${esc(careerSummary())}</p><div class="gj-inline-actions"><a href="#positions?preferences=1">设置选岗偏好</a><a href="#tracking">查看投递进度</a></div></section></div><p class="gj-sync-note" data-shell-sync></p></div>`;
-    syncNote();
+  function chooserContent(modal = false) {
+    const state = identity.state();
+    if (!state.ready || !state.canChoose) return `<div class="gj-identity-wait"><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.ready?'暂时无法读取默认身份':'正在读取你的默认身份'}</h${modal?'2':'1'}><p>${state.ready?'请恢复网络后重试。你仍可查看院校和岗位，已有身份不会被覆盖。':'登录状态和个人设置读取完成后，将进入你的首页。'}</p>${state.ready?'<button type="button" class="gj-secondary" data-shell-action="retry-identity">重新读取</button>':''}<div class="gj-inline-actions"><a href="#admissions" data-close-identity>先看高考志愿</a><a href="#positions" data-close-identity>先看招聘岗位</a></div></div>`;
+    return `<div class="gj-welcome"><p class="gj-eyebrow">一个高就，陪伴不同阶段</p><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.identity?'切换你的默认身份':'你现在主要想做什么？'}</h${modal?'2':'1'}><p>选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。</p></div><div class="gj-entry-grid">${['admissions','careers'].map(type=>`<article class="gj-entry-card ${type==='admissions'?'gj-admission-entry':''}"><span class="gj-audience">${type==='admissions'?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${type==='admissions'?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${state.identity===type?'<p class="gj-identity-current">当前默认身份</p>':!state.identity&&state.suggested===type?'<p class="gj-identity-current">你上次查看的模块 · 请确认选择</p>':''}<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button></article>`).join('')}</div><p class="gj-sync-note">${state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器；登录后使用账号自己的默认身份。'} 两个模块的已有资料都会保留。</p><p class="gj-identity-error" data-identity-error role="status"></p>`;
+  }
+  function home() {sections.home.innerHTML = `<div class="gj-portal">${chooserContent()}</div>`;}
+  function profileCard(type) {
+    return type === 'admissions' ? `<section class="gj-profile-card"><h2>我的高考档案</h2><p>${esc(candidateSummary())}</p><ul class="gj-record-links"><li><a href="#admissions/profile">考生资料 <small>省份 · 选科 · 成绩</small></a></li><li><a href="#admissions/plans">我的志愿草稿</a></li><li><a href="#admissions/schools?favorites=1">收藏的院校</a></li><li><a href="#admissions/majors?favorites=1">收藏的专业</a></li></ul></section>` : `<section class="gj-profile-card"><h2>我的求职档案</h2><p>${esc(careerSummary())}</p><ul class="gj-record-links"><li><a href="#positions?preferences=1">选岗偏好 <small>届别 · 专业 · 工作地</small></a></li><li><button type="button" data-shell-action="resume">我的简历</button></li><li><a href="#saved">岗位与公告收藏</a></li><li><a href="#tracking">我的投递与考试安排</a></li><li><button type="button" data-shell-action="papers">试卷资料与练习记录</button></li></ul></section>`;
   }
   function my() {
-    const user = window.GaojiuAccount?.user();
-    sections.my.innerHTML = `<div class="gj-my-heading"><div><p class="gj-eyebrow">一个账号，陪伴不同阶段</p><h1>我的高就</h1><p>${user?esc(user.email):'登录后，将志愿资料、简历和求职记录保存到账号。'}</p></div><button type="button" class="gj-secondary" data-shell-action="account">${user?'管理账号':'登录 / 注册'}</button></div>
-      <div class="gj-profile-grid"><section class="gj-profile-card"><h2>高考档案</h2><p>${esc(candidateSummary())}</p><ul class="gj-record-links"><li><a href="#admissions/profile">考生资料 <small>生源省份 · 选科 · 成绩</small></a></li><li><a href="#admissions/plans">我的志愿草稿</a></li><li><a href="#admissions/schools?favorites=1">收藏的院校</a></li><li><a href="#admissions/majors?favorites=1">收藏的专业</a></li></ul></section>
-      <section class="gj-profile-card"><h2>求职档案</h2><p>${esc(careerSummary())}</p><ul class="gj-record-links"><li><a href="#positions?preferences=1">选岗偏好 <small>毕业届别 · 专业 · 工作地</small></a></li><li><button type="button" data-shell-action="resume">我的简历</button></li><li><a href="#saved">岗位与公告收藏</a></li><li><a href="#tracking">我的投递与考试安排</a></li><li><button type="button" data-shell-action="papers">试卷资料与练习记录</button></li></ul></section></div>
-      <section class="gj-topic-strip"><div><h2>录取后，继续大学阶段的准备</h2><p>在求职档案中填写实际就读专业和毕业届别，再探索实习与招聘。</p></div><a class="gj-secondary" href="#positions?preferences=1">完善求职档案</a></section><p class="gj-sync-note" data-shell-sync></p>`;
+    const user = window.GaojiuAccount?.user(), state = identity.state(), active = state.identity;
+    const wasExpanded = sections.my.querySelector('.gj-other-records')?.open;
+    sections.my.innerHTML = `<div class="gj-my-heading"><div><p class="gj-eyebrow">${active?names[active]+' · 个人中心':'一个账号，陪伴不同阶段'}</p><h1>我的高就</h1><p>${user?esc(user.email):'登录后，将默认身份和个人资料保存到账号。'}</p></div><button type="button" class="gj-secondary" data-shell-action="account">${user?'管理账号':'登录 / 注册'}</button></div><section class="gj-identity-setting"><div><strong>默认身份：${active?names[active]:'尚未确认'}</strong><p>下次打开高就，直接进入对应首页。</p></div><button type="button" class="gj-secondary" data-shell-action="switch-identity">${active?'切换身份':'选择身份'}</button></section>${active?profileCard(active):'<p class="gj-sync-note">请先确认默认身份，也可以从下方查看已有资料。</p>'}<details class="gj-other-records" ${active?'':'open'}><summary>${active?'另一阶段的资料':'全部个人资料'}</summary><p>查看资料不会改变默认身份。</p>${active?profileCard(active==='admissions'?'careers':'admissions'):`<div class="gj-profile-grid">${profileCard('admissions')}${profileCard('careers')}</div>`}</details><p class="gj-sync-note" data-shell-sync></p>`;
+    if(wasExpanded)sections.my.querySelector('.gj-other-records').open=true;
     syncNote();
   }
-  function syncNote() { document.querySelectorAll('[data-shell-sync]').forEach(el => {el.textContent=window.GaojiuChoices?.describe() || '资料保存在此浏览器。';}); }
-  function preferences() {
-    if (moduleForHash() !== 'careers' || new URLSearchParams(location.hash.split('?')[1]).get('preferences') !== '1') return;
-    const box = document.getElementById('eligibilityBox');
-    box.open = true;
-    if (box.querySelector('form')) requestAnimationFrame(() => {box.scrollIntoView({block:'start'});box.querySelector('[name=year]')?.focus({preventScroll:true});});
+  function chrome() {
+    const current = moduleForHash(), state = identity.state(), active = state.identity;
+    document.body.dataset.identity = active || 'unconfirmed';
+    document.getElementById('identityBrand').textContent = active ? '高就 · '+names[active] : '高就';
+    document.getElementById('identitySwitch').textContent = active ? '切换身份' : '选择身份';
+    const links = active==='admissions' ? [['#home','首页'],['#admissions/schools','院校专业'],['#admissions/plans','志愿方案'],['#my','我的']] : active==='careers' ? [['#home','首页'],['#positions?find=1','找岗位'],['#tracking','我的投递'],['#my','我的']] : [['#home','首页'],['#admissions','高考志愿'],['#positions','招聘就业'],['#my','我的']];
+    function isActive(href) {
+      if(href==='#home') return current==='home'||(active==='admissions'&&location.hash==='#admissions')||(active==='careers'&&['#positions','#board'].includes(location.hash));
+      if(href==='#admissions/schools')return /^#admissions\/(school|major)/.test(location.hash);
+      if(href==='#admissions/plans')return location.hash.startsWith(href);
+      if(href==='#positions?find=1')return current==='careers'&&!['#positions','#board','#tracking'].includes(location.hash);
+      return location.hash===href;
+    }
+    document.querySelectorAll('.gj-global-nav,.gj-bottom-nav').forEach(nav=>{nav.innerHTML=links.map(([href,label])=>`<a href="${href}"${isActive(href)?' class="active" aria-current="page"':''}>${label}</a>`).join('');});
+    const cross = active && ['admissions','careers'].includes(current) && current!==active;
+    context.hidden = !cross && (Boolean(active)||current==='home');
+    context.innerHTML = cross ? `<span>正在查看${current==='careers'?'招聘内容':'高考志愿'}，默认身份仍为${names[active]}。</span><a href="#home">返回${names[active]}首页</a>` : `<span>${state.ready?'确认默认身份后，下次直接进入你的首页。':'正在读取默认身份，可以继续浏览。'}</span><button type="button" data-shell-action="switch-identity">选择身份</button>`;
   }
-  function render(remember = false) {
-    const current = moduleForHash();
-    document.body.dataset.module = current;
-    Object.entries(sections).forEach(([key,el]) => {el.hidden=key!==current;});
-    document.querySelectorAll('[data-module]').forEach(el => {const active=el.dataset.module===current;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    document.title = ({home:'高就 · 高考志愿与央国企招聘',admissions:'高考志愿 · 高就',careers:'央国企招聘 · 高就',my:'我的高就'})[current];
+  function syncNote() {document.querySelectorAll('[data-shell-sync]').forEach(el=>{el.textContent=window.GaojiuChoices?.describe()||'资料保存在此浏览器。';});}
+  function preferences() {
+    if(moduleForHash()!=='careers')return;
+    const params = new URLSearchParams(location.hash.split('?')[1]);
+    const box=document.getElementById('eligibilityBox');
+    if(params.get('preferences')==='1') {
+      box.open=true;
+      if(box.querySelector('form'))requestAnimationFrame(()=>{box.scrollIntoView({block:'start'});box.querySelector('[name=year]')?.focus({preventScroll:true});});
+    } else if(params.get('find')==='1') requestAnimationFrame(()=>{document.getElementById('results').scrollIntoView({block:'start'});document.getElementById('search').focus({preventScroll:true});});
+  }
+  function resolveHome() {
+    const state=identity.state();
+    if(moduleForHash()!=='home'||!state.ready||!state.identity)return false;
+    history.replaceState(null,'',identity.home());
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return true;
+  }
+  function render() {
+    if(resolveHome())return;
+    const current=moduleForHash();
+    document.body.dataset.module=current;
+    Object.entries(sections).forEach(([key,el])=>{el.hidden=key!==current;});
+    document.title=({home:'高就 · 选择默认身份',admissions:'高考志愿 · 高就',careers:'央国企招聘 · 高就',my:'我的高就'})[current];
     document.getElementById('siteFooterNote').textContent=current==='careers'?'集团及法人子公司按招聘主体计数 · 报名以招聘原文为准':'招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。';
+    chrome();
     if(current==='home')home();
     if(current==='my')my();
     if(current==='admissions')window.GaojiuAdmissions?.render();
-    if(remember && ['admissions','careers'].includes(current)) {
-      try {window.GaojiuChoices.setItem('gaojiu:portal:1',JSON.stringify({lastModule:current}));} catch {}
-    }
     preferences();
   }
-  document.getElementById('siteMain').addEventListener('click',event=>{
+  function openChooser() {
+    const wasOpen=chooser.open, focused=document.activeElement;
+    const chosen=chooser.contains(focused)?focused.dataset.chooseIdentity:null;
+    const action=chooser.contains(focused)?focused.dataset.shellAction:null;
+    chooser.innerHTML=`<div class="gj-dialog-head"><span>默认使用身份</span><button type="button" data-shell-action="close-identity" aria-label="关闭身份选择">×</button></div>${chooserContent(true)}`;
+    if(!chooser.open)chooser.showModal();
+    if(wasOpen) {
+      const target=chosen?chooser.querySelector(`[data-choose-identity="${chosen}"]`):action?chooser.querySelector(`[data-shell-action="${action}"]`):null;
+      (target||chooser.querySelector('[data-choose-identity],button')).focus({preventScroll:true});
+    }
+  }
+  document.addEventListener('click',event=>{
+    const choice=event.target.closest('[data-choose-identity]');
+    if(choice) {
+      try {identity.choose(choice.dataset.chooseIdentity);chooser.close();if(location.hash===identity.home())render();else location.hash=identity.home();}
+      catch(error) {const el=choice.closest('dialog,section')?.querySelector('[data-identity-error]');if(el)el.textContent=error.message||'保存未完成，请重试。';}
+      return;
+    }
+    if(event.target.closest('[data-close-identity]'))chooser.close();
     const action=event.target.closest('[data-shell-action]')?.dataset.shellAction;
     if(action==='account')window.GaojiuAccount?.signInUI();
     if(action==='resume')window.openGaojiuResume?.();
     if(action==='papers')window.openGaojiuPapers?.();
+    if(action==='switch-identity')openChooser();
+    if(action==='close-identity')chooser.close();
+    if(action==='retry-identity')identity.refresh();
   });
-  window.addEventListener('hashchange',()=>render(true));
-  document.addEventListener('gaojiu:choices-changed',()=>{if(['home','my'].includes(moduleForHash()))render();});
+  window.addEventListener('hashchange',()=>{landingAfterAccount=false;render();});
+  document.addEventListener('gaojiu:identity-changed',()=>{
+    const state=identity.state();
+    if(state.owner!==previous.owner) {
+      landingAfterAccount=['','#home','#my','#positions','#admissions'].includes(location.hash);
+      chooser.close();
+    }
+    previous=state;
+    if(landingAfterAccount&&state.ready) {
+      landingAfterAccount=false;
+      history.replaceState(null,'',state.identity?identity.home():'#home');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      return;
+    }
+    if(resolveHome())return;
+    chrome();
+    if(moduleForHash()==='home')home();
+    if(moduleForHash()==='my')my();
+    if(chooser.open)openChooser();
+  });
+  document.addEventListener('gaojiu:choices-changed',()=>{if(moduleForHash()==='my')my();});
   document.addEventListener('gaojiu:choices-status',syncNote);
   document.addEventListener('gaojiu:recruitment-ready',preferences);
-  window.GaojiuAccount?.subscribe(()=>{if(moduleForHash()==='my')my();});
-  window.GaojiuShell = {moduleForHash,render};
+  window.GaojiuShell={moduleForHash,render};
   render();
 })();

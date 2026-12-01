@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="./career-tools.css?v=1">
   <link rel="stylesheet" href="./exam-prep.css?v=1">
   <link rel="stylesheet" href="./account-ui.css?v=1">
-  <link rel="stylesheet" href="./site-shell.css?v=admissions-1">
+  <link rel="stylesheet" href="./site-shell.css?v=identity-1">
   <link rel="stylesheet" href="./admissions.css?v=admissions-1">
 </head>
 <body>
   <header class="top"><div class="shell topinner">
-    <a class="brand" href="#home" aria-label="高就首页"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>高就</a>
+    <a class="brand" href="#home" aria-label="高就首页"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span id="identityBrand">高就</span></a>
     <nav class="gj-global-nav" aria-label="主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">高考志愿</a><a href="#positions" data-module="careers">央国企招聘</a><a href="#my" data-module="my">我的</a></nav>
-    <div class="usernav"><button id="accountEntry" type="button">登录 / 注册</button></div>
+    <div class="usernav"><button id="identitySwitch" type="button" data-shell-action="switch-identity">选择身份</button><button id="accountEntry" type="button">登录 / 注册</button></div>
   </div></header>
   <main class="shell" id="siteMain">
     <section id="portalApp" aria-label="高就首页"><div class="gj-welcome"><p class="gj-eyebrow">从选择专业，到找到工作</p><h1>你的下一步，从高就开始</h1><p>正在准备院校专业与招聘信息…</p></div></section>
@@ -72,9 +72,9 @@
   <dialog id="detail"><div id="detailBody"></div></dialog>
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
-  <script src="./choices.js?v=admissions-1"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=20261130-career"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./app.js?v=admissions-1"></script>
+  <script src="./choices.js?v=identity-1"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=20261130-career"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./app.js?v=admissions-1"></script>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
   <script src="./supabase-2.120.0.js"></script><script src="./account-config.js?v=1"></script><script src="./account-service.js?v=choices-1"></script><script src="./resume-cloud.js?v=1"></script><script src="./account-ui.js?v=admissions-1"></script>
   <script src="./tool-profile.js?v=choices-1"></script><script src="./paper-catalog.js?v=20261201"></script><script src="./tool-papers.js?v=prep-1"></script><script src="./exam-guides.js?v=1"></script><script src="./exam-prep.js?v=1"></script><script src="./tool-guide.js?v=choices-1"></script><script src="./career-tools.js?v=prep-1"></script>
-  <script src="./admissions-data.js?v=admissions-1"></script><script src="./admissions.js?v=admissions-1"></script><script src="./site-shell.js?v=admissions-1"></script>
+  <script src="./admissions-data.js?v=admissions-1"></script><script src="./admissions.js?v=admissions-1"></script><script src="./identity.js?v=identity-1"></script><script src="./site-shell.js?v=identity-1"></script>
 </body></html>
