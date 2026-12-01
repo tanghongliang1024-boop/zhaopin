@@ -17,7 +17,7 @@
           <button type="button" data-mode="login">登录</button>
           <button type="button" data-mode="signup">注册</button>
         </div>
-        <p data-signup-note class="ct-muted" hidden>公测期间，默认验证邮件仅支持项目团队邮箱。开放学生邮箱注册还需接入发信服务。</p>
+        <p data-signup-note class="ct-muted" hidden>注册后，请打开邮箱中来自「高就」的验证链接，再登录保存简历。</p>
         <form>
           <label for="gj-account-email">邮箱</label>
           <input type="email" id="gj-account-email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
