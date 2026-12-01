@@ -63,7 +63,7 @@
   }
   function loadSelection(){
     try{
-      const rows=JSON.parse(localStorage.getItem(storageKey)||'[]'),seen=new Set();
+      const rows=JSON.parse(window.GaojiuChoices.getItem(storageKey)||'[]'),seen=new Set();
       if(!Array.isArray(rows))return [];
       return rows.filter(r=>{
         if(!r||typeof r.id!=='string'||typeof r.title!=='string'||!r.title||seen.has(r.id))return false;
@@ -73,7 +73,7 @@
   }
   function has(role){return selected.some(r=>r.id===id(role));}
   function persist(){
-    try{localStorage.setItem(storageKey,JSON.stringify(selected));return true;}catch{return false;}
+    try{window.GaojiuChoices.setItem(storageKey,JSON.stringify(selected));return true;}catch{return false;}
   }
   function remove(key){
     if(!selected.some(r=>r.id===key))return false;
@@ -188,8 +188,9 @@
         if(event.target.tagName!=='DIALOG')return;
         for(const extra of event.target.querySelectorAll(':scope > .compare-copy, :scope > .compare-feedback'))extra.remove();
       },true);
-      window.addEventListener('storage',event=>{
-        if(event.key===storageKey||event.key===null){selected=loadSelection();refresh();onChange();}
+      document.addEventListener('gaojiu:choices-changed',({detail})=>{
+        if(detail?.keys&&!detail.ownerChanged&&!detail.keys.includes(storageKey))return;
+        selected=loadSelection();refresh();onChange();
       });
       listenersReady=true;
     }

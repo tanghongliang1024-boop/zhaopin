@@ -50,10 +50,10 @@
   ];
   const taskKey = (stage, task) => stage.id + '.' + task[0];
   const validKeys = new Set(stages.flatMap(stage => stage.tasks.map(task => taskKey(stage, task))));
-  let progress = {stage: 'choose', done: []};
   function read() {
+    const progress = {stage: 'choose', done: []};
     try {
-      const saved = JSON.parse(localStorage.getItem(key));
+      const saved = JSON.parse(window.GaojiuChoices.getItem(key));
       if (saved && Array.isArray(saved.done)) {
         progress.done = [...new Set(saved.done.filter(id => validKeys.has(id)))];
         progress.stage = stages.some(stage => stage.id === saved.stage) ? saved.stage : 'choose';
@@ -83,7 +83,7 @@
         <button type="button" class="ct-primary" data-action></button>
         <button type="button" class="ct-secondary" data-list>查看求职准备总清单</button>
       </div>
-      <small class="ct-muted" role="status" data-storage>清单进度保存在当前浏览器。</small>`;
+      <small class="ct-muted" role="status" data-storage>登录后可在其他设备查看准备进度。</small>`;
     const get = selector => panel.querySelector(selector);
     const select = get('select');
     const list = get('[data-tasks]');
@@ -91,7 +91,7 @@
     select.value = stage.id;
 
     function save() {
-      try { localStorage.setItem(key, JSON.stringify(state)); }
+      try { window.GaojiuChoices.setItem(key, JSON.stringify(state)); }
       catch { get('[data-storage]').textContent = '浏览器暂时无法保存，进度仅在当前页面保留。'; }
     }
     function count() {

@@ -37,8 +37,19 @@
   }
 
   tools.assessment = function assessment(panel, api) {
+    const storageKey = 'gaojiu:assessment:1';
+    let saved;
+    try { saved = JSON.parse(window.GaojiuChoices.getItem(storageKey)); } catch {}
     const answers = [];
-    let step = 0;
+    for (let index = 0; index < questions.length; index++) {
+      const answer = saved?.answers?.[index];
+      if (!questions[index].slice(1).some(choice => choice[0] === answer)) break;
+      answers.push(answer);
+    }
+    let step = Number.isInteger(saved?.step) ? Math.max(0, Math.min(answers.length, saved.step)) : 0;
+    function save() {
+      try { window.GaojiuChoices.setItem(storageKey, JSON.stringify({step, answers})); } catch {}
+    }
 
     function showQuestion(focus) {
       panel.replaceChildren();
@@ -52,6 +63,7 @@
       const next = button(step === questions.length - 1 ? '查看测评结果' : '下一题', () => {
         if (!answers[step]) return;
         step++;
+        save();
         if (step === questions.length) showResult();
         else showQuestion(true);
       }, true);
@@ -66,12 +78,13 @@
         input.checked = answers[step] === key;
         input.addEventListener('change', () => {
           answers[step] = key;
+          save();
           next.disabled = false;
         });
         row.append(input, el('span',label));
         group.append(row);
       }
-      if (step > 0) actions.append(button('上一题', () => { step--; showQuestion(true); }));
+      if (step > 0) actions.append(button('上一题', () => { step--; save(); showQuestion(true); }));
       actions.append(next);
       panel.append(prompt, counter, group, actions);
       if (focus) announce(legend);
@@ -92,12 +105,13 @@
         panel.append(card);
       }
       const actions = el('div',undefined,'ct-actions');
-      actions.append(button('返回修改答案', () => { step = questions.length - 1; showQuestion(true); }),
-        button('重新测评', () => { step = 0; answers.length = 0; showQuestion(true); }));
+      actions.append(button('返回修改答案', () => { step = questions.length - 1; save(); showQuestion(true); }),
+        button('重新测评', () => { step = 0; answers.length = 0; save(); showQuestion(true); }));
       panel.append(actions);
       announce(head);
     }
-    showQuestion(false);
+    if (step === questions.length) showResult();
+    else showQuestion(false);
   };
 
   function resumeAdvice(text, keywords) {

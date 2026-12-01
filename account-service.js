@@ -77,19 +77,19 @@
     update(null);
   }
 
-  async function resumeRequest(path, options, expectedOwner) {
+  async function accountRequest(path, options, expectedOwner) {
     const owner = expectedOwner || user()?.id;
     await ready();
     const {data,error:sessionError} = await client.auth.getSession();
     if (!owner || sessionError || data.session?.user.id !== owner || user()?.id !== owner) {
-      throw fail('登录状态已改变，请重新打开自己的云简历。','session');
+      throw fail('登录状态已改变，请重新打开自己的账号。','session');
     }
     // Bind each request to the user who initiated it, even if another tab switches accounts.
     const response = await fetch(settings.url + '/rest/v1/' + path, {
       ...options, cache:'no-store', credentials:'omit',
       headers:{apikey:settings.publishableKey, Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'}
     });
-    if (user()?.id !== owner) throw fail('账号已切换，请重新打开云简历。','session');
+    if (user()?.id !== owner) throw fail('账号已切换，请重新打开自己的账号。','session');
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       if (error.code === '40001') throw fail('云端已有更新。请先读取最新版本，再合并保存。','conflict');
@@ -97,25 +97,41 @@
       throw fail('云档操作未完成，请检查网络后重试。','cloud');
     }
     const result = await response.json();
-    if (user()?.id !== owner) throw fail('账号已切换，请重新打开云简历。','session');
+    if (user()?.id !== owner) throw fail('账号已切换，请重新打开自己的账号。','session');
     return result;
   }
   async function readResume() {
     const owner = user()?.id;
-    const rows = await resumeRequest('gaojiu_resumes?select=body,keywords,revision,updated_at&user_id=eq.'+encodeURIComponent(owner), {}, owner);
+    const rows = await accountRequest('gaojiu_resumes?select=body,keywords,revision,updated_at&user_id=eq.'+encodeURIComponent(owner), {}, owner);
     return rows[0] || null;
   }
   async function saveResume({body,keywords}, revision) {
-    const result = await resumeRequest('rpc/save_gaojiu_resume', {
+    const result = await accountRequest('rpc/save_gaojiu_resume', {
       method:'POST',body:JSON.stringify({p_body:body,p_keywords:keywords,p_expected_revision:revision})
     },user()?.id);
     return Array.isArray(result) ? result[0] : result;
   }
+  async function readChoices(owner) {
+    const rows = [];
+    for (;;) {
+      const query = new URLSearchParams({select:'choice_key,value,revision',user_id:'eq.'+owner,
+        order:'choice_key.asc',limit:'500',offset:String(rows.length)});
+      const page = await accountRequest('gaojiu_choices?' + query, {}, owner);
+      rows.push(...page);
+      if (page.length < 500) return rows;
+    }
+  }
+  function saveChoice(key, value, revision, owner) {
+    return accountRequest('rpc/save_gaojiu_choice', {
+      method:'POST',body:JSON.stringify({p_key:key,p_value:value,p_expected_revision:revision})
+    },owner);
+  }
   window.GaojiuAccount = {
-    ready,user,signUp,signIn,signOut,readResume,saveResume,
+    ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     }
   };
+  window.GaojiuChoices?.connect(window.GaojiuAccount);
 })();

@@ -65,6 +65,7 @@
     // Each visit gets its own event target, including navigation between tools.
     const view = document.createElement('div');
     panel.append(view);
+    view.dataset.tool = name;
     tools[name](view, {open, search, navigate});
     if (!dialog.open) dialog.showModal();
     panel.scrollTop = 0;
@@ -74,6 +75,13 @@
   nav.addEventListener('click', event => {
     const entry = event.target.closest('[data-career-tool]');
     if (entry) open(entry.dataset.careerTool);
+  });
+  const savedTools = {assessment:'gaojiu:assessment:1',papers:'gaojiu:papers:1',guide:'gaojiu:stage-guide:1'};
+  document.addEventListener('gaojiu:choices-changed', ({detail}) => {
+    const view = panel.firstElementChild, name = view?.dataset.tool;
+    if (!dialog.open || !savedTools[name]) return;
+    if (detail?.keys && !detail.ownerChanged && !detail.keys.includes(savedTools[name])) return;
+    tools[name](view, {open, search, navigate});
   });
   window.openGaojiuResume = () => open('resume');
   dialog.querySelector('[data-close-tool]').onclick = () => dialog.close();

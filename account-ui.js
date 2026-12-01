@@ -23,13 +23,18 @@
           <input type="email" id="gj-account-email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
           <label for="gj-account-password">密码</label>
           <input type="password" id="gj-account-password" name="password" autocomplete="current-password" required>
+          <label for="gj-account-confirm" hidden>确认密码</label>
+          <input type="password" id="gj-account-confirm" autocomplete="new-password" aria-describedby="gj-account-mismatch" hidden>
+          <span id="gj-account-mismatch" role="alert" hidden>两次输入的密码不一致，请重新确认。</span>
           <button type="submit" class="gj-account-primary">登录</button>
         </form>
       </div>
       <div data-member hidden>
         <p>当前登录邮箱<br><strong data-address></strong></p>
+        <p data-choice-status role="status"></p>
         <div class="gj-account-actions">
           <button type="button" data-resume class="gj-account-primary">管理云简历</button>
+          <button type="button" data-import class="gj-account-secondary" hidden>合并本机访客记录</button>
           <button type="button" data-logout class="gj-account-secondary">退出登录</button>
         </div>
       </div>
@@ -42,9 +47,13 @@
   const form = find('form');
   const email = form.elements.email;
   const password = form.elements.password;
+  const confirmation = find('#gj-account-confirm');
+  const mismatch = find('#gj-account-mismatch');
   const submit = find('[type=submit]');
   const title = find('h2');
   const status = find('[data-status]');
+  const choices = window.GaojiuChoices;
+  const importButton = find('[data-import]');
   let mode = 'login';
   let service = 'waiting';
   let failureMessage = '';
@@ -54,12 +63,26 @@
   let visit = 0;
   let unsubscribe;
 
+  function showMismatch(show) {
+    mismatch.hidden = !show;
+    confirmation.setAttribute('aria-invalid', String(show));
+  }
+
+  function clearPasswords() {
+    password.value = '';
+    confirmation.value = '';
+    showMismatch(false);
+  }
+
   function setMode(nextMode) {
     mode = nextMode;
     for (const button of dialog.querySelectorAll('[data-mode]')) {
       button.setAttribute('aria-pressed', String(mode === button.dataset.mode));
     }
-    password.value = '';
+    clearPasswords();
+    confirmation.required = mode === 'signup';
+    confirmation.hidden = !confirmation.required;
+    find('label[for="gj-account-confirm"]').hidden = confirmation.hidden;
     password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
     find('[data-signup-note]').hidden = mode !== 'signup';
     submit.textContent = mode === 'login' ? '登录账号' : '注册账号';
@@ -72,6 +95,9 @@
     find('[data-login]').hidden = !ready || !!current;
     find('[data-member]').hidden = !ready || !current;
     find('[data-address]').textContent = current?.email || '';
+    find('[data-choice-status]').textContent = current ? choices?.describe() || '' : '';
+    importButton.hidden = !current || !choices?.guestCount();
+    importButton.disabled = working;
     find('[data-retry]').hidden = service !== 'failed';
     for (const control of dialog.querySelectorAll('form input, form button, [data-mode], [data-logout], [data-resume]')) {
       control.disabled = working;
@@ -84,7 +110,7 @@
     const next = account.user();
     if (next?.id !== current?.id) {
       email.value = '';
-      password.value = '';
+      clearPasswords();
       status.textContent = '';
     }
     current = next;
@@ -141,7 +167,7 @@
     visit++;
     fromEditor = false;
     email.value = '';
-    password.value = '';
+    clearPasswords();
     status.textContent = '';
   });
   for (const button of dialog.querySelectorAll('[data-mode]')) {
@@ -154,6 +180,19 @@
     };
   }
   find('[data-retry]').onclick = connect;
+  document.addEventListener('gaojiu:choices-status', () => {
+    if (current) find('[data-choice-status]').textContent = choices.describe();
+  });
+  importButton.onclick = async () => {
+    const id = current?.id;
+    importButton.disabled = true;
+    try {
+      const result = await choices.importGuest();
+      if (dialog.open && current?.id === id) status.textContent = result;
+    } catch (error) {
+      if (dialog.open && current?.id === id) status.textContent = errorMessage(error, '合并');
+    } finally { render(); }
+  };
   find('[data-resume]').onclick = () => {
     if (fromEditor) return dialog.close();
     if (typeof window.openGaojiuResume !== 'function') {
@@ -207,8 +246,19 @@
       if (activeVisit === visit && dialog.open && action === 'logout' && !current) email.focus();
     }
   }
+  form.addEventListener('input', event => {
+    if (!mismatch.hidden && (event.target === password || event.target === confirmation)) {
+      showMismatch(confirmation.value !== '' && password.value !== confirmation.value);
+    }
+  });
   form.onsubmit = event => {
     event.preventDefault();
+    if (mode === 'signup' && password.value !== confirmation.value) {
+      status.textContent = '';
+      showMismatch(true);
+      confirmation.focus();
+      return;
+    }
     authenticate(mode);
   };
   find('[data-logout]').onclick = () => authenticate('logout');

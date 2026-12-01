@@ -21,7 +21,7 @@
   const unknown=reason=>result('unknown',reason);
   function loadPreferences(){
     let stored;
-    try { stored=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}; } catch { stored={}; }
+    try { stored=JSON.parse(window.GaojiuChoices.getItem(storageKey)||'{}')||{}; } catch { stored={}; }
     return {
       year:/^20\d\d$/.test(stored.year)?String(stored.year):'',
       education:levels.includes(stored.education)?stored.education:'',
@@ -161,9 +161,9 @@
   function commit(next){
     prefs=next;cache=new WeakMap();
     let local=true;
-    try { localStorage.setItem(storageKey,JSON.stringify(prefs)); } catch {local=false;}
+    try { window.GaojiuChoices.setItem(storageKey,JSON.stringify(prefs)); } catch {local=false;}
     syncForm();
-    if(panel)panel.querySelector('[role=status]').textContent=active()?(local?'已应用，并保存在当前浏览器。':'已应用于本次浏览。'):'已清空我的条件。';
+    if(panel)panel.querySelector('[role=status]').textContent=active()?(local?'已应用并保存。':'已应用于本次浏览。'):'已清空我的条件。';
     onChange();
   }
   function clear(){commit({...defaults});}
@@ -188,6 +188,14 @@
     const suggestions=form.querySelector('datalist');
     for(const place of [...new Set([...cityProvince.keys(),...provinces])].sort((a,b)=>a.localeCompare(b,'zh-CN')))suggestions.append(new Option(place,place));
     syncForm();
+    document.addEventListener('gaojiu:choices-changed', ({detail}) => {
+      if (detail?.keys && !detail.ownerChanged && !detail.keys.includes(storageKey)) return;
+      prefs=loadPreferences();cache=new WeakMap();
+      if(prefs.year && ![...yearSelect.options].some(option=>option.value===prefs.year))option(yearSelect,prefs.year,prefs.year+'届');
+      syncForm();
+      panel.querySelector('[role=status]').textContent='';
+      onChange();
+    });
     form.onsubmit=e=>{
       e.preventDefault();
       const data=new FormData(form);

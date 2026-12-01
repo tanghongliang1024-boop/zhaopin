@@ -54,10 +54,9 @@
   function load() {
     records.clear();
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const storageKey = localStorage.key(i);
+      for (const storageKey of window.GaojiuChoices.keys()) {
         if (!storageKey?.startsWith(prefix)) continue;
-        const record = decode(localStorage.getItem(storageKey));
+        const record = decode(window.GaojiuChoices.getItem(storageKey));
         if (record) records.set(storageKey.slice(prefix.length), record);
       }
     } catch { /* The editor reports unavailable storage when the user tries to save. */ }
@@ -75,15 +74,15 @@
     if (!key) return;
     const storageKey = prefix + key;
     if (changes === null) {
-      localStorage.removeItem(storageKey);
+      window.GaojiuChoices.removeItem(storageKey);
       records.delete(key);
       return;
     }
-    const previous = decode(localStorage.getItem(storageKey));
+    const previous = decode(window.GaojiuChoices.getItem(storageKey));
     if (editingRecord && !previous) return false;
     const record = {...previous, ...changes, updatedAt: Date.now(), job: snapshot(role)};
     const raw = JSON.stringify(record);
-    localStorage.setItem(storageKey, raw);
+    window.GaojiuChoices.setItem(storageKey, raw);
     records.set(key, decode(raw));
     return true;
   }
@@ -216,23 +215,20 @@
       body.querySelector('button')?.focus({preventScroll: true});
     }
 
-    activePanel = {key: keyOf(role), host, refresh() {
-      if (editing) status.textContent = '另一标签页已更改这条记录。保存时会提交你修改的字段。';
+    activePanel = {key: keyOf(role), host, refresh(ownerChanged) {
+      if (editing && !ownerChanged) status.textContent = '这条记录已有更新。保存时会提交你修改的字段。';
       else show();
     }};
     show();
   }
 
-  window.addEventListener('storage', event => {
-    if (event.key !== null && !event.key.startsWith(prefix)) return;
-    if (event.key === null) load();
-    else {
-      const key = event.key.slice(prefix.length);
-      const record = decode(event.newValue);
-      if (record) records.set(key, record);
-      else records.delete(key);
+  document.addEventListener('gaojiu:choices-changed', ({detail}) => {
+    const keys = detail?.keys;
+    if (keys && !detail.ownerChanged && !keys.some(key => key.startsWith(prefix))) return;
+    load();
+    if (activePanel?.host.isConnected && (!keys || detail.ownerChanged || keys.includes(prefix + activePanel.key))) {
+      activePanel.refresh(detail?.ownerChanged);
     }
-    if (activePanel?.host.isConnected && (event.key === null || event.key === prefix + activePanel.key)) activePanel.refresh();
     notify();
   });
 
