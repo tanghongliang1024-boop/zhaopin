@@ -126,7 +126,7 @@
     const form = el('form',undefined,'ct-form');
     form.noValidate = true;
     form.autocomplete = 'off';
-    const info = el('p','粘贴简历正文即可，不用填写姓名、电话或证件号码。分析在当前浏览器完成，关闭工具后清除。','ct-muted');
+    const info = el('p','简历分析在当前浏览器完成。登录后点击保存，正文和岗位关键词会存入高就位于新加坡的云数据库，可在其他设备登录查看。','ct-muted');
     const keyLabel = el('label','岗位关键词（选填）');
     keyLabel.htmlFor = 'ct-resume-keywords';
     const keywordBox = el('input');
@@ -164,7 +164,19 @@
     copy.disabled = true;
     actions.append(submit, copy);
     form.append(keyLabel,keywordBox,label,editor,actions,status,report);
-    panel.replaceChildren(info, form);
+    const archive = el('section', undefined, 'ct-card');
+    panel.replaceChildren(info, form, archive);
+    if (window.ResumeCloudEditor) {
+      window.ResumeCloudEditor.mount(archive, {editor, keywordBox, onLoaded() {
+        report.replaceChildren();
+        status.textContent = '';
+        submit.textContent = '分析简历';
+        copy.disabled = !editor.value.trim();
+        editor.removeAttribute('aria-invalid');
+      }});
+    } else {
+      archive.textContent = '账号存档暂时无法连接，可继续在此分析并复制正文。';
+    }
     form.addEventListener('input', () => {
       copy.disabled = !editor.value.trim();
       editor.removeAttribute('aria-invalid');

@@ -8,12 +8,13 @@
   <meta name="description" content="按学历、毕业届别、专业和工作地查找央国企岗位，查看报名截止时间、添加日历提醒，记录投递和面试进度。">
   <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261130-career">
   <link rel="stylesheet" href="./career-tools.css?v=1">
+  <link rel="stylesheet" href="./account-ui.css?v=1">
 </head>
 <body>
   <header class="top"><div class="shell topinner">
     <a class="brand" href="#positions" aria-label="高就首页"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>高就</a>
     <nav aria-label="主导航"><a href="#positions" data-nav="board">招聘看板</a><a href="#companies" data-nav="companies">企业名录</a><a href="#guide" data-nav="guide">求职指南</a></nav>
-    <div class="usernav"><a class="savednav" href="#saved" data-nav="saved"><span data-icon="bookmark"></span>我的收藏<span id="savedCount"></span></a><a class="savednav tracknav" href="#tracking" data-nav="tracking">我的投递<span id="trackCount"></span></a></div>
+    <div class="usernav"><button id="accountEntry" type="button">登录 / 注册</button><a class="savednav" href="#saved" data-nav="saved"><span data-icon="bookmark"></span>我的收藏<span id="savedCount"></span></a><a class="savednav tracknav" href="#tracking" data-nav="tracking">我的投递<span id="trackCount"></span></a></div>
   </div></header>
   <main class="shell">
     <section class="hero" aria-label="招聘信息概览">
@@ -62,5 +63,6 @@
   <dialog id="compareDialog"></dialog>
   <script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./art.js"></script><script src="./eligibility.js?v=20261130-career-sort-employer"></script><script src="./deadlines.js?v=20261130-career"></script><script src="./tracker.js?v=20261130-career"></script><script src="./compare.js?v=20261130-career"></script><script src="./guidance.js?v=20261130-career"></script><script src="./app.js?v=20261130-career-sort-employer"></script>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
-  <script src="./tool-profile.js?v=1"></script><script src="./tool-papers.js?v=1"></script><script src="./tool-guide.js?v=1"></script><script src="./career-tools.js?v=1"></script>
+  <script src="./supabase-2.120.0.js"></script><script src="./account-config.js?v=1"></script><script src="./account-service.js?v=1"></script><script src="./resume-cloud.js?v=1"></script><script src="./account-ui.js?v=1"></script>
+  <script src="./tool-profile.js?v=2"></script><script src="./tool-papers.js?v=1"></script><script src="./tool-guide.js?v=1"></script><script src="./career-tools.js?v=2"></script>
 </body></html>

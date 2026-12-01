@@ -75,6 +75,7 @@
     const entry = event.target.closest('[data-career-tool]');
     if (entry) open(entry.dataset.careerTool);
   });
+  window.openGaojiuResume = () => open('resume');
   dialog.querySelector('[data-close-tool]').onclick = () => dialog.close();
   dialog.addEventListener('click', event => {
     if (event.target === dialog) {
