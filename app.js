@@ -173,7 +173,8 @@ function card(j){
   const fitText=condition?condition.label+fitStatusLabels[condition.status]+(otherUnknown?' · 其他条件待核实':''):eligibility?.label;
   const match=eligibility?'<p class="fitline '+esc(eligibility.status)+'">'+esc(fitText)+'</p>':'';
   const compare=j.isPosition&&!j.archived?JobCompare.buttons(j):'';
-  return '<article class="card"><div class="titleline">'+companyLine(j)+(j.archived?'':saveButton(j))+'</div><button class="articlebtn" data-detail="'+j.index+'">'+esc(companyView?j.company:j.title)+'</button>'+preview+match+progress+chips(j)+'<div class="metarow"><span>'+icon(companyView?'file':'calendar')+(companyView?sourceType:esc(date))+'</span><div class="card-actions">'+compare+'<button class="detail-link" data-detail="'+j.index+'">'+(companyView?'查看招聘':state.view==='tracking'?'管理进度':j.isPosition?'岗位详情':'查看详情')+'</button></div></div></article>';
+  const prep=j.isPosition&&state.view==='tracking'?'<button type="button" class="detail-link" data-exam-prep="'+j.index+'">准备笔试</button>':'';
+  return '<article class="card"><div class="titleline">'+companyLine(j)+(j.archived?'':saveButton(j))+'</div><button class="articlebtn" data-detail="'+j.index+'">'+esc(companyView?j.company:j.title)+'</button>'+preview+match+progress+chips(j)+'<div class="metarow"><span>'+icon(companyView?'file':'calendar')+(companyView?sourceType:esc(date))+'</span><div class="card-actions">'+compare+prep+'<button class="detail-link" data-detail="'+j.index+'">'+(companyView?'查看招聘':state.view==='tracking'?'管理进度':j.isPosition?'岗位详情':'查看详情')+'</button></div></div></article>';
 }
 function inRegion(j){
   if(j.listedBy&&state.province&&j.province!==state.province)return false;
@@ -460,6 +461,7 @@ document.addEventListener('click',e=>{
   }
   const el=e.target.closest('button');if(!el)return;
   if(el.dataset.detail!==undefined){const item=entryAt(Number(el.dataset.detail));if(item)openDetail(item)}
+  else if(el.dataset.examPrep!==undefined){const item=entryAt(Number(el.dataset.examPrep));if(item)window.ExamPrep?.open(item)}
   else if(el.dataset.calendar!==undefined){
     const job=entryAt(Number(el.dataset.calendar));
     if(job&&Deadlines.download(job)){

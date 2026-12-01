@@ -48,7 +48,7 @@
       location.hash = view;
     }
   }
-  function open(name) {
+  function open(name, options = {}) {
     if (name === 'smart') {
       onPositions(() => {
         smartLaunch = true;
@@ -62,11 +62,22 @@
     if (typeof tools[name] !== 'function') return;
     title.textContent = entries.find(([id]) => id === name)[1];
     panel.replaceChildren();
+    if (name === 'papers' && options.returnToPrep) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'ct-secondary';
+      back.textContent = '返回岗位备考';
+      back.onclick = () => {
+        dialog.close();
+        window.ExamPrep?.open(options.returnToPrep);
+      };
+      panel.append(back);
+    }
     // Each visit gets its own event target, including navigation between tools.
     const view = document.createElement('div');
     panel.append(view);
     view.dataset.tool = name;
-    tools[name](view, {open, search, navigate});
+    tools[name](view, {open, search, navigate, ...options});
     if (!dialog.open) dialog.showModal();
     panel.scrollTop = 0;
     title.focus({preventScroll:true});
@@ -78,12 +89,13 @@
   });
   const savedTools = {assessment:'gaojiu:assessment:1',papers:'gaojiu:papers:1',guide:'gaojiu:stage-guide:1'};
   document.addEventListener('gaojiu:choices-changed', ({detail}) => {
-    const view = panel.firstElementChild, name = view?.dataset.tool;
+    const view = panel.querySelector('[data-tool]'), name = view?.dataset.tool;
     if (!dialog.open || !savedTools[name]) return;
     if (detail?.keys && !detail.ownerChanged && !detail.keys.includes(savedTools[name])) return;
     tools[name](view, {open, search, navigate});
   });
   window.openGaojiuResume = () => open('resume');
+  window.openGaojiuPapers = options => open('papers', options);
   dialog.querySelector('[data-close-tool]').onclick = () => dialog.close();
   dialog.addEventListener('click', event => {
     if (event.target === dialog) {

@@ -5,6 +5,7 @@
   const prefix = 'xiangqi:application:1:';
   const records = new Map();
   const editable = ['stage', 'writtenAt', 'interviewAt', 'note'];
+  const prepTasks = ['read-notice', 'practice', 'review'];
   let loaded = false;
   let notify = () => {};
   let activePanel = null;
@@ -29,10 +30,12 @@
   function snapshot(role) {
     const result = {};
     for (const field of ['title', 'company', 'name', 'unit', 'location', 'kind', 'batch', 'province',
-      'industry', 'ownership', 'sourceLabel', 'education', 'major', 'deadline']) {
+      'industry', 'ownership', 'sourceLabel', 'education', 'major', 'deadline', 'listedBy', 'parent',
+      'requirements', 'assessmentsSource']) {
       if (typeof role[field] === 'string') result[field] = role[field];
     }
     result.source = safeSource(role.source || role.url);
+    if (Array.isArray(role.assessments)) result.assessments = role.assessments.filter(value => typeof value === 'string');
     return Object.freeze(result);
   }
 
@@ -46,6 +49,7 @@
         interviewAt: validTime(data.interviewAt),
         note: typeof data.note === 'string' ? data.note.slice(0, 1200) : '',
         updatedAt: Number.isFinite(data.updatedAt) ? data.updatedAt : 0,
+        prepDone: Object.freeze(Object.fromEntries(prepTasks.map(id => [id, data.prepDone?.[id] === true]))),
         job: snapshot(data.job || {})
       });
     } catch { return null; }
@@ -163,6 +167,7 @@
         actions.append(button('编辑进度', () => edit(record), record.stage !== stages[0]));
       }
       body.append(actions);
+      actions.append(button('准备笔试', () => window.ExamPrep?.open(role)));
     }
 
     function edit(original) {
@@ -187,7 +192,7 @@
         save(null, '已移除这条记录。', () => {
           if (!removed) return;
           const undo = button('撤销移除', () => {
-            const restore = Object.fromEntries(editable.map(field => [field, removed[field]]));
+            const restore = Object.fromEntries([...editable, 'prepDone'].map(field => [field, removed[field]]));
             save(restore, '已恢复投递记录。');
           });
           status.append(' ', undo);
@@ -234,6 +239,18 @@
 
   window.Tracker = Object.freeze({
     stages, get, mount,
+    setPrep(role, task, checked) {
+      if (!keyOf(role) || !prepTasks.includes(task) || typeof checked !== 'boolean') return false;
+      try {
+        const previous = decode(window.GaojiuChoices.getItem(prefix + keyOf(role)));
+        const changes = {prepDone: {...previous?.prepDone, [task]: checked}};
+        if (!previous) changes.stage = stages[0];
+        write(role, changes);
+        if (activePanel?.key === keyOf(role) && activePanel.host.isConnected) activePanel.refresh(false);
+        notify();
+        return true;
+      } catch { return false; }
+    },
     init({onChange} = {}) { notify = typeof onChange === 'function' ? onChange : () => {}; load(); },
     has(role) { return Boolean(get(role)); },
     count() { if (!loaded) load(); return records.size; },

@@ -70,7 +70,7 @@
     show();
   }
 
-  tools.papers = function (panel) {
+  tools.papers = function (panel, options = {}) {
     let saved;
     try { saved = JSON.parse(window.GaojiuChoices.getItem(storageKey)); } catch {}
     const years = [...new Set([...papers, ...materials].map(item => String(item.year)))].sort().reverse();
@@ -84,6 +84,13 @@
       mode: saved?.mode === 'practice' ? 'practice' : 'archive',
       current: 0, answers: [], checked: []
     };
+    if (options.mode === 'practice' || options.mode === 'archive') {
+      state.mode = options.mode;
+    }
+    if (typeof options.query === 'string') {
+      state.query = options.query.slice(0, 100);
+      state.year = ''; state.region = ''; state.type = ''; state.page = 0;
+    }
     for (let i = 0; i < exercises.length; i++) {
       const answer = saved?.answers?.[i];
       if (!Number.isInteger(answer) || answer < 0 || answer >= exercises[i].options.length) break;
