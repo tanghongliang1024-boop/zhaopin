@@ -81,7 +81,7 @@ function viewPool(){
 function getStore(key){try {const v=JSON.parse(window.GaojiuChoices.getItem(key)||'[]');return new Set(Array.isArray(v)?v:[])}catch{return new Set()}}
 function writeStore(key,set){try{window.GaojiuChoices.setItem(key,JSON.stringify([...set]))}catch{}}
 let saved=getStore('xiangqi:bookmarks:1'), checks=getStore('xiangqi:checklist:1');
-const state={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',q:'',sort:'priority',page:1,view:'board'};
+const state={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',q:'',majorExplore:'',sort:'priority',page:1,view:'board'};
 const filterKey='xiangqi:filters:1';
 const filterDefaults={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',sort:'priority'};
 function readFilterViews(){
@@ -167,7 +167,7 @@ function card(j){
   const record=j.isPosition&&Tracker.get(j);
   const when=record&&(record.stage==='笔试'?record.writtenAt:record.stage==='面试'?record.interviewAt:'');
   const progress=record?'<p class="progressline">'+esc(record.stage)+(when?' · '+esc(when.replace('T',' ')):'')+'</p>':'';
-  const eligibility=j.isPosition&&state.view==='positions'&&Eligibility.active()?Eligibility.explain(j):null;
+  const eligibility=j.isPosition&&state.view==='positions'&&!state.majorExplore&&Eligibility.active()?Eligibility.explain(j):null;
   const condition=eligibility&&preferredCondition(j,fitSortFields[state.sort]);
   const otherUnknown=condition&&eligibility.items.some(item=>item.field!==condition.field&&item.status==='unknown');
   const fitText=condition?condition.label+fitStatusLabels[condition.status]+(otherUnknown?' · 其他条件待核实':''):eligibility?.label;
@@ -190,7 +190,7 @@ function recruitmentMatches(j){
 function matches(j){
   if(!inRegion(j)||(state.own&&j.ownership!==state.own)||(state.industry&&j.industry!==state.industry))return false;
   if(state.view==='tracking'&&state.stage&&Tracker.get(j)?.stage!==state.stage)return false;
-  if(state.view==='positions'&&Eligibility.active()&&!Eligibility.matches(j))return false;
+  if(state.view==='positions'&&!state.majorExplore&&Eligibility.active()&&!Eligibility.matches(j))return false;
   if(j.sourceIsDirectory?!positionsByCompany.get(j.company).some(recruitmentMatches):!recruitmentMatches(j))return false;
   if(!state.q.trim())return true;
   const query=[j.name,j.company,j.listedBy,j.title,j.summary,j.industry,j.location,j.kind,j.ownership,j.major,j.unit,j.education,j.requirements,j.batch,j.parent,j.province,j.companyCity,...(j.workProvinces||[])].join(' ').toLowerCase();
@@ -225,6 +225,8 @@ function listHash(view,province='',company='',place=''){
   if(province)params.set('province',province);
   if(company)params.set('company',company);
   if(place)params.set('place',place);
+  if(view==='positions'&&state.majorExplore)params.set('major',state.majorExplore);
+  else if(view==='positions'&&state.q)params.set('search',state.q);
   const query=params.toString();
   return '#'+view+(query?'?'+query:'');
 }
@@ -236,6 +238,9 @@ function render(){
   $('filterBox').hidden=tracking;$('regionBar').hidden=guide||tracking;
   $('eligibilityBox').hidden=state.view!=='positions';
   $('eligibilitySummary').textContent=Eligibility.summary()||'选择毕业届别、学历、专业和意向工作地';
+  const majorHint=$('majorExploreHint');
+  majorHint.hidden=!state.majorExplore||state.view!=='positions';
+  if(!majorHint.hidden)majorHint.innerHTML='正在探索「'+esc(state.majorExplore)+'」相关岗位。本次按关键词查看，个人求职条件未应用。岗位专业要求请逐项核对。<button type="button" data-end-major-explore>返回按我的条件找岗位</button>';
   $('trackingTools').hidden=!tracking;$('trackerStage').value=state.stage;
   $('deadlineQuick').hidden=state.view!=='positions';
   for(const btn of $('deadlineQuick').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.period===state.deadline));
@@ -366,7 +371,7 @@ function openDetail(j){
   if(!dlg.open)dlg.showModal();
   dlg.scrollTop=0;$('closeDialog').focus({preventScroll:true});
 }
-function clearFilters(){Object.assign(state,{q:'',own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',page:1})}
+function clearFilters(){Object.assign(state,{q:'',majorExplore:'',own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',page:1})}
 function reset(){
   clearFilters();rememberFilters();
   history.replaceState({gaojiuFilters:true},'',listHash(state.view));
@@ -374,16 +379,28 @@ function reset(){
 }
 function applyLinkedScope(params){
   // A shared employer or region URL must open the scope the sender selected.
-  if(!params || history.state?.gaojiuFilters)return;
-  clearFilters();
+  if(!params)return;
   const query=new URLSearchParams(params), company=query.get('company'), province=query.get('province'), place=query.get('place');
+  const applySearch=()=>{
+    if(state.view!=='positions')return;
+    const major=(query.get('major')||'').trim().slice(0,80), search=(query.get('search')||'').trim().slice(0,80);
+    if(major){state.majorExplore=major;state.q=major;if(!history.state?.gaojiuFilters)state.sort='priority';}
+    else if(search)state.q=search;
+  };
+  if(history.state?.gaojiuFilters)Object.assign(state,{province:'',company:'',place:'',edition:'',q:'',majorExplore:''});
+  else clearFilters();
   if(editions.includes(query.get('edition'))&&!['guide','tracking','saved'].includes(state.view))state.edition=query.get('edition');
   if(regions.includes(province))state.province=province;
   if(['positions','saved'].includes(state.view)&&workplaces.includes(place))state.place=place;
   if(companies.has(company)&&(!state.province||companies.get(company).province===state.province)&&(!state.edition||companies.get(company).edition===state.edition))state.company=company;
+  applySearch();
 }
 function route(){
   const [key,params]=location.hash.slice(1).split('?');
+  if(!key||['home','my','admissions'].includes(key)||key.startsWith('admissions/')){
+    if($('detail').open)$('detail').close();
+    return;
+  }
   state.view=Object.hasOwn(titles,key)?key:'positions';
   const shared=key==='job'?JobCompare.resolve(new URLSearchParams(params).get('id')):null;
   if($('detail').open&&!shared)$('detail').close();
@@ -437,7 +454,14 @@ $('placeFilter').addEventListener('change',e=>{
   history.replaceState({gaojiuFilters:true},'',listHash(state.view,state.province,state.company,state.place));
   filters();render();
 });
-$('search').addEventListener('input',e=>{state.q=e.target.value;state.page=1;render()});
+$('search').addEventListener('input',e=>{
+  state.q=e.target.value;state.page=1;
+  if(state.majorExplore){
+    state.majorExplore=state.q.trim();
+    history.replaceState({gaojiuFilters:true},'',listHash(state.view,state.province,state.company,state.place));
+  }
+  render();
+});
 $('sort').addEventListener('change',e=>{state.sort=e.target.value;rememberFilters();state.page=1;render()});
 $('industry').addEventListener('change',e=>{state.industry=e.target.value;rememberFilters();state.page=1;render()});
 $('deadlineFilter').addEventListener('change',e=>{state.deadline=e.target.value;rememberFilters();state.page=1;render()});
@@ -495,6 +519,9 @@ Tracker.init({onChange:()=>{
 }});
 refreshMissing();
 Eligibility.init({roles:positions,notices:jobs,onChange:()=>{state.page=1;render()}});
+$('eligibilityPanel').addEventListener('submit',()=>{
+  if(state.majorExplore)location.hash='positions';
+});
 JobCompare.init({roles:positions,onChange:()=>{
   render();
   if(activeJob){
@@ -511,7 +538,7 @@ document.addEventListener('gaojiu:choices-changed',({detail})=>{
   if(filterChanged){
     restoreFilters();state.page=1;
     if(detail?.ownerChanged){state.q='';visitedSource=null;}
-    if(!location.hash.startsWith('#job?') && location.hash.includes('?')){
+    if(!location.hash.startsWith('#job?') && !location.hash.startsWith('#admissions') && location.hash.includes('?')){
       if(history.state?.gaojiuFilters)history.replaceState({gaojiuFilters:true},'',listHash(state.view,state.province,state.company,state.place));
       else applyLinkedScope(location.hash.split('?')[1]);
     }
@@ -530,6 +557,12 @@ document.addEventListener('gaojiu:choices-changed',({detail})=>{
   }
 });
 window.addEventListener('hashchange',route);route();
+document.dispatchEvent(new Event('gaojiu:recruitment-ready'));
+$('majorExploreHint').addEventListener('click',event=>{
+  if(!event.target.closest('[data-end-major-explore]'))return;
+  if(location.hash==='#positions'){clearFilters();restoreFilters();filters();render();}
+  else location.hash='positions';
+});
 function refreshTime(){if(!document.hidden){render()}}
 document.addEventListener('visibilitychange',refreshTime);
 setInterval(refreshTime,60000);

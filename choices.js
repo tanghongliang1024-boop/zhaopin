@@ -2,7 +2,8 @@
   'use strict';
   const fixedKeys = new Set([
     'xiangqi:bookmarks:1', 'xiangqi:checklist:1', 'xiangqi:eligibility:1', 'xiangqi:compare:1',
-    'xiangqi:filters:1', 'gaojiu:stage-guide:1', 'gaojiu:assessment:1', 'gaojiu:papers:1'
+    'xiangqi:filters:1', 'gaojiu:stage-guide:1', 'gaojiu:assessment:1', 'gaojiu:papers:1',
+    'gaojiu:admissions-profile:1', 'gaojiu:admissions-plans:1', 'gaojiu:admissions-favorites:1', 'gaojiu:portal:1'
   ]);
   const scopedPrefix = 'gaojiu:account-choices:1:';
   const allowed = key => typeof key === 'string' && (fixedKeys.has(key) || key.startsWith('xiangqi:application:1:'));
@@ -76,9 +77,9 @@
   }
   function describe() {
     return ({
-      guest:'访客选择保存在此浏览器，登录后可导入账号。', syncing:'正在同步求职记录…',
-      synced:'求职记录已同步到账号。', offline:'当前离线，联网后会同步此设备上的更改。',
-      error:'求职记录同步未完成，将自动重试。'
+      guest:'访客选择保存在此浏览器，登录后可导入账号。', syncing:'正在同步个人记录…',
+      synced:'个人记录已同步到账号。', offline:'当前离线，联网后会同步此设备上的更改。',
+      error:'个人记录同步未完成，将自动重试。'
     })[phase];
   }
   function receive(id, rows) {

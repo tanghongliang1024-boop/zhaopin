@@ -17,7 +17,7 @@
           <button type="button" data-mode="login">登录</button>
           <button type="button" data-mode="signup">注册</button>
         </div>
-        <p data-signup-note class="ct-muted" hidden>注册后，请打开邮箱中来自「高就」的验证链接，再登录保存简历。</p>
+        <p data-signup-note class="ct-muted" hidden>注册后，请打开邮箱中来自「高就」的验证链接，再登录同步志愿资料、简历与求职记录。</p>
         <form>
           <label for="gj-account-email">邮箱</label>
           <input type="email" id="gj-account-email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -130,8 +130,8 @@
     } catch (error) {
       service = 'failed';
       failureMessage = error?.code === 'unconfigured'
-        ? '账号服务尚未配置完成。你仍可在浏览器内分析简历。'
-        : '暂时无法连接账号服务。请稍后重试，仍可继续使用本地简历工具。';
+        ? '账号服务尚未配置完成。你仍可在此浏览器使用志愿和求职工具。'
+        : '暂时无法连接账号服务。请稍后重试，仍可继续使用此浏览器中的志愿和求职工具。';
       current = null;
       render();
     }
