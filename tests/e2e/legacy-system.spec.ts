@@ -7,6 +7,7 @@ const A='00000000-0000-4000-8000-000000000001';
 const signed=()=>({access_token:tokenFor(A),refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:A,email:'a@example.test',role:'authenticated',aud:'authenticated'}});
 async function authenticate(page:Page){await page.addInitScript(value=>{if(!localStorage.getItem('gaojiu-account-v1'))localStorage.setItem('gaojiu-account-v1',JSON.stringify(value));},signed());}
 async function synced(page:Page){await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuChoices?.status().phase)).toBe('synced');}
+async function growthState(request:import('@playwright/test').APIRequestContext){const response=await request.post('/rest/v1/rpc/read_growth_v2',{headers:{Authorization:'Bearer '+tokenFor(A)},data:{}});expect(response.ok()).toBe(true);return response.json();}
 test.beforeEach(async({request})=>{
   const headers={Authorization:'Bearer '+tokenFor(A)};
   const response=await request.get('/rest/v1/gaojiu_choices?select=choice_key,revision',{headers});expect(response.ok()).toBe(true);
@@ -51,7 +52,7 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
 
 test('FR-018 recruitment search, bookmark and application state persist through growth and refresh',async({page,request})=>{
   test.setTimeout(60000);await authenticate(page);await page.goto('/#positions');await synced(page);
-  const before=await (await request.post('/rest/v1/rpc/read_growth_profile',{headers:{Authorization:'Bearer '+tokenFor(A)},data:{}})).json();
+  const before=await growthState(request);
   await page.locator('#search').fill('软件');await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
   const title=(await page.locator('#cards .articlebtn').first().textContent())||'';
   await page.locator('#cards .articlebtn').first().click();const details=page.locator('#detail');
@@ -68,7 +69,7 @@ test('FR-018 recruitment search, bookmark and application state persist through 
   await expect(tracker).toContainText('面试');await expect(tracker).toContainText('系统回归合成投递备注');
   await details.getByRole('button',{name:'关闭详情',exact:true}).click();await page.goto('/#saved');
   await expect(page.locator('#cards')).toContainText(title);await expect(page.locator('#cards .savebtn[aria-pressed=true]')).toHaveCount(1);
-  const after=await (await request.post('/rest/v1/rpc/read_growth_profile',{headers:{Authorization:'Bearer '+tokenFor(A)},data:{}})).json();expect(after).toEqual(before);
+  expect(await growthState(request)).toEqual(before);
 });
 
 test('FR-018 account form validates locally and a synthetic SDK session signs out',async({page})=>{
@@ -91,11 +92,11 @@ test('FR-018 account form validates locally and a synthetic SDK session signs ou
   expect(authRequests).toEqual(['/auth/v1/logout']);
 });
 
-test('FR-018 legacy entry does not read growth data until the user enters growth',async({page})=>{
-  const reads:string[]=[];page.on('request',request=>{if(request.url().includes('/rpc/read_growth_profile'))reads.push(request.url());});
+test('FR-018 legacy entry does not read growth data until the user enters growth',async({page,request})=>{
+  const before=await growthState(request),reads:string[]=[],writes:string[]=[];page.on('request',request=>{if(request.url().includes('/rpc/read_growth_v2'))reads.push(request.url());if(request.url().includes('/rpc/mutate_growth_v2'))writes.push(request.url());});
   await authenticate(page);await page.goto('/#admissions/profile');await synced(page);
   await expect(page.locator('#ad-profile-form')).toBeVisible();expect(reads).toEqual([]);
-  await page.goto('/#growth/profile');await expect(page.locator('#growthApp').getByRole('status')).toHaveText(/已读取|还没有成长档案/);expect(reads).toHaveLength(1);
+  await page.goto('/#growth/profile');await expect(page.locator('#growthApp').getByRole('status')).toHaveText(before.needsUpgrade?/升级说明/:/已读取|还没有成长档案/);expect(reads).toHaveLength(1);
   await page.goto('/#positions');await expect(page.locator('#careersApp')).toBeVisible();await page.goto('/#growth/tasks');
-  await expect(page.locator('#growthApp').getByRole('heading',{name:'成长任务',exact:true})).toBeVisible();expect(reads).toHaveLength(1);
+  if(before.needsUpgrade)await expect(page.locator('#growthApp').getByRole('button',{name:'升级成长档案',exact:true})).toBeVisible();else await expect(page.locator('#growthApp').getByRole('heading',{name:'成长任务',exact:true})).toBeVisible();expect(reads).toHaveLength(1);expect(writes).toEqual([]);expect(await growthState(request)).toEqual(before);
 });
