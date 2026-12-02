@@ -22,9 +22,11 @@ test('independent replay review cannot silently rebase a dirty profile onto unse
   await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料').check();
   await page.getByRole('link',{name:'使用反馈',exact:true}).click();await page.getByLabel('问题描述').fill('检查幂等响应丢失');await page.getByLabel('我确认预览内容并同意提交反馈').check();
   await page.getByRole('button',{name:'提交反馈',exact:true}).click();await expect(page.getByRole('alert')).toContainText('请求未完成');
-  await page.getByRole('button',{name:'提交反馈',exact:true}).click();await expect(page.getByRole('status')).toContainText('反馈已接收');
+  await page.getByRole('button',{name:'提交反馈',exact:true}).click();await expect(page.getByRole('alert')).toContainText('原操作已经保存');
   const commands=await page.evaluate(()=>(window as any).reviewFixture.commands());expect(commands[1].commandId).toBe(commands[0].commandId);
   await page.getByRole('link',{name:'我的档案',exact:true}).click();await expect(page.getByLabel('实际专业')).toHaveValue('本页尚未保存的专业');
   await page.getByRole('button',{name:'保存档案',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('冲突');
+  const last=await page.evaluate(()=>(window as any).reviewFixture.commands().at(-1));expect(last.expectedRevision).toBe(7);
   expect(await page.evaluate(()=>(window as any).reviewFixture.serverMajor())).toBe('其他会话更新的专业');
 });

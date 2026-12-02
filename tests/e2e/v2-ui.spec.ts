@@ -154,9 +154,13 @@ test('carry preserves the original task and archived plans expose only readonly 
   for(const [key,title]of [['2026-fall','秋季计划'],['2027-spring','春季计划']]){await page.getByLabel('学期标识').fill(key!);await page.getByLabel('计划名称').fill(title!);await page.getByRole('button',{name:'创建学期计划',exact:true}).click();}
   const plans=await page.evaluate(()=>(window as any).v2Fixture.record().plans);
   await page.getByLabel('查看学期计划').selectOption(plans[0].id);await page.getByRole('button',{name:'确认加入计划',exact:true}).first().click();
-  const before=await page.evaluate(()=>(window as any).v2Fixture.record().tasks[0]);await page.getByRole('button',{name:'顺延任务',exact:true}).click();
+  const task=page.locator('.gr-v2-task').first();await task.getByLabel(/任务备注$/).fill('顺延前需要保留的备注');
+  const commandCount=await page.evaluate(()=>(window as any).v2Fixture.commands().length);await page.getByRole('button',{name:'顺延任务',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('先保存');expect(await page.evaluate(()=>(window as any).v2Fixture.commands().length)).toBe(commandCount);
+  await task.getByRole('button',{name:'保存任务',exact:true}).click();const before=await page.evaluate(()=>(window as any).v2Fixture.record().tasks[0]);await page.getByRole('button',{name:'顺延任务',exact:true}).click();
   const tasks=await page.evaluate(()=>(window as any).v2Fixture.record().tasks);expect(tasks).toHaveLength(2);expect(tasks[0].id).toBe(before.id);expect(tasks[0].status).toBe('deferred');expect(tasks[1].carriedFromTaskId).toBe(before.id);expect(tasks[1].planId).toBe(plans[1].id);
-  await page.getByRole('button',{name:'归档当前计划',exact:true}).click();await expect(page.getByText('此计划已归档，仅供回看。',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'保存任务',exact:true})).toHaveCount(0);
+  await task.getByLabel(/任务备注$/).fill('归档前还要保存的备注');await page.getByRole('button',{name:'归档当前计划',exact:true}).click();await expect(page.getByRole('status')).toContainText('先保存');
+  await task.getByRole('button',{name:'保存任务',exact:true}).click();await page.getByRole('button',{name:'归档当前计划',exact:true}).click();await expect(page.getByText('此计划已归档，仅供回看。',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'保存任务',exact:true})).toHaveCount(0);
   await page.getByLabel('查看学期计划').selectOption(plans[1].id);await expect(page.locator('.gr-v2-task')).toHaveCount(1);
 });
 
@@ -201,4 +205,27 @@ test('a failed evidence save requires confirmation before reloading away the uns
   await page.getByLabel('关联能力 · 软件开发 · 编程与调试基础',{exact:true}).check();await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.evaluate(()=>(window as any).v2Fixture.failNext('network'));
   await page.getByRole('button',{name:'保存成果',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();await page.getByRole('button',{name:'重新读取云端档案',exact:true}).click();
   await expect(page.getByLabel('成果标题',{exact:true})).toHaveValue('暂未保存的成果');await expect(page.getByRole('status')).toContainText('先确认');
+});
+
+test('keyboard reaches the profile, explicit save and local feedback with visible focus',async({page})=>{
+  async function tabTo(locator:ReturnType<typeof page.getByLabel>){for(let count=0;count<80;count++){if(await locator.evaluate(node=>node===document.activeElement))break;await page.keyboard.press('Tab');}await expect(locator).toBeFocused();expect(await locator.evaluate(node=>{const css=getComputedStyle(node);return node.matches(':focus-visible')&&css.outlineStyle!=='none'&&parseFloat(css.outlineWidth)>=2;})).toBe(true);}
+  await tabTo(page.getByRole('link',{name:'我的档案',exact:true}));await page.keyboard.press('Enter');await tabTo(page.getByLabel('当前阶段'));
+  await page.keyboard.press('Tab');await expect(page.getByLabel('当前学历层次')).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(page.getByLabel('当前阶段')).toBeFocused();
+  await tabTo(page.getByLabel('实际专业'));await page.keyboard.type('键盘合成专业');await tabTo(page.getByRole('button',{name:'保存档案',exact:true}));await page.keyboard.press('Enter');await expect(page.getByRole('status')).toContainText('登录');
+  await tabTo(page.getByRole('link',{name:'使用反馈',exact:true}));await page.keyboard.press('Enter');await tabTo(page.getByLabel('问题描述'));await page.keyboard.type('键盘合成反馈');await page.keyboard.press('Tab');await expect(page.getByLabel('反馈预览')).toBeFocused();
+  await tabTo(page.getByRole('button',{name:'复制反馈',exact:true}));await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'下载反馈 JSON',exact:true})).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(page.getByRole('button',{name:'复制反馈',exact:true})).toBeFocused();
+});
+
+test('untrusted evidence titles stay text and responsive pages do not overflow at 320, 390 and 1280',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));await page.getByRole('link',{name:'能力证据',exact:true}).click();
+  const title='<img src=x onerror=window.v2Xss=true>'+'X'.repeat(60);
+  await page.getByLabel('成果标题',{exact:true}).fill(title);await page.getByLabel('关联能力 · 软件开发 · 编程与调试基础',{exact:true}).check();await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.getByRole('button',{name:'保存成果',exact:true}).click();
+  await expect(page.locator('.gr-v2-evidence h3')).toHaveText(title);await expect(page.locator('#growthApp img')).toHaveCount(0);expect(await page.evaluate(()=>(window as any).v2Xss)).toBeUndefined();
+  for(const width of [320,390,1280]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'test-results/v2-ui-'+width+'.png',fullPage:false});}
+});
+
+test('the first five tasks prioritize in-progress work over completed high-priority records without dropping the rest',async({page})=>{
+  await page.evaluate(()=>{const f=(window as any).v2Fixture;f.signIn('a');f.priorityTasks();});await page.getByRole('link',{name:'成长任务',exact:true}).click();
+  await expect(page.locator('.gr-v2-task')).toHaveCount(5);await expect(page.locator('.gr-v2-task').first().getByRole('heading',{name:'正在执行的合成任务',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'查看其余 1 项任务',exact:true}).click();await expect(page.locator('.gr-v2-task')).toHaveCount(6);
 });

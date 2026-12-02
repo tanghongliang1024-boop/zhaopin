@@ -23,6 +23,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
   let history:HistoryPageV2|null=null,historyBusy=false,historyAttempted=false,historyGeneration=0,historyDetails=new Map<number,GrowthSnapshotV2>();
   let pending:{key:string;id:string;revision:number}|null=null,feedbackText='',feedbackCategory:'bug'|'data'|'suggestion'='bug',feedbackConfirmed=false,newVersion=options.catalog.version,jobScope='current',jobPage=1;
   const taskDrafts=new Map<string,{status:TaskStatusV2;note:string;dueDate:string}>(),downloadUrls=new Set<string>();
+  const carryTargets=new Map<string,string>();
   const dirtySections=new Set<string>();
   const visible=()=>/^#growth(?:\/|\?|$)/.test(browser.location.hash);
   const page=()=>browser.location.hash.slice(1).split('?')[0]?.replace(/^growth\/?/,'')||'';
@@ -40,7 +41,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     if(code==='validation'&&cause&&typeof cause==='object'&&'message'in cause&&typeof cause.message==='string')error=[...cause.message.replace(/[\u0000-\u001f\u007f]/g,' ').trim()].slice(0,300).join('')+'。'+error;
   }
   function sourceNote(source:Source){const p=el('p',undefined,'gr-source'),url=safeGrowthUrl(source.url);p.append(doc.createTextNode((source.kind==='official'?'官方来源':'规划参考')+' · '),url?link(source.title,url,true):doc.createTextNode(source.title),doc.createTextNode(' · 核对 '+source.checkedAt));return p;}
-  function resetForms(){draft=structuredClone(workspace.profile||emptyProfile());evidenceDraft=emptyEvidence();evidenceId=null;planDraft=emptyPlan();taskDrafts.clear();viewedPlanId=workspace.activePlanId;preview=null;dirtySections.clear();dirty=false;}
+  function resetForms(){draft=structuredClone(workspace.profile||emptyProfile());evidenceDraft=emptyEvidence();evidenceId=null;planDraft=emptyPlan();taskDrafts.clear();carryTargets.clear();viewedPlanId=workspace.activePlanId;preview=null;dirtySections.clear();dirty=false;}
   async function reload(){
     const id=owner;if(!id||busy)return;const version=epoch;busy=true;error='';setNotice('正在读取成长档案…');render();
     try{const next=await service.read();if(!active(id,version))return;workspace=next;hydrated=true;resetForms();history=null;historyAttempted=false;historyDetails.clear();historyGeneration++;notice=next.needsUpgrade?'请检查升级说明，读取不会自动修改旧资料。':next.profile?'已读取成长档案。':'还没有成长档案，可先填写目标。';}
@@ -54,7 +55,11 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     if(!pending||pending.key!==key)pending={key,id:options.id(),revision:workspace.revision};
     const request=pending;busy=true;error='';notice='正在保存，请稍候…';render();
     try{const result=await service.mutate({command:structuredClone(command),expectedRevision:request.revision,commandId:request.id,privacyConsent:consent});
-      if(!active(id,version))return;workspace=result.workspace;pending=null;preview=null;
+      if(!active(id,version))return;
+      if(result.replayed&&result.workspace.revision>result.appliedRevision){
+        errorCode='conflict';error='保存冲突：原操作已经保存，但云端随后又有更新。当前草稿与原版本仍保留，请核对后重新读取。';notice='已确认原操作保存；请先处理后续版本冲突。';return;
+      }
+      workspace=result.workspace;pending=null;preview=null;
       if(command.type==='profile.save'){draft=structuredClone(workspace.profile||emptyProfile());clearDirty('profile');}
       if(['upgrade','delete'].includes(command.type))resetForms();
       if(command.type==='delete'){history=null;historyBusy=false;historyAttempted=false;historyDetails.clear();historyGeneration++;feedbackText='';feedbackConfirmed=false;notice='成长档案、计划、成果、反馈及全部历史已删除。';}else notice='已保存 · 版本 '+workspace.revision+(result.replayed?'（已确认此前操作结果）':'')+'。';onSuccess?.();
@@ -105,7 +110,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     box.append(el('h3',task.title),paragraph(task.description),paragraph('确认时目录 '+task.catalogVersion+(task.carriedFromTaskId?' · 顺延自 '+(originPlan?.title||'其他学期任务'):''),'gr-source'),sourceNote(task.source));
     if(archived){box.append(paragraph(statusLabels[task.status]+' · 截止 '+(task.dueDate||'未设置')),paragraph(task.note||'没有备注'),paragraph('此计划已归档，仅供回看。'));return box;}
     box.append(select(task.title+' · 任务状态',current.status,statusLabels,v=>{current.status=v;changed('task:'+task.id);}),field(task.title+' · 任务备注',current.note,v=>{current.note=v;changed('task:'+task.id);},{max:1000,multiline:true}),field(task.title+' · 截止日期',current.dueDate,v=>{current.dueDate=v;changed('task:'+task.id);},{type:'date'}),button('保存任务',()=>void mutate({type:'task.update',id:task.id,...current},()=>{taskDrafts.delete(task.id);clearDirty('task:'+task.id);}),true));
-    const targets=workspace.plans.filter(p=>p.status==='active'&&p.id!==task.planId);if(targets.length&&task.status!=='done'){let target=targets[0]!.id;box.append(select(task.title+' · 顺延学期',target,Object.fromEntries(targets.map(p=>[p.id,p.title])),v=>target=v),button('顺延任务',()=>void mutate({type:'task.carry',id:task.id,targetPlanId:target},()=>taskDrafts.clear())));}
+    const targets=workspace.plans.filter(p=>p.status==='active'&&p.id!==task.planId);if(targets.length&&task.status!=='done'){let target=targets.find(p=>p.id===carryTargets.get(task.id))?.id||targets[0]!.id;box.append(select(task.title+' · 顺延学期',target,Object.fromEntries(targets.map(p=>[p.id,p.title])),v=>{target=v;carryTargets.set(task.id,v);}),button('顺延任务',()=>{if(dirtySections.has('task:'+task.id)){setNotice('请先保存这项任务的修改，再顺延。');return;}void mutate({type:'task.carry',id:task.id,targetPlanId:target},()=>taskDrafts.delete(task.id));}));}
     if(task.status==='todo')box.append(button('移除未开始任务',()=>{if(browser.confirm('移除此项尚未开始的任务？'))void mutate({type:'task.delete',id:task.id});}));return box;
   }
   function tasksPage(){
@@ -113,8 +118,9 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     if(workspace.plans.length)box.append(select('查看学期计划',viewedPlanId||workspace.plans[0]!.id,Object.fromEntries(workspace.plans.map(p=>[p.id,p.title+(p.status==='archived'?'（已归档）':'')])),v=>{viewedPlanId=v;showAllTasks=false;render();}));
     const plan=workspace.plans.find(p=>p.id===(viewedPlanId||workspace.activePlanId));
     if(plan){box.append(el('h3',plan.title),paragraph(plan.termKey+' · '+(plan.startsOn||'开始日期未知')+' 至 '+(plan.endsOn||'结束日期未知')));
-      if(plan.status==='active')box.append(actions(button('编辑计划信息',()=>{planDraft={id:plan.id,termKey:plan.termKey,title:plan.title,startsOn:plan.startsOn,endsOn:plan.endsOn};render();}),button('归档当前计划',()=>{if(browser.confirm('归档后该计划与任务只读，确定归档？'))void mutate({type:'plan.save',id:plan.id,termKey:plan.termKey,title:plan.title,startsOn:plan.startsOn,endsOn:plan.endsOn,status:'archived'},()=>{planDraft=emptyPlan();});})));else box.append(paragraph('已归档：任务与完成记录只读保留。'));
-      const tasks=workspace.tasks.filter(t=>t.planId===plan.id).sort((a,b)=>a.priority-b.priority||a.id.localeCompare(b.id));box.append(el('h3','已确认任务：'+tasks.length+' 项'));for(const task of tasks.slice(0,showAllTasks?tasks.length:5))box.append(taskEditor(task,plan.status==='archived'));
+      if(plan.status==='active')box.append(actions(button('编辑计划信息',()=>{planDraft={id:plan.id,termKey:plan.termKey,title:plan.title,startsOn:plan.startsOn,endsOn:plan.endsOn};render();}),button('归档当前计划',()=>{if(workspace.tasks.some(t=>t.planId===plan.id&&dirtySections.has('task:'+t.id))||(planDraft.id===plan.id&&dirtySections.has('plan'))){setNotice('请先保存当前计划和任务的修改，再归档。');return;}if(browser.confirm('归档后该计划与任务只读，确定归档？'))void mutate({type:'plan.save',id:plan.id,termKey:plan.termKey,title:plan.title,startsOn:plan.startsOn,endsOn:plan.endsOn,status:'archived'},()=>{if(planDraft.id===plan.id){planDraft=emptyPlan();clearDirty('plan');}});})));else box.append(paragraph('已归档：任务与完成记录只读保留。'));
+      const stateOrder:Record<TaskStatusV2,number>={doing:0,todo:1,deferred:2,done:3,dismissed:3};
+      const tasks=workspace.tasks.filter(t=>t.planId===plan.id).sort((a,b)=>(plan.status==='active'?stateOrder[a.status]-stateOrder[b.status]:0)||a.priority-b.priority||(a.id<b.id?-1:a.id>b.id?1:0));box.append(el('h3','已确认任务：'+tasks.length+' 项'));for(const task of tasks.slice(0,showAllTasks?tasks.length:5))box.append(taskEditor(task,plan.status==='archived'));
       if(tasks.length>5)box.append(button(showAllTasks?'收起其余任务':'查看其余 '+(tasks.length-5)+' 项任务',()=>{showAllTasks=!showAllTasks;render();}));
       if(plan.status==='active'){box.append(el('h3','系统建议（尚未确认）'));for(const suggestion of workspace.assessment?.suggestions||[]){const row=el('article',undefined,'gr-diagnosis');row.append(el('h3',suggestion.title),paragraph(suggestion.reason),sourceNote(suggestion.source));const confirmed=tasks.some(t=>t.templateKey===suggestion.templateKey);const confirm=button(confirmed?'本计划已确认':'确认加入计划',()=>void mutate({type:'task.confirm',planId:plan.id,templateKey:suggestion.templateKey}),true);confirm.disabled=confirmed;row.append(confirm);box.append(row);}}
     }else box.append(paragraph('先创建一个学期计划，再选择要确认的建议。'));
