@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import {test} from './fixtures/offline-board';
 import { readFile } from 'node:fs/promises';
 // @ts-expect-error Node-only synthetic JWT issuer used with the real local API.
 import { tokenFor } from '../../scripts/test/api-server.mjs';

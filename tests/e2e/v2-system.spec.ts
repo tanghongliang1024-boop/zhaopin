@@ -1,4 +1,5 @@
-import {test,expect,type Page,type APIRequestContext,type Locator} from '@playwright/test';
+import {expect,type Page,type APIRequestContext,type Locator} from '@playwright/test';
+import {test} from './fixtures/offline-board';
 import {Client} from 'pg';
 import {randomUUID} from 'node:crypto';
 // @ts-expect-error Actual local PostgREST fixture, synthetic JWT issuer; Auth is tested separately.
@@ -26,8 +27,8 @@ test.beforeEach(async()=>{
   try{await client.query('truncate growth_private.versions,growth_private.profiles cascade');}finally{await client.end();}
 });
 test('actual page/API preserve goals, multiple evidence, confirmed tasks, history and complete deletion',async({page,request})=>{
-  test.setTimeout(90000);const external:string[]=[];
-  await page.route(/^https?:\/\//,async route=>{const url=new URL(route.request().url());if(!['127.0.0.1','localhost'].includes(url.hostname)){external.push(url.origin+url.pathname);await route.abort();}else await route.continue();});
+  test.setTimeout(90000);
+
   const ui=await createFromUI(page,true);let w=await read(request);expect(w.profile?.goals.every(g=>g.regionCodes.length===42)).toBe(true);expect(w.profile?.expectedGraduationDate).toBe('2028-06-30');expect(w.tasks).toEqual([]);
   await ui.getByRole('link',{name:'能力证据',exact:true}).click();
   for(const title of ['合成成果一','合成成果二']){
@@ -38,7 +39,7 @@ test('actual page/API preserve goals, multiple evidence, confirmed tasks, histor
   await ui.getByRole('link',{name:'成长任务',exact:true}).click();await ui.getByLabel('学期标识').fill('2026-fall');await ui.getByLabel('计划名称').fill('合成秋季计划');await ui.getByRole('button',{name:'创建学期计划',exact:true}).click();await saved(ui);await ui.getByRole('button',{name:'确认加入计划',exact:true}).first().click();await saved(ui);
   const before=await read(request);expect(before.tasks).toHaveLength(1);const task=ui.locator('.gr-v2-task').first();await task.getByRole('combobox').first().selectOption('done');await task.getByRole('textbox').first().fill('完成合成练习，能力另行核对');await task.getByRole('button',{name:'保存任务',exact:true}).click();await saved(ui);w=await read(request);expect(w.tasks[0]?.status).toBe('done');expect(w.assessment?.items).toEqual(before.assessment?.items);
   await page.reload();await ready(page);await expect(ui.locator('.gr-v2-task').getByRole('textbox').first()).toHaveValue('完成合成练习，能力另行核对');await ui.getByRole('link',{name:'历史快照',exact:true}).click();await expect(ui.locator('.gr-v2-history-item').first()).toBeVisible();await ui.getByRole('button',{name:'查看快照',exact:true}).first().click();await expect(ui).toContainText('历史只读');
-  await ui.getByLabel('我确认删除成长档案及全部历史、计划、成果和反馈').check();await ui.getByRole('button',{name:'删除全部成长资料',exact:true}).click();await expect(ui.getByRole('status')).toContainText('已删除');w=await read(request);expect(w.deleted).toBe(true);for(const key of ['tasks','plans','evidence','feedback'] as const)expect(w[key]).toEqual([]);expect((await rpc(request,'list_growth_history_v2',{p_anchor_revision:null,p_before_revision:null,p_limit:20})).items).toEqual([]);expect(external).toEqual([]);
+  await ui.getByLabel('我确认删除成长档案及全部历史、计划、成果和反馈').check();await ui.getByRole('button',{name:'删除全部成长资料',exact:true}).click();await expect(ui.getByRole('status')).toContainText('已删除');w=await read(request);expect(w.deleted).toBe(true);for(const key of ['tasks','plans','evidence','feedback'] as const)expect(w[key]).toEqual([]);expect((await rpc(request,'list_growth_history_v2',{p_anchor_revision:null,p_before_revision:null,p_limit:20})).items).toEqual([]);
 });
 test('real concurrent revision conflicts preserve drafts; submitted feedback has an actual private receipt',async({page,request})=>{
   const ui=await createFromUI(page);let w=await read(request);await ui.getByLabel('实际专业').fill('尚未保存的本地内容');w=await command(request,w,{type:'profile.save',profile:{...w.profile!,major:'另一标签已保存'}});await ui.getByRole('button',{name:'保存档案',exact:true}).click();await expect(ui.getByRole('alert')).toContainText('冲突');await expect(ui.getByLabel('实际专业')).toHaveValue('尚未保存的本地内容');

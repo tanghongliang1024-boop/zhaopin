@@ -1,4 +1,5 @@
-import {test,expect,type Page,type APIRequestContext} from '@playwright/test';
+import {expect,type Page,type APIRequestContext} from '@playwright/test';
+import {test} from './fixtures/offline-board';
 import pg from 'pg';
 const mailUrl='http://127.0.0.1:55464/messages';
 const password='Original-test-password-19!';

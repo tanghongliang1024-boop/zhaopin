@@ -1,4 +1,5 @@
-import {test,expect,type Page,type APIRequestContext} from '@playwright/test';
+import {expect,type Page,type APIRequestContext} from '@playwright/test';
+import {test} from './fixtures/offline-board';
 import {Client} from 'pg';
 // @ts-expect-error Local PostgREST fixture uses synthetic JWTs; real Auth is tested separately.
 import {tokenFor} from '../../scripts/test/api-server.mjs';
