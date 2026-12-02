@@ -14,8 +14,9 @@ function setup() {
     signUp:vi.fn(async(_args:unknown)=>({data:{session:null},error:null as null|{status:number;message:string;code?:string}})),
   };
   const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic.invalid',publishableKey:'test-public'},supabase:{createClient:()=>({auth})}}) as EventTarget & Record<string,any>;
-  loadLegacy('account-service.js',{window,location:{origin:'https://site.example.test',pathname:'/app',search:'?private=never-copy',hash:'#growth'},AbortSignal,fetch:vi.fn()});
-  return {api:window.GaojiuAccount,auth,event(event:string,id:string|null='A'){current=id?makeSession(id):null;notify?.(event,current);}};
+  const fetch=vi.fn(async(_url:string,_options:RequestInit)=>({ok:true,status:200,json:async()=>current?.user}));
+  loadLegacy('account-service.js',{window,location:{origin:'https://site.example.test',pathname:'/app',search:'?private=never-copy',hash:'#growth'},AbortSignal,fetch});
+  return {api:window.GaojiuAccount,auth,fetch,event(event:string,id:string|null='A'){current=id?makeSession(id):null;notify?.(event,current);}};
 }
 afterEach(()=>vi.useRealTimers());
 
@@ -44,7 +45,7 @@ describe('V2 real account adapter; SDK injection does not prove email delivery',
     const b=setup();await b.api.ready();const changed=vi.fn();b.api.subscribe(changed);b.event('PASSWORD_RECOVERY');
     expect(b.api.recoveryPending()).toBe(true);expect(changed).toHaveBeenCalled();
     await b.api.updatePassword('New-password-4!');
-    expect(b.auth.updateUser).toHaveBeenCalledWith({password:'New-password-4!'});expect(b.api.recoveryPending()).toBe(false);
+    expect(b.auth.updateUser).not.toHaveBeenCalled();expect(b.fetch).toHaveBeenCalledWith('https://synthetic.invalid/auth/v1/user',expect.objectContaining({method:'PUT',body:JSON.stringify({password:'New-password-4!'}),headers:expect.objectContaining({Authorization:'Bearer synthetic-A'})}));expect(b.api.recoveryPending()).toBe(false);
   });
   test('logout clears recovery state and rejects subsequent password update',async()=>{
     const b=setup();await b.api.ready();b.event('PASSWORD_RECOVERY');b.event('SIGNED_OUT',null);
@@ -62,8 +63,8 @@ describe('V2 real account adapter; SDK injection does not prove email delivery',
   });
   test('a late A password response is rejected after switching to B',async()=>{
     const b=setup();await b.api.ready();b.event('PASSWORD_RECOVERY');const gate=deferred<any>(),started=deferred<void>();
-    b.auth.updateUser.mockImplementation(async()=>{started.resolve();return gate.promise;});
-    const request=b.api.updatePassword('New-password-4!');await started.promise;b.event('SIGNED_IN','B');gate.resolve({data:{user:{id:'A'}},error:null});
+    b.fetch.mockImplementation(async()=>{started.resolve();return gate.promise;});
+    const request=b.api.updatePassword('New-password-4!');await started.promise;b.event('SIGNED_IN','B');gate.resolve({ok:true,status:200,json:async()=>({id:'A'})});
     await expect(request).rejects.toMatchObject({code:'session'});expect(b.api.user().id).toBe('B');expect(b.api.recoveryPending()).toBe(false);
   });
   test('a provider that never finishes times out without claiming an email was sent',async()=>{
@@ -78,5 +79,11 @@ describe('V2 real account adapter; SDK injection does not prove email delivery',
   test('does not mislabel an unrelated server failure as an email delivery failure',async()=>{
     const b=setup();await b.api.ready();b.auth.signUp.mockResolvedValue({data:{session:null},error:{status:500,message:'Database error finding user'}});
     await expect(b.api.signUp('a@example.test','Synthetic-password-19!')).rejects.toMatchObject({code:'network'});
+  });
+  test('rejects a B session loaded after waiting for the SDK lock before any password request',async()=>{
+    const b=setup();await b.api.ready();b.event('PASSWORD_RECOVERY');const gate=deferred<any>(),started=deferred<void>();
+    b.auth.getSession.mockImplementation(async()=>{started.resolve();return gate.promise;});
+    const pending=b.api.updatePassword('Intended-for-A-only-23!');await started.promise;b.event('SIGNED_IN','B');gate.resolve({data:{session:makeSession('B')},error:null});
+    await expect(pending).rejects.toMatchObject({code:'session'});expect(b.fetch).not.toHaveBeenCalled();expect(b.auth.updateUser).not.toHaveBeenCalled();
   });
 });

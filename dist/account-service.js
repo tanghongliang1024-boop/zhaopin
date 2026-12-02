@@ -123,17 +123,32 @@
   }
   function recoveryPending() { return !!recoveryOwner && user()?.id === recoveryOwner; }
   function updatePassword(password) {
+    const owner = user()?.id;
+    const wasRecovery = recoveryPending();
     return timed(async assertActive => {
       await ready();
-      if (!recoveryPending()) throw fail('请先打开找回密码邮件中的有效链接。', 'recovery_required');
+      if (!wasRecovery) throw fail('请先打开找回密码邮件中的有效链接。', 'recovery_required');
+      if (owner !== user()?.id || !recoveryPending()) throw fail('账号已切换，请重新申请找回密码。', 'session');
       if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw fail('新密码请使用8至128个字符。', 'validation');
-      const owner = user().id;
-      const {error} = await client.auth.updateUser({password});
+      const {data,error:sessionError} = await client.auth.getSession();
+      assertActive();
+      if (sessionError || owner !== user()?.id || data.session?.user.id !== owner || !recoveryPending()) throw fail('账号已切换或登录已失效，请重新申请找回密码。','session');
+      // updateUser reads storage again after its cross-tab SDK lock. Bind the sensitive
+      // HTTP write to the already-checked initiating session instead of a later owner.
+      const response = await fetch(settings.url+'/auth/v1/user',{
+        method:'PUT',body:JSON.stringify({password}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000),
+        headers:{apikey:settings.publishableKey,Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json','X-Supabase-Api-Version':'2024-01-01'}
+      });
+      const body = await response.json().catch(()=>null);
       assertActive();
       if (owner !== user()?.id) throw fail('账号已切换，请重新申请找回密码。', 'session');
-      if (error) throw authError(error);
+      if (!response.ok) {
+        if (response.status===401 || response.status===403) throw fail('验证链接或登录已失效，请重新申请找回密码。','session');
+        throw authError({code:typeof body?.code==='string'?body.code:body?.error_code,status:response.status,message:body?.msg});
+      }
+      if (body?.id !== owner) throw fail('密码更新结果无法确认，请重新登录检查。','session');
       recoveryOwner = null;
-      update(session);
+      update({...session,user:body});
     });
   }
 

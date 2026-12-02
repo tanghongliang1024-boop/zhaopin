@@ -34,17 +34,22 @@ test('real registration, confirmation resend, password login and authorized grow
   const resent=await verificationMail(request,email,'signup',first.id);await page.goto(resent.link);
   await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
   await page.locator('#accountEntry').click();await dialog.getByRole('button',{name:'退出登录',exact:true}).click();await login(page,email,password);await expect(dialog.locator('[data-address]')).toHaveText(email);
-  const profile={stage:'university',education:'bachelor',major:'软件工程',term:'2026秋',goals:[{careerId:'software-development',regionCodes:['430100']}],travel:'unknown',shifts:'unknown',evidence:[],taskStates:{},taskNotes:{}};
-  const saved=await page.evaluate(async value=>(window as any).GaojiuAccount.saveGrowth(value,0,true),profile);expect(saved.revision).toBe(1);
+  const profile={stage:'university',education:'bachelor',major:'软件工程',goals:[{careerId:'software-development',regionCodes:['430100']}],travel:'unknown',shifts:'unknown',phase:'foundation',admissionDate:'2026-09-01',expectedGraduationDate:'2030-06-30',claims:{}};
+  const saved=await page.evaluate(async value=>{
+    const api=(window as any).GaojiuAccount,initial=await api.growthV2Rpc('read_growth_v2',{});
+    return api.growthV2Rpc('mutate_growth_v2',{p_command:{type:'upgrade',profile:value,catalogVersion:initial.catalog.version},p_expected_revision:initial.revision,p_command_id:crypto.randomUUID(),p_privacy_consent:true});
+  },profile);expect(saved.workspace.revision).toBe(1);expect(saved.workspace.schemaVersion).toBe(2);
   await page.reload();await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
-  const restored=await page.evaluate(()=>(window as any).GaojiuAccount.readGrowth());expect(restored.current.profile.major).toBe('软件工程');
-  await page.locator('#accountEntry').click();await dialog.getByRole('button',{name:'退出登录',exact:true}).click();await page.goto(resent.link);
+  const restored=await page.evaluate(()=>(window as any).GaojiuAccount.growthV2Rpc('read_growth_v2',{}));expect(restored.profile.major).toBe('软件工程');
+  const second=await page.context().newPage();await second.goto('/#positions');await expect.poll(()=>second.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
+  await page.locator('#accountEntry').click();await dialog.getByRole('button',{name:'退出登录',exact:true}).click();
+  await expect.poll(()=>second.evaluate(()=>(window as any).GaojiuAccount.user())).toBeNull();expect(await page.evaluate(()=>(window as any).GaojiuAccount.user())).toBeNull();await second.close();await page.goto(resent.link);
   await page.locator('#accountEntry').click();await expect(dialog.locator('[data-status]')).toContainText('验证链接');expect(await page.evaluate(()=>(window as any).GaojiuAccount.user())).toBeNull();
 });
 test('real recovery email opens a new-password form, validates confirmation, and changes credentials',async({page,request})=>{
   const email='recovered@example.test';const dialog=await startSignup(page,email);const confirmation=await verificationMail(request,email,'signup');await page.goto(confirmation.link);
   await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
-  expect((await page.evaluate(()=>(window as any).GaojiuAccount.readGrowth())).current).toBeNull();
+  expect((await page.evaluate(()=>(window as any).GaojiuAccount.growthV2Rpc('read_growth_v2',{}))).profile).toBeNull();
   await page.locator('#accountEntry').click();await dialog.getByRole('button',{name:'退出登录',exact:true}).click();
   await dialog.getByLabel('邮箱',{exact:true}).fill(email);await dialog.getByRole('button',{name:'找回密码',exact:true}).click();
   await expect(dialog.locator('[data-status]')).toContainText('如果该邮箱已注册');const recovery=await verificationMail(request,email,'recovery');await page.goto(recovery.link);
