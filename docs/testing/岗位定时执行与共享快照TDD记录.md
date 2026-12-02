@@ -23,7 +23,17 @@
 
 ## 后端、集成与独立审查
 
-本节在相关检查完成后记录实际结果，不将尚未完成的检查计为通过。
+后端先写独立预期的失败用例，实际发现并修复：同一采集回放多次提交、数字类型版本被正则隐式转换后接受、公开 manifest 指向旧快照或错误版本却被记为已验证。随后独立审查发现失败丢失 Retry-After、PR 检查与生产任务共用并发组的问题；失败只延长冷却时间，生产互斥移至 `collect` 作业。
+
+- 集成后的 `npm run check:fast`：严格 TypeScript、架构边界、259 / 259 单测/数据/特征测试、三个模块构建通过。
+- `node node_modules/vitest/vitest.mjs run tests/integration/job-feed-browser.test.ts tests/integration/job-refresh-git.test.ts`：12 / 12 通过（2 个浏览器 VM、10 个真实本地 bare Git/入口适配器案例）。涵盖同日跳过、幂等提交、读回错配、真实非快进写入冲突、失败游标、首轮失败恢复、冷却跨轮保留和基线错配。
+- 后端相关 TypeScript 合计 18 / 18（8 个纯规则/用例、10 个真实 Git/入口），前端相关合计 23 / 23（21 个纯规则/契约、2 个 VM）。以上与 259 项集合存在包含关系，不累加成新的测试总数。
+- `python -B -m unittest discover -s tests/refresh -v`：11 / 11；发布目录/采集回执回归使用合成来源并禁止外部来源请求。
+- `node scripts/test/public-artifact.mjs`、`node scripts/build/public-mirror.mjs --check`、`git diff --check` 通过，390 项镜像一致。测试生成的性能时间戳未提交。
+- 真实本机 Chrome 流程使用整份 `dist` 与原生 fetch/localStorage，浏览器路由禁止全部外连并提供合成 manifest、不可变快照。脏表单阻止导航；reset 后切换；断网后恢复缓存版本 `bbbbbbbbbbbbbbbb`。实际观察 2 次 manifest、1 次快照请求。这仍是模拟远端的浏览器流程。
+- 另外用 Chrome 复现全页系统测试旧断言的失败：启动新增 manifest 请求使 `external=[]` 不成立。五个全页 spec 改用共同的离线网络 fixture：精确 manifest 本地返回 503，只放行 loopback，其他外部请求拦截并使测试失败。类型检查和系统/Auth 测试清单加载通过；完整系统执行由后续本机或 GitHub CI 记录。
+
+独立交叉审查已经复核冷却跨失败保留、业务游标不推进及生产互斥；完整集成 diff 另交独立审查。GitHub CI 和生产运行结果不包含在上述本机结论中。
 
 ## 运维验收边界
 
