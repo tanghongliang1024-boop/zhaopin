@@ -71,6 +71,7 @@
   outline-offset: 2px;
 }
 .gj-account-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.gj-account-help { margin-top: 12px; }
 .gj-account-primary, .gj-account-secondary {
   min-height: 42px;
   padding: 8px 15px;
