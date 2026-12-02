@@ -1,7 +1,7 @@
 import { mountGrowthV2 } from '../../../src/modules/learning/web/growth-v2';
 import { createGrowthV2Service } from '../../../src/modules/learning/application/v2-service';
 import { GROWTH_CATALOG_V2,GROWTH_CATALOG_RELEASES_V2 } from '../../../src/modules/careers/domain/catalog-v2';
-import type { GrowthProfileV2,GrowthWorkspaceV2,GrowthRepositoryV2 } from '../../../src/contracts/growth-v2';
+import type { GrowthProfileV2,GrowthWorkspaceV2,GrowthRepositoryV2,GrowthMutationV2 } from '../../../src/contracts/growth-v2';
 const now='2026-12-02T08:10:00Z',catalog=GROWTH_CATALOG_V2;
 const profile:GrowthProfileV2={stage:'university',education:'bachelor',major:'当前专业',goals:[{careerId:'software-development',regionCodes:['430100']}],travel:'unknown',shifts:'unknown',phase:'foundation',admissionDate:'2026-09-01',expectedGraduationDate:'2030-06-30',claims:{}};
 const source=catalog.catalog.careers[0]!.requirements[0]!.source;
@@ -9,5 +9,18 @@ const workspace:GrowthWorkspaceV2={apiVersion:2,schemaVersion:2,revision:7,delet
 const historical={...workspace,profile:{...profile,major:'真实封装内的历史专业'},evidence:[{id:'old-material',kind:'project',title:'当时的学习材料',description:'历史成果说明',contribution:'当时个人承担部分',verification:'当时验证方法',url:'',occurredOn:'',links:[{careerId:'software-development',requirementId:'dev-code'}],origin:'student',verified:false,createdAt:now,updatedAt:now}]};
 // This is the actual get_growth_snapshot_v2 wire envelope, not a flattened mock.
 const detail={revision:7,schemaVersion:2 as const,savedAt:now,eventType:'profile.save',snapshot:{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',workspace:historical}};
-const repository:GrowthRepositoryV2={read:async()=>structuredClone(workspace),mutate:async()=>{throw new Error('This read-only review fixture does not mutate');},listHistory:async()=>({anchorRevision:7,items:[{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',catalogVersion:catalog.version}],nextBeforeRevision:null}),getSnapshot:async()=>structuredClone(detail)};
+let retryRace=false,firstFeedback=true;const commands:GrowthMutationV2[]=[];
+// A legal API race: a command commits but loses its response; another session
+// then edits the profile; replay returns its appliedRevision AND latest workspace.
+const repository:GrowthRepositoryV2={read:async()=>structuredClone(workspace),mutate:async input=>{
+  commands.push(structuredClone(input));if(!retryRace)throw new Error('This review fixture only enables the selected mutation scenario');
+  if(input.command.type==='feedback.submit'){
+    if(firstFeedback){firstFeedback=false;workspace.revision=9;workspace.profile={...profile,major:'其他会话更新的专业'};throw Object.assign(new Error('Synthetic lost response'),{code:'network'});}
+    return {workspace:structuredClone(workspace),commandId:input.commandId,appliedRevision:8,replayed:true};
+  }
+  if(input.expectedRevision!==workspace.revision)throw Object.assign(new Error('Synthetic revision conflict'),{code:'conflict'});
+  if(input.command.type==='profile.save'){workspace.profile=structuredClone(input.command.profile);workspace.revision++;}
+  return {workspace:structuredClone(workspace),commandId:input.commandId,appliedRevision:workspace.revision,replayed:false};
+},listHistory:async()=>({anchorRevision:7,items:[{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',catalogVersion:catalog.version}],nextBeforeRevision:null}),getSnapshot:async()=>structuredClone(detail)};
+(window as unknown as {reviewFixture:unknown}).reviewFixture={enableRetryRace:()=>retryRace=true,commands:()=>commands,serverMajor:()=>workspace.profile?.major};
 mountGrowthV2(document.getElementById('growthApp')!,{catalog,releases:GROWTH_CATALOG_RELEASES_V2,service:createGrowthV2Service(repository,GROWTH_CATALOG_RELEASES_V2,{now:()=>new Date(now)}),now:()=>new Date(now),id:()=>crypto.randomUUID(),jobs:()=>[],compare:()=>[],account:{ready:async()=>{},user:()=>({id:'review-a'}),subscribe:()=>()=>{},signInUI:()=>{}}});
