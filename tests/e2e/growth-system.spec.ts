@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Locator, type APIRequestContext } from '@playwright/test';
+import { expect, type Page, type Locator, type APIRequestContext } from '@playwright/test';
+import {test} from './fixtures/offline-board';
 // @ts-expect-error Node-only synthetic JWT fixture; never included in production.
 import { tokenFor } from '../../scripts/test/api-server.mjs';
 import type { GrowthRecord } from '../../src/contracts/growth';
@@ -25,8 +26,7 @@ test.beforeEach(async({request})=>{
 
 test('actual page, SDK and PostgreSQL preserve goals, evidence, tasks, history and deletion across refresh',async({page,request})=>{
   test.setTimeout(90000);
-  const external:string[]=[];
-  await page.route(/^https?:\/\//,async route=>{const url=new URL(route.request().url());if(!['127.0.0.1','localhost'].includes(url.hostname)){external.push(url.origin+url.pathname);await route.abort();}else await route.continue();});
+
   await installSession(page,A);
   await page.goto('/#growth/profile');await ready(page);
   const ui=page.locator('#growthApp');
@@ -107,7 +107,7 @@ test('actual page, SDK and PostgreSQL preserve goals, evidence, tasks, history a
   await ui.getByRole('button',{name:'保存档案与快照',exact:true}).click();
   await expect(ui.getByRole('status')).toContainText('已保存');
   const rebuilt=await rpc(request,A,'read_growth_profile');expect(rebuilt.revision).toBeGreaterThan(removed.revision);expect(rebuilt.history).toHaveLength(1);expect(rebuilt.current?.profile.major).toBe('');
-  expect(external).toEqual([]);
+
 });
 
 test('restoring a different signed session never inherits the former account growth data',async({page,request})=>{
