@@ -109,3 +109,18 @@ it('can install an already verified pending snapshot after the tab becomes visib
   expect(page.replace).toHaveBeenCalledOnce();
   expect(JSON.parse(page.storage.get('xiangqi:verified-job-updates:'+seed.version)!).generatedAt).toBe(manifest.generatedAt);
 });
+
+it('preserves a newer cached revision written by another tab while this tab downloads an older one',async()=>{
+  const key='xiangqi:verified-job-updates:'+seed.version;
+  const storage=new Map([[key,JSON.stringify({snapshot:seed,baseFingerprint:sha,generatedAt:'2026-12-01T00:00:00Z'})]]);
+  const latest={...fresh,version:'5555555555555555'};
+  const latestEntry={snapshot:latest,baseFingerprint:sha,generatedAt:'2026-12-05T00:00:00Z'};
+  const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(ok(manifest)).mockImplementationOnce(async()=>{
+    storage.set(key,JSON.stringify(latestEntry));return ok(fresh);
+  });
+  const slow=openPage(fetcher,storage);await slow.context.JOB_UPDATES_READY;await slow.context.checkJobUpdates();
+  expect(JSON.parse(storage.get(key)!)).toEqual(latestEntry);
+  expect(slow.replace).toHaveBeenCalledWith('https://example.test/?dataVersion='+latest.version);
+  const restored=openPage(vi.fn<typeof fetch>(),storage,slow.replace.mock.calls[0]![0]);
+  await restored.context.JOB_UPDATES_READY;expect(restored.context.JOB_UPDATES_VERSION).toBe(latest.version);
+});
