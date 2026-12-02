@@ -1,22 +1,37 @@
 {
   "version": "0.2.0-beta.1",
-  "recordedAt": "2026-12-02T09:55:34.660Z",
-  "testedSourceHead": "0971321c622172d6c95d4f7c984e0639e998c3d3",
+  "recordedAt": "2026-12-02T10:18:30.263Z",
+  "testedSourceHead": "6f2a08aa7125c28b6c1e4921ea55571568039804",
   "command": "npm.cmd run check:release",
   "exitCode": 0,
   "tests": {
-    "vitest": 353,
+    "vitest": 395,
     "legacyAndV2Browser": 21,
     "v2UIRepositoryIndependent": 27,
     "realAuthSMTP": 4,
-    "total": 405,
+    "total": 447,
     "skipped": 0
+  },
+  "additionalSchoolUIFlow": {
+    "passed": true,
+    "scope": "UI mock flow on local static files; external network blocked; no auth/database E2E",
+    "scenarios": [
+      "list-to-detail",
+      "direct links",
+      "985/211/double-first-class combinations",
+      "independent college",
+      "sources",
+      "favorite reload regression",
+      "unknown school",
+      "responsive 320/390/768/1280"
+    ],
+    "errors": []
   },
   "typecheck": "passed",
   "architecture": "passed",
   "build": "passed",
   "publicArtifact": "passed",
-  "staticMirrorFiles": 387,
+  "staticMirrorFiles": 389,
   "independentReviewFindingsClosed": [
     "IR-01",
     "IR-02",
@@ -30,30 +45,16 @@
   },
   "hashes": {
     "dist/growth.js": "049e54e2af814f07b22cf975d2a4ed05d133c2d107cd1b63bf68a2c6e3bd7586",
-    "dist/growth.css": "e683633e1368235e2662f7da46d6e7257c2a8946d7567626d3acde46e3b2be8a",
-    "dist/account-service.js": "0750b40a35633f1a6f4404cf14313bc41af2a883ef48ef189b453debde9086d0",
-    "dist/account-ui.js": "82c4cd269bf22530f63395e7e47a3161cf53f3cf030334da81d871bca8445a1e",
-    "dist/account-ui.css": "4e4ca57fc5caa949a1eef52448068f87121e59594db5aafba1164b2ce087d72f",
+    "dist/growth.css": "84f6b3eb5510d10bed64961a7f15c38c93a27705689c95582a66de6b4b132887",
+    "dist/account-service.js": "cd44a09653dfb91956dfb6053dce863ab7a87f96fc18a14aa43c529e8e327d29",
+    "dist/account-ui.js": "04d8bb392c65121ac2b68d6f969deab52594270f9e29b23d7eeea9aafc315e8e",
+    "dist/account-ui.css": "8cf3840c0ccf9a03dc0ed05aa0c06f06e7e12cba47218c2be99555f1958a8550",
+    "dist/index.html": "6947a144f5b06735775e7f94cdea71e2c33adc2a665da27a11cfa68491132f40",
+    "dist/admissions.js": "1c62a04bd5a93fc687f56162883ab5093e2287da35a20428058625d99a642976",
+    "dist/school-profile.js": "4dfaac104c71930b17848dc178758c5249e288728f67f0b9754c73c3a80e8bc5",
+    "dist/school-profile.css": "da23e0ee9ef468ca2b8e96f8082fa7e5d1081e4258e693f8d014fd3504a02277",
     "supabase/migrations/20261202080608_growth_v2.sql": "8c3c763a0c10d13584b21a545191e4299996ea4f7bd8978c6455adf01b7df048"
   },
   "productionPublished": false,
-  "scope": "Local release gate. Live external recovery delivery separately confirmed by the authorized mailbox owner; no claim of fresh external registration end-to-end.",
-  "normalizedPublication": {
-    "sourceHead": "81b1492dfe283be7405271a4dce8126872a78356",
-    "change": "LF only for 11 explicit paths; independently checked no business content changes",
-    "validation": [
-      "fresh Windows checkout build and mirror",
-      "integrated build",
-      "public artifact scan",
-      "387-file mirror"
-    ],
-    "hashes": {
-      "dist/growth.js": "049e54e2af814f07b22cf975d2a4ed05d133c2d107cd1b63bf68a2c6e3bd7586",
-      "dist/growth.css": "84f6b3eb5510d10bed64961a7f15c38c93a27705689c95582a66de6b4b132887",
-      "dist/account-service.js": "cd44a09653dfb91956dfb6053dce863ab7a87f96fc18a14aa43c529e8e327d29",
-      "dist/account-ui.js": "04d8bb392c65121ac2b68d6f969deab52594270f9e29b23d7eeea9aafc315e8e",
-      "dist/account-ui.css": "8cf3840c0ccf9a03dc0ed05aa0c06f06e7e12cba47218c2be99555f1958a8550",
-      "supabase/migrations/20261202080608_growth_v2.sql": "8c3c763a0c10d13584b21a545191e4299996ea4f7bd8978c6455adf01b7df048"
-    }
-  }
+  "scope": "Complete local release gate after merging main ea93d30; includes preserved school profile functionality. Live external recovery delivery separately confirmed by the authorized mailbox owner; no claim of fresh external registration end-to-end."
 }
