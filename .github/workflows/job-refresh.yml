@@ -1,0 +1,80 @@
+name: Daily job refresh
+
+on:
+  schedule:
+    # Beijing 00:20 collection and 00:50 conditional catch-up.
+    - cron: '20 16 * * *'
+    - cron: '50 16 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/modules/job-refresh/**
+      - src/contracts/job-snapshot-manifest.ts
+      - src/bootstrap/job-refresh.ts
+      - scripts/run-job-refresh.ts
+      - scripts/refresh.py
+      - scripts/export-base.cjs
+      - scripts/sources/**
+      - tests/unit/job-refresh.test.ts
+      - tests/integration/job-refresh-git.test.ts
+      - tests/refresh/**
+      - .github/workflows/job-refresh.yml
+
+permissions:
+  contents: read
+
+jobs:
+  offline-checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: node scripts/test/architecture.mjs
+      - run: npx vitest run tests/unit/job-refresh.test.ts tests/integration/job-refresh-git.test.ts
+      - run: python -B -m unittest discover -s tests/refresh -v
+
+  collect:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: highjob-job-refresh-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # This checkout's resolved HEAD remains the code revision for the entire run.
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - name: Collect, publish immutable data, and verify the public pointer
+        timeout-minutes: 23
+        run: npx tsx scripts/run-job-refresh.ts
+        env:
+          JOB_REFRESH_ARTIFACTS: ${{ runner.temp }}/highjob-refresh-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: job-refresh-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/highjob-refresh-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
