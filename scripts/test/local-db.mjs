@@ -1,4 +1,4 @@
-import EmbeddedPostgres from 'embedded-postgres';
+import {createTestPostgres} from './postgres-process.mjs';
 import { mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,10 +6,10 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 export async function startDatabase(port=55432) {
   await mkdir(path.join(root,'.test-db'),{recursive:true});
   const databaseDir=await mkdtemp(path.join(root,'.test-db',String(port)+'-'));
-  const database=new EmbeddedPostgres({databaseDir,user:'postgres',password:'synthetic-local-test-only',port,persistent:true,postgresFlags:['-h','127.0.0.1'],onLog:()=>{},onError:(e)=>{if(String(e).includes('FATAL')) process.stderr.write(String(e));}});
+  const database=createTestPostgres({databaseDir,password:'synthetic-local-test-only',port,onError:(e)=>{if(String(e).includes('FATAL')) process.stderr.write(String(e));}});
   await database.initialise();await database.start();
-  const client=database.getPgClient();await client.connect();
-  try { await client.query(`
+  const client=database.getPgClient();
+  try { await client.connect();await client.query(`
     create role anon nologin;
     create role authenticated nologin;
     create role authenticator login password 'synthetic-local-test-only' noinherit;

@@ -1,4 +1,4 @@
-import EmbeddedPostgres from 'embedded-postgres';
+import {createTestPostgres} from './postgres-process.mjs';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {access,mkdir,mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
@@ -28,9 +28,9 @@ export async function startAuthStack() {
   if(createHash('sha256').update(await readFile(binary)).digest('hex')!=='6f22b3a5eb40d0337fc9ab645b6ef0bc921ccbeb4d4434fa0973640f68a45f81')throw new Error('Auth binary differs from the pinned reviewed build; reinstall with auth-install.ps1');
   await mkdir('.test-artifacts/auth',{recursive:true});
   const databaseDir=await mkdtemp(path.resolve('.test-artifacts/auth/db-'));
-  const database=new EmbeddedPostgres({databaseDir,user:'postgres',password:localPassword,port:authPorts.database,persistent:true,postgresFlags:['-h','127.0.0.1'],onLog:()=>{},onError:()=>{}});
+  const database=createTestPostgres({databaseDir,password:localPassword,port:authPorts.database});
   await database.initialise();await database.start();
-  const client=database.getPgClient();await client.connect();
+  const client=database.getPgClient();
   let mail,auth,rest;
   const authEnv={...process.env,
     GOTRUE_DB_DRIVER:'postgres',DB_NAMESPACE:'auth',DATABASE_URL:`postgres://postgres:${localPassword}@127.0.0.1:${authPorts.database}/postgres?sslmode=disable`,
@@ -43,6 +43,7 @@ export async function startAuthStack() {
     GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',GOTRUE_MAILER_URLPATHS_RECOVERY:'/auth/v1/verify',GOTRUE_LOG_LEVEL:'error',LOG_LEVEL:'error',
   };
   try {
+    await client.connect();
     await client.query(`create role anon nologin;create role authenticated nologin;create role service_role nologin;create role authenticator login password '${localPassword}' noinherit;grant anon,authenticated to authenticator;create schema auth;alter role postgres set search_path=auth,public;`);
     const migrate=spawn(binary,['migrate'],{windowsHide:true,env:authEnv,stdio:['ignore','pipe','pipe']});let migrationLog='';
     migrate.stdout.on('data',b=>migrationLog+=b);migrate.stderr.on('data',b=>migrationLog+=b);
