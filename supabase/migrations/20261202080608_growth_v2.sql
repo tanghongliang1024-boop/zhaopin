@@ -13,7 +13,7 @@ alter table growth_private.versions add column event_type text not null default 
 
 create table growth_private.semester_plans(
   user_id uuid not null references growth_private.profiles(user_id) on delete cascade,
-  id uuid not null default gen_random_uuid(),term_key text not null,title text not null,
+  id uuid not null default gen_random_uuid(),term_key text not null,title text not null,origin text not null default 'student' check(origin in('student','legacy')),
   status text not null check(status in('active','archived')),starts_on text not null default '',ends_on text not null default '',
   created_at timestamptz not null default clock_timestamp(),updated_at timestamptz not null default clock_timestamp(),
   primary key(user_id,id),unique(user_id,term_key),check(char_length(term_key) between 1 and 100),check(char_length(title) between 1 and 100)
@@ -31,7 +31,7 @@ create table growth_private.plan_tasks(
   foreign key(user_id,carried_from_task_id) references growth_private.plan_tasks(user_id,id) deferrable initially deferred,
   check(char_length(note)<=1000)
 );
-create index tasks_owner_carry_idx on growth_private.plan_tasks(user_id,carried_from_task_id);
+create unique index tasks_owner_carry_idx on growth_private.plan_tasks(user_id,carried_from_task_id) where carried_from_task_id is not null;
 create table growth_private.evidence_items(
   user_id uuid not null references growth_private.profiles(user_id) on delete cascade,id uuid not null default gen_random_uuid(),
   kind text not null check(kind in('project','course','internship','certificate','other')),title text not null,description text not null,
@@ -215,7 +215,7 @@ create function growth_private.v2_uuid(value jsonb) returns uuid language plpgsq
 begin if jsonb_typeof(value) is distinct from 'string' or value#>>'{}' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then perform growth_private.v2_fail('validation');end if;return (value#>>'{}')::uuid;end $$;
 create function public.mutate_growth_v2(p_command jsonb,p_expected_revision bigint,p_command_id uuid,p_privacy_consent boolean default false) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare uid uuid:=growth_private.require_user();p growth_private.profiles;receipt growth_private.mutation_receipts;kind text;body jsonb;cat jsonb;new_profile jsonb;new_catalog text;active_id uuid;
-  entity_id uuid;v_plan_id uuid;target_id uuid;old_plan growth_private.semester_plans;old_task growth_private.plan_tasks;template jsonb;e jsonb;link jsonb;k text;v jsonb;parts text[];legacy_career jsonb;legacy_req jsonb;legacy_cat jsonb;term_value text;old_profile jsonb;reply jsonb;
+  entity_id uuid;v_plan_id uuid;target_id uuid;linked_source uuid;old_plan growth_private.semester_plans;old_task growth_private.plan_tasks;template jsonb;e jsonb;link jsonb;k text;v jsonb;parts text[];legacy_career jsonb;legacy_req jsonb;legacy_cat jsonb;term_value text;old_profile jsonb;reply jsonb;
 begin
   if p_expected_revision is null or p_expected_revision<0 or p_command_id is null or jsonb_typeof(p_command) is distinct from 'object' or jsonb_typeof(p_command->'type') is distinct from 'string' then perform growth_private.v2_fail('validation');end if;
   if octet_length(p_command::text)>131072 then perform growth_private.v2_fail('limit');end if;
@@ -257,8 +257,9 @@ begin
       end loop;
       for k in select jsonb_object_keys(old_profile->'taskStates') union select jsonb_object_keys(old_profile->'taskNotes') loop
         parts:=string_to_array(k,'|');term_value:=parts[2];
-        if not exists(select 1 from growth_private.semester_plans where user_id=uid and term_key='legacy:'||md5(term_value)) and (select count(*) from growth_private.semester_plans where user_id=uid)>=50 then perform growth_private.v2_fail('limit');end if;
-        insert into growth_private.semester_plans(user_id,term_key,title,status) values(uid,'legacy:'||md5(term_value),term_value,'active') on conflict(user_id,term_key) do nothing;
+        -- Legacy maps were already bounded and validated by V1. Preserve every
+        -- legal old term; migrated rows do not consume the 50 new-plan quota.
+        insert into growth_private.semester_plans(user_id,term_key,title,status,origin) values(uid,'legacy:'||md5(term_value),term_value,'active','legacy') on conflict(user_id,term_key) do nothing;
         select id into v_plan_id from growth_private.semester_plans where user_id=uid and term_key='legacy:'||md5(term_value);
         select content into legacy_cat from growth_private.catalog where version=parts[1];
         select q into legacy_req from jsonb_array_elements(legacy_cat->'careers') c cross join lateral jsonb_array_elements(c->'requirements') q where c->>'id'=parts[3] and q->>'id'=parts[4];
@@ -281,7 +282,7 @@ begin
       perform growth_private.v2_date(p_command->'startsOn');perform growth_private.v2_date(p_command->'endsOn');
       if p_command->>'startsOn'<>'' and p_command->>'endsOn'<>'' and p_command->>'endsOn'<p_command->>'startsOn' then perform growth_private.v2_fail('validation');end if;
       if p_command->'id'='null'::jsonb then
-        if (select count(*) from growth_private.semester_plans where user_id=uid)>=50 then perform growth_private.v2_fail('limit');end if;
+        if (select count(*) from growth_private.semester_plans where user_id=uid and origin='student')>=50 then perform growth_private.v2_fail('limit');end if;
         if exists(select 1 from growth_private.semester_plans where user_id=uid and term_key=p_command->>'termKey') then perform growth_private.v2_fail('conflict');end if;
         insert into growth_private.semester_plans(user_id,term_key,title,status,starts_on,ends_on) values(uid,p_command->>'termKey',p_command->>'title',p_command->>'status',p_command->>'startsOn',p_command->>'endsOn') returning id into active_id;
       else
@@ -324,8 +325,11 @@ begin
         target_id:=growth_private.v2_uuid(p_command->'targetPlanId');select * into old_plan from growth_private.semester_plans where user_id=uid and id=target_id;
         if not found then perform growth_private.v2_fail('not_found');end if;
         if old_plan.status<>'active' or target_id=old_task.plan_id or old_task.status in('done','dismissed') then perform growth_private.v2_fail('validation');end if;
-        if not exists(select 1 from growth_private.plan_tasks where user_id=uid and plan_tasks.plan_id=target_id and template_key=old_task.template_key and career_id=old_task.career_id and requirement_id=old_task.requirement_id) then
-          if old_task.status='deferred' then perform growth_private.v2_fail('validation');end if;
+        if exists(select 1 from growth_private.plan_tasks where user_id=uid and carried_from_task_id=entity_id and plan_tasks.plan_id<>target_id) then perform growth_private.v2_fail('conflict');end if;
+        select carried_from_task_id into linked_source from growth_private.plan_tasks where user_id=uid and plan_tasks.plan_id=target_id and template_key=old_task.template_key and career_id=old_task.career_id and requirement_id=old_task.requirement_id;
+        if found then
+          if linked_source is distinct from entity_id then perform growth_private.v2_fail('conflict');end if;
+        else
           if (select count(*) from growth_private.plan_tasks where user_id=uid and plan_tasks.plan_id=target_id)>=100 then perform growth_private.v2_fail('limit');end if;
           insert into growth_private.plan_tasks(user_id,plan_id,template_key,career_id,requirement_id,title,description,phase,priority,status,origin,catalog_version,source,carried_from_task_id) values(uid,target_id,old_task.template_key,old_task.career_id,old_task.requirement_id,old_task.title,old_task.description,old_task.phase,old_task.priority,'todo',old_task.origin,old_task.catalog_version,old_task.source,entity_id);
         end if;

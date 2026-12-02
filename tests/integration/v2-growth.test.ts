@@ -156,3 +156,44 @@ test('unsafe URL backslashes and empty-host query fragments cannot be stored',as
   const r=await activate();
   for(const url of ['https://?x','https://example.test\\private'])await expect(mutate({type:'evidence.save',id:null,evidence:{...evidence(),url}},r.appliedRevision)).rejects.toBeDefined();
 });
+test('a manually deferred task can carry, but one original cannot silently carry into multiple semesters',async()=>{
+  let r=await activate();r=await mutate(plan(),r.appliedRevision);r=await mutate({type:'task.confirm',planId:r.workspace.plans[0]!.id,templateKey:'dev-code-practice'},r.appliedRevision);const id=r.workspace.tasks[0]!.id;
+  r=await mutate({type:'task.update',id,status:'deferred',note:'延期后续安排',dueDate:''},r.appliedRevision);
+  r=await mutate(plan('next'),r.appliedRevision);const target=r.workspace.plans.find(p=>p.termKey==='next')!.id;
+  r=await mutate({type:'task.carry',id,targetPlanId:target},r.appliedRevision);expect(r.workspace.tasks.find(t=>t.planId===target)?.carriedFromTaskId).toBe(id);
+  r=await mutate({type:'task.carry',id,targetPlanId:target},r.appliedRevision);expect(r.workspace.tasks).toHaveLength(2);
+  r=await mutate(plan('third'),r.appliedRevision);const third=r.workspace.plans.find(p=>p.termKey==='third')!.id;
+  await expect(mutate({type:'task.carry',id,targetPlanId:third},r.appliedRevision)).rejects.toMatchObject({hint:'conflict'});
+});
+test('carry into an independently confirmed target reports conflict and preserves both records',async()=>{
+  let r=await activate();r=await mutate(plan(),r.appliedRevision);r=await mutate({type:'task.confirm',planId:r.workspace.plans[0]!.id,templateKey:'dev-code-practice'},r.appliedRevision);const original=r.workspace.tasks[0]!.id;
+  r=await mutate({type:'task.update',id:original,status:'doing',note:'原任务的进度',dueDate:''},r.appliedRevision);
+  r=await mutate(plan('next'),r.appliedRevision);const target=r.workspace.plans.find(p=>p.termKey==='next')!.id;
+  r=await mutate({type:'task.confirm',planId:target,templateKey:'dev-code-practice'},r.appliedRevision);const existing=r.workspace.tasks.find(t=>t.planId===target)!;
+  r=await mutate({type:'task.update',id:existing.id,status:'done',note:'目标已有完成事实',dueDate:''},r.appliedRevision);
+  const prior=r.workspace;
+  const outcome=await mutate({type:'task.carry',id:original,targetPlanId:target},r.appliedRevision).then(()=>({accepted:true,hint:''}),(e:{hint:string})=>({accepted:false,hint:e.hint}));
+  expect(outcome).toEqual({accepted:false,hint:'conflict'});expect((await read()).tasks).toEqual(prior.tasks);expect((await read()).revision).toBe(prior.revision);
+});
+test('explicit upgrade preserves over-fifty legal V1 historical terms without spending the new-plan quota',async()=>{
+  const taskStates=Object.fromEntries(Array.from({length:51},(_,i)=>[`growth-2026-12-v1|历史学期${i}|software-development|dev-code`,'done']));
+  const legacy={stage:'university',education:'bachelor',major:'软件工程',term:'历史学期0',goals:profile().goals,travel:'unknown',shifts:'unknown',evidence:[],taskStates,taskNotes:{}};
+  const old=(await query('select public.save_growth_profile($1::jsonb,0,true) as value',[JSON.stringify(legacy)]))[0].value;
+  let r=await mutate({type:'upgrade',profile:profile(),catalogVersion:'test-v2-1'},old.revision);
+  expect(r.workspace.plans).toHaveLength(51);expect(r.workspace.tasks).toHaveLength(51);expect(r.workspace.tasks.every(t=>t.origin==='legacy'&&t.status==='done')).toBe(true);
+  r=await mutate(plan('new-standard-term'),r.appliedRevision);expect(r.workspace.plans).toHaveLength(52);
+});
+test('an actual command queued on the owner lock behind deletion cannot restore data',async()=>{
+  const r=await activate();
+  const connect=async()=>{const c=new Client({host:'127.0.0.1',port,user:'authenticator',password:'synthetic-local-test-only',database:'postgres'});await c.connect();await c.query('begin');await c.query('set local role authenticated');await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:a,email:'queued@example.test',is_anonymous:false})]);return c;};
+  const deleter=await connect(),writer=await connect();let pending:Promise<unknown>|undefined;
+  try{
+    const pid=(await writer.query('select pg_backend_pid() as pid')).rows[0].pid;
+    await deleter.query('select public.mutate_growth_v2($1::jsonb,$2,$3::uuid,false)',[JSON.stringify({type:'delete'}),r.appliedRevision,randomUUID()]);
+    pending=writer.query('select public.mutate_growth_v2($1::jsonb,$2,$3::uuid,true)',[JSON.stringify({type:'profile.save',profile:{...profile(),major:'迟到请求'}}),r.appliedRevision,randomUUID()]);
+    const outcome=pending.then(()=>({accepted:true,code:''}),(e:{code:string})=>({accepted:false,code:e.code}));
+    let blocked=false;for(let i=0;i<100&&!blocked;i++)blocked=(await db.client.query('select wait_event_type from pg_stat_activity where pid=$1',[pid])).rows[0]?.wait_event_type==='Lock';
+    expect(blocked).toBe(true);await deleter.query('commit');expect(await outcome).toEqual({accepted:false,code:'40001'});
+  }finally{await deleter.query('rollback');if(pending)await pending.catch(()=>{});await writer.query('rollback');await deleter.end();await writer.end();}
+  const w=await read();expect(w.deleted).toBe(true);expect(w.profile).toBeNull();expect(w.plans).toEqual([]);expect((await db.client.query('select count(*)::int n from growth_private.mutation_receipts')).rows[0].n).toBe(0);
+});
