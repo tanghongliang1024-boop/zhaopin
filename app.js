@@ -24,13 +24,7 @@ const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 // Mapped by legal entity so changing display order never breaks the name or a bookmark.
 const aliases = {'国家电网有限公司':'国家电网','中国南方电网有限责任公司':'南方电网','中国农业发展集团有限公司':'中国农发集团','中国煤炭地质总局':'中国煤炭地质总局','中国移动通信集团有限公司':'中国移动','中国电信集团有限公司':'中国电信','中国融通资产管理集团有限公司':'中国融通','中国长江三峡集团有限公司':'三峡集团','中国航空器材集团有限公司':'中国航材','中国物流集团有限公司':'中国物流','中国南方航空集团有限公司':'南方航空','中国建筑集团有限公司':'中国建筑','国家数据集团有限公司':'国家数据集团','中国海洋石油集团有限公司':'中国海油','山东省国有资产投资控股有限公司':'山东国投','重庆市地质矿产勘查开发集团有限公司':'重庆地勘集团','上海机场（集团）有限公司':'上海机场','北京汽车集团有限公司':'北汽集团','浙江省交通投资集团有限公司':'浙江交通集团','陕西煤业化工集团有限责任公司':'陕煤集团'};
 const featuredRegions=['湖南','湖北','江西'];
-// Published employer profiles supplement the recruitment snapshot using
-// statements about the company itself, independently of its job locations.
-const employerProfiles=new Map([['中国物流集团广西有限公司',{
-  companyCity:'南宁',parent:'中国物流集团有限公司',
-  companyLocationSource:'http://www.sasac.gov.cn/n2588035/n2588325/n2588350/c36078063/content.html'
-}]]);
-const jobs=window.RECRUITMENT.map((row,i)=>({...row,...employerProfiles.get(row.company),index:i,name:row.name||aliases[row.company]||row.company,
+const jobs=window.RECRUITMENT.map((row,i)=>({...row,index:i,name:row.name||aliases[row.company]||row.company,
   bookmarkKey:row.regional?'notice:'+row.company+'|'+row.url:row.url}));
 const companies=new Map(jobs.map(j=>[j.company,j]));
 const positions=window.POSITIONS.map((row,i)=>{
@@ -61,7 +55,29 @@ function regionCounts(list){
 const allRegionCounts=regionCounts(jobs);
 const editionCounts=new Map(editions.map(key=>[key,regionCounts(jobs.filter(j=>j.edition===key))]));
 const positionsByCompany=new Map(jobs.map(j=>[j.company,[]]));
-for(const p of positions)for(const key of [p.company,...(p.alsoCompanies||[])])positionsByCompany.get(key)?.push(p);
+let listedPositions=[], listedCompanies=[], nextBoundary=0, evaluatedAt=0, boundaryTimer;
+function updateAvailability(now){
+  if(now>=evaluatedAt&&now<nextBoundary)return;
+  evaluatedAt=now;
+  // Midnight also changes the today/week filters, including on days without a deadline.
+  const day=86400000, offset=8*3600000;
+  nextBoundary=(Math.floor((now+offset)/day)+1)*day-offset;
+  for(const roles of positionsByCompany.values())roles.length=0;
+  listedPositions=[];
+  for(const entry of entries){
+    const period=Deadlines.info(entry,now);
+    for(const boundary of [period.cutoff,period.startsAt]){
+      if(boundary>now&&boundary<nextBoundary)nextBoundary=boundary;
+    }
+    if(!entry.isPosition||!period.listed)continue;
+    listedPositions.push(entry);
+    for(const company of [entry.company,...(entry.alsoCompanies||[])])positionsByCompany.get(company)?.push(entry);
+  }
+  listedCompanies=jobs.filter(j=>positionsByCompany.get(j.company).length);
+  $('metrics').innerHTML='<span><b>'+companies.size+'</b> 家企业</span><span><b>'+listedPositions.length+'</b> 个在招岗位</span>';
+  clearTimeout(boundaryTimer);
+  boundaryTimer=setTimeout(refreshTime,Math.max(1,nextBoundary-Date.now()));
+}
 const missingJobs=new Map();
 function refreshMissing(){
   missingJobs.clear();
@@ -76,7 +92,7 @@ function savedKey(j){return j.bookmarkKey||j.url}
 function viewPool(){
   if(state.view==='saved')return entries.filter(j=>saved.has(savedKey(j)));
   if(state.view==='tracking')return [...positions.filter(p=>Tracker.has(p)),...missingJobs.values()];
-  return state.view==='positions'?positions:jobs;
+  return state.view==='positions'?listedPositions:jobs;
 }
 function getStore(key){try {const v=JSON.parse(window.GaojiuChoices.getItem(key)||'[]');return new Set(Array.isArray(v)?v:[])}catch{return new Set()}}
 function writeStore(key,set){try{window.GaojiuChoices.setItem(key,JSON.stringify([...set]))}catch{}}
@@ -161,7 +177,7 @@ function card(j){
   const facts=[j.location,j.education,j.count?j.count+'人':null].filter(Boolean);
   const preview=j.isPosition
     ? '<p class="cardunit">'+esc(j.unit||j.company)+'</p>'+(facts.length?'<p class="cardfacts">'+facts.map(esc).join(' · ')+'</p>':'')
-    : '<p class="cardunit">该企业收录 '+roles.length+' 个岗位</p>';
+    : '<p class="cardunit">该企业有 '+roles.length+' 个在招岗位</p>';
   const date=j.sourceIsDirectory?'各岗位分别报名':j.published?j.published.replaceAll('-','.')+' 发布':j.opens?j.opens.slice(0,10).replaceAll('-','.')+' 开始报名':'发布日期见原文';
   const sourceType=j.sourceIsPosition?'代表岗位':j.sourceIsDirectory?'企业招聘主页':'招聘公告';
   const record=j.isPosition&&Tracker.get(j);
@@ -191,7 +207,9 @@ function matches(j){
   if(!inRegion(j)||(state.own&&j.ownership!==state.own)||(state.industry&&j.industry!==state.industry))return false;
   if(state.view==='tracking'&&state.stage&&Tracker.get(j)?.stage!==state.stage)return false;
   if(state.view==='positions'&&!state.majorExplore&&Eligibility.active()&&!Eligibility.matches(j))return false;
-  if(j.sourceIsDirectory?!positionsByCompany.get(j.company).some(recruitmentMatches):!recruitmentMatches(j))return false;
+  if(j.sourceIsDirectory){
+    if((state.kind||state.deadline)&&!positionsByCompany.get(j.company).some(recruitmentMatches))return false;
+  }else if(!recruitmentMatches(j))return false;
   if(!state.q.trim())return true;
   const query=[j.name,j.company,j.listedBy,j.title,j.summary,j.industry,j.location,j.kind,j.ownership,j.major,j.unit,j.education,j.requirements,j.batch,j.parent,j.province,j.companyCity,...(j.workProvinces||[])].join(' ').toLowerCase();
   return state.q.trim().toLowerCase().split(/\s+/).every(k=>query.includes(k));
@@ -206,6 +224,7 @@ function choices(target,field,label,values){
   $(target).innerHTML=['',...values].map(v=>'<label class="choice"><input type="radio" name="'+field+'" data-field="'+field+'" value="'+esc(v)+'" '+(state[field]===v?'checked':'')+'><span>'+esc(v||label)+'</span><small>'+(totals.get(v)||0)+'</small></label>').join('');
 }
 function filters(){
+  updateAvailability(Date.now());
   choices('ownFilters','own','全部性质',[...new Set(jobs.map(j=>j.ownership))]);
   choices('kindFilters','kind','全部类型',[...new Set(viewPool().flatMap(j=>j.sourceIsDirectory?positionsByCompany.get(j.company).map(p=>p.kind):[j.kind]))].sort());
   const select=$('companyFilter');
@@ -232,6 +251,7 @@ function listHash(view,province='',company='',place=''){
 }
 function render(){
   renderTime=Date.now();
+  updateAvailability(renderTime);
   const guide=state.view==='guide',tracking=state.view==='tracking';
   $('workspace').hidden=guide;$('guideView').hidden=!guide;
   $('workspace').classList.toggle('personal',tracking);
@@ -261,7 +281,10 @@ function render(){
       '设置'+label+'后即可优先排列匹配岗位。当前按报名优先级排列。 <button type="button" class="textbtn" data-edit-prefs="'+field+'">设置'+label+'</button>';
   }
   $('placeField').hidden=!['positions','saved'].includes(state.view);
-  const counts=editionCounts.get(state.edition)||allRegionCounts;
+  for(const option of $('deadlineFilter').options){
+    option.hidden=state.view==='positions'&&['past','upcoming'].includes(option.value);
+  }
+  const counts=state.view==='positions'?regionCounts(state.edition?listedCompanies.filter(j=>j.edition===state.edition):listedCompanies):editionCounts.get(state.edition)||allRegionCounts;
   const quick=state.edition?regions.filter(r=>counts.has(r)).sort((a,b)=>counts.get(b)-counts.get(a)).slice(0,3):featuredRegions;
   $('provinceFilter').replaceChildren(new Option('更多省区市',''));
   for(const region of regions.filter(r=>!quick.includes(r))){
@@ -330,7 +353,11 @@ function sourceName(url){
 let activeJob=null,focusReturn=null,parentDetail=null,visitedSource='';
 function submissionPrompt(){
   const prompt=$('submissionPrompt');
-  if(prompt)prompt.hidden=visitedSource!==activeJob?.bookmarkKey||!!(Tracker.get(activeJob)&&Tracker.get(activeJob).stage!=='待投递');
+  if(prompt)prompt.hidden=!activeJob||!Deadlines.info(activeJob).listed||visitedSource!==activeJob.bookmarkKey||!!(Tracker.get(activeJob)&&Tracker.get(activeJob).stage!=='待投递');
+}
+function relatedRoles(j){
+  const roles=positionsByCompany.get(j.company);
+  return '<section class="related"><h3>该企业在招岗位 <span class="count">'+roles.length+'</span></h3>'+roles.slice(0,4).map(p=>'<button data-detail="'+p.index+'"><strong>'+esc(p.title)+'</strong><span>'+esc([p.unit,p.batch].filter(Boolean).join(' · '))+'</span></button>').join('')+(roles.length?'<a class="companyroles" href="#positions?company='+encodeURIComponent(j.company)+'">查看该企业全部在招岗位</a>':'')+'</section>';
 }
 function detailContent(j){
   const period=Deadlines.info(j),deadline=j.archived?'请在原文核对最新状态':period.display;
@@ -338,17 +365,16 @@ function detailContent(j){
     ['用人单位或部门',j.unit||j.company],['招聘企业',j.unit&&j.unit!==j.company?j.company:null],['公告收录企业',j.listedBy&&j.listedBy!==j.parent?j.listedBy:null],['所属集团',j.parent],['企业所在地',[j.province,j.companyCity].filter(Boolean).join(' · ')],['招聘批次',j.batch],['来源标识',j.code],
     ['工作地点',j.location||'请查看招聘原文'],['学历要求',j.education],['专业要求',j.major],
     ['招聘人数',j.count?j.count+'人':null],['发布日期',j.published],['报名开始',j.opens],['报名截止',deadline],
-    ['原文状态',j.sourceStatus],['最近核验',period.state==='rolling'?(j.verifiedAt||'2026-11-30'):null],['岗位来源',j.sourceLabel]
+    ['原文状态',({open:'招聘中',closed:'已下架',pending:'待核验'})[j.sourceStatus]||j.sourceStatus],['最近核验',j.verifiedAt||(period.state==='rolling'?'2026-11-30':null)],['岗位来源',j.sourceLabel]
   ]:[['企业全称',j.company],['所属集团',j.parent],['企业所在地',[j.province,j.companyCity].filter(Boolean).join(' · ')],['工作地点',j.location],['发布日期',j.published],['报名截止',deadline],['公告来源',j.sourceLabel||sourceName(j.url)]];
   const facts=fields.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
-  const companyRoles=positionsByCompany.get(j.company);
-  const related=j.isPosition?'':'<section class="related"><h3>该企业收录岗位 <span class="count">'+companyRoles.length+'</span></h3>'+companyRoles.slice(0,4).map(p=>'<button data-detail="'+p.index+'"><strong>'+esc(p.title)+'</strong><span>'+esc([p.unit,p.batch].filter(Boolean).join(' · '))+'</span></button>').join('')+'<a class="companyroles" href="#positions?company='+encodeURIComponent(j.company)+'">查看该企业全部岗位</a></section>';
+  const related=j.isPosition?'':relatedRoles(j);
   const intro=j.isPosition?j.requirements:j.summary;
   const back=parentDetail&&j.isPosition?'<button class="textbtn" id="backDetail">返回企业公告</button>':'';
   const basis=!j.isPosition&&j.ownershipSource&&j.ownershipSource!==j.url?'<a class="modalbtn" href="'+esc(j.ownershipSource)+'" target="_blank" rel="noopener noreferrer">企业归属来源</a>':'';
   const locationSource=j.companyLocationSource?'<a class="modalbtn" href="'+esc(j.companyLocationSource)+'" target="_blank" rel="noopener noreferrer">企业所在地依据</a>':'';
   const attachments=(j.attachment?'<a class="modalbtn" href="'+esc(j.attachment)+'" target="_blank" rel="noopener noreferrer">原始岗位表</a>':'')+basis+locationSource;
-  const apply=j.applyUrl&&!['closed','upcoming'].includes(period.state)?'<a class="modalbtn" href="'+esc(j.applyUrl)+'" target="_blank" rel="noopener noreferrer">前往报名平台</a>':'';
+  const apply=j.applyUrl?'<a class="modalbtn" data-apply '+(period.listed?'':'hidden ')+'href="'+esc(j.applyUrl)+'" target="_blank" rel="noopener noreferrer">前往报名平台</a>':'';
   const source=j.url?'<a class="source-link" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+icon('external')+(j.isPosition?'查看岗位原文':j.sourceIsDirectory?'查看企业招聘主页':'查看招聘原文')+'</a>':'';
   const save=j.archived?'':'<button class="modalbtn" data-save="'+j.index+'">'+icon('bookmark')+(saved.has(savedKey(j))?'取消收藏':j.isPosition?'收藏岗位':'收藏公告')+'</button>';
   const calendar=j.isPosition&&period.canCalendar&&!j.archived?'<button type="button" class="modalbtn" data-calendar="'+j.index+'">'+icon('calendar')+'添加日历提醒</button>':'';
@@ -397,7 +423,7 @@ function applyLinkedScope(params){
 }
 function route(){
   const [key,params]=location.hash.slice(1).split('?');
-  if(!key||['home','my','admissions'].includes(key)||key.startsWith('admissions/')){
+  if(!key||['home','my','admissions','growth'].includes(key)||key.startsWith('admissions/')||key.startsWith('growth/')){
     if($('detail').open)$('detail').close();
     return;
   }
@@ -418,7 +444,6 @@ const guides=[
 function showGuide(){
   $('guideView').innerHTML='<div class="resulthead"><div><h2>求职准备清单</h2><span class="count">'+checks.size+' / 9</span></div></div><div class="guidelayout">'+guides.map((g,i)=>'<article class="guidecard"><span>'+icon(g.icon)+'</span><h3>'+g.name+'</h3><p>'+g.desc+'</p>'+g.tasks.map((t,k)=>'<label><input type="checkbox" data-check="'+i+'-'+k+'" '+(checks.has(i+'-'+k)?'checked':'')+'>'+t+'</label>').join('')+'</article>').join('')+'</div><p class="guidefoot">登录后可在其他设备查看准备进度。</p>';
 }
-$('metrics').innerHTML='<span><b>'+companies.size+'</b> 家企业</span><span><b>'+positions.length+'</b> 条岗位信息</span>';
 for(const name of [...new Set(jobs.map(j=>j.industry))].sort((a,b)=>a.localeCompare(b,'zh-CN')))$('industry').add(new Option(name,name));
 const orderedCompanies=[...jobs].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
 for(const place of workplaces)$('placeFilter').add(new Option(place,place));
@@ -480,7 +505,8 @@ document.addEventListener('change',e=>{
   if(el.dataset.check){el.checked?checks.add(el.dataset.check):checks.delete(el.dataset.check);writeStore('xiangqi:checklist:1',checks);$('guideView').querySelector('.count').textContent=checks.size+' / 9'}
 });
 document.addEventListener('click',e=>{
-  if(activeJob?.isPosition&&e.target.closest('#detail .source-link,#detail a.modalbtn[href]')&&!e.target.closest('a')?.textContent.includes('岗位表')){
+  if(e.target.closest('#detail [data-apply]')&&activeJob&&!Deadlines.info(activeJob).listed){e.preventDefault();refreshTime();return}
+  if(activeJob?.isPosition&&Deadlines.info(activeJob).listed&&e.target.closest('#detail .source-link,#detail a.modalbtn[href]')&&!e.target.closest('a')?.textContent.includes('岗位表')){
     visitedSource=activeJob.bookmarkKey;submissionPrompt();
   }
   const el=e.target.closest('button');if(!el)return;
@@ -538,7 +564,7 @@ document.addEventListener('gaojiu:choices-changed',({detail})=>{
   if(filterChanged){
     restoreFilters();state.page=1;
     if(detail?.ownerChanged){state.q='';visitedSource=null;}
-    if(!location.hash.startsWith('#job?') && !location.hash.startsWith('#admissions') && location.hash.includes('?')){
+    if(!location.hash.startsWith('#job?') && !location.hash.startsWith('#admissions') && !location.hash.startsWith('#growth') && location.hash.includes('?')){
       if(history.state?.gaojiuFilters)history.replaceState({gaojiuFilters:true},'',listHash(state.view,state.province,state.company,state.place));
       else applyLinkedScope(location.hash.split('?')[1]);
     }
@@ -557,12 +583,31 @@ document.addEventListener('gaojiu:choices-changed',({detail})=>{
   }
 });
 window.addEventListener('hashchange',route);route();
+updateAvailability(Date.now());
 document.dispatchEvent(new Event('gaojiu:recruitment-ready'));
 $('majorExploreHint').addEventListener('click',event=>{
   if(!event.target.closest('[data-end-major-explore]'))return;
   if(location.hash==='#positions'){clearFilters();restoreFilters();filters();render();}
   else location.hash='positions';
 });
-function refreshTime(){if(!document.hidden){render()}}
+function refreshTime(){
+  if(document.hidden)return;
+  filters();render();
+  if(activeJob&&$('detail').open){
+    const body=$('detailBody'), period=Deadlines.info(activeJob,renderTime);
+    body.querySelector('.chiprow').outerHTML=chips(activeJob);
+    const apply=body.querySelector('[data-apply]');
+    if(apply)apply.hidden=!period.listed;
+    const reminder=body.querySelector('[data-calendar]');
+    if(reminder)reminder.hidden=!period.canCalendar;
+    if(!activeJob.isPosition)body.querySelector('.related').outerHTML=relatedRoles(activeJob);
+    submissionPrompt();
+  }
+  JobCompare.refresh();
+}
 document.addEventListener('visibilitychange',refreshTime);
-setInterval(refreshTime,60000);
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshTime()});
+
+document.addEventListener('visibilitychange',window.checkJobUpdates);
+setInterval(window.checkJobUpdates,5*60000);
+window.checkJobUpdates();

@@ -118,6 +118,8 @@
   function cityCheck(role){
     const text=norm(role.location), target=trimCity(prefs.city);
     if(!target||!text||/见原文|见岗位原文|通讯地址|总部地址|面试地点|宣讲地点/.test(text))return unknown('岗位工作地点未明确');
+    // A named city/province is not a confirmed workplace when placement is conditional.
+    if(/全国|中国$|国内|具体|项目|分配|服从|等地|待定|境内|详见|根据/.test(text))return unknown('存在统筹分配或未细分的工作地');
     const known=role.workProvinces||[];
     if(provinces.includes(target)&&known.includes(target))return result('match','岗位工作地列有'+target);
     const province=cityProvince.get(target);
@@ -129,7 +131,6 @@
       return stripped===target||stripped.startsWith(target);
     });
     if(found)return result('match','岗位工作地列有'+target);
-    if(/全国|中国$|国内|具体|项目|分配|服从|等地|待定|境内|详见|根据/.test(text))return unknown('存在统筹分配或未细分的工作地');
     if(!province&&!provinces.includes(target))return unknown('无法从原文确认所填地点，工作地为'+text);
     if(province&&parts.some(p=>trimCity(p).replace(/省内.*$/,'')===province||p===province+'省内'))return unknown('原文仅列出'+province+'，具体城市需核对');
     if(known.length&&!known.includes(province||target))return result('mismatch','公布的工作地为'+text);

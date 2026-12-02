@@ -93,6 +93,7 @@
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       if (error.code === '40001') throw fail('云端已有更新。请先读取最新版本，再合并保存。','conflict');
+      if (error.code === '22023' || error.code === '22007' || error.code === '22008') throw fail('资料格式或关联不正确，请检查填写内容后再保存。','validation');
       if (response.status === 401 || response.status === 403) throw fail('登录已失效，请重新登录。','session');
       throw fail('云档操作未完成，请检查网络后重试。','cloud');
     }
@@ -128,6 +129,9 @@
   }
   window.GaojiuAccount = {
     ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,
+    readGrowth() { return accountRequest('rpc/read_growth_profile',{method:'POST',body:'{}',signal:AbortSignal.timeout(15000)},user()?.id); },
+    saveGrowth(profile, revision, privacyConsent = false) { return accountRequest('rpc/save_growth_profile',{method:'POST',body:JSON.stringify({p_profile:profile,p_expected_revision:revision,p_privacy_consent:privacyConsent === true}),signal:AbortSignal.timeout(15000)},user()?.id); },
+    deleteGrowth(revision) { return accountRequest('rpc/delete_growth_profile',{method:'POST',body:JSON.stringify({p_expected_revision:revision}),signal:AbortSignal.timeout(15000)},user()?.id); },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
