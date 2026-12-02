@@ -1,0 +1,15 @@
+#examPrepDialog{width:min(760px,94vw);max-height:90vh;max-height:90dvh;padding:0;overflow:hidden;color:#22344e;border:1px solid var(--edge);border-radius:14px}
+#examPrepDialog[open]{display:flex;flex-direction:column}
+#examPrepDialog::backdrop{background:#12243c85}
+.ep-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 22px;border-bottom:1px solid var(--edge)}
+.ep-heading h2{font-size:21px;margin:0}.ep-heading h2:focus{outline:none}
+.ep-close{flex:none;width:40px;height:40px;border-radius:50%;background:#f0f4fa;color:#39516b;font-size:25px}
+.ep-body{padding:18px 22px;overflow:auto;overscroll-behavior:contain;font-size:16px;line-height:1.65;overflow-wrap:anywhere}
+.ep-overview{padding:16px;background:#f0f5ff;border-radius:10px}.ep-overview h3{margin:0 0 6px;font-size:20px}.ep-overview p{margin:5px 0}
+.ep-section{padding:14px 0;border-bottom:1px solid var(--edge)}.ep-section:last-child{border:0}.ep-section h3{font-size:18px;margin:0 0 9px}.ep-section p{margin:8px 0}.ep-section ul{padding-left:24px}
+.ep-meta{font-size:14px;color:#536782}.ep-time{font-weight:650}.ep-reason{color:#234f8d}.ep-paper{padding:14px 16px;margin:12px 0;border:1px solid var(--edge);border-radius:10px;background:#fff}.ep-paper h4{font-size:17px;margin:5px 0}
+.ep-link{display:inline-block;color:#1f57aa;text-decoration:underline;text-underline-offset:3px;padding:6px 0;margin-right:16px}.ep-link:focus-visible,.ep-more summary:focus-visible{outline:2px solid #2459bc;outline-offset:3px}
+.ep-more{margin:12px 0}.ep-more summary{cursor:pointer;color:#234f8d;padding:8px 0}.ep-empty{background:#f5f7fa;border-radius:8px;padding:14px}
+.ep-actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.ep-primary,.ep-secondary{font:inherit;font-weight:650;line-height:1.4;min-height:42px;padding:8px 14px;border-radius:8px}.ep-primary{color:#fff;background:#2459bc;border:1px solid #2459bc}.ep-secondary{background:#fff;border:1px solid #bdcadb;color:#294d84}
+.ep-task{display:flex;align-items:flex-start;gap:10px;padding:10px 0;cursor:pointer}.ep-task input{flex:none;width:18px;height:18px;margin:4px 0 0;accent-color:#2459bc}.ep-task span{min-width:0}
+@media(max-width:570px){.ep-heading{padding:10px 14px}.ep-body{padding:12px 14px}.ep-paper{padding:12px}.ep-overview{padding:12px}.ep-actions button{width:100%}}

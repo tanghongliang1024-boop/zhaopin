@@ -1,0 +1,101 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+// @ts-expect-error Node-only synthetic JWT issuer used with the real local API.
+import { tokenFor } from '../../scripts/test/api-server.mjs';
+
+const A='00000000-0000-4000-8000-000000000001';
+const signed=()=>({access_token:tokenFor(A),refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:A,email:'a@example.test',role:'authenticated',aud:'authenticated'}});
+async function authenticate(page:Page){await page.addInitScript(value=>{if(!localStorage.getItem('gaojiu-account-v1'))localStorage.setItem('gaojiu-account-v1',JSON.stringify(value));},signed());}
+async function synced(page:Page){await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuChoices?.status().phase)).toBe('synced');}
+test.beforeEach(async({request})=>{
+  const headers={Authorization:'Bearer '+tokenFor(A)};
+  const response=await request.get('/rest/v1/gaojiu_choices?select=choice_key,revision',{headers});expect(response.ok()).toBe(true);
+  for(const row of await response.json() as {choice_key:string;revision:number}[]){
+    const cleared=await request.post('/rest/v1/rpc/save_gaojiu_choice',{headers,data:{p_key:row.choice_key,p_value:null,p_expected_revision:row.revision}});expect(cleared.ok()).toBe(true);
+  }
+});
+
+test('FR-018 admissions query and cloud plan survive refresh and a growth visit',async({page})=>{
+  test.setTimeout(60000);await authenticate(page);
+  await page.goto('/#admissions/data?province=湖南&type=plan&year=2026');await synced(page);
+  const admissions=page.locator('#admissionsApp');
+  await expect(admissions.getByRole('heading',{name:'招生数据查询',exact:true})).toBeVisible();
+  await expect(admissions.locator('.ad-facts-results tbody tr').first()).toBeVisible();
+  await expect(admissions.locator('[data-facts-form] [name=year]')).toHaveValue('2026');
+  await expect(admissions.locator('[data-facts-form] [name=type]')).toHaveValue('plan');
+  await admissions.locator('[data-facts-form] [name=year]').selectOption('2025');
+  await expect(admissions.locator('.ad-facts-results tbody tr').first()).toBeVisible();
+  await expect(admissions.locator('.ad-facts-results tbody tr').first()).toContainText('2025');
+  await page.goto('/#admissions/profile');
+  const form=admissions.locator('#ad-profile-form');
+  await form.locator('[name=province]').selectOption('湖南');await form.locator('[name=year]').selectOption('2027');await form.locator('[name=track]').selectOption('新高考选科');
+  for(const subject of ['物理','化学','生物'])await form.getByRole('checkbox',{name:subject,exact:true}).check();
+  await form.locator('[name=score]').fill('580');await form.locator('[name=rank]').fill('20000');
+  await form.getByRole('button',{name:'保存高考档案',exact:true}).click();await synced(page);
+  await page.goto('/#admissions/plans');
+  await admissions.locator('#ad-create-plan [name=name]').fill('系统回归合成志愿');
+  await admissions.getByRole('button',{name:'新建方案',exact:true}).click();
+  await admissions.locator('#ad-add-entry [name=schoolId]').selectOption({label:'湖南大学 · 湖南'});
+  await admissions.locator('#ad-add-entry [name=majorId]').selectOption({label:'电气工程及其自动化'});
+  await admissions.locator('#ad-add-entry [name=note]').fill('=HYPERLINK("https://example.org")');
+  await admissions.getByRole('button',{name:'加入当前方案',exact:true}).click();await synced(page);
+  await expect(admissions.locator('.ad-entry')).toHaveCount(1);
+  const downloaded=page.waitForEvent('download');await admissions.getByRole('button',{name:'导出草表 CSV',exact:true}).click();
+  const artifact=await downloaded;const file=await artifact.path();expect(file).not.toBeNull();const csv=await readFile(file!,'utf8');expect(csv).toContain('湖南大学');expect(csv).toContain("'=HYPERLINK");
+  await page.goto('/#growth');await expect(page.locator('#growthApp').getByRole('heading',{name:'成长规划',exact:true})).toBeVisible();
+  await page.goto('/#admissions/plans');await page.reload();await synced(page);
+  await expect(admissions.locator('.ad-entry')).toHaveCount(1);await expect(admissions.locator('.ad-entry')).toContainText('湖南大学');
+  await expect(admissions.locator('#ad-rename-plan [name=name]')).toHaveValue('系统回归合成志愿');
+  await page.goto('/#admissions/profile');await expect(admissions.locator('[name=rank]')).toHaveValue('20000');
+});
+
+test('FR-018 recruitment search, bookmark and application state persist through growth and refresh',async({page,request})=>{
+  test.setTimeout(60000);await authenticate(page);await page.goto('/#positions');await synced(page);
+  const before=await (await request.post('/rest/v1/rpc/read_growth_profile',{headers:{Authorization:'Bearer '+tokenFor(A)},data:{}})).json();
+  await page.locator('#search').fill('软件');await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
+  const title=(await page.locator('#cards .articlebtn').first().textContent())||'';
+  await page.locator('#cards .articlebtn').first().click();const details=page.locator('#detail');
+  await expect(details).toBeVisible();await expect(details.locator('#dialogTitle')).toHaveText(title);
+  await details.getByRole('button',{name:'收藏岗位',exact:true}).click();await synced(page);
+  const tracker=details.locator('#trackerPanel');await tracker.getByRole('button',{name:'加入待投递',exact:true}).click();
+  await tracker.getByRole('button',{name:'编辑进度',exact:true}).click();
+  await tracker.locator('[name=stage]').selectOption('面试');await tracker.locator('[name=interviewAt]').fill('2026-12-20T10:00');await tracker.locator('[name=note]').fill('系统回归合成投递备注');
+  await tracker.getByRole('button',{name:'保存进度',exact:true}).click();await synced(page);
+  await details.getByRole('button',{name:'关闭详情',exact:true}).click();
+  await page.goto('/#growth');await expect(page.locator('#growthApp').getByRole('heading',{name:'成长规划',exact:true})).toBeVisible();
+  await page.goto('/#tracking');await page.reload();await synced(page);
+  await expect(page.locator('#cards')).toContainText(title);await page.locator('#cards .articlebtn').first().click();
+  await expect(tracker).toContainText('面试');await expect(tracker).toContainText('系统回归合成投递备注');
+  await details.getByRole('button',{name:'关闭详情',exact:true}).click();await page.goto('/#saved');
+  await expect(page.locator('#cards')).toContainText(title);await expect(page.locator('#cards .savebtn[aria-pressed=true]')).toHaveCount(1);
+  const after=await (await request.post('/rest/v1/rpc/read_growth_profile',{headers:{Authorization:'Bearer '+tokenFor(A)},data:{}})).json();expect(after).toEqual(before);
+});
+
+test('FR-018 account form validates locally and a synthetic SDK session signs out',async({page})=>{
+  const authRequests:string[]=[];page.on('request',request=>{if(request.url().includes('/auth/v1/'))authRequests.push(new URL(request.url()).pathname);});
+  await page.goto('/#positions');await page.locator('#accountEntry').click();const dialog=page.locator('#accountDialog');
+  await expect(dialog.getByLabel('邮箱',{exact:true})).toBeVisible();
+  await dialog.getByLabel('邮箱',{exact:true}).fill('invalid-email');await dialog.getByLabel('密码',{exact:true}).fill('synthetic-not-a-password');
+  await dialog.getByRole('button',{name:'登录账号',exact:true}).click();
+  expect(await dialog.getByLabel('邮箱',{exact:true}).evaluate((input:HTMLInputElement)=>input.validity.valid)).toBe(false);expect(authRequests).toEqual([]);
+  await dialog.getByRole('button',{name:'注册',exact:true}).click();
+  await dialog.getByLabel('邮箱',{exact:true}).fill('a@example.test');await dialog.getByLabel('密码',{exact:true}).fill('synthetic-first');await dialog.getByLabel('确认密码',{exact:true}).fill('synthetic-second');
+  await dialog.getByRole('button',{name:'注册账号',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('两次输入的密码不一致');expect(authRequests).toEqual([]);
+  await dialog.getByRole('button',{name:'关闭账号窗口',exact:true}).click();
+  await page.evaluate(value=>localStorage.setItem('gaojiu-account-v1',JSON.stringify(value)),signed());await page.reload();await synced(page);
+  await page.locator('#accountEntry').click();await expect(dialog.locator('[data-address]')).toHaveText('a@example.test');
+  await dialog.getByRole('button',{name:'退出登录',exact:true}).click();await expect(dialog.locator('[data-status]')).toHaveText('已退出登录。');
+  expect(await page.evaluate(()=>(window as any).GaojiuAccount.user())).toBeNull();expect(await page.evaluate(()=>localStorage.getItem('gaojiu-account-v1'))).toBeNull();
+  await dialog.getByRole('button',{name:'关闭账号窗口',exact:true}).click();await page.goto('/#growth/profile');
+  await expect(page.locator('#growthApp').getByLabel('实际专业')).toHaveValue('');
+  expect(authRequests).toEqual(['/auth/v1/logout']);
+});
+
+test('FR-018 legacy entry does not read growth data until the user enters growth',async({page})=>{
+  const reads:string[]=[];page.on('request',request=>{if(request.url().includes('/rpc/read_growth_profile'))reads.push(request.url());});
+  await authenticate(page);await page.goto('/#admissions/profile');await synced(page);
+  await expect(page.locator('#ad-profile-form')).toBeVisible();expect(reads).toEqual([]);
+  await page.goto('/#growth/profile');await expect(page.locator('#growthApp').getByRole('status')).toHaveText(/已读取|还没有成长档案/);expect(reads).toHaveLength(1);
+  await page.goto('/#positions');await expect(page.locator('#careersApp')).toBeVisible();await page.goto('/#growth/tasks');
+  await expect(page.locator('#growthApp').getByRole('heading',{name:'成长任务',exact:true})).toBeVisible();expect(reads).toHaveLength(1);
+});

@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-12-02T06:30:16.261Z",
+  "project": "xaklxubzlqzxnaropcnt",
+  "authSettingsStatus": 200,
+  "emailProviderEnabled": true,
+  "signupDisabled": false,
+  "mailAutoconfirm": false,
+  "privateTables": [
+    {
+      "path": "profiles",
+      "status": 404
+    },
+    {
+      "path": "versions",
+      "status": 404
+    },
+    {
+      "path": "growth_private.profiles",
+      "status": 404
+    }
+  ],
+  "anonymousGrowthRead": 401,
+  "privateSchema": 406,
+  "scope": "Read-only public configuration and anonymous rejection; no login, email or personal test writes"
+}

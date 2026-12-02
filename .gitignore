@@ -1,0 +1,11 @@
+node_modules/
+.test-db/
+.test-tools/
+.test-artifacts/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+.sites-runtime/
+supabase/.temp/

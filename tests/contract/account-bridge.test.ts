@@ -1,0 +1,69 @@
+import { describe, expect, test, vi } from 'vitest';
+import { deferred, loadLegacy } from '../characterization/legacy-harness';
+
+type Session={user:{id:string;email:string};access_token:string};
+const session=(id:string):Session=>({user:{id,email:`${id}@example.test`},access_token:`synthetic-token-${id}`});
+const success=(body:unknown={revision:1})=>({ok:true,status:200,json:async()=>body});
+function bridge(fetcher:(url:string,options:RequestInit)=>Promise<unknown> = async()=>success()) {
+  let current:Session|null=session('A'), listener:((_event:string,next:Session|null)=>void)|undefined;
+  const timeoutController=new AbortController();
+  const timeout=vi.fn((_ms:number)=>timeoutController.signal);
+  const getSession=vi.fn(async()=>({data:{session:current},error:null}));
+  const sdk={createClient:vi.fn(()=>({auth:{getSession,onAuthStateChange(fn:typeof listener){listener=fn;}}}))};
+  const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key'},supabase:sdk}) as EventTarget & Record<string,any>;
+  const fetch=vi.fn(fetcher);
+  loadLegacy('account-service.js',{window,fetch,AbortSignal:{timeout}});
+  return {api:window.GaojiuAccount,fetch,timeout,timeoutController,getSession,switchUser(id:string|null){current=id?session(id):null;listener?.('SIGNED_IN',current);}};
+}
+
+describe('actual account-service adapter with injected SDK and fetch; not server-auth proof',()=>{
+  test('FR-005/006 sends only the defined growth RPC arguments and binds the authenticated session',async()=>{
+    const b=bridge();await b.api.ready();
+    await b.api.readGrowth();await b.api.saveGrowth({stage:'university'},7,true);await b.api.deleteGrowth(8);
+    expect(b.fetch.mock.calls.map(([url])=>url)).toEqual([
+      'https://synthetic-api.invalid/rest/v1/rpc/read_growth_profile',
+      'https://synthetic-api.invalid/rest/v1/rpc/save_growth_profile',
+      'https://synthetic-api.invalid/rest/v1/rpc/delete_growth_profile',
+    ]);
+    expect(b.fetch.mock.calls.map(([,options])=>JSON.parse(String(options.body)))).toEqual([{}, {p_profile:{stage:'university'},p_expected_revision:7,p_privacy_consent:true},{p_expected_revision:8}]);
+    for(const [,options] of b.fetch.mock.calls){expect(options.credentials).toBe('omit');expect(options.cache).toBe('no-store');expect(options.headers).toEqual(expect.objectContaining({Authorization:'Bearer synthetic-token-A'}));}
+  });
+  test.each([undefined,false,'true',1])('FR-006 does not invent affirmative privacy consent from %j',async consent=>{
+    const b=bridge();await b.api.ready();await b.api.saveGrowth({},0,consent);
+    expect(JSON.parse(String(b.fetch.mock.calls[0]?.[1].body))).toEqual({p_profile:{},p_expected_revision:0,p_privacy_consent:false});
+  });
+  test.each([[401,'','session'],[403,'','session'],[500,'40001','conflict'],[400,'22023','validation'],[400,'22007','validation'],[400,'22008','validation'],[503,'','cloud']] as const)
+  ('FR-017 maps HTTP %s / database %s to %s without returning a successful record',async(status,code,expected)=>{
+    const b=bridge(async()=>({ok:false,status,json:async()=>({code,message:'synthetic internal detail'})}));await b.api.ready();
+    await expect(b.api.saveGrowth({},0,true)).rejects.toMatchObject({code:expected});
+  });
+  test('FR-006 does not issue a private request after logout',async()=>{
+    const b=bridge();await b.api.ready();b.switchUser(null);
+    await expect(b.api.readGrowth()).rejects.toMatchObject({code:'session'});expect(b.fetch).not.toHaveBeenCalled();
+  });
+  test('FR-017 rejects an A network response after switching to B',async()=>{
+    const network=deferred<unknown>(),started=deferred<void>();const b=bridge(async()=>{started.resolve();return network.promise;});await b.api.ready();
+    const operation=b.api.readGrowth();await started.promise;b.switchUser('B');network.resolve(success({privateValue:'A-secret'}));
+    await expect(operation).rejects.toMatchObject({code:'session'});expect(b.api.user().id).toBe('B');
+  });
+  test('FR-017 also rejects A data when account changes while response JSON is decoding',async()=>{
+    const body=deferred<unknown>(),started=deferred<void>();const b=bridge(async()=>({ok:true,status:200,json:async()=>{started.resolve();return body.promise;}}));await b.api.ready();
+    const operation=b.api.readGrowth();await started.promise;b.switchUser('B');body.resolve({privateValue:'A-secret'});
+    await expect(operation).rejects.toMatchObject({code:'session'});
+  });
+  test.each(['readGrowth','saveGrowth','deleteGrowth'] as const)('NFR-001 %s has a 15-second AbortSignal',async method=>{
+    const b=bridge();await b.api.ready();
+    await (method==='readGrowth'?b.api.readGrowth():method==='saveGrowth'?b.api.saveGrowth({},0,true):b.api.deleteGrowth(0));
+    expect(b.timeout).toHaveBeenCalledWith(15000);expect(b.fetch.mock.calls[0]?.[1].signal).toBe(b.timeoutController.signal);
+  });
+  test('NFR-001 timeout aborts an in-flight operation instead of reporting a saved record',async()=>{
+    const started=deferred<void>();const b=bridge(async(_url,options)=>{
+      started.resolve();
+      if(!options.signal)return success();
+      return new Promise((_resolve,reject)=>options.signal?.addEventListener('abort',()=>reject(options.signal?.reason),{once:true}));
+    });await b.api.ready();
+    const operation=b.api.saveGrowth({},0,true);await started.promise;
+    const rejection=expect(operation).rejects.toBeDefined();
+    b.timeoutController.abort(new DOMException('Synthetic 15-second timeout','TimeoutError'));await rejection;
+  });
+});

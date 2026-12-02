@@ -1,0 +1,23 @@
+name: Growth beta quality
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  release-checks:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm.cmd ci
+      - run: node scripts/test/install-postgrest.mjs
+      - run: npx.cmd playwright install chrome
+      - run: npm.cmd run check:release
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-failures
+          path: test-results/
