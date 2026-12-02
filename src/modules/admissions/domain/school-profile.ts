@@ -8,6 +8,7 @@ export interface SchoolProfileSchool {
   level?: string | null;
   supervisor?: string | null;
   ownership?: string | null;
+  category?: string | null;
 }
 export interface ProfileSource { id: string; title: string; url: string; year: number; }
 export interface DesignationList { complete: boolean; sourceIds: readonly string[]; schoolCodes: readonly string[]; edition?: string; }
@@ -17,6 +18,8 @@ export interface SchoolRegistry {
   lists: Partial<Record<DesignationKey, DesignationList>>;
   sources: readonly ProfileSource[];
   provincial?: Readonly<Record<string, ProvincialDesignation>>;
+  strongFoundation?: DesignationList;
+  attributes?: Readonly<Record<string, {category?: string; ownership?: string; priorityLabels?: readonly string[]; sourceIds: readonly string[]}>>;
 }
 export interface DesignationResult {
   key: DesignationKey;
@@ -27,6 +30,8 @@ export interface DesignationResult {
   sources: readonly ProfileSource[];
 }
 export interface SchoolProfile {
+  basicTags: readonly string[];
+  featureTags: readonly {key: string; label: string}[];
   name: string;
   summary: string;
   facts: readonly { label: string; value: string }[];
@@ -80,17 +85,34 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
   const regional=code?registry?.provincial?.[code]:undefined;
   const regionalSources=regional?evidence(regional.sourceIds,availableSources):[];
   const provincialLabels=regionalSources.length?[...new Set(regional!.labels.map(label=>label.trim()).filter(Boolean))]:[];
-  const confirmedTypes=[...new Set([...designations.filter(d=>d.status==='yes').map(d=>d.label),...provincialLabels])];
   const name=supplied(school.name)||'该院校';
   const location=[supplied(school.province),supplied(school.city)].filter(Boolean).join(' · ');
-  const level=supplied(school.level),supervisor=supplied(school.supervisor),ownership=supplied(school.ownership);
+  const attributes=code?registry?.attributes?.[code]:undefined;
+  const attributeSources=attributes?evidence(attributes.sourceIds,availableSources):[];
+  const verifiedAttributes=attributeSources.length?attributes:undefined;
+  const level=supplied(school.level),supervisor=supplied(school.supervisor),ownership=supplied(school.ownership)||supplied(verifiedAttributes?.ownership);
+  const category=supplied(school.category)||supplied(verifiedAttributes?.category);
+  const strong=registry?.strongFoundation;
+  const strongSources=strong?evidence(strong.sourceIds,availableSources):[];
+  const hasStrong=!!code&&!!strong?.schoolCodes.includes(code)&&strongSources.length>0;
+  const priorityLabels:string[]=[...new Set(verifiedAttributes?.priorityLabels?.filter(label=>label==='全国重点'||label==='省重点')??[])];
+  const confirmedTypes=[...new Set([...designations.filter(d=>d.status==='yes').map(d=>d.label),...priorityLabels,...provincialLabels])];
+  const basicTags=[supplied(school.province),category,ownership,level].filter(Boolean);
+  const compactDefinitions:readonly {key:DesignationKey;label:string}[]=[{key:'doubleFirstClass',label:'双一流'},{key:'project985',label:'985'},{key:'project211',label:'211'}];
+  const featureTags=[
+    ...compactDefinitions.filter(d=>designations.some(value=>value.key===d.key&&value.status==='yes')),
+    ...(hasStrong?[{key:'strongFoundation',label:'强基计划'}]:[]),
+    ...priorityLabels.map((label,index)=>({key:'priority-'+index,label})),
+    ...(supervisor==='教育部'?[{key:'ministry',label:'教育部直属'}]:[]),
+    ...provincialLabels.filter(label=>!priorityLabels.includes(label)).map((label,index)=>({key:'provincial-'+index,label}))
+  ];
   const summary=[name+(location?'位于'+location:''),level?'办学层次为'+level:'办学层次待核实',supervisor?'主管部门为'+supervisor:'主管部门待核实',ownership?'办学性质为'+ownership:'办学性质待核实'].join('，')+'。';
   const facts=[{label:'院校代码',value:code||'待核实'},{label:'所在地',value:location||'待核实'},{label:'办学层次',value:level||'待核实'},{label:'主管部门',value:supervisor||'待核实'},{label:'办学性质',value:ownership||'待核实（目录未标注）'}];
-  const sources=[...new Map([...designations.flatMap(d=>d.sources),...(provincialLabels.length?regionalSources:[])].map(s=>[s.id,{...s}])).values()];
+  const sources=[...new Map([...designations.flatMap(d=>d.sources),...(provincialLabels.length?regionalSources:[]),...attributeSources,...(hasStrong?strongSources:[])].map(s=>[s.id,{...s}])).values()];
   return {
-    name,summary,facts,designations,confirmedTypes,
+    name,summary,facts,designations,confirmedTypes,basicTags,featureTags,
     priorityStatus:confirmedTypes.length?'yes':'unknown',
-    provincialStatus:provincialLabels.length?'yes':'unknown',provincialLabels,sources,
+    provincialStatus:provincialLabels.length||priorityLabels.includes('省重点')?'yes':'unknown',provincialLabels,sources,
     verifiedAt:registry?.verifiedAt&&/^\d{4}-\d{2}-\d{2}$/.test(registry.verifiedAt)?registry.verifiedAt:''
   };
 }

@@ -2,13 +2,31 @@ import {describe,it,expect} from 'vitest';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import registry from '../../src/modules/admissions/adapters/school-designations.json';
+import supplemental from '../fixtures/sources/school-designations/supplemental-evidence.json';
 import {getSchoolProfile,type SchoolRegistry} from '../../src/modules/admissions';
 const input:SchoolRegistry=registry;
 const context={window:{} as {GaojiuAdmissionsData?:{schools:{code:string;name:string}[]}}};
 vm.runInNewContext(fs.readFileSync(fs.existsSync('admissions-data.js')?'admissions-data.js':'dist/admissions-data.js','utf8'),context);
 const schools=context.window.GaojiuAdmissionsData!.schools;
 describe('official designation data acceptance (independent official lists and audited identities)',()=>{
- it('names the verified double-first-class round on the visible status card',()=>{expect(getSchoolProfile({name:'中南大学',code:'4143010533'},input).designations[2]?.scope).toContain('第二轮（2022年）')});
+ it('maps the official 39 strong-foundation schools to 38 catalogue entities',()=>{
+  expect(supplemental.strongFoundationOfficialNames).toHaveLength(39);
+  expect(input.strongFoundation?.schoolCodes).toHaveLength(38);
+  expect(supplemental.unmatched).toEqual(['国防科技大学']);
+  expect(new Set(input.strongFoundation?.schoolCodes).size).toBe(38);
+  for(const entry of supplemental.mapped){expect(schools.find(s=>s.code===entry.code)?.name).toBe(entry.name);expect(input.strongFoundation?.schoolCodes).toContain(entry.code)}
+ });
+ it.each([['中南大学','全国重点'],['湖南大学','全国重点'],['湖北大学','省重点'],['江西师范大学','省重点']])('%s has a separately sourced %s label',(name,label)=>{
+  const school=schools.find(s=>s.name===name);expect(school).toBeDefined();
+  const p=getSchoolProfile(school!,input);expect(p.featureTags.map(t=>t.label)).toContain(label);
+  expect(input.attributes?.[school!.code]?.sourceIds.length).toBeGreaterThan(0);
+ });
+ it('does not add a key or strong-foundation label to an unverified independent college',()=>{
+  const school=schools.find(s=>s.name==='南昌大学科学技术学院');expect(school).toBeDefined();
+  expect(getSchoolProfile(school!,input).featureTags.map(t=>t.label)).not.toEqual(expect.arrayContaining(['全国重点']));
+  expect(getSchoolProfile(school!,input).featureTags.map(t=>t.label)).not.toContain('强基计划');
+ });
+ it('retains the verified double-first-class round in domain metadata',()=>{expect(getSchoolProfile({name:'中南大学',code:'4143010533'},input).designations[2]?.scope).toContain('第二轮（2022年）')});
  it('covers all applicable catalogue entities; missing military institutions are not invented',()=>{
   expect(input.lists.project985?.schoolCodes).toHaveLength(38);
   expect(input.lists.project211?.schoolCodes).toHaveLength(112);

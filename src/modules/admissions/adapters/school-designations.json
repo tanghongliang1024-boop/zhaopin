@@ -387,7 +387,150 @@
       "title": "教育部：2026年全国教育工作会议（启动新一轮建设，不是新入选名单）",
       "year": 2026,
       "url": "https://www.moe.gov.cn/jyb_zzjg/huodong/202601/t20260108_1426054.html"
+    },
+    {
+      "id": "moe-strong-foundation-2026",
+      "title": "教育部2026年全国高考专题：强基计划试点院校",
+      "url": "https://www.moe.gov.cn/jyb_xwfb/xw_zt/moe_357/2026/2026_zt08/",
+      "year": 2026
+    },
+    {
+      "id": "csu-admissions-2026",
+      "title": "中南大学2026年全日制普通本科招生章程",
+      "url": "https://zhaosheng.csu.edu.cn/info/1218/2622.htm",
+      "year": 2026
+    },
+    {
+      "id": "csu-charter-2025",
+      "title": "中南大学章程（2025年修正）",
+      "url": "https://www.csu.edu.cn/info/1236/9967.htm",
+      "year": 2025
+    },
+    {
+      "id": "csu-overview-2026",
+      "title": "中南大学学校概况",
+      "url": "https://www.csu.edu.cn/zjzn/xxgk.htm",
+      "year": 2026
+    },
+    {
+      "id": "hnu-admissions-2026",
+      "title": "湖南大学2026年本科招生章程",
+      "url": "https://admi.hnu.edu.cn/info/1187/7333.htm",
+      "year": 2026
+    },
+    {
+      "id": "hnu-charter-2014",
+      "title": "湖南大学章程（2014年核准，学校2015年发布）",
+      "url": "https://zys.hnu.edu.cn/info/1008/1158.htm",
+      "year": 2015
+    },
+    {
+      "id": "hnu-overview-2026",
+      "title": "湖南大学学校简介",
+      "url": "https://www.hnu.edu.cn/info/1035/5801.htm",
+      "year": 2026
+    },
+    {
+      "id": "hubu-admissions-2026",
+      "title": "湖北大学全日制普通本科招生章程（2026年修订）",
+      "url": "https://zsxx.hubu.edu.cn/info/1015/2311.htm",
+      "year": 2026
+    },
+    {
+      "id": "jxnu-overview-2026",
+      "title": "江西师范大学2026年成人教育招生公告中的学校介绍",
+      "url": "https://jxjy.jxnu.edu.cn/2026/0720/c6348a296560/page.htm",
+      "year": 2026
     }
   ],
-  "provincial": {}
+  "provincial": {},
+  "strongFoundation": {
+    "complete": true,
+    "sourceIds": [
+      "moe-strong-foundation-2026"
+    ],
+    "schoolCodes": [
+      "4111010001",
+      "4111010002",
+      "4111010003",
+      "4111010006",
+      "4111010007",
+      "4111010019",
+      "4111010027",
+      "4111010052",
+      "4112010055",
+      "4112010056",
+      "4121010141",
+      "4121010145",
+      "4122010183",
+      "4123010213",
+      "4131010246",
+      "4131010247",
+      "4131010248",
+      "4131010269",
+      "4132010284",
+      "4132010286",
+      "4133010335",
+      "4134010358",
+      "4135010384",
+      "4137010422",
+      "4137010423",
+      "4142010486",
+      "4142010487",
+      "4143010532",
+      "4143010533",
+      "4144010558",
+      "4144010561",
+      "4151010610",
+      "4150010611",
+      "4151010614",
+      "4161010698",
+      "4161010699",
+      "4161010712",
+      "4162010730"
+    ]
+  },
+  "attributes": {
+    "4143010533": {
+      "category": "综合类",
+      "ownership": "公办",
+      "priorityLabels": [
+        "全国重点"
+      ],
+      "sourceIds": [
+        "csu-admissions-2026",
+        "csu-charter-2025",
+        "csu-overview-2026"
+      ]
+    },
+    "4143010532": {
+      "category": "综合类",
+      "ownership": "公办",
+      "priorityLabels": [
+        "全国重点"
+      ],
+      "sourceIds": [
+        "hnu-admissions-2026",
+        "hnu-charter-2014",
+        "hnu-overview-2026"
+      ]
+    },
+    "4142010512": {
+      "category": "综合类",
+      "priorityLabels": [
+        "省重点"
+      ],
+      "sourceIds": [
+        "hubu-admissions-2026"
+      ]
+    },
+    "4136010414": {
+      "priorityLabels": [
+        "省重点"
+      ],
+      "sourceIds": [
+        "jxnu-overview-2026"
+      ]
+    }
+  }
 }

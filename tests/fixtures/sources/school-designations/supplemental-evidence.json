@@ -1,0 +1,290 @@
+{
+  "verifiedAt": "2026-12-02",
+  "strongFoundationOfficialNames": [
+    "北京大学",
+    "中国人民大学",
+    "清华大学",
+    "北京航空航天大学",
+    "北京理工大学",
+    "中国农业大学",
+    "北京师范大学",
+    "中央民族大学",
+    "南开大学",
+    "天津大学",
+    "大连理工大学",
+    "东北大学",
+    "吉林大学",
+    "哈尔滨工业大学",
+    "复旦大学",
+    "同济大学",
+    "上海交通大学",
+    "华东师范大学",
+    "南京大学",
+    "东南大学",
+    "浙江大学",
+    "中国科学技术大学",
+    "厦门大学",
+    "山东大学",
+    "中国海洋大学",
+    "武汉大学",
+    "华中科技大学",
+    "湖南大学",
+    "中南大学",
+    "中山大学",
+    "华南理工大学",
+    "四川大学",
+    "重庆大学",
+    "电子科技大学",
+    "西安交通大学",
+    "西北工业大学",
+    "西北农林科技大学",
+    "兰州大学",
+    "国防科技大学"
+  ],
+  "mapped": [
+    {
+      "name": "北京大学",
+      "code": "4111010001"
+    },
+    {
+      "name": "中国人民大学",
+      "code": "4111010002"
+    },
+    {
+      "name": "清华大学",
+      "code": "4111010003"
+    },
+    {
+      "name": "北京航空航天大学",
+      "code": "4111010006"
+    },
+    {
+      "name": "北京理工大学",
+      "code": "4111010007"
+    },
+    {
+      "name": "中国农业大学",
+      "code": "4111010019"
+    },
+    {
+      "name": "北京师范大学",
+      "code": "4111010027"
+    },
+    {
+      "name": "中央民族大学",
+      "code": "4111010052"
+    },
+    {
+      "name": "南开大学",
+      "code": "4112010055"
+    },
+    {
+      "name": "天津大学",
+      "code": "4112010056"
+    },
+    {
+      "name": "大连理工大学",
+      "code": "4121010141"
+    },
+    {
+      "name": "东北大学",
+      "code": "4121010145"
+    },
+    {
+      "name": "吉林大学",
+      "code": "4122010183"
+    },
+    {
+      "name": "哈尔滨工业大学",
+      "code": "4123010213"
+    },
+    {
+      "name": "复旦大学",
+      "code": "4131010246"
+    },
+    {
+      "name": "同济大学",
+      "code": "4131010247"
+    },
+    {
+      "name": "上海交通大学",
+      "code": "4131010248"
+    },
+    {
+      "name": "华东师范大学",
+      "code": "4131010269"
+    },
+    {
+      "name": "南京大学",
+      "code": "4132010284"
+    },
+    {
+      "name": "东南大学",
+      "code": "4132010286"
+    },
+    {
+      "name": "浙江大学",
+      "code": "4133010335"
+    },
+    {
+      "name": "中国科学技术大学",
+      "code": "4134010358"
+    },
+    {
+      "name": "厦门大学",
+      "code": "4135010384"
+    },
+    {
+      "name": "山东大学",
+      "code": "4137010422"
+    },
+    {
+      "name": "中国海洋大学",
+      "code": "4137010423"
+    },
+    {
+      "name": "武汉大学",
+      "code": "4142010486"
+    },
+    {
+      "name": "华中科技大学",
+      "code": "4142010487"
+    },
+    {
+      "name": "湖南大学",
+      "code": "4143010532"
+    },
+    {
+      "name": "中南大学",
+      "code": "4143010533"
+    },
+    {
+      "name": "中山大学",
+      "code": "4144010558"
+    },
+    {
+      "name": "华南理工大学",
+      "code": "4144010561"
+    },
+    {
+      "name": "四川大学",
+      "code": "4151010610"
+    },
+    {
+      "name": "重庆大学",
+      "code": "4150010611"
+    },
+    {
+      "name": "电子科技大学",
+      "code": "4151010614"
+    },
+    {
+      "name": "西安交通大学",
+      "code": "4161010698"
+    },
+    {
+      "name": "西北工业大学",
+      "code": "4161010699"
+    },
+    {
+      "name": "西北农林科技大学",
+      "code": "4161010712"
+    },
+    {
+      "name": "兰州大学",
+      "code": "4162010730"
+    }
+  ],
+  "unmatched": [
+    "国防科技大学"
+  ],
+  "sourceChecks": {
+    "csu-admissions-2026": [
+      "教育部直属的全日制综合性大学"
+    ],
+    "csu-charter-2025": [
+      "学校是由国家举办的实施高等教育的非营利性事业单位法人"
+    ],
+    "csu-overview-2026": [
+      "教育部直属全国重点大学"
+    ],
+    "hnu-admissions-2026": [
+      "国有公办全日制普通高等学校"
+    ],
+    "hnu-charter-2014": [
+      "学校为综合性大学"
+    ],
+    "hnu-overview-2026": [
+      "教育部直属全国重点大学"
+    ],
+    "hubu-admissions-2026": [
+      "省属重点综合性大学"
+    ],
+    "jxnu-overview-2026": [
+      "省属重点（师范）大学"
+    ]
+  },
+  "archives": [
+    {
+      "id": "moe-strong-foundation-2026",
+      "file": "moe-strong-foundation-2026.html",
+      "sha256": "a1b28782a7b39c8ddefe2efc2e8ce7767b3eb6e1c54a8075da9290af16fb1a56",
+      "bytes": 88586
+    },
+    {
+      "id": "csu-admissions-2026",
+      "file": "csu-admissions-2026.html",
+      "sha256": "e7dba9ae3443eb628f4770c72b2d58227cc0c1c296c3f4851fd6065e02c8c8b9",
+      "bytes": 73629
+    },
+    {
+      "id": "csu-charter-2025",
+      "file": "csu-charter-2025.html",
+      "sha256": "af11b8729c3f787d11731f995ba039b351c8b05c4847077243d7ae013432dfd7",
+      "bytes": 171045
+    },
+    {
+      "id": "csu-overview-2026",
+      "file": "csu-overview-2026.html",
+      "sha256": "ae7bc25fc26c08d30a710e24eb358cde525cd22b1ec2158e53cd1d4d233c45d3",
+      "bytes": 70386
+    },
+    {
+      "id": "hnu-admissions-2026",
+      "file": "hnu-admissions-2026.html",
+      "sha256": "7dbb63b89eb9fb04ce7c0dbf9ab25e786d240b084c89f84033daa3d825b9794f",
+      "bytes": 46302
+    },
+    {
+      "id": "hnu-charter-2014",
+      "file": "hnu-charter-2014.html",
+      "sha256": "bba7d63b4343cc5518c357477c2da7c986fcbdcee9df727ae4b6915e196faea7",
+      "bytes": 42977
+    },
+    {
+      "id": "hnu-overview-2026",
+      "file": "hnu-overview-2026.html",
+      "sha256": "f31748fe0b9e2d8ded9dc7644ead5a581ea142fcbbfca9116e4b1b5ef340cc43",
+      "bytes": 32334
+    },
+    {
+      "id": "hubu-admissions-2026",
+      "file": "hubu-admissions-2026.html",
+      "sha256": "55ab7ad4620a5d966eb11a4aeac27fda1051ecbc215b3ae0e8afeebd24f9b08c",
+      "bytes": 26992
+    },
+    {
+      "id": "jxnu-overview-2026",
+      "file": "jxnu-overview-2026.html",
+      "sha256": "71ea40d343773859bed9c513e7965173f58f82c7b6ca5ed27dd7061aac71cf7e",
+      "bytes": 215001
+    }
+  ],
+  "categoryInterpretation": "综合类 is the concise display of schools explicitly self-described as 综合性大学. 公办 for CSU is supported by the current charter explicitly stating 国家举办. No labels inferred from school names or 985/211 membership.",
+  "catalogue": {
+    "count": 2952,
+    "hasCategory": false,
+    "ownershipUnmarked": 2096
+  },
+  "attributeScope": "Four universities only; Hubei ownership and Jiangxi Normal category/ownership intentionally omitted without additional fetchable archived evidence. Provincial/national priority labels are independently sourced. Jiangxi Normal 2025 admissions charter search result explicitly states 公办, but direct source retrieval failed and that value is not included."
+}

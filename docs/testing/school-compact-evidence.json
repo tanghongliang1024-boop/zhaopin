@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Shanghai",
+  "baseline": "ccbf61e",
+  "scope": "Replace verbose school-profile status cards with basic attributes and confirmed compact tags, including independently sourced strong-foundation and national/provincial key labels.",
+  "red": [
+    "6 failed / 40 passed: old markup and missing compact attribute fields (tests execute real modules).",
+    "1 failed / 30 passed: confirmed provincial priority label did not update aggregate priority status.",
+    "5 failed / 17 passed: supplemental official data absent before insertion.",
+    "Local UI failed on missing strong-foundation and national-key badges before supplemental data insertion."
+  ],
+  "green": {
+    "typecheck": "npm run typecheck: passed",
+    "unit": "npm run test:unit: 230 passed, 17 suites (includes 53 school-profile domain/renderer/data tests)",
+    "build": "npm run build and node scripts/build/school-profile.mjs .: passed; existing growth bundles unchanged",
+    "ui": "SITE_ROOT=dist, Windows Edge: passed local static UI with all external requests blocked; compact tags, source disclosure, positive-only project labels, independent college, provincial key, favorite reload, invalid route, 320/390/768/1280 widths"
+  },
+  "data": {
+    "strongFoundation": "2026 official 39 schools; 38 catalogue matches, missing military institution not invented.",
+    "priorityAndAttributes": "CSU/Hunan University: comprehensive, public, national key. Hubei University: comprehensive, provincial key. Jiangxi Normal University: provincial key. Other unknown values omitted, not assumed false or inferred from 985/211.",
+    "sourceEvidence": "tests/fixtures/sources/school-designations/supplemental-evidence.json; raw official HTML kept in workspace outputs/school-compact, not shipped."
+  },
+  "notExecutedLocally": "Database, API, RLS and full system E2E: unchanged. UI mock is not evidence of cloud account behavior. CI may run broader repository checks separately.",
+  "compatibility": "Preserves latest growth V2 and legacy maintained root/dist assets. No storage/schema/auth changes.",
+  "rollback": "Revert this PR and republish matching assets."
+}

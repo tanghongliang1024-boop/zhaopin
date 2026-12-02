@@ -1,16 +1,10 @@
 .ad-school-profile{border-top:3px solid #315fba;overflow-wrap:anywhere}
-.ad-school-profile-summary{font-size:16px;line-height:1.9;color:#354b68;margin:14px 0}
-.ad-school-profile-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:20px 0}
-.ad-school-profile-facts>div{border-bottom:1px solid #e7edf5;padding-bottom:10px;min-width:0}
-.ad-school-profile-facts dt{font-size:14px;color:#65758b}.ad-school-profile-facts dd{margin:5px 0 0;font-size:16px;color:#233a59}
-.ad-school-designations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
-.ad-school-designation{padding:15px;background:#f4f7fb;border:1px solid #dce5f0;border-radius:10px;min-width:0}
-.ad-school-designation h3{font-size:16px;margin:0 0 8px;color:#314d70}.ad-school-designation-value{font-size:18px;font-weight:700;line-height:1.5}
-.ad-school-designation dt{font-size:16px;font-weight:600;color:#314d70;margin-bottom:8px}.ad-school-designation dd{margin:0}.ad-school-designation-scope{font-size:14px;line-height:1.7;margin-top:8px!important;color:#5d6d82}
-.ad-school-focus>div+div{margin-top:10px}.ad-school-focus dt{font-weight:600}.ad-school-focus dd{margin:3px 0 0}
-.ad-school-designation[data-status=yes]{background:#eff6ff;border-color:#b9d1f4}.ad-school-designation[data-status=yes] .ad-school-designation-value{color:#1f56a9}
-.ad-school-designation[data-status=unknown] .ad-school-designation-value{color:#896521}
-.ad-school-designation p,.ad-school-designation small{font-size:14px;line-height:1.7;margin:8px 0 0}
-.ad-school-focus{border-left:3px solid #93b4df;padding:10px 14px;background:#f7faff;font-size:14px;line-height:1.85;margin-top:16px}
-.ad-school-profile-sources{margin-top:18px;font-size:14px;line-height:1.8}.ad-school-profile-sources a{color:#2458b9;text-decoration:underline;text-underline-offset:3px}.ad-school-profile-sources li{margin:7px 0}
-@media(max-width:600px){.ad-school-designations{grid-template-columns:1fr}.ad-school-profile-facts{grid-template-columns:1fr}.ad-school-profile-summary{font-size:16px}}
+.ad-school-tagline{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin:18px 0 6px;font-size:16px;line-height:1.6;color:#354b68}
+.ad-school-basic{white-space:nowrap}
+.ad-school-tag-divider{color:#b2bdcc;margin:0 2px}
+.ad-school-badge{display:inline-block;border-radius:6px;padding:3px 9px;background:#eef4ff;color:#2457a5;font-size:14px;font-weight:600;line-height:1.6}
+.ad-school-profile-sources{margin-top:16px;font-size:14px;line-height:1.8;color:#65758b}
+.ad-school-profile-sources summary{cursor:pointer;display:list-item;width:fit-content}
+.ad-school-profile-sources a{color:#2458b9;text-decoration:underline;text-underline-offset:3px}
+.ad-school-profile-sources li{margin:7px 0}
+@media(max-width:600px){.ad-school-tagline{gap:8px 10px}.ad-school-badge{padding:3px 8px}}
