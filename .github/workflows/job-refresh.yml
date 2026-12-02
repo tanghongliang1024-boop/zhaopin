@@ -11,13 +11,21 @@ on:
       - src/modules/job-refresh/**
       - src/contracts/job-snapshot-manifest.ts
       - src/bootstrap/job-refresh.ts
+      - src/bootstrap/job-snapshot-client.ts
+      - scripts/build/job-snapshot-client.mjs
       - scripts/run-job-refresh.ts
       - scripts/refresh.py
       - scripts/export-base.cjs
       - scripts/sources/**
       - tests/unit/job-refresh.test.ts
       - tests/integration/job-refresh-git.test.ts
+      - tests/unit/shared-job-snapshot.test.ts
+      - tests/integration/job-feed-browser.test.ts
       - tests/refresh/**
+      - package*.json
+      - dist/updates.js
+      - dist/job-snapshot-client.js
+      - dist/index.html
       - .github/workflows/job-refresh.yml
 
 permissions:
@@ -40,8 +48,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: node scripts/test/architecture.mjs
-      - run: npx vitest run tests/unit/job-refresh.test.ts tests/integration/job-refresh-git.test.ts
+      - run: npx vitest run tests/unit/job-refresh.test.ts tests/integration/job-refresh-git.test.ts tests/unit/shared-job-snapshot.test.ts tests/integration/job-feed-browser.test.ts
       - run: python -B -m unittest discover -s tests/refresh -v
+      - run: node scripts/build/job-snapshot-client.mjs
+      - run: node scripts/build/public-mirror.mjs --check
+      - run: git diff --exit-code -- dist/job-snapshot-client.js job-snapshot-client.js
 
   collect:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
