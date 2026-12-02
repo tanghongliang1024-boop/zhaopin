@@ -1,0 +1,1831 @@
+{
+  "project985": {
+    "officialEntryCount": 39,
+    "modernEntityCount": 39,
+    "catalogueCodeCount": 38,
+    "unmatched": [
+      {
+        "sourceName": "国防科学技术大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      }
+    ],
+    "mapping": [
+      {
+        "sourceName": "北京大学",
+        "catalogueName": "北京大学",
+        "schoolCode": "4111010001",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中国人民大学",
+        "catalogueName": "中国人民大学",
+        "schoolCode": "4111010002",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "清华大学",
+        "catalogueName": "清华大学",
+        "schoolCode": "4111010003",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "北京航空航天大学",
+        "catalogueName": "北京航空航天大学",
+        "schoolCode": "4111010006",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "北京理工大学",
+        "catalogueName": "北京理工大学",
+        "schoolCode": "4111010007",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中国农业大学",
+        "catalogueName": "中国农业大学",
+        "schoolCode": "4111010019",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "北京师范大学",
+        "catalogueName": "北京师范大学",
+        "schoolCode": "4111010027",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中央民族大学",
+        "catalogueName": "中央民族大学",
+        "schoolCode": "4111010052",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "南开大学",
+        "catalogueName": "南开大学",
+        "schoolCode": "4112010055",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "天津大学",
+        "catalogueName": "天津大学",
+        "schoolCode": "4112010056",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "大连理工大学",
+        "catalogueName": "大连理工大学",
+        "schoolCode": "4121010141",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "东北大学",
+        "catalogueName": "东北大学",
+        "schoolCode": "4121010145",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "吉林大学",
+        "catalogueName": "吉林大学",
+        "schoolCode": "4122010183",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "哈尔滨工业大学",
+        "catalogueName": "哈尔滨工业大学",
+        "schoolCode": "4123010213",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "复旦大学",
+        "catalogueName": "复旦大学",
+        "schoolCode": "4131010246",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "同济大学",
+        "catalogueName": "同济大学",
+        "schoolCode": "4131010247",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "上海交通大学",
+        "catalogueName": "上海交通大学",
+        "schoolCode": "4131010248",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "华东师范大学",
+        "catalogueName": "华东师范大学",
+        "schoolCode": "4131010269",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "南京大学",
+        "catalogueName": "南京大学",
+        "schoolCode": "4132010284",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "东南大学",
+        "catalogueName": "东南大学",
+        "schoolCode": "4132010286",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "浙江大学",
+        "catalogueName": "浙江大学",
+        "schoolCode": "4133010335",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中国科学技术大学",
+        "catalogueName": "中国科学技术大学",
+        "schoolCode": "4134010358",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "厦门大学",
+        "catalogueName": "厦门大学",
+        "schoolCode": "4135010384",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "山东大学",
+        "catalogueName": "山东大学",
+        "schoolCode": "4137010422",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中国海洋大学",
+        "catalogueName": "中国海洋大学",
+        "schoolCode": "4137010423",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "武汉大学",
+        "catalogueName": "武汉大学",
+        "schoolCode": "4142010486",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "华中科技大学",
+        "catalogueName": "华中科技大学",
+        "schoolCode": "4142010487",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "湖南大学",
+        "catalogueName": "湖南大学",
+        "schoolCode": "4143010532",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中南大学",
+        "catalogueName": "中南大学",
+        "schoolCode": "4143010533",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "中山大学",
+        "catalogueName": "中山大学",
+        "schoolCode": "4144010558",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "华南理工大学",
+        "catalogueName": "华南理工大学",
+        "schoolCode": "4144010561",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "四川大学",
+        "catalogueName": "四川大学",
+        "schoolCode": "4151010610",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "电子科技大学",
+        "catalogueName": "电子科技大学",
+        "schoolCode": "4151010614",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "重庆大学",
+        "catalogueName": "重庆大学",
+        "schoolCode": "4150010611",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "西安交通大学",
+        "catalogueName": "西安交通大学",
+        "schoolCode": "4161010698",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "西北工业大学",
+        "catalogueName": "西北工业大学",
+        "schoolCode": "4161010699",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "西北农林科技大学",
+        "catalogueName": "西北农林科技大学",
+        "schoolCode": "4161010712",
+        "evidenceSourceId": "moe-985"
+      },
+      {
+        "sourceName": "兰州大学",
+        "catalogueName": "兰州大学",
+        "schoolCode": "4162010730",
+        "evidenceSourceId": "moe-985"
+      }
+    ]
+  },
+  "project211": {
+    "officialEntryCount": 112,
+    "modernEntityCount": 115,
+    "catalogueCodeCount": 112,
+    "unmatched": [
+      {
+        "sourceName": "第二军医大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      },
+      {
+        "sourceName": "国防科学技术大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      },
+      {
+        "sourceName": "第四军医大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      }
+    ],
+    "mapping": [
+      {
+        "sourceName": "北京大学",
+        "catalogueName": "北京大学",
+        "schoolCode": "4111010001",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国人民大学",
+        "catalogueName": "中国人民大学",
+        "schoolCode": "4111010002",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "清华大学",
+        "catalogueName": "清华大学",
+        "schoolCode": "4111010003",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京交通大学",
+        "catalogueName": "北京交通大学",
+        "schoolCode": "4111010004",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京工业大学",
+        "catalogueName": "北京工业大学",
+        "schoolCode": "4111010005",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京航空航天大学",
+        "catalogueName": "北京航空航天大学",
+        "schoolCode": "4111010006",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京理工大学",
+        "catalogueName": "北京理工大学",
+        "schoolCode": "4111010007",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京科技大学",
+        "catalogueName": "北京科技大学",
+        "schoolCode": "4111010008",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京化工大学",
+        "catalogueName": "北京化工大学",
+        "schoolCode": "4111010010",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京邮电大学",
+        "catalogueName": "北京邮电大学",
+        "schoolCode": "4111010013",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国农业大学",
+        "catalogueName": "中国农业大学",
+        "schoolCode": "4111010019",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京林业大学",
+        "catalogueName": "北京林业大学",
+        "schoolCode": "4111010022",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京中医药大学",
+        "catalogueName": "北京中医药大学",
+        "schoolCode": "4111010026",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京师范大学",
+        "catalogueName": "北京师范大学",
+        "schoolCode": "4111010027",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京外国语大学",
+        "catalogueName": "北京外国语大学",
+        "schoolCode": "4111010030",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国传媒大学",
+        "catalogueName": "中国传媒大学",
+        "schoolCode": "4111010033",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中央财经大学",
+        "catalogueName": "中央财经大学",
+        "schoolCode": "4111010034",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "对外经济贸易大学",
+        "catalogueName": "对外经济贸易大学",
+        "schoolCode": "4111010036",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "北京体育大学",
+        "catalogueName": "北京体育大学",
+        "schoolCode": "4111010043",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中央音乐学院",
+        "catalogueName": "中央音乐学院",
+        "schoolCode": "4111010045",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中央民族大学",
+        "catalogueName": "中央民族大学",
+        "schoolCode": "4111010052",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国政法大学",
+        "catalogueName": "中国政法大学",
+        "schoolCode": "4111010053",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华北电力大学",
+        "catalogueName": "华北电力大学",
+        "schoolCode": "4111010054",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南开大学",
+        "catalogueName": "南开大学",
+        "schoolCode": "4112010055",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "天津大学",
+        "catalogueName": "天津大学",
+        "schoolCode": "4112010056",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "天津医科大学",
+        "catalogueName": "天津医科大学",
+        "schoolCode": "4112010062",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "河北工业大学",
+        "catalogueName": "河北工业大学",
+        "schoolCode": "4113010080",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "太原理工大学",
+        "catalogueName": "太原理工大学",
+        "schoolCode": "4114010112",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "内蒙古大学",
+        "catalogueName": "内蒙古大学",
+        "schoolCode": "4115010126",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "辽宁大学",
+        "catalogueName": "辽宁大学",
+        "schoolCode": "4121010140",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "大连理工大学",
+        "catalogueName": "大连理工大学",
+        "schoolCode": "4121010141",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东北大学",
+        "catalogueName": "东北大学",
+        "schoolCode": "4121010145",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "大连海事大学",
+        "catalogueName": "大连海事大学",
+        "schoolCode": "4121010151",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "吉林大学",
+        "catalogueName": "吉林大学",
+        "schoolCode": "4122010183",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "延边大学",
+        "catalogueName": "延边大学",
+        "schoolCode": "4122010184",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东北师范大学",
+        "catalogueName": "东北师范大学",
+        "schoolCode": "4122010200",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "哈尔滨工业大学",
+        "catalogueName": "哈尔滨工业大学",
+        "schoolCode": "4123010213",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "哈尔滨工程大学",
+        "catalogueName": "哈尔滨工程大学",
+        "schoolCode": "4123010217",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东北农业大学",
+        "catalogueName": "东北农业大学",
+        "schoolCode": "4123010224",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东北林业大学",
+        "catalogueName": "东北林业大学",
+        "schoolCode": "4123010225",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "复旦大学",
+        "catalogueName": "复旦大学",
+        "schoolCode": "4131010246",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "同济大学",
+        "catalogueName": "同济大学",
+        "schoolCode": "4131010247",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "上海交通大学",
+        "catalogueName": "上海交通大学",
+        "schoolCode": "4131010248",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华东理工大学",
+        "catalogueName": "华东理工大学",
+        "schoolCode": "4131010251",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东华大学",
+        "catalogueName": "东华大学",
+        "schoolCode": "4131010255",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华东师范大学",
+        "catalogueName": "华东师范大学",
+        "schoolCode": "4131010269",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "上海外国语大学",
+        "catalogueName": "上海外国语大学",
+        "schoolCode": "4131010271",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "上海财经大学",
+        "catalogueName": "上海财经大学",
+        "schoolCode": "4131010272",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "上海大学",
+        "catalogueName": "上海大学",
+        "schoolCode": "4131010280",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南京大学",
+        "catalogueName": "南京大学",
+        "schoolCode": "4132010284",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "苏州大学",
+        "catalogueName": "苏州大学",
+        "schoolCode": "4132010285",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "东南大学",
+        "catalogueName": "东南大学",
+        "schoolCode": "4132010286",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南京航空航天大学",
+        "catalogueName": "南京航空航天大学",
+        "schoolCode": "4132010287",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南京理工大学",
+        "catalogueName": "南京理工大学",
+        "schoolCode": "4132010288",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国矿业大学",
+        "catalogueName": "中国矿业大学",
+        "schoolCode": "4132010290",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国矿业大学",
+        "catalogueName": "中国矿业大学（北京）",
+        "schoolCode": "4111011413",
+        "evidenceSourceId": "cumtb-charter"
+      },
+      {
+        "sourceName": "河海大学",
+        "catalogueName": "河海大学",
+        "schoolCode": "4132010294",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "江南大学",
+        "catalogueName": "江南大学",
+        "schoolCode": "4132010295",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南京农业大学",
+        "catalogueName": "南京农业大学",
+        "schoolCode": "4132010307",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国药科大学",
+        "catalogueName": "中国药科大学",
+        "schoolCode": "4132010316",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南京师范大学",
+        "catalogueName": "南京师范大学",
+        "schoolCode": "4132010319",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "浙江大学",
+        "catalogueName": "浙江大学",
+        "schoolCode": "4133010335",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "安徽大学",
+        "catalogueName": "安徽大学",
+        "schoolCode": "4134010357",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国科学技术大学",
+        "catalogueName": "中国科学技术大学",
+        "schoolCode": "4134010358",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "合肥工业大学",
+        "catalogueName": "合肥工业大学",
+        "schoolCode": "4134010359",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "厦门大学",
+        "catalogueName": "厦门大学",
+        "schoolCode": "4135010384",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "福州大学",
+        "catalogueName": "福州大学",
+        "schoolCode": "4135010386",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "南昌大学",
+        "catalogueName": "南昌大学",
+        "schoolCode": "4136010403",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "山东大学",
+        "catalogueName": "山东大学",
+        "schoolCode": "4137010422",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国海洋大学",
+        "catalogueName": "中国海洋大学",
+        "schoolCode": "4137010423",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国石油大学",
+        "catalogueName": "中国石油大学（华东）",
+        "schoolCode": "4137010425",
+        "evidenceSourceId": "upc-charter"
+      },
+      {
+        "sourceName": "中国石油大学",
+        "catalogueName": "中国石油大学（北京）",
+        "schoolCode": "4111011414",
+        "evidenceSourceId": "cup-charter"
+      },
+      {
+        "sourceName": "郑州大学",
+        "catalogueName": "郑州大学",
+        "schoolCode": "4141010459",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "武汉大学",
+        "catalogueName": "武汉大学",
+        "schoolCode": "4142010486",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华中科技大学",
+        "catalogueName": "华中科技大学",
+        "schoolCode": "4142010487",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中国地质大学",
+        "catalogueName": "中国地质大学（武汉）",
+        "schoolCode": "4142010491",
+        "evidenceSourceId": "cug-overview"
+      },
+      {
+        "sourceName": "中国地质大学",
+        "catalogueName": "中国地质大学（北京）",
+        "schoolCode": "4111011415",
+        "evidenceSourceId": "cugb-charter"
+      },
+      {
+        "sourceName": "武汉理工大学",
+        "catalogueName": "武汉理工大学",
+        "schoolCode": "4142010497",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华中农业大学",
+        "catalogueName": "华中农业大学",
+        "schoolCode": "4142010504",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华中师范大学",
+        "catalogueName": "华中师范大学",
+        "schoolCode": "4142010511",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中南财经政法大学",
+        "catalogueName": "中南财经政法大学",
+        "schoolCode": "4142010520",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "湖南大学",
+        "catalogueName": "湖南大学",
+        "schoolCode": "4143010532",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中南大学",
+        "catalogueName": "中南大学",
+        "schoolCode": "4143010533",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "湖南师范大学",
+        "catalogueName": "湖南师范大学",
+        "schoolCode": "4143010542",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "中山大学",
+        "catalogueName": "中山大学",
+        "schoolCode": "4144010558",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "暨南大学",
+        "catalogueName": "暨南大学",
+        "schoolCode": "4144010559",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华南理工大学",
+        "catalogueName": "华南理工大学",
+        "schoolCode": "4144010561",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "华南师范大学",
+        "catalogueName": "华南师范大学",
+        "schoolCode": "4144010574",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "广西大学",
+        "catalogueName": "广西大学",
+        "schoolCode": "4145010593",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "海南大学",
+        "catalogueName": "海南大学",
+        "schoolCode": "4146010589",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "四川大学",
+        "catalogueName": "四川大学",
+        "schoolCode": "4151010610",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西南交通大学",
+        "catalogueName": "西南交通大学",
+        "schoolCode": "4151010613",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "电子科技大学",
+        "catalogueName": "电子科技大学",
+        "schoolCode": "4151010614",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "四川农业大学",
+        "catalogueName": "四川农业大学",
+        "schoolCode": "4151010626",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西南财经大学",
+        "catalogueName": "西南财经大学",
+        "schoolCode": "4151010651",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "重庆大学",
+        "catalogueName": "重庆大学",
+        "schoolCode": "4150010611",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西南大学",
+        "catalogueName": "西南大学",
+        "schoolCode": "4150010635",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "贵州大学",
+        "catalogueName": "贵州大学",
+        "schoolCode": "4152010657",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "云南大学",
+        "catalogueName": "云南大学",
+        "schoolCode": "4153010673",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西藏大学",
+        "catalogueName": "西藏大学",
+        "schoolCode": "4154010694",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西北大学",
+        "catalogueName": "西北大学",
+        "schoolCode": "4161010697",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西安交通大学",
+        "catalogueName": "西安交通大学",
+        "schoolCode": "4161010698",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西北工业大学",
+        "catalogueName": "西北工业大学",
+        "schoolCode": "4161010699",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西安电子科技大学",
+        "catalogueName": "西安电子科技大学",
+        "schoolCode": "4161010701",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "长安大学",
+        "catalogueName": "长安大学",
+        "schoolCode": "4161010710",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "西北农林科技大学",
+        "catalogueName": "西北农林科技大学",
+        "schoolCode": "4161010712",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "陕西师范大学",
+        "catalogueName": "陕西师范大学",
+        "schoolCode": "4161010718",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "兰州大学",
+        "catalogueName": "兰州大学",
+        "schoolCode": "4162010730",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "青海大学",
+        "catalogueName": "青海大学",
+        "schoolCode": "4163010743",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "宁夏大学",
+        "catalogueName": "宁夏大学",
+        "schoolCode": "4164010749",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "新疆大学",
+        "catalogueName": "新疆大学",
+        "schoolCode": "4165010755",
+        "evidenceSourceId": "moe-211"
+      },
+      {
+        "sourceName": "石河子大学",
+        "catalogueName": "石河子大学",
+        "schoolCode": "4165010759",
+        "evidenceSourceId": "moe-211"
+      }
+    ]
+  },
+  "doubleFirstClass": {
+    "officialEntryCount": 147,
+    "modernEntityCount": 147,
+    "catalogueCodeCount": 144,
+    "unmatched": [
+      {
+        "sourceName": "国防科技大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      },
+      {
+        "sourceName": "海军军医大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      },
+      {
+        "sourceName": "空军军医大学",
+        "reason": "不在本站教育部普通高校目录中；未虚构军校或其他标识码"
+      }
+    ],
+    "mapping": [
+      {
+        "sourceName": "北京大学",
+        "catalogueName": "北京大学",
+        "schoolCode": "4111010001",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国人民大学",
+        "catalogueName": "中国人民大学",
+        "schoolCode": "4111010002",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "清华大学",
+        "catalogueName": "清华大学",
+        "schoolCode": "4111010003",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京交通大学",
+        "catalogueName": "北京交通大学",
+        "schoolCode": "4111010004",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京工业大学",
+        "catalogueName": "北京工业大学",
+        "schoolCode": "4111010005",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京航空航天大学",
+        "catalogueName": "北京航空航天大学",
+        "schoolCode": "4111010006",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京理工大学",
+        "catalogueName": "北京理工大学",
+        "schoolCode": "4111010007",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京科技大学",
+        "catalogueName": "北京科技大学",
+        "schoolCode": "4111010008",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京化工大学",
+        "catalogueName": "北京化工大学",
+        "schoolCode": "4111010010",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京邮电大学",
+        "catalogueName": "北京邮电大学",
+        "schoolCode": "4111010013",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国农业大学",
+        "catalogueName": "中国农业大学",
+        "schoolCode": "4111010019",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京林业大学",
+        "catalogueName": "北京林业大学",
+        "schoolCode": "4111010022",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京协和医学院",
+        "catalogueName": "北京协和医学院",
+        "schoolCode": "4111010023",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京中医药大学",
+        "catalogueName": "北京中医药大学",
+        "schoolCode": "4111010026",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京师范大学",
+        "catalogueName": "北京师范大学",
+        "schoolCode": "4111010027",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "首都师范大学",
+        "catalogueName": "首都师范大学",
+        "schoolCode": "4111010028",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京外国语大学",
+        "catalogueName": "北京外国语大学",
+        "schoolCode": "4111010030",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国传媒大学",
+        "catalogueName": "中国传媒大学",
+        "schoolCode": "4111010033",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中央财经大学",
+        "catalogueName": "中央财经大学",
+        "schoolCode": "4111010034",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "对外经济贸易大学",
+        "catalogueName": "对外经济贸易大学",
+        "schoolCode": "4111010036",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "外交学院",
+        "catalogueName": "外交学院",
+        "schoolCode": "4111010040",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国人民公安大学",
+        "catalogueName": "中国人民公安大学",
+        "schoolCode": "4111010041",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "北京体育大学",
+        "catalogueName": "北京体育大学",
+        "schoolCode": "4111010043",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中央音乐学院",
+        "catalogueName": "中央音乐学院",
+        "schoolCode": "4111010045",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国音乐学院",
+        "catalogueName": "中国音乐学院",
+        "schoolCode": "4111010046",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中央美术学院",
+        "catalogueName": "中央美术学院",
+        "schoolCode": "4111010047",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中央戏剧学院",
+        "catalogueName": "中央戏剧学院",
+        "schoolCode": "4111010048",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中央民族大学",
+        "catalogueName": "中央民族大学",
+        "schoolCode": "4111010052",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国政法大学",
+        "catalogueName": "中国政法大学",
+        "schoolCode": "4111010053",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南开大学",
+        "catalogueName": "南开大学",
+        "schoolCode": "4112010055",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "天津大学",
+        "catalogueName": "天津大学",
+        "schoolCode": "4112010056",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "天津工业大学",
+        "catalogueName": "天津工业大学",
+        "schoolCode": "4112010058",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "天津医科大学",
+        "catalogueName": "天津医科大学",
+        "schoolCode": "4112010062",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "天津中医药大学",
+        "catalogueName": "天津中医药大学",
+        "schoolCode": "4112010063",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华北电力大学",
+        "catalogueName": "华北电力大学",
+        "schoolCode": "4111010054",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "河北工业大学",
+        "catalogueName": "河北工业大学",
+        "schoolCode": "4113010080",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "山西大学",
+        "catalogueName": "山西大学",
+        "schoolCode": "4114010108",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "太原理工大学",
+        "catalogueName": "太原理工大学",
+        "schoolCode": "4114010112",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "内蒙古大学",
+        "catalogueName": "内蒙古大学",
+        "schoolCode": "4115010126",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "辽宁大学",
+        "catalogueName": "辽宁大学",
+        "schoolCode": "4121010140",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "大连理工大学",
+        "catalogueName": "大连理工大学",
+        "schoolCode": "4121010141",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东北大学",
+        "catalogueName": "东北大学",
+        "schoolCode": "4121010145",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "大连海事大学",
+        "catalogueName": "大连海事大学",
+        "schoolCode": "4121010151",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "吉林大学",
+        "catalogueName": "吉林大学",
+        "schoolCode": "4122010183",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "延边大学",
+        "catalogueName": "延边大学",
+        "schoolCode": "4122010184",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东北师范大学",
+        "catalogueName": "东北师范大学",
+        "schoolCode": "4122010200",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "哈尔滨工业大学",
+        "catalogueName": "哈尔滨工业大学",
+        "schoolCode": "4123010213",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "哈尔滨工程大学",
+        "catalogueName": "哈尔滨工程大学",
+        "schoolCode": "4123010217",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东北农业大学",
+        "catalogueName": "东北农业大学",
+        "schoolCode": "4123010224",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东北林业大学",
+        "catalogueName": "东北林业大学",
+        "schoolCode": "4123010225",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "复旦大学",
+        "catalogueName": "复旦大学",
+        "schoolCode": "4131010246",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "同济大学",
+        "catalogueName": "同济大学",
+        "schoolCode": "4131010247",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海交通大学",
+        "catalogueName": "上海交通大学",
+        "schoolCode": "4131010248",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华东理工大学",
+        "catalogueName": "华东理工大学",
+        "schoolCode": "4131010251",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东华大学",
+        "catalogueName": "东华大学",
+        "schoolCode": "4131010255",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海海洋大学",
+        "catalogueName": "上海海洋大学",
+        "schoolCode": "4131010264",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海中医药大学",
+        "catalogueName": "上海中医药大学",
+        "schoolCode": "4131010268",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华东师范大学",
+        "catalogueName": "华东师范大学",
+        "schoolCode": "4131010269",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海外国语大学",
+        "catalogueName": "上海外国语大学",
+        "schoolCode": "4131010271",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海财经大学",
+        "catalogueName": "上海财经大学",
+        "schoolCode": "4131010272",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海体育学院",
+        "catalogueName": "上海体育大学",
+        "schoolCode": "4131010277",
+        "evidenceSourceId": "moe-shanghai-sport-rename"
+      },
+      {
+        "sourceName": "上海音乐学院",
+        "catalogueName": "上海音乐学院",
+        "schoolCode": "4131010278",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海大学",
+        "catalogueName": "上海大学",
+        "schoolCode": "4131010280",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京大学",
+        "catalogueName": "南京大学",
+        "schoolCode": "4132010284",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "苏州大学",
+        "catalogueName": "苏州大学",
+        "schoolCode": "4132010285",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "东南大学",
+        "catalogueName": "东南大学",
+        "schoolCode": "4132010286",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京航空航天大学",
+        "catalogueName": "南京航空航天大学",
+        "schoolCode": "4132010287",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京理工大学",
+        "catalogueName": "南京理工大学",
+        "schoolCode": "4132010288",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国矿业大学",
+        "catalogueName": "中国矿业大学",
+        "schoolCode": "4132010290",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京邮电大学",
+        "catalogueName": "南京邮电大学",
+        "schoolCode": "4132010293",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "河海大学",
+        "catalogueName": "河海大学",
+        "schoolCode": "4132010294",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "江南大学",
+        "catalogueName": "江南大学",
+        "schoolCode": "4132010295",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京林业大学",
+        "catalogueName": "南京林业大学",
+        "schoolCode": "4132010298",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京信息工程大学",
+        "catalogueName": "南京信息工程大学",
+        "schoolCode": "4132010300",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京农业大学",
+        "catalogueName": "南京农业大学",
+        "schoolCode": "4132010307",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京医科大学",
+        "catalogueName": "南京医科大学",
+        "schoolCode": "4132010312",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京中医药大学",
+        "catalogueName": "南京中医药大学",
+        "schoolCode": "4132010315",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国药科大学",
+        "catalogueName": "中国药科大学",
+        "schoolCode": "4132010316",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南京师范大学",
+        "catalogueName": "南京师范大学",
+        "schoolCode": "4132010319",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "浙江大学",
+        "catalogueName": "浙江大学",
+        "schoolCode": "4133010335",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国美术学院",
+        "catalogueName": "中国美术学院",
+        "schoolCode": "4133010355",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "安徽大学",
+        "catalogueName": "安徽大学",
+        "schoolCode": "4134010357",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国科学技术大学",
+        "catalogueName": "中国科学技术大学",
+        "schoolCode": "4134010358",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "合肥工业大学",
+        "catalogueName": "合肥工业大学",
+        "schoolCode": "4134010359",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "厦门大学",
+        "catalogueName": "厦门大学",
+        "schoolCode": "4135010384",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "福州大学",
+        "catalogueName": "福州大学",
+        "schoolCode": "4135010386",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南昌大学",
+        "catalogueName": "南昌大学",
+        "schoolCode": "4136010403",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "山东大学",
+        "catalogueName": "山东大学",
+        "schoolCode": "4137010422",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国海洋大学",
+        "catalogueName": "中国海洋大学",
+        "schoolCode": "4137010423",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国石油大学（华东）",
+        "catalogueName": "中国石油大学（华东）",
+        "schoolCode": "4137010425",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "郑州大学",
+        "catalogueName": "郑州大学",
+        "schoolCode": "4141010459",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "河南大学",
+        "catalogueName": "河南大学",
+        "schoolCode": "4141010475",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "武汉大学",
+        "catalogueName": "武汉大学",
+        "schoolCode": "4142010486",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华中科技大学",
+        "catalogueName": "华中科技大学",
+        "schoolCode": "4142010487",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国地质大学（武汉）",
+        "catalogueName": "中国地质大学（武汉）",
+        "schoolCode": "4142010491",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "武汉理工大学",
+        "catalogueName": "武汉理工大学",
+        "schoolCode": "4142010497",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华中农业大学",
+        "catalogueName": "华中农业大学",
+        "schoolCode": "4142010504",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华中师范大学",
+        "catalogueName": "华中师范大学",
+        "schoolCode": "4142010511",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中南财经政法大学",
+        "catalogueName": "中南财经政法大学",
+        "schoolCode": "4142010520",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "湘潭大学",
+        "catalogueName": "湘潭大学",
+        "schoolCode": "4143010530",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "湖南大学",
+        "catalogueName": "湖南大学",
+        "schoolCode": "4143010532",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中南大学",
+        "catalogueName": "中南大学",
+        "schoolCode": "4143010533",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "湖南师范大学",
+        "catalogueName": "湖南师范大学",
+        "schoolCode": "4143010542",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中山大学",
+        "catalogueName": "中山大学",
+        "schoolCode": "4144010558",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "暨南大学",
+        "catalogueName": "暨南大学",
+        "schoolCode": "4144010559",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华南理工大学",
+        "catalogueName": "华南理工大学",
+        "schoolCode": "4144010561",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华南农业大学",
+        "catalogueName": "华南农业大学",
+        "schoolCode": "4144010564",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "广州医科大学",
+        "catalogueName": "广州医科大学",
+        "schoolCode": "4144010570",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "广州中医药大学",
+        "catalogueName": "广州中医药大学",
+        "schoolCode": "4144010572",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "华南师范大学",
+        "catalogueName": "华南师范大学",
+        "schoolCode": "4144010574",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "海南大学",
+        "catalogueName": "海南大学",
+        "schoolCode": "4146010589",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "广西大学",
+        "catalogueName": "广西大学",
+        "schoolCode": "4145010593",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "四川大学",
+        "catalogueName": "四川大学",
+        "schoolCode": "4151010610",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "重庆大学",
+        "catalogueName": "重庆大学",
+        "schoolCode": "4150010611",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西南交通大学",
+        "catalogueName": "西南交通大学",
+        "schoolCode": "4151010613",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "电子科技大学",
+        "catalogueName": "电子科技大学",
+        "schoolCode": "4151010614",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西南石油大学",
+        "catalogueName": "西南石油大学",
+        "schoolCode": "4151010615",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "成都理工大学",
+        "catalogueName": "成都理工大学",
+        "schoolCode": "4151010616",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "四川农业大学",
+        "catalogueName": "四川农业大学",
+        "schoolCode": "4151010626",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "成都中医药大学",
+        "catalogueName": "成都中医药大学",
+        "schoolCode": "4151010633",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西南大学",
+        "catalogueName": "西南大学",
+        "schoolCode": "4150010635",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西南财经大学",
+        "catalogueName": "西南财经大学",
+        "schoolCode": "4151010651",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "贵州大学",
+        "catalogueName": "贵州大学",
+        "schoolCode": "4152010657",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "云南大学",
+        "catalogueName": "云南大学",
+        "schoolCode": "4153010673",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西藏大学",
+        "catalogueName": "西藏大学",
+        "schoolCode": "4154010694",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西北大学",
+        "catalogueName": "西北大学",
+        "schoolCode": "4161010697",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西安交通大学",
+        "catalogueName": "西安交通大学",
+        "schoolCode": "4161010698",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西北工业大学",
+        "catalogueName": "西北工业大学",
+        "schoolCode": "4161010699",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西安电子科技大学",
+        "catalogueName": "西安电子科技大学",
+        "schoolCode": "4161010701",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "长安大学",
+        "catalogueName": "长安大学",
+        "schoolCode": "4161010710",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "西北农林科技大学",
+        "catalogueName": "西北农林科技大学",
+        "schoolCode": "4161010712",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "陕西师范大学",
+        "catalogueName": "陕西师范大学",
+        "schoolCode": "4161010718",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "兰州大学",
+        "catalogueName": "兰州大学",
+        "schoolCode": "4162010730",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "青海大学",
+        "catalogueName": "青海大学",
+        "schoolCode": "4163010743",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "宁夏大学",
+        "catalogueName": "宁夏大学",
+        "schoolCode": "4164010749",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "新疆大学",
+        "catalogueName": "新疆大学",
+        "schoolCode": "4165010755",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "石河子大学",
+        "catalogueName": "石河子大学",
+        "schoolCode": "4165010759",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国矿业大学（北京）",
+        "catalogueName": "中国矿业大学（北京）",
+        "schoolCode": "4111011413",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国石油大学（北京）",
+        "catalogueName": "中国石油大学（北京）",
+        "schoolCode": "4111011414",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国地质大学（北京）",
+        "catalogueName": "中国地质大学（北京）",
+        "schoolCode": "4111011415",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "宁波大学",
+        "catalogueName": "宁波大学",
+        "schoolCode": "4133011646",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "南方科技大学",
+        "catalogueName": "南方科技大学",
+        "schoolCode": "4144014325",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "上海科技大学",
+        "catalogueName": "上海科技大学",
+        "schoolCode": "4131014423",
+        "evidenceSourceId": "moe-double-first"
+      },
+      {
+        "sourceName": "中国科学院大学",
+        "catalogueName": "中国科学院大学",
+        "schoolCode": "4111014430",
+        "evidenceSourceId": "moe-double-first"
+      }
+    ]
+  },
+  "notes": [
+    "名单complete表示完整读取该份官方名单，不表示军校已被补入本站普通高校目录。",
+    "985为39个官方历史校名，本站普通高校目录匹配38；国防科学技术大学不在本站普通高校目录，不制造代码。",
+    "211为112个官方历史名单条目。矿大、地大、石油大学各自京地两所现代独立学校，经各校官方章程/概况确认，映射115个实体，其中3所军校未入本站普通高校目录，匹配112代码。",
+    "双一流为第二轮147校，上海体育学院按教育部更名批复映射上海体育大学；3所军校未入本站普通高校目录，匹配144代码。",
+    "上海交大医学院、北大医学部、华北电力保定校区均非此目录独立条目，不单独添加，禁止按名称前缀向独立学院或校区继承。",
+    "985优势学科创新平台不等于985工程高校；本次只标完整985高校名单。",
+    "2026教育部文件可确认启动新一轮建设；截至核验检索未找到替代第二轮的正式新高校名单，前端须显示第二轮（2022年），不声称已拥有第三轮名单。",
+    "省重点和历史全国重点口径不统一，本次未采完整省级名单，不能从未入985/211/双一流推断不是重点。provincial留空并显示待核实。"
+  ]
+}
