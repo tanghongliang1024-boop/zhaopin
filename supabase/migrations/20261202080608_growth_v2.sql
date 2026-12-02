@@ -103,6 +103,65 @@ declare goal jsonb;r jsonb;k text;v jsonb;begin
     if jsonb_typeof(v) is distinct from 'string' or v#>>'{}' not in('has','lacks','unknown','not_applicable') or not exists(select 1 from jsonb_array_elements(release->'catalog'->'careers') c cross join lateral jsonb_array_elements(c->'requirements') q where q->>'id'=k) then perform growth_private.v2_fail('validation');end if;
   end loop;
 end $$;
+-- Parse authority instead of treating any nonempty text as an HTTP host.
+-- This is syntax validation only; it never resolves a host or fetches a student's link.
+create function growth_private.v2_http_url(value text) returns boolean language plpgsql immutable security invoker set search_path='' as $$
+declare authority text;parts text[];hostname text;port_text text;packed bytea:=''::bytea;i integer:=1;
+  labels text[];part text;radix integer;digit integer;number_value numeric;component integer;last_label text;
+begin
+  if value='' then return true;end if;
+  if value is null or value !~ '^https?://' or value ~ '[[:space:][:cntrl:]]' or value ~ U&'[\00a0\1680\2000-\200a\2028\2029\202f\205f\3000\feff]' or position(chr(92) in value)>0 then return false;end if;
+  authority:=substring(value from '^https?://([^/?#]*)');
+  if authority='' or position('@' in authority)>0 then return false;end if;
+  if left(authority,1)='[' then
+    parts:=regexp_match(authority,'^\[([0-9A-Fa-f:.]+)\](?::([0-9]*))?$');
+    if parts is null then return false;end if;
+    -- inet validates compression, group count and embedded IPv4; brackets require IPv6.
+    if family(parts[1]::inet)<>6 then return false;end if;
+  else
+    parts:=regexp_match(authority,'^([^:\[\]]+)(?::([0-9]*))?$');
+    if parts is null then return false;end if;
+    hostname:=parts[1];
+    -- Decode host escapes before checking delimiters; %3a/%2f must not bypass validation.
+    while i<=char_length(hostname) loop
+      if substring(hostname,i,1)='%' then
+        if substring(hostname,i+1,2) !~ '^[0-9A-Fa-f]{2}$' then return false;end if;
+        packed:=packed||decode(substring(hostname,i+1,2),'hex');i:=i+3;
+      else packed:=packed||convert_to(substring(hostname,i,1),'UTF8');i:=i+1;end if;
+    end loop;
+    hostname:=normalize(convert_from(packed,'UTF8'),NFKC);
+    hostname:=translate(hostname,U&'\3002\ff0e\ff61','...');
+    if hostname='' or hostname ~ '[[:space:][:cntrl:]]' or hostname ~ U&'[\00a0\1680\2000-\200a\2028\2029\202f\205f\3000\feff]' then return false;end if;
+    foreach part in array array[':','/','?','#','@','[',']','<','>','^','|','%',chr(92)] loop
+      if position(part in hostname)>0 then return false;end if;
+    end loop;
+    -- HTTP numeric hosts use IPv4 number syntax, including shorthand, hex and octal.
+    labels:=string_to_array(hostname,'.');
+    if labels[cardinality(labels)]='' then labels:=labels[1:cardinality(labels)-1];end if;
+    last_label:=labels[cardinality(labels)];
+    if last_label ~ '^(0[xX][0-9A-Fa-f]*|[0-9]+)$' then
+      if cardinality(labels)>4 then return false;end if;
+      for component in 1..cardinality(labels) loop
+        part:=lower(labels[component]);radix:=10;number_value:=0;
+        if left(part,2)='0x' then radix:=16;part:=substring(part,3);
+        elsif char_length(part)>1 and left(part,1)='0' then radix:=8;part:=substring(part,2);end if;
+        if labels[component]='' then return false;end if;
+        for i in 1..char_length(part) loop
+          digit:=strpos('0123456789abcdef',substring(part,i,1))-1;
+          if digit<0 or digit>=radix then return false;end if;
+          number_value:=number_value*radix+digit;
+          if number_value>4294967295 then return false;end if;
+        end loop;
+        if component<cardinality(labels) and number_value>255 or component=cardinality(labels) and number_value>=power(256::numeric,5-cardinality(labels)) then return false;end if;
+      end loop;
+    end if;
+  end if;
+  port_text:=ltrim(coalesce(parts[2],''),'0');
+  if char_length(port_text)>5 then return false;end if;
+  if port_text<>'' and port_text::integer>65535 then return false;end if;
+  return true;
+exception when data_exception then return false;
+end $$;
 create function growth_private.validate_evidence_v2(e jsonb,release jsonb) returns void language plpgsql stable security invoker set search_path='' as $$
 declare link jsonb;k text;begin
   perform growth_private.assert_object(e,array['kind','title','description','contribution','verification','url','occurredOn','links']);
@@ -110,7 +169,7 @@ declare link jsonb;k text;begin
   if e->>'kind' not in('project','course','internship','certificate','other') then perform growth_private.v2_fail('validation');end if;
   perform growth_private.assert_text(e->'title',100,1);
   foreach k in array array['description','contribution','verification','url'] loop perform growth_private.assert_text(e->k,2000);end loop;
-  if e->>'url'<>'' and ((e->>'url') !~ '^https?://[^/?#[:space:]@]+([/?#][^[:space:]]*)?$' or e->>'url' ~ '^https?://[^/]*@' or position(chr(92) in e->>'url')>0) then perform growth_private.v2_fail('validation');end if;
+  if not growth_private.v2_http_url(e->>'url') then perform growth_private.v2_fail('validation');end if;
   perform growth_private.v2_date(e->'occurredOn');
   if e->>'occurredOn'>to_char(current_timestamp at time zone 'Asia/Shanghai','YYYY-MM-DD') then perform growth_private.v2_fail('validation');end if;
   if jsonb_typeof(e->'links') is distinct from 'array' then perform growth_private.v2_fail('validation');end if;

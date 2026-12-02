@@ -39,3 +39,13 @@ API 错误约定：40001 为并发冲突；22023/22007/22008 为输入校验；P
 这些测试证明本地真实数据库/API 行为，不证明生产部署、外部访问或浏览器完整流程。独立审查指出的顺延和历史迁移问题已保留红测并修复；仍需主工作区的最终集成门禁、独立复审与实际发布后的冒烟。
 
 历史分页避免每次读取历史正文；当前 workspace 与事件快照仍返回/记录有界成长实体集合，未实现历史增量压缩、超长期存档或外部文件存储。容量边界通过不等于最大档案规模的生产性能承诺。
+# IR-06：成果链接 authority 校验修复（2026-12-02）
+
+独立审查者提交 `38a9c9f` 的 URL 矩阵：客户端拒绝缺括号、超范围端口、无效 IPv6、负端口和空主机，原 SQL 却接受写入。实现作者原样重跑得到 **10 绿、6 红**，随后仅修改尚未应用生产的 V2 migration；V1 migration、客户端预期和独立用例均未修改。
+
+新增私有不可变 `growth_private.v2_http_url`，解析 authority、IPv6、端口与数字结尾 IPv4 主机；主机 percent 解码后再检查非法分隔符。显式端口采用十进制 0—65535，支持空端口和前导零；IPv6 由 PostgreSQL `inet` 检查并要求 family 6。禁止凭据、反斜杠、空主机、Unicode 空白和非法端口。helper 受原私有函数权限规则保护，anon 无执行权限，未新增公开 RPC。
+
+这属于链接语法校验，不执行 DNS 查询或抓取学生链接，不是完整 WHATWG/IDNA 实现或链接内容安全认证。范围依据：[URL Standard 主机与端口解析](https://url.spec.whatwg.org/#host-parsing)、[PostgreSQL 网络地址函数](https://www.postgresql.org/docs/current/functions-net.html)。
+
+实际执行 `npx.cmd vitest run tests/integration/v2-url-syntax.test.ts tests/integration/v2-parity.test.ts`：**51/51 通过**（追加语法与 helper 权限 35 项，原独立矩阵及语义对照 16 项）；两套都创建真实 PostgreSQL 并执行完整迁移链，端口为 55459、55470。独立矩阵还检查非法请求不增加 revision、不写入成果。作者追加测试不冒充独立审查，修复仍须由原审查者复验。
+
