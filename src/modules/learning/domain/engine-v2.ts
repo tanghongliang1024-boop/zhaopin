@@ -10,7 +10,7 @@ function text(input:unknown,max:number,label:string,min=0):asserts input is stri
 function date(input:unknown,label:string):asserts input is string{
   text(input,10,label);if(!input)return;
   const instant=Date.parse(input+'T00:00:00Z');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(input)||!Number.isFinite(instant)||new Date(instant).toISOString().slice(0,10)!==input)fail(label+'日期无效');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(input)||input.startsWith('0000-')||!Number.isFinite(instant)||new Date(instant).toISOString().slice(0,10)!==input)fail(label+'日期无效');
 }
 function knownRequirement(catalog:CatalogReleaseV2,career:unknown,requirement:unknown):boolean{return catalog.catalog.careers.some(c=>c.id===career&&c.requirements.some(r=>r.id===requirement));}
 export function validateProfileV2(input:unknown,catalog:CatalogReleaseV2,today:string):GrowthProfileV2{
@@ -29,7 +29,7 @@ export function validateEvidenceV2(input:unknown,catalog:CatalogReleaseV2,today:
   object(input,['kind','title','description','contribution','verification','url','occurredOn','links'],'成果');
   if(typeof input.kind!=='string'||!['project','course','internship','certificate','other'].includes(input.kind))fail('成果类别无效');
   text(input.title,100,'成果标题',1);text(input.description,2000,'成果说明');text(input.contribution,2000,'个人贡献');text(input.verification,2000,'验证方法');text(input.url,2000,'链接');
-  if(input.url){try{const url=new URL(input.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)fail('只接受不含口令的HTTP(S)链接');}catch{fail('成果链接无效');}}
+  if(input.url){try{if(!/^https?:\/\//.test(input.url)||/[\s\\]/.test(input.url))fail('链接须以http://或https://开头且不能含空白或反斜杠');const url=new URL(input.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)fail('只接受不含口令的HTTP(S)链接');}catch{fail('成果链接无效');}}
   date(input.occurredOn,'成果');if(input.occurredOn&&input.occurredOn>today.slice(0,10))fail('成果日期不能晚于今天');
   if(!Array.isArray(input.links)||input.links.length<1||input.links.length>9)fail('请关联1—9项能力');
   const seen=new Set<string>();

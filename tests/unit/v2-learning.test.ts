@@ -43,7 +43,7 @@ describe('FR-04 多成果与保守诊断',()=>{
     const input=evidenceInput();const validated=validateEvidenceV2(input,GROWTH_CATALOG_V2,'2026-12-02');
     expect(validated).toEqual(input);expect(validated).not.toBe(input);validated.title='修改';expect(input.title).toBe('合成待办程序');
   });
-  it.each([{url:'javascript:alert(1)'},{url:'https://a:secret@example.test'},{occurredOn:'2026-12-03'},{occurredOn:'2026-02-30'},{links:[]},{title:'　'}])('成果字段边界明确拒绝 %j',overrides=>{
+  it.each([{url:'javascript:alert(1)'},{url:'https://a:secret@example.test'},{url:'https://exam\nple.test'},{url:'https:example.test'},{url:'https://example.test\\x'},{occurredOn:'2026-12-03'},{occurredOn:'2026-02-30'},{occurredOn:'0000-01-01'},{links:[]},{title:'　'}])('成果字段边界明确拒绝 %j',overrides=>{
     expect(()=>validateEvidenceV2({...evidenceInput(),...overrides},GROWTH_CATALOG_V2,'2026-12-02')).toThrow();
   });
   it('关联重复、伪造认证、数组枚举不能通过类型验证',()=>{
