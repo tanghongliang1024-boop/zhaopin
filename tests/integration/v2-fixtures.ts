@@ -1,0 +1,7 @@
+import { CATALOG } from '../../src/modules/careers/domain/catalog';
+import type { CatalogReleaseV2, GrowthProfileV2 } from '../../src/contracts/growth-v2';
+export const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002';
+export const profile=():GrowthProfileV2=>({stage:'university',education:'bachelor',major:'软件工程',goals:[{careerId:'software-development',regionCodes:['430100']}],travel:'unknown',shifts:'unknown',phase:'foundation',admissionDate:'2026-09-01',expectedGraduationDate:'2030-06-30',claims:{}});
+export const release=(version='test-v2-1'):CatalogReleaseV2=>({schemaVersion:2,version,engineVersion:'growth-rules-2.0.0',status:'published',publishedAt:version.endsWith('2')?'2026-12-02T01:00:00Z':'2026-12-02T00:00:00Z',catalog:{...CATALOG,version},paths:[{phase:'foundation',title:'基础学习',description:'测试路径',templateIds:['dev-code-practice']}],taskTemplates:[{id:'dev-code-practice',careerId:'software-development',requirementId:'dev-code',phase:'foundation',title:'合成练习',description:'只使用教学材料开展练习',priority:1,source:CATALOG.careers[0]!.requirements[0]!.source}]});
+export const evidence=()=>({kind:'project' as const,title:'合成课程项目',description:'完成输入校验功能',contribution:'本人设计正常与边界输入',verification:'在本地执行测试并记录预期与实际结果',url:'',occurredOn:'2026-01-01',links:[{careerId:'software-development' as const,requirementId:'dev-code'}]});
+export const plan=(termKey='2026-autumn')=>({type:'plan.save' as const,id:null,termKey,title:termKey,status:'active' as const,startsOn:'2026-09-01',endsOn:'2027-01-31'});

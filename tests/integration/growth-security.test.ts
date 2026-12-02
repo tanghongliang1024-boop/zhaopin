@@ -20,7 +20,7 @@ const read=async(user=a):Promise<GrowthRecord> => (await query('select public.re
 const remove=async(revision=0,user=a):Promise<GrowthRecord> => (await query('select public.delete_growth_profile($1) as value',[revision],user))[0].value;
 
 beforeAll(async()=>{db=await startDatabase(port);await db.migrate();});
-beforeEach(async()=>{await db.client.query('truncate growth_private.versions,growth_private.profiles');});
+beforeEach(async()=>{await db.client.query('truncate growth_private.versions,growth_private.profiles cascade');});
 afterAll(async()=>{if(db)await db.stop();});
 
 describe('independent QA: real PostgreSQL permissions, history and deletion',()=>{

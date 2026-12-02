@@ -30,7 +30,7 @@ async function save(profile:Profile):Promise<GrowthRecord> {
   } catch(error) {await client.query('rollback');throw error;} finally {await client.end();}
 }
 beforeAll(async()=>{db=await startDatabase(port);await db.migrate();});
-beforeEach(async()=>{await db.client.query('truncate growth_private.versions,growth_private.profiles');});
+beforeEach(async()=>{await db.client.query('truncate growth_private.versions,growth_private.profiles cascade');});
 afterAll(async()=>{if(db)await db.stop();});
 
 test('FR-002/004 TS and database use the exact 3-career, 9-requirement, 42-region catalog',async()=>{

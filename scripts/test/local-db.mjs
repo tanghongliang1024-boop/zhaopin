@@ -25,9 +25,9 @@ export async function startDatabase(port=55432) {
   } catch(error) {await client.end();await database.stop();throw error;}
   return {database,client,port,async migrate(){
     for(const name of ['schema.sql','choices.sql','admissions-choices.sql']) await client.query(await readFile(path.join(root,'supabase',name),'utf8'));
-    const names=(await readdir(path.join(root,'supabase/migrations'))).filter(n=>n.endsWith('_growth_beta.sql')).sort();
-    if(names.length!==1) throw new Error('Expected exactly one growth beta migration');
-    await client.query(await readFile(path.join(root,'supabase/migrations',names[0]),'utf8'));
+    const names=(await readdir(path.join(root,'supabase/migrations'))).filter(n=>/^\d+_growth_(?:beta|v2)\.sql$/.test(n)).sort();
+    if(!names.some(n=>n.endsWith('_growth_beta.sql'))) throw new Error('V1 baseline migration is required');
+    for(const name of names) await client.query(await readFile(path.join(root,'supabase/migrations',name),'utf8'));
   },async stop(){await client.end();await database.stop();}};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
