@@ -30,3 +30,17 @@ test('independent replay review cannot silently rebase a dirty profile onto unse
   const last=await page.evaluate(()=>(window as any).reviewFixture.commands().at(-1));expect(last.expectedRevision).toBe(7);
   expect(await page.evaluate(()=>(window as any).reviewFixture.serverMajor())).toBe('其他会话更新的专业');
 });
+test('independent history review can load again after a full reload invalidates an in-flight page',async({page})=>{
+  await page.evaluate(()=>(window as any).reviewFixture.holdHistory());
+  await page.getByRole('link',{name:'历史快照',exact:true}).click();await expect(page.getByText('正在读取历史…',{exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'我的档案',exact:true}).click();
+  await page.getByLabel('预计毕业日期').fill('2025-06-01');
+  await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料').check();
+  await page.getByRole('button',{name:'保存档案',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('我已核对未保存修改，同意重新读取云端档案').check();await page.getByRole('button',{name:'重新读取云端档案',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('已读取成长档案');
+  await page.evaluate(()=>(window as any).reviewFixture.releaseHistory());
+  await page.getByRole('link',{name:'历史快照',exact:true}).click();
+  await expect(page.getByRole('button',{name:'查看快照',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).reviewFixture.historyCalls())).toBe(2);
+});

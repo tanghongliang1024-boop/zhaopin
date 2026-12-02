@@ -10,6 +10,7 @@ const historical={...workspace,profile:{...profile,major:'真实封装内的历�
 // This is the actual get_growth_snapshot_v2 wire envelope, not a flattened mock.
 const detail={revision:7,schemaVersion:2 as const,savedAt:now,eventType:'profile.save',snapshot:{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',workspace:historical}};
 let retryRace=false,firstFeedback=true;const commands:GrowthMutationV2[]=[];
+let historyGate:Promise<void>|null=null,releaseHistory:(()=>void)|null=null,historyCalls=0;
 // A legal API race: a command commits but loses its response; another session
 // then edits the profile; replay returns its appliedRevision AND latest workspace.
 const repository:GrowthRepositoryV2={read:async()=>structuredClone(workspace),mutate:async input=>{
@@ -21,6 +22,6 @@ const repository:GrowthRepositoryV2={read:async()=>structuredClone(workspace),mu
   if(input.expectedRevision!==workspace.revision)throw Object.assign(new Error('Synthetic revision conflict'),{code:'conflict'});
   if(input.command.type==='profile.save'){workspace.profile=structuredClone(input.command.profile);workspace.revision++;}
   return {workspace:structuredClone(workspace),commandId:input.commandId,appliedRevision:workspace.revision,replayed:false};
-},listHistory:async()=>({anchorRevision:7,items:[{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',catalogVersion:catalog.version}],nextBeforeRevision:null}),getSnapshot:async()=>structuredClone(detail)};
-(window as unknown as {reviewFixture:unknown}).reviewFixture={enableRetryRace:()=>retryRace=true,commands:()=>commands,serverMajor:()=>workspace.profile?.major};
+},listHistory:async()=>{historyCalls++;if(historyGate)await historyGate;return {anchorRevision:7,items:[{revision:7,schemaVersion:2,savedAt:now,eventType:'profile.save',catalogVersion:catalog.version}],nextBeforeRevision:null};},getSnapshot:async()=>structuredClone(detail)};
+(window as unknown as {reviewFixture:unknown}).reviewFixture={enableRetryRace:()=>retryRace=true,commands:()=>commands,serverMajor:()=>workspace.profile?.major,holdHistory:()=>{historyGate=new Promise<void>(resolve=>releaseHistory=resolve);},releaseHistory:()=>{releaseHistory?.();historyGate=null;},historyCalls:()=>historyCalls};
 mountGrowthV2(document.getElementById('growthApp')!,{catalog,releases:GROWTH_CATALOG_RELEASES_V2,service:createGrowthV2Service(repository,GROWTH_CATALOG_RELEASES_V2,{now:()=>new Date(now)}),now:()=>new Date(now),id:()=>crypto.randomUUID(),jobs:()=>[],compare:()=>[],account:{ready:async()=>{},user:()=>({id:'review-a'}),subscribe:()=>()=>{},signInUI:()=>{}}});
