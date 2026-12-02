@@ -141,8 +141,64 @@ test('feedback enforces the API route and 2000-character boundary before sending
 test('V1 users can read and delete old growth history without consenting to upgrade',async({page})=>{
   await page.evaluate(()=>{const f=(window as any).v2Fixture;f.legacy();f.signIn('a');f.seedHistory();});
   await page.getByRole('link',{name:'历史快照',exact:true}).click();await expect(page.locator('.gr-v2-history-item')).toHaveCount(20);
+  await page.locator('.gr-v2-history-item').first().getByRole('button',{name:'查看快照',exact:true}).click();await expect(page.getByText('历史专业 21',{exact:false})).toBeVisible();
   expect(await page.evaluate(()=>(window as any).v2Fixture.commands())).toHaveLength(0);
   await page.getByLabel('我确认删除成长档案及全部历史、计划、成果和反馈').check();
   await page.getByRole('button',{name:'删除全部成长资料',exact:true}).click();await expect(page.getByText('暂无历史快照',{exact:true})).toBeVisible();
   const commands=await page.evaluate(()=>(window as any).v2Fixture.commands());expect(commands).toHaveLength(1);expect(commands[0].command.type).toBe('delete');expect(commands[0].privacyConsent).toBe(false);
+});
+
+test('carry preserves the original task and archived plans expose only readonly task history',async({page})=>{
+  page.on('dialog',dialog=>dialog.accept());await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));
+  await page.getByRole('link',{name:'成长任务',exact:true}).click();await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();
+  for(const [key,title]of [['2026-fall','秋季计划'],['2027-spring','春季计划']]){await page.getByLabel('学期标识').fill(key!);await page.getByLabel('计划名称').fill(title!);await page.getByRole('button',{name:'创建学期计划',exact:true}).click();}
+  const plans=await page.evaluate(()=>(window as any).v2Fixture.record().plans);
+  await page.getByLabel('查看学期计划').selectOption(plans[0].id);await page.getByRole('button',{name:'确认加入计划',exact:true}).first().click();
+  const before=await page.evaluate(()=>(window as any).v2Fixture.record().tasks[0]);await page.getByRole('button',{name:'顺延任务',exact:true}).click();
+  const tasks=await page.evaluate(()=>(window as any).v2Fixture.record().tasks);expect(tasks).toHaveLength(2);expect(tasks[0].id).toBe(before.id);expect(tasks[0].status).toBe('deferred');expect(tasks[1].carriedFromTaskId).toBe(before.id);expect(tasks[1].planId).toBe(plans[1].id);
+  await page.getByRole('button',{name:'归档当前计划',exact:true}).click();await expect(page.getByText('此计划已归档，仅供回看。',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'保存任务',exact:true})).toHaveCount(0);
+  await page.getByLabel('查看学期计划').selectOption(plans[1].id);await expect(page.locator('.gr-v2-task')).toHaveCount(1);
+});
+
+test('new template preview does not silently change the adopted release or confirmed task identity',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));await page.getByRole('link',{name:'我的档案',exact:true}).click();
+  await page.getByLabel('实际入学日期').fill('2026-09-01');await page.getByLabel('预计毕业日期').fill('2029-06-30');await page.getByLabel('成长阶段').selectOption('project');
+  await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.getByRole('button',{name:'保存档案',exact:true}).click();
+  const adopted=await page.evaluate(()=>(window as any).v2Fixture.record().catalog.version);expect(adopted).toBe('growth-2026-12-v2.0');
+  await page.getByRole('link',{name:'成长任务',exact:true}).click();await page.getByLabel('学期标识').fill('2026-fall');await page.getByLabel('计划名称').fill('复评前已确认的计划');await page.getByRole('button',{name:'创建学期计划',exact:true}).click();await page.getByRole('button',{name:'确认加入计划',exact:true}).first().click();
+  const taskBefore=await page.evaluate(()=>(window as any).v2Fixture.record().tasks[0]);
+  await page.getByRole('link',{name:'能力诊断',exact:true}).click();await page.getByRole('button',{name:'预览新版诊断',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('采用版本尚未改变');expect(await page.evaluate(()=>(window as any).v2Fixture.record().catalog.version)).toBe(adopted);
+  await page.getByRole('button',{name:'采用新版并复评',exact:true}).click();expect(await page.evaluate(()=>(window as any).v2Fixture.record().catalog.version)).toBe('growth-2026-12-v2.1');
+  expect(await page.evaluate(()=>(window as any).v2Fixture.record().tasks[0])).toEqual(taskBefore);
+  await page.getByRole('link',{name:'阶段路径',exact:true}).click();for(const label of ['基础学习','项目实践 · 当前选择','实习准备','求职准备'])await expect(page.getByRole('heading',{name:label,exact:true})).toBeVisible();
+});
+
+test('deleting during a pending history read prevents stale history resurrection and allows fresh empty history',async({page})=>{
+  await page.evaluate(()=>{const f=(window as any).v2Fixture;f.signIn('a');f.seedHistory();f.holdNextHistory();});
+  await page.getByRole('link',{name:'历史快照',exact:true}).click();await expect(page.getByText('正在读取历史…',{exact:true})).toBeVisible();
+  await page.getByLabel('我确认删除成长档案及全部历史、计划、成果和反馈').check();await page.getByRole('button',{name:'删除全部成长资料',exact:true}).click();
+  await page.evaluate(()=>(window as any).v2Fixture.resolveHeldHistory());await expect(page.getByText('暂无历史快照',{exact:true})).toBeVisible();await expect(page.locator('.gr-v2-history-item')).toHaveCount(0);
+});
+
+test('switching accounts drops a delayed save result and clears the prior explicit consent',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));await page.getByRole('link',{name:'我的档案',exact:true}).click();await page.getByLabel('实际专业').fill('迟到保存的账号 A 专业');
+  await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.evaluate(()=>(window as any).v2Fixture.holdNextMutation());await page.getByRole('button',{name:'保存档案',exact:true}).click();
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('b'));await expect(page.getByLabel('实际专业')).toHaveValue('');await page.evaluate(()=>(window as any).v2Fixture.resolveHeldMutation());
+  await expect(page.getByLabel('实际专业')).toHaveValue('');await expect(page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true})).not.toBeChecked();
+});
+
+test('refreshing feedback cannot advance the base revision of an unsaved profile',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));await page.getByRole('link',{name:'我的档案',exact:true}).click();await page.getByLabel('实际专业').fill('本页尚未保存的专业');
+  await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.evaluate(()=>(window as any).v2Fixture.remoteProfileChange('另一个标签页保存的专业'));
+  await page.getByRole('link',{name:'使用反馈',exact:true}).click();await page.getByRole('button',{name:'刷新反馈状态',exact:true}).click();
+  await page.getByRole('link',{name:'我的档案',exact:true}).click();await expect(page.getByLabel('实际专业')).toHaveValue('本页尚未保存的专业');await page.getByRole('button',{name:'保存档案',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('冲突');expect(await page.evaluate(()=>(window as any).v2Fixture.record().profile.major)).toBe('另一个标签页保存的专业');
+});
+
+test('a failed evidence save requires confirmation before reloading away the unsaved evidence draft',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));await page.getByRole('link',{name:'能力证据',exact:true}).click();await page.getByLabel('成果标题',{exact:true}).fill('暂未保存的成果');
+  await page.getByLabel('关联能力 · 软件开发 · 编程与调试基础',{exact:true}).check();await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();await page.evaluate(()=>(window as any).v2Fixture.failNext('network'));
+  await page.getByRole('button',{name:'保存成果',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();await page.getByRole('button',{name:'重新读取云端档案',exact:true}).click();
+  await expect(page.getByLabel('成果标题',{exact:true})).toHaveValue('暂未保存的成果');await expect(page.getByRole('status')).toContainText('先确认');
 });

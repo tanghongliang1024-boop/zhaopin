@@ -23,3 +23,14 @@
 - 未升级用户仍可读取、删除旧历史，不需为删除先同意升级；公开岗位页面也不强制升级。
 
 命令：`npx.cmd playwright test --config tests/e2e/v2-ui.config.ts --grep 'feedback enforces|V1 users can read' --reporter=line`。
+
+## 并发、草稿和真实历史封装
+
+新增反例并实际观察失败后修复：
+
+1. 删除发生在历史读取尚未返回时，旧 loading 状态阻止重新读取空历史。删除现在重置历史加载状态与代次，旧响应丢弃。
+2. 刷新反馈若替换整个 workspace，会把未保存档案的基线版本推进至另一标签页的新版本。现在只更新 feedback，不推进档案 revision；后续旧草稿保存仍正确冲突。
+3. 成果编辑未标记 dirty，网络失败后“重新读取”会直接清空。现在按档案、成果、计划、任务、反馈分别记录未保存状态；保存档案不清空其他编辑区，重读须明确确认。
+4. fixture 原先把 V2 历史正文直接写为 workspace，掩盖实际 API 的 `snapshot.workspace` 封装。fixture 改为真实结构后，既有历史正文断言失败；UI 现在兼容 V1 扁平与 V2 封装，并分别断言原文。
+
+另覆盖顺延来源、归档只读、主动复评不重建已确认任务、真实学习日期、迟到保存换号清空。全量命令 `npx.cmd playwright test --config tests/e2e/v2-ui.config.ts --reporter=line`：19/19 通过（16 UI fixture + 3 仓储），11.7 秒；`npm.cmd run typecheck` 通过。
