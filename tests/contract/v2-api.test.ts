@@ -34,11 +34,16 @@ test('real command retry and stale revision return distinct outcomes',async()=>{
   const stale=await write(plan('stale'),first.appliedRevision);expect(stale.status).not.toBe(200);expect((await stale.json()).code).toBe('40001');
 });
 test('real pagination returns summaries and detail enforces owner identity',async()=>{
+  expect((await(await rpc('list_growth_history_v2')).json()).items).toEqual([]);
   let r:GrowthMutationResultV2=await(await upgrade()).json();r=await(await write(plan(),r.appliedRevision)).json();
   const response=await rpc('list_growth_history_v2',{p_anchor_revision:null,p_before_revision:null,p_limit:1});expect(response.status).toBe(200);const page=await response.json();
   expect(page.anchorRevision).toBe(r.appliedRevision);expect(page.items).toHaveLength(1);expect(page.items[0].snapshot).toBeUndefined();
   const detail=await rpc('get_growth_snapshot_v2',{p_revision:page.items[0].revision});expect(detail.status).toBe(200);expect((await detail.json()).snapshot.workspace.profile).toEqual(profile());
   const denied=await rpc('get_growth_snapshot_v2',{p_revision:page.items[0].revision},tokenFor(b));expect(denied.status).toBe(400);expect((await denied.json()).hint).toBe('not_found');
+  const maximum=await rpc('list_growth_history_v2',{p_limit:50});expect(maximum.status).toBe(200);expect((await maximum.json()).items).toHaveLength(2);
+  expect((await rpc('list_growth_history_v2',{p_limit:0})).status).toBe(400);
+  expect((await rpc('list_growth_history_v2',{p_anchor_revision:-1})).status).toBe(400);
+  expect((await rpc('list_growth_history_v2',{p_before_revision:0})).status).toBe(400);
   expect((await rpc('list_growth_history_v2',{p_anchor_revision:null,p_before_revision:null,p_limit:51})).status).toBe(400);
 });
 test('legacy write endpoint cannot overwrite V2 and legacy delete clears new children',async()=>{
