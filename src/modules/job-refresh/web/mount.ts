@@ -1,4 +1,4 @@
-import { checkFeed, manifestUrl, readCached } from '../application/shared-job-snapshot';
+import { checkFeed, manifestUrl, readCached, type CachedRevision } from '../application/shared-job-snapshot';
 import { fetchJson, fingerprint } from '../adapters/public-job-feed';
 import { parseSnapshot, prepareSnapshot, type Catalogue, type Snapshot } from '../domain/snapshot-contract';
 
@@ -19,7 +19,9 @@ export function mount(host:BoardHost, document:Document, embedded:unknown) {
   const target = new URL(host.location.href).searchParams.get('dataVersion');
   const dirtyForms = new WeakSet<HTMLFormElement>();
   let checking=false, disposed=false, navigating=false;
-  let pending: {baseFingerprint:string;snapshot:Snapshot} | null = null;
+  let active:CachedRevision = {snapshot:seed,generatedAt:null};
+  let pending:CachedRevision|null = null;
+  let baseHash:string|null=null;
 
   function display(snapshot:Snapshot) {
     const {roles,notices} = prepareSnapshot(snapshot,base);
@@ -31,35 +33,62 @@ export function mount(host:BoardHost, document:Document, embedded:unknown) {
   host.JOB_VERSION_URL=manifestUrl;
   host.JOB_UPDATES_READY = digest.then(hash=>{
     if (!hash || disposed) return;
+    baseHash=hash;
     const carried = host.history.state?.jobUpdate;
     const readStored = ()=>JSON.parse(host.localStorage.getItem(cacheKey) || 'null') as unknown;
     const readCarried = ()=>{
-      if (carried?.seed !== seed.version || carried.snapshot?.version !== target) return null;
+      if (carried?.seed !== seed.version || (!carried.generatedAt && carried.snapshot?.version !== target)) return null;
       return carried.baseFingerprint ? carried : carried.snapshot;
     };
+    const candidates:CachedRevision[]=[];
     for (const read of [readCarried,readStored]) {
       try {
         const candidate = readCached(read(),hash,seed.version);
-        if (candidate) {display(candidate);break;}
+        if (candidate) candidates.push(candidate);
       } catch { /* A damaged or unavailable browser cache can be rebuilt from the feed. */ }
+    }
+    candidates.sort((a,b)=>{
+      if (!a.generatedAt) return b.generatedAt ? 1 : 0;
+      if (!b.generatedAt) return -1;
+      return Date.parse(b.generatedAt)-Date.parse(a.generatedAt);
+    });
+    for (const candidate of candidates) {
+      try {display(candidate.snapshot);active=candidate;break;} catch { /* Try the remaining cache or keep the seed. */ }
     }
   });
 
+  function newerStored(revision:CachedRevision):CachedRevision {
+    try {
+      const stored=readCached(JSON.parse(host.localStorage.getItem(cacheKey) || 'null'),baseHash!,seed.version);
+      if (stored?.generatedAt && (!revision.generatedAt || Date.parse(stored.generatedAt)>Date.parse(revision.generatedAt) ||
+          (Date.parse(stored.generatedAt)===Date.parse(revision.generatedAt) && stored.snapshot.version!==revision.snapshot.version))) {
+        prepareSnapshot(stored.snapshot,base);
+        return stored;
+      }
+    } catch { /* An unreadable cache cannot supersede this session's validated pointer. */ }
+    return revision;
+  }
+  function retain(revision:CachedRevision, url?:URL) {
+    const entry={baseFingerprint:baseHash,...revision};
+    try {host.localStorage.setItem(cacheKey,JSON.stringify(entry));return true;} catch {
+      try {
+        host.history.replaceState({...host.history.state,jobUpdate:{seed:seed.version,...entry}},'',url?.href ?? host.location.href);
+        return true;
+      } catch {return false;}
+    }
+  }
   function switchVersion() {
     if (!pending || disposed || navigating || document.hidden || document.querySelector('#detail[open] .tracker-form') ||
         Array.from(document.forms).some(form=>dirtyForms.has(form))) return;
+    pending=newerStored(pending);
+    if (pending.snapshot.version === active.snapshot.version) {active=pending;pending=null;return;}
     const url = new URL(host.location.href);
     url.searchParams.set('dataVersion',pending.snapshot.version);
+    if (!retain(pending,url)) return;
     navigating=true;
     try {
-      host.localStorage.setItem(cacheKey,JSON.stringify(pending));
-      host.location.replace(url.href);
-    } catch {
-      try {
-        host.history.replaceState({...host.history.state,jobUpdate:{seed:seed.version,...pending}},'',url);
-        host.location.reload();
-      } catch { navigating=false; }
-    }
+      if (host.location.href===url.href) host.location.reload(); else host.location.replace(url.href);
+    } catch {navigating=false;}
   }
   const check = async ()=>{
     if (disposed || checking || document.hidden || !/^https?:$/.test(host.location.protocol)) return;
@@ -68,14 +97,17 @@ export function mount(host:BoardHost, document:Document, embedded:unknown) {
       await host.JOB_UPDATES_READY;
       const hash = await digest;
       if (!hash || disposed) return;
-      if (!pending) {
-        const snapshot = await checkFeed(url=>fetchJson(url,host.fetch.bind(host)),hash,host.JOB_UPDATES_VERSION!,base);
-        if (!snapshot || disposed) return;
-        pending = {baseFingerprint:hash,snapshot};
+      const current=pending ?? active;
+      const accepted=await checkFeed(url=>fetchJson(url,host.fetch.bind(host)),hash,current,seed.version,base);
+      if (disposed) return;
+      if (accepted) {
+        const candidate=newerStored({snapshot:accepted.snapshot ?? current.snapshot,generatedAt:accepted.generatedAt});
+        if (candidate.snapshot.version === active.snapshot.version) {
+          active=candidate;pending=null;retain(candidate);
+        } else pending=candidate;
       }
-      switchVersion();
     } catch { /* Keep the displayed snapshot. A later visibility or interval check can retry. */ }
-    finally { checking=false; }
+    finally { checking=false;switchVersion(); }
   };
   host.checkJobUpdates=check;
   const onInput = (e:Event)=>{

@@ -14,7 +14,7 @@ function object(value:unknown):value is Record<string,unknown> {
 function hex(value:unknown,length:number):value is string {
   return typeof value === 'string' && value.length === length && /^[0-9a-f]+$/.test(value);
 }
-function instant(value:unknown):value is string {
+export function isManifestTime(value:unknown):value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)
       || !Number.isFinite(Date.parse(value))) return false;
   const day = value.slice(0,10);
@@ -26,13 +26,13 @@ export function isSnapshotVersion(value:unknown):value is string {
 
 export function parseManifest(value:unknown):JobSnapshotManifest {
   if (!object(value) || value.schemaVersion !== 1 || !isSnapshotVersion(value.version) ||
-      !hex(value.baseFingerprint,64) || !hex(value.snapshotCommit,40) || !instant(value.generatedAt))
+      !hex(value.baseFingerprint,64) || !hex(value.snapshotCommit,40) || !isManifestTime(value.generatedAt))
     throw Error('Invalid job manifest');
   const slot = value.lastSuccessSlot;
-  if (slot !== undefined && (!instant(slot) || !slot.endsWith('T00:20:00+08:00'))) throw Error('Invalid successful slot');
+  if (slot !== undefined && (!isManifestTime(slot) || !slot.endsWith('T00:20:00+08:00'))) throw Error('Invalid successful slot');
   const run = value.lastRun;
   if (!object(run) || run.status !== 'collected' || typeof run.runId !== 'string' || !run.runId.trim() ||
-      !instant(run.startedAt) || !instant(run.finishedAt) || Date.parse(run.finishedAt) < Date.parse(run.startedAt) ||
+      !isManifestTime(run.startedAt) || !isManifestTime(run.finishedAt) || Date.parse(run.finishedAt) < Date.parse(run.startedAt) ||
       typeof run.requests !== 'number' || !Number.isSafeInteger(run.requests) || run.requests < 0 || run.requests > 60 ||
       !Array.isArray(run.errors) || run.errors.length !== 0) throw Error('Invalid job collection receipt');
   return {
