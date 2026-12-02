@@ -10,6 +10,18 @@ import {mkdtemp,readFile} from 'node:fs/promises';
 import path from 'node:path';
 const execute=promisify(execFile);
 
+test('the isolated cluster uses deterministic UTF8/C and preserves Chinese and supplementary characters',async()=>{
+  const db=await startDatabase(55480);
+  try{
+    const settings=(await db.client.query("select pg_encoding_to_char(encoding) as encoding,datcollate as collate,datctype as ctype from pg_database where datname=current_database()")).rows[0];
+    expect(settings).toEqual({encoding:'UTF8',collate:'C',ctype:'C'});
+    const value='长沙成长😀𠀀';
+    await db.client.query('create temporary table unicode_roundtrip(value text not null)');
+    await db.client.query('insert into unicode_roundtrip values ($1)',[value]);
+    expect((await db.client.query('select value,char_length(value) as characters from unicode_roundtrip')).rows[0]).toEqual({value,characters:6});
+  }finally{await db.stop();}
+},60000);
+
 test('a port collision reports startup diagnostics and preserves the running isolated database',async()=>{
   const first=await startDatabase(55478);
   try {

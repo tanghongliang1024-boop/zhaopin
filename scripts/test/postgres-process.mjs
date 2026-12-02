@@ -25,7 +25,7 @@ export function createTestPostgres({databaseDir,port,password,onError=()=>{},sta
   if(process.platform!=='win32'||!Number.isInteger(port)||port<1024||port>65535)throw new Error('Expected a Windows isolated database port');
   const directory=path.resolve(databaseDir),logFile=path.join(directory,'test-postgres.log');
   let startupLog='',owned=false;
-  const embedded=new EmbeddedPostgres({databaseDir:directory,user:'postgres',password,port,persistent:true,onLog:message=>{startupLog=(startupLog+String(message)).slice(-12000);},onError});
+  const embedded=new EmbeddedPostgres({databaseDir:directory,user:'postgres',password,port,persistent:true,initdbFlags:['--encoding=UTF8','--locale=C'],onLog:message=>{startupLog=(startupLog+String(message)).slice(-12000);},onError});
   if(!Number.isInteger(startWaitSeconds)||startWaitSeconds<0||startWaitSeconds>30)throw new Error('Invalid isolated startup deadline');
   const control=(args,waitSeconds=30)=>executeControl(['-D',directory,'-w','-t',String(waitSeconds),...args],(waitSeconds+5)*1000);
   const stopOnExit=()=>{if(owned)try{execFileSync(pg_ctl,['-D',directory,'-w','-t','5','-m','immediate','stop'],{windowsHide:true,timeout:7000,stdio:'ignore'});}catch{}};
