@@ -50,7 +50,7 @@ test('real recovery email opens a new-password form, validates confirmation, and
   await expect(dialog.locator('[data-status]')).toContainText('如果该邮箱已注册');const recovery=await verificationMail(request,email,'recovery');await page.goto(recovery.link);
   await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'保存新密码',exact:true})).toBeVisible();
   await expect(dialog.getByLabel('密码',{exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByLabel('确认密码',{exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('button',{name:'保存新密码',exact:true})).toBeFocused();
-  await page.screenshot({path:'test-results/auth-recovery-390.png',fullPage:true});
+  await page.screenshot({path:'.test-artifacts/auth-recovery-390.png',fullPage:true});
   await dialog.getByLabel('密码',{exact:true}).fill('Updated-test-password-20!');await dialog.getByLabel('确认密码',{exact:true}).fill('wrong-confirmation');await dialog.getByRole('button',{name:'保存新密码',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText('两次输入的密码不一致');
   await dialog.getByLabel('确认密码',{exact:true}).fill('Updated-test-password-20!');await dialog.getByRole('button',{name:'保存新密码',exact:true}).click();await expect(dialog.locator('[data-status]')).toContainText('密码已更新');

@@ -25,7 +25,7 @@ export async function startAuthStack() {
   const binary=process.env.AUTH_BINARY??path.join(toolsDir,'gotrue-v2.199.0-windows.exe');
   const restBinary=process.env.POSTGREST_BINARY??path.resolve('.test-tools/postgrest/postgrest.exe');
   await access(binary);await access(restBinary);
-  if(createHash('sha256').update(await readFile(binary)).digest('hex')!=='b2af6e8965592dff8db1056c8ff64cded303cae9b79ceb4410fcbf49f5cfa448')throw new Error('Auth binary differs from the pinned reviewed build; reinstall with auth-install.ps1');
+  if(createHash('sha256').update(await readFile(binary)).digest('hex')!=='6f22b3a5eb40d0337fc9ab645b6ef0bc921ccbeb4d4434fa0973640f68a45f81')throw new Error('Auth binary differs from the pinned reviewed build; reinstall with auth-install.ps1');
   await mkdir('.test-artifacts/auth',{recursive:true});
   const databaseDir=await mkdtemp(path.resolve('.test-artifacts/auth/db-'));
   const database=new EmbeddedPostgres({databaseDir,user:'postgres',password:localPassword,port:authPorts.database,persistent:true,postgresFlags:['-h','127.0.0.1'],onLog:()=>{},onError:()=>{}});

@@ -39,8 +39,10 @@ $env:CGO_ENABLED='0';$env:GOTOOLCHAIN='local'
 & $goExe -C $sourceDir mod verify
 if ($LASTEXITCODE -ne 0) { throw 'Go module verification failed' }
 $binary=Join-Path $toolsAbsolute 'gotrue-v2.199.0-windows.exe'
-& $goExe -C $sourceDir build -overlay $overlayJson -buildvcs=false -trimpath -ldflags '-X github.com/supabase/auth/internal/utilities.Version=v2.199.0' -o $binary .
+& $goExe -C $sourceDir build -overlay $overlayJson -buildvcs=false -trimpath -tags purego -ldflags '-buildid= -s -w -X github.com/supabase/auth/internal/utilities.Version=v2.199.0' -o $binary .
 if ($LASTEXITCODE -ne 0) { throw 'Windows Auth build failed' }
-$manifest=@{authVersion=$authVersion;authCommit=$authCommit;goVersion=$goVersion;goArchiveSha256=$goSha;binarySha256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant();overlaySha256=(Get-FileHash -LiteralPath $overlayFile -Algorithm SHA256).Hash.ToLowerInvariant();overlayScope='HTTP listener only: remove Unix SO_REUSEPORT; authentication, mail, signatures and migrations unchanged'}
+$binarySha=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($binarySha -ne '6f22b3a5eb40d0337fc9ab645b6ef0bc921ccbeb4d4434fa0973640f68a45f81') { throw 'Auth build differs from the two-path reproducible reference; do not relax the checksum' }
+$manifest=@{authVersion=$authVersion;authCommit=$authCommit;goVersion=$goVersion;goArchiveSha256=$goSha;binarySha256=$binarySha;buildTags='purego';linkFlags='-buildid= -s -w -X github.com/supabase/auth/internal/utilities.Version=v2.199.0';overlaySha256=(Get-FileHash -LiteralPath $overlayFile -Algorithm SHA256).Hash.ToLowerInvariant();overlayScope='HTTP listener only: remove Unix SO_REUSEPORT; authentication, mail, signatures and migrations unchanged'}
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $toolsAbsolute 'auth-manifest.json') -Encoding UTF8
 $manifest | ConvertTo-Json
