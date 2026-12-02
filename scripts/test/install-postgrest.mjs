@@ -22,8 +22,8 @@ try{await access(executable);}catch{
   run('tar.exe',['-xf','.test-tools/postgrest.zip','-C','.test-tools/postgrest']);
 }
 await access(executable);
+if(createHash('sha256').update(await readFile(executable)).digest('hex')!==expectedBinary)throw new Error('PostgREST executable checksum mismatch');
 // The real API fixture uses these same PostgreSQL DLLs. Do not change system PATH.
 const version=run(executable,['--version'],{...process.env,PATH:path.dirname(pg_ctl)+path.delimiter+(process.env.PATH||'')});
 if(!/^PostgREST 16\.6(?:\s|$)/.test(version))throw new Error('Unexpected PostgREST version: '+version);
-if(createHash('sha256').update(await readFile(executable)).digest('hex')!==expectedBinary)throw new Error('PostgREST executable checksum mismatch');
 console.log('Pinned PostgREST 16.6 archive, executable checksum and runnable version verified');
