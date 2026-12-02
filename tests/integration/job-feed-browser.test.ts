@@ -96,3 +96,16 @@ it('retains a same-version watermark in history on a URL without dataVersion whe
   expect(fetcher).toHaveBeenCalledTimes(1);expect(restored.replace).not.toHaveBeenCalled();
   expect(restored.context.JOB_UPDATES_VERSION).toBe(seed.version);
 });
+
+it('can install an already verified pending snapshot after the tab becomes visible while offline',async()=>{
+  const fetcher=vi.fn<typeof fetch>();
+  const page=openPage(fetcher);
+  fetcher.mockResolvedValueOnce(ok(manifest)).mockImplementationOnce(async()=>{
+    page.context.document.hidden=true;return ok(fresh);
+  }).mockRejectedValueOnce(new Error('offline'));
+  await page.context.JOB_UPDATES_READY;await page.context.checkJobUpdates();
+  expect(page.replace).not.toHaveBeenCalled();
+  page.context.document.hidden=false;await page.context.checkJobUpdates();
+  expect(page.replace).toHaveBeenCalledOnce();
+  expect(JSON.parse(page.storage.get('xiangqi:verified-job-updates:'+seed.version)!).generatedAt).toBe(manifest.generatedAt);
+});
