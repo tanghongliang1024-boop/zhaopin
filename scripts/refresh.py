@@ -6,12 +6,13 @@ import hashlib
 import importlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -127,11 +128,36 @@ def key(row):
     return tuple(str(row.get(k) or "") for k in ("company", "source", "code", "unit", "title", "location", "major", "batch"))
 
 
-def run(root, budget, only):
-    static = root if (root / "jobs.js").exists() else root / "dist"
+def static_directory(root):
+    """Resolve the publication target; an invalid manifest must never select a mirror."""
+    manifest = root / ".openai/hosting.json"
+    if manifest.exists():
+        config = json_file(manifest, {})
+        directory = config.get("static", {}).get("directory")
+        if (not isinstance(directory, str) or not directory.strip()
+                or Path(directory).is_absolute() or PureWindowsPath(directory).drive
+                or ".." in directory.replace("\\", "/").split("/")):
+            raise ValueError("hosting.static.directory must be a relative directory inside the checkout")
+        static = (root / directory).resolve()
+        if not static.is_relative_to(root):
+            raise ValueError("hosting.static.directory resolves outside the checkout")
+    else:
+        # Compatibility with the original root-only and dist-only static layouts.
+        static = root if (root / "jobs.js").exists() else root / "dist"
+    required = ("jobs.js", "positions.js", "workbook.js", "updates.js", "index.html")
+    missing = [name for name in required if not (static / name).is_file()]
+    if missing:
+        raise ValueError("Incomplete static directory: " + ", ".join(missing))
+    return static
+
+
+def collect(root, budget, only, now, receipt):
+    static = static_directory(root)
+    receipt["staticDirectory"] = static.relative_to(root).as_posix()
     state_file = root / "refresh/state.json"
     state = json_file(state_file, {})
     before = json_file(static / "updates-data.json", {"changes": []})
+    receipt["beforeVersion"] = before.get("version")
     changes = {tuple(item["key"]): item["data"] for item in before["changes"]}
     base = json.loads(subprocess.check_output(["node", str(SCRIPTS / "export-base.cjs"), str(static)]))
     companies = {row["company"] for row in base["notices"]}
@@ -139,6 +165,7 @@ def run(root, budget, only):
     effective = {k: dict(v) for k, v in original.items()}
     for k, patch in changes.items():
         effective.setdefault(k, {}).update(patch)
+    previous = {k: dict(v) for k, v in effective.items()}
 
     def emit(row):
         if row.get("company") not in companies or not row.get("source"):
@@ -157,7 +184,6 @@ def run(root, budget, only):
             changes.pop(k, None)
         effective[k] = merged
 
-    now = datetime.now(BEIJING)
     fetch = Fetcher(budget, state.setdefault("backoff", {}))
     adapters = sorted(p.stem for p in (SCRIPTS / "sources").glob("*.py") if not p.stem.startswith("_"))
     if only:
@@ -168,7 +194,7 @@ def run(root, budget, only):
         raise RuntimeError("No collectors installed")
     # Ordinary sources go first when due, with a reserved share for the larger feed.
     adapters.sort(key=lambda name: name == "guopin")
-    errors = []
+    errors = receipt["errors"]
     for name in adapters:
         cursor = state.setdefault("sources", {}).setdefault(name, {})
         if name != "guopin" and cursor.get("_due", "") > now.isoformat():
@@ -190,14 +216,53 @@ def run(root, budget, only):
             errors.append(f"{name}: {type(err).__name__} {err}")
         finally:
             fetch.limit = limit_before
+            receipt["requests"] = fetch.count
     records = [{"key": list(k), "data": changes[k]} for k in sorted(changes)]
     version = hashlib.sha256(json.dumps(records, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
     write_snapshot(static, {"version": version, "changes": records})
+    receipt.update(snapshotSaved=True, afterVersion=version)
+    changed = {k for k, row in effective.items() if row != previous.get(k)}
+    receipt.update(
+        changes={"added": sum(k not in previous for k in changed),
+                 "updated": sum(k in previous for k in changed),
+                 "closed": sum(effective[k].get("sourceStatus") == "closed"
+                               and previous.get(k, {}).get("sourceStatus") != "closed" for k in changed),
+                 "reopened": sum(effective[k].get("sourceStatus") == "open"
+                                 and previous.get(k, {}).get("sourceStatus") == "closed" for k in changed)},
+        cumulative={"new": sum(k not in original for k in changes),
+                    "changedExisting": sum(k in original for k in changes)})
     atomic_write(state_file, state)
-    print(json.dumps({"requests": fetch.count, "new": sum(k not in original for k in changes),
-                      "changedExisting": sum(k in original for k in changes), "version": version,
-                      "errors": errors}, ensure_ascii=True))
+    receipt.update(stateSaved=True, status="failed" if errors else "collected")
     return int(bool(errors))
+
+
+def run(root, budget, only, clock=None):
+    """Record collection separately from the scheduler's commit and deployment checks."""
+    root = root.resolve()
+    clock = clock or (lambda: datetime.now(BEIJING))
+    started = clock()
+    receipt_file = root / "refresh/last-run.json"
+    receipt = {
+        "schemaVersion": 1, "runId": uuid.uuid4().hex,
+        "startedAt": started.isoformat(), "finishedAt": None, "status": "running",
+        "staticDirectory": None, "requests": 0, "beforeVersion": None, "afterVersion": None,
+        "snapshotSaved": False, "stateSaved": False,
+        "changes": {"added": 0, "updated": 0, "closed": 0, "reopened": 0},
+        "cumulative": {"new": 0, "changedExisting": 0}, "errors": [],
+        "publication": {"status": "not_attempted"},
+    }
+    atomic_write(receipt_file, receipt)
+    try:
+        result = collect(root, budget, only, started, receipt)
+    except (Exception, KeyboardInterrupt) as err:
+        receipt["status"] = "failed"
+        receipt["errors"].append(f"runner: {type(err).__name__} {err}")
+        result = 1
+    finally:
+        receipt["finishedAt"] = clock().isoformat()
+        atomic_write(receipt_file, receipt)
+        print(json.dumps(receipt, ensure_ascii=True))
+    return result
 
 
 if __name__ == "__main__":
