@@ -3,7 +3,7 @@
   "users": 2,
   "cyclesPerUser": 20,
   "requests": 80,
-  "p95RoundTripPairMs": 22.136199999999008,
-  "maxMs": 31.299600000000282,
-  "measuredAt": "2026-12-02T08:59:58.441Z"
+  "p95RoundTripPairMs": 19.622699999999895,
+  "maxMs": 42.09189999999944,
+  "measuredAt": "2026-12-02T09:44:03.168Z"
 }
