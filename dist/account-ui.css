@@ -1,0 +1,94 @@
+#accountEntry {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #bbcce6;
+  border-radius: 8px;
+  background: white;
+  color: #214b96;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#accountEntry:hover, #accountEntry:focus-visible { background: #edf3ff; }
+#accountDialog {
+  width: min(410px, calc(100vw - 24px));
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 0;
+  color: #213650;
+  background: white;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#accountDialog [hidden] { display: none; }
+.gj-account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid #dbe3ee;
+}
+.gj-account-header h2 { margin: 0; font-size: 21px; }
+.gj-account-header [data-close] {
+  width: 40px;
+  height: 40px;
+  font-size: 25px;
+  line-height: 1;
+  background: #f0f4fa;
+  color: #39516b;
+  border-radius: 50%;
+}
+.gj-account-body { padding: 20px 22px 22px; }
+.gj-account-modes { display: flex; border-bottom: 1px solid #dbe3ee; margin-bottom: 16px; }
+.gj-account-modes button {
+  flex: 1;
+  min-height: 42px;
+  color: #4d617a;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+}
+.gj-account-modes [aria-pressed=true] { color: #214fa8; font-weight: 700; border-color: #2459bc; }
+#accountDialog form { display: grid; gap: 5px; }
+#accountDialog form label { font-weight: 600; }
+#accountDialog form input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  border: 1px solid #a8bad1;
+  border-radius: 7px;
+  background: white;
+  color: #182c47;
+  font: inherit;
+}
+#accountDialog :focus-visible, #accountEntry:focus-visible {
+  outline: 2px solid #2465c7;
+  outline-offset: 2px;
+}
+.gj-account-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.gj-account-help { margin-top: 12px; }
+.gj-account-primary, .gj-account-secondary {
+  min-height: 42px;
+  padding: 8px 15px;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gj-account-primary { background: #2459bc; color: white; }
+.gj-account-secondary { border: 1px solid #bdcadb; color: #294d84; background: white; }
+#accountDialog :disabled { opacity: .65; cursor: wait; }
+#accountDialog [data-address] { overflow-wrap: anywhere; }
+#accountDialog [data-status] { margin: 12px 0 0; color: #415572; }
+#accountDialog [data-status]:empty { margin: 0; }
+#accountDialog [data-retry] { margin-top: 12px; }
+@media (max-width: 560px) {
+  #accountEntry { min-height: 34px; padding: 5px 7px; font-size: 13px; }
+  .gj-account-header { padding: 10px 16px; }
+  .gj-account-body { padding: 15px 16px 18px; }
+}

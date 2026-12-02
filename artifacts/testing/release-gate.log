@@ -1,0 +1,81 @@
+
+> gaojiu-growth-beta@0.1.0-beta.1 check:release
+> node scripts/test/release.mjs
+
+
+Release check: node_modules/typescript/bin/tsc --noEmit
+
+Release check: scripts/test/architecture.mjs
+Architecture boundaries passed
+
+Release check: node_modules/vitest/vitest.mjs run tests/unit tests/data tests/characterization tests/integration tests/contract
+
+ RUN  v5.1.2 D:/codex/highjob/.growth-v1/.sites-checkout
+
+ ✓ tests/characterization/admissions-shards.test.ts (4 tests) 35ms
+ ✓ tests/unit/engine-boundaries.test.ts (19 tests) 31ms
+ ✓ tests/unit/performance.test.ts (11 tests) 48ms
+ ✓ tests/characterization/eligibility.test.ts (14 tests) 34ms
+ ✓ tests/unit/jobs.test.ts (29 tests) 36ms
+ ✓ tests/unit/service.test.ts (4 tests) 32ms
+ ✓ tests/characterization/deadlines.test.ts (8 tests) 17ms
+ ✓ tests/data/catalog.test.ts (7 tests) 11ms
+ ✓ tests/characterization/choices.test.ts (4 tests) 15ms
+ ✓ tests/contract/account-bridge.test.ts (19 tests) 33ms
+ ✓ tests/unit/learning.test.ts (16 tests) 12ms
+ ✓ tests/unit/job-complex-conditions.test.ts (7 tests) 9ms
+ ✓ tests/data/public-jobs.test.ts (5 tests) 275ms
+ ✓ tests/integration/growth-db.test.ts (5 tests) 11088ms
+   ✓ FR-015 删除清除当前历史，迟到保存不复活；其他用户不受影响 330ms
+ ✓ tests/contract/growth-api.test.ts (5 tests) 11298ms
+ ✓ tests/integration/growth-parity.test.ts (8 tests) 11380ms
+ ✓ tests/integration/growth-security.test.ts (16 tests) 12570ms
+   ✓ independent QA: real PostgreSQL permissions, history and deletion (16)
+     ✓ FR-006 A cannot overwrite B by inserting a forged owner, or mutate historical snapshots 310ms
+     ✓ FR-015 deleting before the first delayed save creates a tombstone that rejects revision zero 375ms
+     ✓ FR-015 a save queued behind deletion cannot resurrect an existing profile 344ms
+
+ Test Files  17 passed (17)
+      Tests  181 passed (181)
+   Start at  14:28:54
+   Duration  12.89s (tests 98%, import 1%)
+
+
+Release check: scripts/build/growth.mjs
+Growth bundle built; legacy assets preserved.
+
+Release check: scripts/test/public-artifact.mjs
+Public artifact contains referenced assets and no known test/private secrets
+
+Release check: node_modules/@playwright/test/cli.js test
+
+Running 19 tests using 1 worker
+
+(node:89712) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [ui] › tests\e2e\growth-ui.spec.ts:20:1 › visitor preview stays in memory and saving requires sign-in (753ms)
+  ok  2 [ui] › tests\e2e\growth-ui.spec.ts:28:1 › cloud saving requires explicit session consent and a changed account must consent again (577ms)
+  ok  3 [ui] › tests\e2e\growth-ui.spec.ts:44:1 › growth private data is read only on entry and once per account hydration (370ms)
+  ok  4 [ui] › tests\e2e\growth-ui.spec.ts:57:1 › explicit goal, evidence and task changes remain separate and create history only on save (1.1s)
+  ok  5 [ui] › tests\e2e\growth-ui.spec.ts:87:1 › conflict keeps the unsaved draft and requires explicit reload (517ms)
+  ok  6 [ui] › tests\e2e\growth-ui.spec.ts:99:1 › validation identifies the field with bounded safe text and excludes internal error details (635ms)
+  ok  7 [ui] › tests\e2e\growth-ui.spec.ts:117:1 › account switch clears visible state and discards a previous account response (349ms)
+  ok  8 [ui] › tests\e2e\growth-ui.spec.ts:126:1 › self-reported strings render as text and no raw evidence goes into feedback (394ms)
+  ok  9 [ui] › tests\e2e\growth-ui.spec.ts:136:1 › job comparison keeps uncertain locations and non-open status explicit (362ms)
+  ok 10 [ui] › tests\e2e\growth-ui.spec.ts:146:1 › selected region sample counts deduplicate a multi-city job and exclude unverified or closed samples (510ms)
+  ok 11 [ui] › tests\e2e\growth-ui.spec.ts:161:1 › deletion explicitly includes saved history (560ms)
+  ok 12 [ui] › tests\e2e\growth-ui.spec.ts:173:1 › responsive pages stay within the viewport (813ms)
+(node:100356) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 13 [system] › tests\e2e\growth-system.spec.ts:26:1 › actual page, SDK and PostgreSQL preserve goals, evidence, tasks, history and deletion across refresh (4.7s)
+  ok 14 [system] › tests\e2e\growth-system.spec.ts:113:1 › restoring a different signed session never inherits the former account growth data (2.5s)
+  ok 15 [system] › tests\e2e\growth-system.spec.ts:134:1 › keyboard reaches profile, save, feedback and confirmed deletion with visible focus (4.4s)
+  ok 16 [system] › tests\e2e\legacy-system.spec.ts:18:1 › FR-018 admissions query and cloud plan survive refresh and a growth visit (3.5s)
+  ok 17 [system] › tests\e2e\legacy-system.spec.ts:52:1 › FR-018 recruitment search, bookmark and application state persist through growth and refresh (3.3s)
+  ok 18 [system] › tests\e2e\legacy-system.spec.ts:74:1 › FR-018 account form validates locally and a synthetic SDK session signs out (2.8s)
+  ok 19 [system] › tests\e2e\legacy-system.spec.ts:94:1 › FR-018 legacy entry does not read growth data until the user enters growth (1.2s)
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+  19 passed (31.3s)
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+Release checks passed. Publication is a separate action, never a test side effect.

@@ -102,7 +102,7 @@
   function deadline(role){
     const info=window.Deadlines?.info(role);
     if(!info)return [role.deadline,role.deadlineTime||role.time].filter(Boolean).join(' ')||'截止时间待确认';
-    return (info.state==='closed'?'已截止 · ':'')+info.display;
+    return (['closed','pending','upcoming'].includes(info.state)?info.label+' · ':'')+info.display;
   }
   function paintDialog(){
     if(!dialog)return;

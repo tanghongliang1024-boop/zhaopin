@@ -1,0 +1,22 @@
+# Keep the verified release assets byte-identical across Windows and Linux.
+# esbuild emits LF; the stylesheet is copied from this source during the build.
+/dist/growth.js text eol=lf
+/growth.js text eol=lf
+/dist/growth.css text eol=lf
+/growth.css text eol=lf
+/src/modules/learning/web/growth.css text eol=lf
+/school-profile.js text eol=lf
+/school-profile.css text eol=lf
+/dist/school-profile.js text eol=lf
+/dist/school-profile.css text eol=lf
+/src/modules/admissions/web/school-profile.css text eol=lf
+/index.html text eol=lf
+/dist/index.html text eol=lf
+/admissions.js text eol=lf
+/dist/admissions.js text eol=lf
+/dist/account-service.js text eol=lf
+/account-service.js text eol=lf
+/dist/account-ui.js text eol=lf
+/account-ui.js text eol=lf
+/dist/account-ui.css text eol=lf
+/account-ui.css text eol=lf

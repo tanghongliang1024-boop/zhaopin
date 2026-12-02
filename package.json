@@ -1,1 +1,33 @@
-{"name":"gaojiu-school-profile","version":"1.0.0","private":true,"scripts":{"typecheck":"tsc --noEmit","test:unit":"vitest run tests/unit tests/data","build:school-profile":"node scripts/build/school-profile.mjs","test:ui":"node tests/e2e/ui/school-profile.cjs"},"devDependencies":{"typescript":"7.0.2","vitest":"5.1.2","esbuild":"0.28.2","@types/node":"26.6.11","@playwright/test":"1.65.2"}}
+{
+  "name": "gaojiu-growth-beta",
+  "version": "0.2.0-beta.1",
+  "private": true,
+  "engines": {
+    "node": ">=24.3.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run tests/unit tests/data tests/characterization",
+    "test:integration": "vitest run tests/integration",
+    "test:contract": "vitest run tests/contract",
+    "test:e2e": "playwright test",
+    "lint:architecture": "node scripts/test/architecture.mjs",
+    "build": "node scripts/build/growth.mjs && node scripts/build/school-profile.mjs dist",
+    "check:fast": "npm run typecheck && npm run lint:architecture && npm run test:unit && npm run build",
+    "check:release": "node scripts/test/release.mjs",
+    "build:school-profile": "node scripts/build/school-profile.mjs dist",
+    "test:ui": "node tests/e2e/ui/school-profile.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "17.12.0-beta.19",
+    "esbuild": "0.28.2",
+    "pg": "8.23.1",
+    "supabase": "3.5.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

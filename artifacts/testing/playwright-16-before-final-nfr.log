@@ -1,0 +1,29 @@
+
+Running 16 tests using 1 worker
+
+
+(node:99232) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/16] [ui] › tests\e2e\growth-ui.spec.ts:20:1 › visitor preview stays in memory and saving requires sign-in
+[2/16] [ui] › tests\e2e\growth-ui.spec.ts:28:1 › cloud saving requires explicit session consent and a changed account must consent again
+[3/16] [ui] › tests\e2e\growth-ui.spec.ts:44:1 › growth private data is read only on entry and once per account hydration
+[4/16] [ui] › tests\e2e\growth-ui.spec.ts:57:1 › explicit goal, evidence and task changes remain separate and create history only on save
+[5/16] [ui] › tests\e2e\growth-ui.spec.ts:87:1 › conflict keeps the unsaved draft and requires explicit reload
+[6/16] [ui] › tests\e2e\growth-ui.spec.ts:99:1 › account switch clears visible state and discards a previous account response
+[7/16] [ui] › tests\e2e\growth-ui.spec.ts:108:1 › self-reported strings render as text and no raw evidence goes into feedback
+[8/16] [ui] › tests\e2e\growth-ui.spec.ts:118:1 › job comparison keeps uncertain locations and non-open status explicit
+[9/16] [ui] › tests\e2e\growth-ui.spec.ts:127:1 › deletion explicitly includes saved history
+[10/16] [ui] › tests\e2e\growth-ui.spec.ts:139:1 › responsive pages stay within the viewport
+
+(node:94448) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[11/16] [system] › tests\e2e\growth-system.spec.ts:26:1 › actual page, SDK and PostgreSQL preserve goals, evidence, tasks, history and deletion across refresh
+[12/16] [system] › tests\e2e\growth-system.spec.ts:113:1 › restoring a different signed session never inherits the former account growth data
+[13/16] [system] › tests\e2e\legacy-system.spec.ts:18:1 › FR-018 admissions query and cloud plan survive refresh and a growth visit
+[14/16] [system] › tests\e2e\legacy-system.spec.ts:52:1 › FR-018 recruitment search, bookmark and application state persist through growth and refresh
+[15/16] [system] › tests\e2e\legacy-system.spec.ts:74:1 › FR-018 account form validates locally and a synthetic SDK session signs out
+[16/16] [system] › tests\e2e\legacy-system.spec.ts:94:1 › FR-018 legacy entry does not read growth data until the user enters growth
+
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+  16 passed (26.3s)
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.

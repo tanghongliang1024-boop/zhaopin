@@ -51,16 +51,20 @@
     const boundary = end ? end.ms + (end.clock ? 0 : DAY) : null;
     const daysLeft = end ? end.dayNumber - Math.floor((Number(now) + CST) / DAY) : null;
     let state = 'unknown';
-    if (role.closed || (end && now >= boundary)) state = 'closed';
+    const removed = role.archived || role.closed || ['closed', '已结束', '原岗位页已下线'].includes(role.sourceStatus);
+    if (removed || (end && now >= boundary)) state = 'closed';
+    else if (role.sourceStatus === 'pending') state = 'pending';
     else if (!role.sourceIsDirectory && start && now < start.ms) state = 'upcoming';
     else if (end) state = 'open';
     else if (/招满|招到即止/.test(role.timingNote || '')) state = 'rolling';
-    const today = state !== 'closed' && daysLeft === 0;
-    const week = state !== 'closed' && daysLeft !== null && daysLeft >= 0 && daysLeft < 7;
-    const labels = {open: today ? '今日截止' : '报名期内', closed: '已截止', upcoming: '尚未开始报名', rolling: '招满即止', unknown: '报名期限待核实'};
+    const today = state === 'open' && daysLeft === 0;
+    const week = state === 'open' && daysLeft >= 0 && daysLeft < 7;
+    const labels = {open: today ? '今日截止' : '报名期内', closed: removed ? '已下架' : '已截止', pending:'待核验', upcoming: '尚未开始报名', rolling: '招满即止', unknown: '报名期限待核实'};
     const display = role.sourceIsDirectory ? '各岗位分别列明' : end?.display || role.timingNote || '截止日期未公布';
     const result = {state, label: labels[state], display, today, week, daysLeft,
-      day: end?.day || '', clock: end?.clock || '', cutoff: boundary, canCalendar: !!end && state !== 'closed'};
+      day: end?.day || '', clock: end?.clock || '', cutoff: boundary, startsAt:start?.ms ?? null,
+      listed: !['closed', 'upcoming', 'pending'].includes(state),
+      canCalendar: !!end && state !== 'closed' && state !== 'pending'};
     evaluations.set(role, {at:now, result});
     return result;
   }
@@ -78,7 +82,7 @@
     }
   }
 
-  const priority = {open: 0, rolling: 1, upcoming: 2, unknown: 3, closed: 4};
+  const priority = {open: 0, rolling: 1, upcoming: 2, unknown: 3, pending: 4, closed: 5};
   function compare(a, b, mode = 'priority', now = Date.now()) {
     const first = info(a, now);
     const second = info(b, now);

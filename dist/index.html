@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>高就 · 高考志愿与央国企招聘</title>
+  <meta name="application-name" content="高就">
+  <meta property="og:site_name" content="高就">
+  <meta name="description" content="高就连接高考志愿与央国企就业。查询院校专业、保存志愿草稿，查找实习招聘岗位、管理简历与投递、准备笔试面试。">
+  <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261130-career">
+  <link rel="stylesheet" href="./career-tools.css?v=1">
+  <link rel="stylesheet" href="./exam-prep.css?v=1">
+  <link rel="stylesheet" href="./account-ui.css?v=growth-2">
+  <link rel="stylesheet" href="./site-shell.css?v=home-counts-1">
+  <link rel="stylesheet" href="./admissions.css?v=national-1">
+  <link rel="stylesheet" href="./growth.css?v=beta-2">
+  <link rel="stylesheet" href="./school-profile.css?v=1">
+</head>
+<body>
+  <header class="top"><div class="shell topinner">
+    <a class="brand" href="#home" aria-label="高就首页"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span id="identityBrand">高就</span></a>
+    <nav class="gj-global-nav" aria-label="主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">高考志愿</a><a href="#positions" data-module="careers">央国企招聘</a><a href="#my" data-module="my">我的</a></nav>
+    <div class="usernav"><button id="identitySwitch" type="button" data-shell-action="switch-identity">选择身份</button><button id="accountEntry" type="button">登录 / 注册</button></div>
+  </div></header>
+  <main class="shell" id="siteMain">
+    <section id="portalApp" aria-label="高就首页"><div class="gj-welcome"><p class="gj-eyebrow">从选择专业，到找到工作</p><h1>你的下一步，从高就开始</h1><p>正在准备院校专业与招聘信息…</p></div></section>
+    <section id="admissionsApp" aria-label="高考志愿" hidden></section>
+    <section id="growthApp" aria-label="成长规划" hidden></section>
+    <section id="myApp" aria-label="我的高就" hidden></section>
+    <section id="careersApp" aria-label="央国企招聘" hidden>
+    <nav class="gj-career-nav" aria-label="招聘栏目"><a href="#positions" data-nav="board">招聘岗位</a><a href="#companies" data-nav="companies">企业名录</a><a href="#positions?search=实习">实习岗位</a><a href="#guide" data-nav="guide">求职指南</a><a href="#saved" data-nav="saved">我的收藏 <span id="savedCount"></span></a><a href="#tracking" data-nav="tracking">我的投递 <span id="trackCount"></span></a></nav>
+    <section class="hero" aria-label="招聘信息概览">
+      <canvas id="skyline" aria-hidden="true"></canvas>
+      <div class="herocopy"><div class="season"><span></span>2027 届招聘季</div>
+        <h1>央国企招聘</h1>
+        <p>查报考条件和报名期限，跟进每一次投递。</p>
+        <div class="herometrics" id="metrics"></div>
+      </div>
+    </section>
+    <nav class="ct-nav" id="careerToolsNav" aria-label="求职工具"></nav>
+    <p class="gj-major-bridge" id="majorExploreHint" hidden></p>
+    <p id="unavailableJob" role="status" hidden>这个分享链接对应的岗位已移出当前岗位库，或链接不完整。<a href="#positions">浏览当前岗位</a></p>
+    <details id="eligibilityBox" class="eligibility-box"><summary><span><strong>按我的条件找岗位</strong><small id="eligibilitySummary">选择毕业届别、学历、专业和意向工作地</small></span><span class="adjust-pref">设置条件</span></summary><div id="eligibilityPanel"></div></details>
+    <section class="regionbar" id="regionBar" aria-labelledby="regionTitle">
+      <h2 id="regionTitle">企业所在地</h2>
+      <div class="regionlinks" id="regionLinks"></div>
+      <select id="provinceFilter" aria-label="更多企业所在地"><option value="">更多省区市</option></select>
+    </section>
+    <div class="workspace" id="workspace">
+      <aside class="filterbox" id="filterBox"><div class="filterhead"><h2><span data-icon="filter"></span>筛选条件</h2><button type="button" id="expandFilters" aria-expanded="false" aria-controls="filterOptions">展开筛选</button><button class="textbtn" id="reset">重置</button></div><div id="filterOptions">
+        <fieldset><legend><label for="editionFilter">收录批次</label></legend><select id="editionFilter"><option value="">全部企业</option><option value="20261130-workbook">全国统计表补录企业</option><option value="20261130-national">上次新增的153家</option></select></fieldset>
+        <fieldset><legend>企业性质</legend><div id="ownFilters"></div></fieldset>
+        <fieldset><legend>招聘类型</legend><div id="kindFilters"></div></fieldset>
+        <fieldset><legend><label for="companyFilter">招聘企业</label></legend><select id="companyFilter"><option value="">全部企业</option></select></fieldset>
+        <fieldset id="placeField"><legend><label for="placeFilter">岗位工作地</label></legend><select id="placeFilter"><option value="">全部工作地</option></select></fieldset>
+        <fieldset><legend><label for="industry">所属行业</label></legend><select id="industry"><option value="">全部行业</option></select></fieldset>
+        <fieldset><legend><label for="deadlineFilter">报名期限</label></legend><select id="deadlineFilter"><option value="">全部期限</option><option value="future">报名期内</option><option value="today">今天截止</option><option value="week">近7天截止（含今天）</option><option value="upcoming">尚未开始报名</option><option value="rolling">招满即止</option><option value="unknown">截止时间待核实（含招满即止）</option><option value="past">已截止</option></select></fieldset>
+        <div class="verified"><span data-icon="shield"></span><div><b>查看招聘信息来源</b><small>本期采集 · 2026.11.30</small></div></div>
+      </div></aside>
+      <section class="results" id="results" aria-label="招聘列表">
+        <div class="boardtabs" id="boardTabs" aria-label="招聘信息类型"><a href="#positions">招聘岗位</a><a href="#board">招聘公告</a></div>
+        <div class="searchbar"><span data-icon="search"></span><input id="search" type="search" placeholder="搜索岗位、单位、地点或专业" aria-label="搜索岗位、单位、地点或专业"></div>
+        <div id="deadlineQuick" class="deadline-quick" aria-label="快速筛选报名期限"><button type="button" data-period="">全部期限</button><button type="button" data-period="future">报名期内</button><button type="button" data-period="today">今天截止</button><button type="button" data-period="week" title="含今天，共七个北京时间自然日">未来 7 天截止</button></div>
+        <div id="trackingTools" class="tracking-tools" hidden><label>投递阶段 <select id="trackerStage"><option value="">全部阶段</option></select></label><span>登录后可在其他设备查看投递记录。</span></div>
+        <div class="resulthead"><div><h2 id="viewTitle">招聘岗位</h2><span class="count" id="resultCount" aria-live="polite"></span></div><label class="sort"><span data-icon="sort"></span><select id="sort" aria-label="排序方式"><option value="priority">报名中优先</option><option value="fit-education">学历优先</option><option value="fit-major">专业优先</option><option value="fit-city">意向工作地优先</option><option value="deadline">最早截止优先</option><option value="new">日期从新到旧</option><option value="old">日期从旧到新</option><option value="company">企业名称</option></select></label></div>
+        <div id="sortHint" class="guidefoot" role="status" hidden></div>
+        <div class="cards" id="cards"></div><div class="empty" id="empty" hidden></div>
+        <div class="pager" id="pager"></div>
+      </section>
+    </div>
+    <section id="guideView" hidden></section>
+    </section>
+  </main>
+  <footer class="shell"><span>高就 · 从专业选择到职业发展</span><span id="siteFooterNote">招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。</span></footer>
+  <nav class="gj-bottom-nav" aria-label="手机主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">志愿</a><a href="#positions" data-module="careers">就业</a><a href="#my" data-module="my">我的</a></nav>
+  <dialog id="detail"><div id="detailBody"></div></dialog>
+  <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
+  <dialog id="compareDialog"></dialog>
+  <script src="./choices.js?v=identity-1"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./updates.js?v=local-618a70b0e6c926d8"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=refresh-1"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./start.js?v=1" data-app="./app.js?v=admissions-1"></script>
+  <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
+  <script src="./supabase-2.120.0.js"></script><script src="./account-config.js?v=1"></script><script src="./account-service.js?v=growth-2"></script><script src="./resume-cloud.js?v=1"></script><script src="./account-ui.js?v=growth-2"></script>
+  <script src="./tool-profile.js?v=choices-1"></script><script src="./paper-catalog.js?v=20261201"></script><script src="./tool-papers.js?v=prep-1"></script><script src="./exam-guides.js?v=1"></script><script src="./exam-prep.js?v=1"></script><script src="./tool-guide.js?v=choices-1"></script><script src="./career-tools.js?v=prep-1"></script>
+  <script src="./admissions-data.js?v=national-1"></script><script src="./admissions-facts.js?v=public-plans-3"></script><script src="./school-profile.js?v=1"></script><script src="./admissions.js?v=school-profile-1"></script><script src="./identity.js?v=identity-1"></script><script src="./site-shell.js?v=home-counts-1"></script>
+  <script type="module" src="./growth.js?v=beta-2"></script>
+</body></html>

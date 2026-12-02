@@ -1,0 +1,233 @@
+{
+  "evaluatedAt": "2026-12-02T08:18:00Z",
+  "scope": "当前公开数据的静态质量盘点，包含历史岗位；不是实时招聘量或就业需求统计",
+  "total": 290,
+  "careers": {
+    "software-development": 229,
+    "software-testing": 10,
+    "electrical-automation": 51
+  },
+  "freshness": {
+    "current": 1,
+    "stale": 0,
+    "unknown": 289
+  },
+  "locations": {
+    "certain": 28,
+    "choice": 8,
+    "uncertain": 143,
+    "outside": 111
+  },
+  "regions": [
+    {
+      "code": "430100",
+      "name": "长沙",
+      "distinctCollectedJobs": 3
+    },
+    {
+      "code": "430200",
+      "name": "株洲",
+      "distinctCollectedJobs": 4
+    },
+    {
+      "code": "430300",
+      "name": "湘潭",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430400",
+      "name": "衡阳",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430500",
+      "name": "邵阳",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430600",
+      "name": "岳阳",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430700",
+      "name": "常德",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430800",
+      "name": "张家界",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "430900",
+      "name": "益阳",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "431000",
+      "name": "郴州",
+      "distinctCollectedJobs": 1
+    },
+    {
+      "code": "431100",
+      "name": "永州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "431200",
+      "name": "怀化",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "431300",
+      "name": "娄底",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "420100",
+      "name": "武汉",
+      "distinctCollectedJobs": 17
+    },
+    {
+      "code": "420200",
+      "name": "黄石",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "420300",
+      "name": "十堰",
+      "distinctCollectedJobs": 2
+    },
+    {
+      "code": "420500",
+      "name": "宜昌",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "420600",
+      "name": "襄阳",
+      "distinctCollectedJobs": 3
+    },
+    {
+      "code": "420700",
+      "name": "鄂州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "420800",
+      "name": "荆门",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "420900",
+      "name": "孝感",
+      "distinctCollectedJobs": 6
+    },
+    {
+      "code": "421000",
+      "name": "荆州",
+      "distinctCollectedJobs": 2
+    },
+    {
+      "code": "421100",
+      "name": "黄冈",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "421200",
+      "name": "咸宁",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "421300",
+      "name": "随州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360100",
+      "name": "南昌",
+      "distinctCollectedJobs": 2
+    },
+    {
+      "code": "360200",
+      "name": "景德镇",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360300",
+      "name": "萍乡",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360400",
+      "name": "九江",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360500",
+      "name": "新余",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360600",
+      "name": "鹰潭",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360700",
+      "name": "赣州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360800",
+      "name": "吉安",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "360900",
+      "name": "宜春",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "361000",
+      "name": "抚州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "361100",
+      "name": "上饶",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "433100",
+      "name": "湘西土家族苗族自治州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "422800",
+      "name": "恩施土家族苗族自治州",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "429004",
+      "name": "仙桃市",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "429005",
+      "name": "潜江市",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "429006",
+      "name": "天门市",
+      "distinctCollectedJobs": 0
+    },
+    {
+      "code": "429021",
+      "name": "神农架林区",
+      "distinctCollectedJobs": 0
+    }
+  ]
+}

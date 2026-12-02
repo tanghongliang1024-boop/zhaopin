@@ -1,0 +1,9 @@
+{
+  "environment": "Local Windows PostgreSQL 17.12 + PostgREST 16.6, loopback",
+  "users": 2,
+  "cyclesPerUser": 20,
+  "requests": 80,
+  "p95RoundTripPairMs": 16.879399999999805,
+  "maxMs": 30.755600000000413,
+  "measuredAt": "2026-12-02T10:15:32.929Z"
+}

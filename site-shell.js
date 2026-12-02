@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const sections = {home:document.getElementById('portalApp'),admissions:document.getElementById('admissionsApp'),careers:document.getElementById('careersApp'),my:document.getElementById('myApp')};
+  const sections = {home:document.getElementById('portalApp'),admissions:document.getElementById('admissionsApp'),careers:document.getElementById('careersApp'),my:document.getElementById('myApp'),growth:document.getElementById('growthApp')};
   const identity = window.GaojiuIdentity;
   const names = {admissions:'高考志愿',careers:'招聘就业'};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,6 +18,7 @@
     const key = location.hash.slice(1).split('?')[0];
     if (!key || key === 'home') return 'home';
     if (key === 'admissions' || key.startsWith('admissions/')) return 'admissions';
+    if (key === 'growth' || key.startsWith('growth/')) return 'growth';
     return key === 'my' ? 'my' : 'careers';
   }
   function candidateSummary() {
@@ -63,7 +64,7 @@
   function my() {
     const user = window.GaojiuAccount?.user(), state = identity.state(), active = state.identity;
     const wasExpanded = sections.my.querySelector('.gj-other-records')?.open;
-    sections.my.innerHTML = `<div class="gj-my-heading"><div><p class="gj-eyebrow">${active?names[active]+' · 个人中心':'一个账号，陪伴不同阶段'}</p><h1>我的高就</h1><p>${user?esc(user.email):'登录后，将默认身份和个人资料保存到账号。'}</p></div><button type="button" class="gj-secondary" data-shell-action="account">${user?'管理账号':'登录 / 注册'}</button></div><section class="gj-identity-setting"><div><strong>默认身份：${active?names[active]:'尚未确认'}</strong><p>下次打开高就，直接进入对应首页。</p></div><button type="button" class="gj-secondary" data-shell-action="switch-identity">${active?'切换身份':'选择身份'}</button></section>${active?profileCard(active):'<p class="gj-sync-note">请先确认默认身份，也可以从下方查看已有资料。</p>'}<details class="gj-other-records" ${active?'':'open'}><summary>${active?'另一阶段的资料':'全部个人资料'}</summary><p>查看资料不会改变默认身份。</p>${active?profileCard(active==='admissions'?'careers':'admissions'):`<div class="gj-profile-grid">${profileCard('admissions')}${profileCard('careers')}</div>`}</details><p class="gj-sync-note" data-shell-sync></p>`;
+    sections.my.innerHTML = `<div class="gj-my-heading"><div><p class="gj-eyebrow">${active?names[active]+' · 个人中心':'一个账号，陪伴不同阶段'}</p><h1>我的高就</h1><p>${user?esc(user.email):'登录后，将默认身份和个人资料保存到账号。'}</p></div><button type="button" class="gj-secondary" data-shell-action="account">${user?'管理账号':'登录 / 注册'}</button></div><section class="gj-identity-setting"><div><strong>默认身份：${active?names[active]:'尚未确认'}</strong><p>下次打开高就，直接进入对应首页。</p></div><button type="button" class="gj-secondary" data-shell-action="switch-identity">${active?'切换身份':'选择身份'}</button></section>${active?profileCard(active):'<p class="gj-sync-note">请先确认默认身份，也可以从下方查看已有资料。</p>'}<details class="gj-other-records" ${active?'':'open'}><summary>${active?'另一阶段的资料':'全部个人资料'}</summary><p>查看资料不会改变默认身份。</p>${active?profileCard(active==='admissions'?'careers':'admissions'):`<div class="gj-profile-grid">${profileCard('admissions')}${profileCard('careers')}</div>`}</details><section class="gj-profile-card"><h2>我的成长规划</h2><p>独立记录职业目标、能力证据、学期任务与历史快照。</p><a class="gj-primary" href="#growth">进入成长规划</a></section><p class="gj-sync-note" data-shell-sync></p>`;
     if(wasExpanded)sections.my.querySelector('.gj-other-records').open=true;
     syncNote();
   }
@@ -73,16 +74,18 @@
     document.getElementById('identityBrand').textContent = active ? '高就 · '+names[active] : '高就';
     document.getElementById('identitySwitch').textContent = active ? '切换身份' : '选择身份';
     const links = active==='admissions' ? [['#home','首页'],['#admissions/schools','院校专业'],['#admissions/plans','志愿方案'],['#my','我的']] : active==='careers' ? [['#home','首页'],['#positions?find=1','找岗位'],['#tracking','我的投递'],['#my','我的']] : [['#home','首页'],['#admissions','高考志愿'],['#positions','招聘就业'],['#my','我的']];
+    links.splice(links.length-1,0,['#growth','成长规划']);
     function isActive(href) {
+      if(href==='#growth') return current==='growth';
       if(href==='#home') return current==='home'||(active==='admissions'&&location.hash==='#admissions')||(active==='careers'&&['#positions','#board'].includes(location.hash));
       if(href==='#admissions/schools')return /^#admissions\/(school|major)/.test(location.hash);
       if(href==='#admissions/plans')return location.hash.startsWith(href);
       if(href==='#positions?find=1')return current==='careers'&&!['#positions','#board','#tracking'].includes(location.hash);
       return location.hash===href;
     }
-    document.querySelectorAll('.gj-global-nav,.gj-bottom-nav').forEach(nav=>{nav.innerHTML=links.map(([href,label])=>`<a href="${href}"${isActive(href)?' class="active" aria-current="page"':''}>${label}</a>`).join('');});
+    document.querySelectorAll('.gj-global-nav,.gj-bottom-nav').forEach(nav=>{nav.style.setProperty('--gj-nav-count',String(links.length));nav.innerHTML=links.map(([href,label])=>`<a href="${href}"${isActive(href)?' class="active" aria-current="page"':''}>${label}</a>`).join('');});
     const cross = active && ['admissions','careers'].includes(current) && current!==active;
-    context.hidden = !cross && (Boolean(active)||current==='home');
+    context.hidden = current==='growth' || (!cross && (Boolean(active)||current==='home'));
     context.innerHTML = cross ? `<span>正在查看${current==='careers'?'招聘内容':'高考志愿'}，默认身份仍为${names[active]}。</span><a href="#home">返回${names[active]}首页</a>` : `<span>${state.ready?'确认默认身份后，下次直接进入你的首页。':'正在读取默认身份，可以继续浏览。'}</span><button type="button" data-shell-action="switch-identity">选择身份</button>`;
   }
   function syncNote() {document.querySelectorAll('[data-shell-sync]').forEach(el=>{el.textContent=window.GaojiuChoices?.describe()||'资料保存在此浏览器。';});}
@@ -107,12 +110,13 @@
     const current=moduleForHash();
     document.body.dataset.module=current;
     Object.entries(sections).forEach(([key,el])=>{el.hidden=key!==current;});
-    document.title=({home:'高就 · 选择默认身份',admissions:'高考志愿 · 高就',careers:'央国企招聘 · 高就',my:'我的高就'})[current];
+    document.title=({home:'高就 · 选择默认身份',admissions:'高考志愿 · 高就',careers:'央国企招聘 · 高就',my:'我的高就',growth:'成长规划 · 高就'})[current];
     document.getElementById('siteFooterNote').textContent=current==='careers'?'集团及法人子公司按招聘主体计数 · 报名以招聘原文为准':'招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。';
     chrome();
     if(current==='home')home();
     if(current==='my')my();
     if(current==='admissions')window.GaojiuAdmissions?.render();
+    if(current==='growth')window.dispatchEvent(new Event('gaojiu:growth-route'));
     preferences();
   }
   function openChooser() {
