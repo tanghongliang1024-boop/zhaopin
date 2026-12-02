@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0-beta.1",
+  "recordedAt": "2026-12-02T09:03:21.621Z",
+  "testedSourceHead": "17d0c66910dfcc0bd58fda11acbb94e14dc45484",
+  "command": "npm.cmd run check:release",
+  "exitCode": 0,
+  "tests": {
+    "vitest": 345,
+    "legacyAndV2Browser": 21,
+    "v2UIRepositoryIndependent": 27,
+    "realAuthSMTP": 4,
+    "total": 397,
+    "skipped": 0
+  },
+  "typecheck": "passed",
+  "architecture": "passed",
+  "build": "passed",
+  "publicArtifact": "passed",
+  "staticMirrorFiles": 387,
+  "independentReviewFindingsClosed": [
+    "IR-01",
+    "IR-02",
+    "IR-03",
+    "IR-04",
+    "IR-05",
+    "IR-06"
+  ],
+  "dependencyAudit": {
+    "vulnerabilities": 0
+  },
+  "hashes": {
+    "dist/growth.js": "049e54e2af814f07b22cf975d2a4ed05d133c2d107cd1b63bf68a2c6e3bd7586",
+    "dist/growth.css": "e683633e1368235e2662f7da46d6e7257c2a8946d7567626d3acde46e3b2be8a",
+    "dist/account-service.js": "0750b40a35633f1a6f4404cf14313bc41af2a883ef48ef189b453debde9086d0",
+    "dist/account-ui.js": "82c4cd269bf22530f63395e7e47a3161cf53f3cf030334da81d871bca8445a1e",
+    "dist/account-ui.css": "4e4ca57fc5caa949a1eef52448068f87121e59594db5aafba1164b2ce087d72f",
+    "supabase/migrations/20261202080608_growth_v2.sql": "8c3c763a0c10d13584b21a545191e4299996ea4f7bd8978c6455adf01b7df048"
+  },
+  "productionPublished": false,
+  "scope": "Local release gate. Live external recovery delivery separately confirmed by the authorized mailbox owner; no claim of fresh external registration end-to-end."
+}
