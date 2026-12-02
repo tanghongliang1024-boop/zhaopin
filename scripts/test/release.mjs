@@ -5,6 +5,7 @@ const steps=[
   ['node_modules/vitest/vitest.mjs','run','tests/unit','tests/data','tests/characterization','tests/integration','tests/contract'],
   ['scripts/build/growth.mjs'],
   ['scripts/build/school-profile.mjs','dist'],
+  ['scripts/build/job-snapshot-client.mjs'],
   ['scripts/test/public-artifact.mjs'],
   ['scripts/build/public-mirror.mjs','--check'],
   ['node_modules/@playwright/test/cli.js','test'],
