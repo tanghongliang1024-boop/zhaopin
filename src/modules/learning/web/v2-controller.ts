@@ -44,7 +44,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
   function resetForms(){draft=structuredClone(workspace.profile||emptyProfile());evidenceDraft=emptyEvidence();evidenceId=null;planDraft=emptyPlan();taskDrafts.clear();carryTargets.clear();viewedPlanId=workspace.activePlanId;preview=null;dirtySections.clear();dirty=false;}
   async function reload(){
     const id=owner;if(!id||busy)return;const version=epoch;busy=true;error='';setNotice('正在读取成长档案…');render();
-    try{const next=await service.read();if(!active(id,version))return;workspace=next;hydrated=true;resetForms();history=null;historyAttempted=false;historyDetails.clear();historyGeneration++;notice=next.needsUpgrade?'请检查升级说明，读取不会自动修改旧资料。':next.profile?'已读取成长档案。':'还没有成长档案，可先填写目标。';}
+    try{const next=await service.read();if(!active(id,version))return;workspace=next;hydrated=true;resetForms();history=null;historyBusy=false;historyAttempted=false;historyDetails.clear();historyGeneration++;notice=next.needsUpgrade?'请检查升级说明，读取不会自动修改旧资料。':next.profile?'已读取成长档案。':'还没有成长档案，可先填写目标。';}
     catch(cause){if(active(id,version))showError(cause);}finally{if(active(id,version)){busy=false;render();}}
   }
   async function mutate(command:GrowthCommandV2,onSuccess?:()=>void){
@@ -132,7 +132,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     try{const result=await service.listHistory({anchorRevision:more?history!.anchorRevision:null,beforeRevision:more?history!.nextBeforeRevision:null,limit:20});if(!active(id,version)||generation!==historyGeneration)return;history=more?{...result,items:[...history!.items,...result.items]}:result;}
     catch(cause){if(active(id,version)&&generation===historyGeneration)showError(cause);}finally{if(active(id,version)&&generation===historyGeneration){historyBusy=false;render();}}
   }
-  async function loadSnapshot(revision:number){const id=owner;if(!id||historyBusy)return;const version=epoch,generation=historyGeneration;historyBusy=true;render();try{const result=await service.getSnapshot(revision);if(active(id,version)&&generation===historyGeneration)historyDetails.set(revision,result);}catch(cause){if(active(id,version))showError(cause);}finally{if(active(id,version)&&generation===historyGeneration){historyBusy=false;render();}}}
+  async function loadSnapshot(revision:number){const id=owner;if(!id||historyBusy)return;const version=epoch,generation=historyGeneration;historyBusy=true;render();try{const result=await service.getSnapshot(revision);if(active(id,version)&&generation===historyGeneration)historyDetails.set(revision,result);}catch(cause){if(active(id,version)&&generation===historyGeneration)showError(cause);}finally{if(active(id,version)&&generation===historyGeneration){historyBusy=false;render();}}}
   function snapshotBody(snapshot:GrowthSnapshotV2){
     const box=el('div');box.append(paragraph('历史只读 · '+snapshot.savedAt+' · 当时结构 V'+snapshot.schemaVersion));
     const payload=snapshot.snapshot&&typeof snapshot.snapshot==='object'?snapshot.snapshot as Record<string,unknown>:{};
