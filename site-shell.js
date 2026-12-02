@@ -30,10 +30,31 @@
     if (!p || ![p.year,p.education,p.major,p.city].some(Boolean)) return '设置毕业届别、学历、实际专业与意向工作地。';
     return [p.year?p.year+'届':'',p.education,p.major,p.city?'意向工作地 '+p.city:''].filter(Boolean).join(' · ');
   }
+  function entryCounts() {
+    const admissions = window.GaojiuAdmissionsData;
+    return {
+      schools: admissions?.schools?.length,
+      majors: admissions?.majors?.length,
+      companies: Array.isArray(window.RECRUITMENT) ? new Set(window.RECRUITMENT.map(row=>row.company).filter(Boolean)).size : undefined,
+      positions: window.POSITIONS?.length
+    };
+  }
+  const formatCount = value => Number.isInteger(value) ? value.toLocaleString('zh-CN') : '—';
+  function entryStats(type) {
+    const counts = entryCounts();
+    const items = type === 'admissions'
+      ? [['schools','院校','所'],['majors','本科专业','个']]
+      : [['companies','就业企业','家'],['positions','需求岗位','个']];
+    return `<div class="gj-entry-stats"><dl aria-label="${names[type]}已收录数据">${items.map(([key,label,unit])=>`<div><dt>${label}</dt><dd><strong data-entry-count="${key}">${formatCount(counts[key])}</strong><span>${unit}</span></dd></div>`).join('')}</dl><p>${type==='admissions'?'已收录的院校与本科专业':'已收录的企业与岗位条目，非招聘人数'}</p></div>`;
+  }
+  function refreshEntryCounts() {
+    const counts = entryCounts();
+    document.querySelectorAll('[data-entry-count]').forEach(el=>{el.textContent = formatCount(counts[el.dataset.entryCount]);});
+  }
   function chooserContent(modal = false) {
     const state = identity.state();
     if (!state.ready || !state.canChoose) return `<div class="gj-identity-wait"><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.ready?'暂时无法读取默认身份':'正在读取你的默认身份'}</h${modal?'2':'1'}><p>${state.ready?'请恢复网络后重试。你仍可查看院校和岗位，已有身份不会被覆盖。':'登录状态和个人设置读取完成后，将进入你的首页。'}</p>${state.ready?'<button type="button" class="gj-secondary" data-shell-action="retry-identity">重新读取</button>':''}<div class="gj-inline-actions"><a href="#admissions" data-close-identity>先看高考志愿</a><a href="#positions" data-close-identity>先看招聘岗位</a></div></div>`;
-    return `<div class="gj-welcome"><p class="gj-eyebrow">一个高就，陪伴不同阶段</p><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.identity?'切换你的默认身份':'你现在主要想做什么？'}</h${modal?'2':'1'}><p>选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。</p></div><div class="gj-entry-grid">${['admissions','careers'].map(type=>`<article class="gj-entry-card ${type==='admissions'?'gj-admission-entry':''}"><span class="gj-audience">${type==='admissions'?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${type==='admissions'?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${state.identity===type?'<p class="gj-identity-current">当前默认身份</p>':!state.identity&&state.suggested===type?'<p class="gj-identity-current">你上次查看的模块 · 请确认选择</p>':''}<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button></article>`).join('')}</div><p class="gj-sync-note">${state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器；登录后使用账号自己的默认身份。'} 两个模块的已有资料都会保留。</p><p class="gj-identity-error" data-identity-error role="status"></p>`;
+    return `<div class="gj-welcome"><p class="gj-eyebrow">一个高就，陪伴不同阶段</p><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.identity?'切换你的默认身份':'你现在主要想做什么？'}</h${modal?'2':'1'}><p>选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。</p></div><div class="gj-entry-grid">${['admissions','careers'].map(type=>`<article class="gj-entry-card ${type==='admissions'?'gj-admission-entry':''}"><span class="gj-audience">${type==='admissions'?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${type==='admissions'?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${entryStats(type)}${state.identity===type?'<p class="gj-identity-current">当前默认身份</p>':!state.identity&&state.suggested===type?'<p class="gj-identity-current">你上次查看的模块 · 请确认选择</p>':''}<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button></article>`).join('')}</div><p class="gj-sync-note">${state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器；登录后使用账号自己的默认身份。'} 两个模块的已有资料都会保留。</p><p class="gj-identity-error" data-identity-error role="status"></p>`;
   }
   function home() {sections.home.innerHTML = `<div class="gj-portal">${chooserContent()}</div>`;}
   function profileCard(type) {
@@ -143,7 +164,8 @@
   });
   document.addEventListener('gaojiu:choices-changed',()=>{if(moduleForHash()==='my')my();});
   document.addEventListener('gaojiu:choices-status',syncNote);
-  document.addEventListener('gaojiu:recruitment-ready',preferences);
+  document.addEventListener('gaojiu:recruitment-ready',()=>{refreshEntryCounts();preferences();});
+  if(window.JOB_UPDATES_READY)Promise.resolve(window.JOB_UPDATES_READY).then(refreshEntryCounts);
   window.GaojiuShell={moduleForHash,render};
   render();
 })();
