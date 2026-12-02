@@ -2,6 +2,7 @@ import type { CareerId, Catalog, DiagnosisState, EvidenceState, Goal, Profile, S
 
 /** V2 is additive. The V1 contract and published migration remain unchanged. */
 export type GrowthPhaseV2 = 'foundation' | 'project' | 'internship' | 'job-search';
+export type TaskStatusV2 = TaskStatus | 'deferred';
 export interface GrowthProfileV2 {
   stage: Profile['stage'];
   education: Profile['education'];
@@ -48,7 +49,7 @@ export interface SemesterPlanV2 {
 export interface PersistentTaskV2 {
   id: string; planId: string; templateKey: string; careerId: CareerId; requirementId: string;
   title: string; description: string; phase: GrowthPhaseV2; priority: number;
-  status: TaskStatus; note: string; dueDate: string;
+  status: TaskStatusV2; note: string; dueDate: string; carriedFromTaskId: string | null;
   origin: 'confirmed' | 'legacy'; catalogVersion: string; source: Source;
   createdAt: string; updatedAt: string;
 }
@@ -101,7 +102,8 @@ export type GrowthCommandV2 =
   | { type: 'plan.select'; id: string | null }
   | { type: 'plan.delete'; id: string }
   | { type: 'task.confirm'; planId: string; templateKey: string }
-  | { type: 'task.update'; id: string; status: TaskStatus; note: string; dueDate: string }
+  | { type: 'task.update'; id: string; status: TaskStatusV2; note: string; dueDate: string }
+  | { type: 'task.carry'; id: string; targetPlanId: string }
   | { type: 'task.delete'; id: string }
   | { type: 'evidence.save'; id: string | null; evidence: EvidenceInputV2 }
   | { type: 'evidence.delete'; id: string }
