@@ -1,10 +1,23 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import {pg_ctl} from '@embedded-postgres/windows-x64';
-import {execFile,execFileSync} from 'node:child_process';
-import {promisify} from 'node:util';
+import {spawn,execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
-const execute=promisify(execFile);
+function executeControl(args,timeout){
+  return new Promise((resolve,reject)=>{
+    const child=spawn(pg_ctl,args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+    let stdout='',stderr='',settled=false;
+    child.stdout.on('data',chunk=>{stdout=(stdout+chunk).slice(-32000);});
+    child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-32000);});
+    const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);child.stdout.destroy();child.stderr.destroy();if(error)reject(Object.assign(error,{stdout,stderr}));else resolve({stdout,stderr});};
+    const timer=setTimeout(()=>{child.kill();finish(Object.assign(new Error('pg_ctl execution deadline exceeded'),{code:'TIMEOUT'}));},timeout);
+    child.once('error',finish);
+    // On Windows the background server can inherit pipe handles. pg_ctl's own
+    // exit status is the readiness result; waiting for all descendant pipes to
+    // close would turn a successful start into an artificial timeout.
+    child.once('exit',(code,signal)=>finish(code===0?null:Object.assign(new Error('pg_ctl exited '+code+' '+(signal||'')),{code,signal})));
+  });
+}
 
 // PostgreSQL's supported Windows launcher drops administrative privileges.
 // Direct postgres.exe spawning rejects elevated CI users instead of doing this.
@@ -14,7 +27,7 @@ export function createTestPostgres({databaseDir,port,password,onError=()=>{},sta
   let startupLog='',owned=false;
   const embedded=new EmbeddedPostgres({databaseDir:directory,user:'postgres',password,port,persistent:true,onLog:message=>{startupLog=(startupLog+String(message)).slice(-12000);},onError});
   if(!Number.isInteger(startWaitSeconds)||startWaitSeconds<0||startWaitSeconds>30)throw new Error('Invalid isolated startup deadline');
-  const control=(args,waitSeconds=30)=>execute(pg_ctl,['-D',directory,'-w','-t',String(waitSeconds),...args],{windowsHide:true,timeout:(waitSeconds+5)*1000,maxBuffer:32000});
+  const control=(args,waitSeconds=30)=>executeControl(['-D',directory,'-w','-t',String(waitSeconds),...args],(waitSeconds+5)*1000);
   const stopOnExit=()=>{if(owned)try{execFileSync(pg_ctl,['-D',directory,'-w','-t','5','-m','immediate','stop'],{windowsHide:true,timeout:7000,stdio:'ignore'});}catch{}};
   const clearOwnership=()=>{owned=false;process.removeListener('exit',stopOnExit);};
   async function stopOwned(){
