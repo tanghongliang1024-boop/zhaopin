@@ -21,6 +21,22 @@ jobs:
           ./scripts/test/auth-install.ps1 -ToolsDir $authTools
           "AUTH_TOOLS_DIR=$authTools" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - run: npx.cmd playwright install chrome
+      - name: Prepare private PostgreSQL test directories
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # initdb drops the Administrators group. Grant only this runner user's
+          # SID access to the two disposable test roots and their new children.
+          $runnerSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+          foreach ($relativeTestPath in @('.test-db', '.test-artifacts/auth')) {
+            $testDirectory = Join-Path (Get-Location).Path $relativeTestPath
+            New-Item -ItemType Directory -Force -Path $testDirectory | Out-Null
+            $testAcl = Get-Acl -LiteralPath $testDirectory
+            $testRule = [System.Security.AccessControl.FileSystemAccessRule]::new($runnerSid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+            $testAcl.SetAccessRule($testRule)
+            Set-Acl -LiteralPath $testDirectory -AclObject $testAcl
+            Write-Output "Prepared isolated test directory: $relativeTestPath"
+          }
       - run: npm.cmd run check:release
       - uses: actions/upload-artifact@v4
         if: failure()
