@@ -10,7 +10,7 @@ export interface SchoolProfileSchool {
   ownership?: string | null;
 }
 export interface ProfileSource { id: string; title: string; url: string; year: number; }
-export interface DesignationList { complete: boolean; sourceIds: readonly string[]; schoolCodes: readonly string[]; }
+export interface DesignationList { complete: boolean; sourceIds: readonly string[]; schoolCodes: readonly string[]; edition?: string; }
 export interface ProvincialDesignation { labels: readonly string[]; sourceIds: readonly string[]; }
 export interface SchoolRegistry {
   verifiedAt: string;
@@ -74,7 +74,7 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
       else if(list.complete)status='no';
     }
     const years=[...new Set(sources.map(s=>s.year))].sort((a,b)=>a-b).join('、');
-    const kind=key==='doubleFirstClass'?'按下方所列轮次的官方建设名单核对':'历史建设项目，按官方名单核对';
+    const kind=key==='doubleFirstClass'?(supplied(list?.edition)||'按下方所列轮次的官方建设名单核对'):'历史建设项目，按官方名单核对';
     return {key,label,status,statusLabel:statusLabels[status],scope:kind+(years?'（'+years+' 年来源）':'；来源待补充'),sources};
   });
   const regional=code?registry?.provincial?.[code]:undefined;
