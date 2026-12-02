@@ -20,3 +20,5 @@
 /account-ui.js text eol=lf
 /dist/account-ui.css text eol=lf
 /account-ui.css text eol=lf
+/dist/job-snapshot-client.js text eol=lf
+/job-snapshot-client.js text eol=lf

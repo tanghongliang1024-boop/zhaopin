@@ -369,6 +369,7 @@
   "guidance.js",
   "identity.js",
   "index.html",
+  "job-snapshot-client.js",
   "jobs.js",
   "paper-catalog.js",
   "positions.js",
