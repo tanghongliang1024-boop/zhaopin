@@ -38,7 +38,7 @@ npx.cmd vitest run tests/contract/auth-v2-recovery.test.ts tests/contract/auth-v
 npx.cmd playwright test --config playwright.auth.config.ts --reporter=line
 ```
 
-CI不得省略真实栈；缺少binary、校验不一致、端口冲突、数据库迁移失败均应直接失败。默认每次新建独立数据库，真实Auth迁移先于产品迁移；产品SQL按文件名顺序全量应用。只有本地明确设置 `AUTH_REUSE_SERVER=1` 才允许复用已启动的同一测试服务，CI禁止复用。
+CI不得省略真实栈；缺少binary、校验不一致、端口冲突、数据库迁移失败均应直接失败。Playwright globalSetup 每次显式新建并拥有独立服务，返回的异步 teardown 等待全部资源关闭；本地和 CI 都不复用旧服务，`AUTH_REUSE_SERVER` 不再生效。真实Auth迁移先于产品迁移；产品SQL按文件名顺序全量应用。
 
 测试专用SMTP最小间隔设为1ms、额度提高，只为快速验证重发；生产配置不由此脚本读取或改变。0s会触发Auth默认一分钟，曾导致真实重发被限流；依据固定源码修正环境后复测。曾遇到数据库search_path及邮件回跳路径接线错误，修正测试栈后继续，未将这些环境失败计成业务测试通过。
 

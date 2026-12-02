@@ -1,7 +1,11 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import { startApi } from './api-server.mjs';
+import {assertPortsFree,onceCleanup,rethrowAfterCleanup} from './fixture-resources.mjs';
+export async function startSystemServer(){
+await assertPortsFree([8877,55441,55436]);
 const api=await startApi({pgPort:55436,apiPort:55441});
 const root=path.resolve('dist');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.ico':'image/x-icon'};
@@ -23,6 +27,19 @@ const server=createServer(async(req,res)=>{
     const body=await readFile(file);res.writeHead(200,{'content-type':types[path.extname(file)]??'application/octet-stream','cache-control':'no-store'});res.end(body);
   } catch {res.writeHead(404);res.end('Not found');}
 });
-await new Promise(resolve=>server.listen(8877,'127.0.0.1',resolve));
+const stop=onceCleanup([
+  async()=>{if(server.listening)await new Promise((resolve,reject)=>{server.close(error=>error?reject(error):resolve());server.closeAllConnections();});},
+  ()=>api.stop(),
+]);
+try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(8877,'127.0.0.1',()=>{server.off('error',reject);resolve();});});}
+catch(error){return rethrowAfterCleanup(error,stop);}
 console.log('System fixture ready http://127.0.0.1:8877 (real PostgREST + PostgreSQL; synthetic JWT issuer)');
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.close(()=>void api.stop().then(()=>process.exit(0)));});
+return {stop};
+}
+// Playwright awaits this returned teardown before exiting its runner process.
+export default async function setup(){const fixture=await startSystemServer();return ()=>fixture.stop();}
+// Preserve an explicit standalone entry point for local investigation.
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const fixture=await startSystemServer();
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{void fixture.stop().then(()=>process.exit(0),error=>{console.error(error);process.exit(1);});});
+}

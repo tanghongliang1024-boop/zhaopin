@@ -4,23 +4,12 @@ import {createHash} from 'node:crypto';
 import {access,mkdir,mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {startMailCapture} from './auth-smtp.mjs';
+import {onceCleanup,rethrowAfterCleanup,stopOwnedChild,waitForReady} from './fixture-resources.mjs';
 
 export const authPorts={database:55460,auth:55461,rest:55462,smtp:55463,mail:55464,site:8882};
 const secret='isolated-real-auth-tests-signing-secret-never-for-production';
 const localPassword='synthetic-local-auth-only';
 const toolsDir=process.env.AUTH_TOOLS_DIR??'D:/codex/highjob/.growth-v2-auth-tools';
-async function waitReady(url,child,logs) {
-  const deadline=Date.now()+30000;
-  while(Date.now()<deadline) {
-    if(child.exitCode!==null)throw new Error('Isolated service exited before readiness: '+logs());
-    try {const response=await fetch(url,{signal:AbortSignal.timeout(1000)});if(response.ok)return;}catch{}
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-  throw new Error('Isolated service readiness deadline exceeded: '+logs());
-}
-async function stopChild(child) {
-  if(child&&child.exitCode===null) {const done=new Promise(resolve=>child.once('exit',resolve));child.kill();await done;}
-}
 export async function startAuthStack() {
   const binary=process.env.AUTH_BINARY??path.join(toolsDir,'gotrue-v2.199.0-windows.exe');
   const restBinary=process.env.POSTGREST_BINARY??path.resolve('.test-tools/postgrest/postgrest.exe');
@@ -31,7 +20,8 @@ export async function startAuthStack() {
   const database=createTestPostgres({databaseDir,password:localPassword,port:authPorts.database});
   await database.initialise();await database.start();
   const client=database.getPgClient();
-  let mail,auth,rest;
+  let mail,auth,rest,migrate;
+  const stop=onceCleanup([()=>stopOwnedChild(rest),()=>stopOwnedChild(auth),()=>stopOwnedChild(migrate),()=>mail?.stop(),()=>client.end(),()=>database.stop()]);
   const authEnv={...process.env,
     GOTRUE_DB_DRIVER:'postgres',DB_NAMESPACE:'auth',DATABASE_URL:`postgres://postgres:${localPassword}@127.0.0.1:${authPorts.database}/postgres?sslmode=disable`,
     GOTRUE_API_HOST:'127.0.0.1',PORT:String(authPorts.auth),API_EXTERNAL_URL:`http://127.0.0.1:${authPorts.site}/auth/v1`,
@@ -45,7 +35,7 @@ export async function startAuthStack() {
   try {
     await client.connect();
     await client.query(`create role anon nologin;create role authenticated nologin;create role service_role nologin;create role authenticator login password '${localPassword}' noinherit;grant anon,authenticated to authenticator;create schema auth;alter role postgres set search_path=auth,public;`);
-    const migrate=spawn(binary,['migrate'],{windowsHide:true,env:authEnv,stdio:['ignore','pipe','pipe']});let migrationLog='';
+    migrate=spawn(binary,['migrate'],{windowsHide:true,env:authEnv,stdio:['ignore','pipe','pipe']});let migrationLog='';
     migrate.stdout.on('data',b=>migrationLog+=b);migrate.stderr.on('data',b=>migrationLog+=b);
     const migrationCode=await new Promise((resolve,reject)=>{migrate.once('error',reject);migrate.once('exit',resolve);});
     if(migrationCode!==0)throw new Error('Real Auth migrations failed: '+migrationLog);
@@ -55,11 +45,11 @@ export async function startAuthStack() {
     for(const name of (await readdir('supabase/migrations')).filter(n=>n.endsWith('.sql')).sort())await client.query(await readFile(path.join('supabase/migrations',name),'utf8'));
     mail=await startMailCapture({smtpPort:authPorts.smtp,httpPort:authPorts.mail});
     let authLogs='';auth=spawn(binary,['serve'],{windowsHide:true,env:authEnv,stdio:['ignore','pipe','pipe']});auth.stdout.on('data',b=>authLogs+=b);auth.stderr.on('data',b=>authLogs+=b);
-    await waitReady(`http://127.0.0.1:${authPorts.auth}/health`,auth,()=>authLogs);
+    await waitForReady(`http://127.0.0.1:${authPorts.auth}/health`,auth,()=>authLogs);
     const config=path.resolve('.test-artifacts/auth/postgrest.conf');
     await writeFile(config,`db-uri = "postgres://authenticator:${localPassword}@127.0.0.1:${authPorts.database}/postgres"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${secret}"\nserver-host = "127.0.0.1"\nserver-port = ${authPorts.rest}\nlog-level = "crit"\n`);
     let restLogs='';rest=spawn(restBinary,[config],{windowsHide:true,stdio:['ignore','pipe','pipe'],env:{...process.env,PATH:path.resolve('node_modules/@embedded-postgres/windows-x64/native/bin')+path.delimiter+process.env.PATH}});rest.stderr.on('data',b=>restLogs+=b);
-    await waitReady(`http://127.0.0.1:${authPorts.rest}/`,rest,()=>restLogs);
-    return {client,mail,async stop(){await stopChild(rest);await stopChild(auth);await mail.stop();await client.end();await database.stop();}};
-  }catch(error){await stopChild(rest);await stopChild(auth);if(mail)await mail.stop();await client.end();await database.stop();throw error;}
+    await waitForReady(`http://127.0.0.1:${authPorts.rest}/`,rest,()=>restLogs);
+    return {client,mail,stop};
+  }catch(error){return rethrowAfterCleanup(error,stop);}
 }

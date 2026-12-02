@@ -1,7 +1,11 @@
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {authPorts,startAuthStack} from './auth-stack.mjs';
+import {assertPortsFree,onceCleanup,rethrowAfterCleanup} from './fixture-resources.mjs';
+export async function startAuthServer(){
+await assertPortsFree(Object.values(authPorts));
 const stack=await startAuthStack(),root=path.resolve('dist');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.ico':'image/x-icon'};
 const server=createServer(async(req,res)=>{
@@ -24,6 +28,17 @@ const server=createServer(async(req,res)=>{
     const body=await readFile(file);res.writeHead(200,{'content-type':types[path.extname(file)]??'application/octet-stream','cache-control':'no-store'});res.end(body);
   }catch{res.writeHead(404);res.end('Not found');}
 });
-await new Promise(resolve=>server.listen(authPorts.site,'127.0.0.1',resolve));
+const stop=onceCleanup([
+  async()=>{if(server.listening)await new Promise((resolve,reject)=>{server.close(error=>error?reject(error):resolve());server.closeAllConnections();});},
+  ()=>stack.stop(),
+]);
+try{await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(authPorts.site,'127.0.0.1',()=>{server.off('error',reject);resolve();});});}
+catch(error){return rethrowAfterCleanup(error,stop);}
 console.log('Real isolated Auth + SMTP capture + PostgREST + PostgreSQL ready on 127.0.0.1:'+authPorts.site);
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.close();void stack.stop().then(()=>process.exit(0));});
+return {stop};
+}
+export default async function setup(){const fixture=await startAuthServer();return ()=>fixture.stop();}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const fixture=await startAuthServer();
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{void fixture.stop().then(()=>process.exit(0),error=>{console.error(error);process.exit(1);});});
+}
