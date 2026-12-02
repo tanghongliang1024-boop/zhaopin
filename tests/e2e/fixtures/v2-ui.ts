@@ -39,8 +39,11 @@ const service:GrowthRepositoryV2={
     }
     if(command.type==='evidence.delete')next.evidence=next.evidence.filter(e=>e.id!==command.id);
     if(command.type==='reassess'){next.catalog=structuredClone(GROWTH_CATALOG_RELEASES_V2.find(c=>c.version===command.catalogVersion)!);next.assessment={...next.assessment!,catalogVersion:command.catalogVersion};}
-    if(command.type==='feedback.submit')next.feedback.push({...command.feedback,id:'feedback-'+(++sequence),status:'received',createdAt:when,updatedAt:when});
-    if(command.type==='delete'){Object.assign(next,{profile:null,assessment:null,plans:[],tasks:[],evidence:[],feedback:[],activePlanId:null,deleted:true});snapshots.clear();}
+    if(command.type==='feedback.submit'){
+      if(command.feedback.publicRoute!=='#growth'||[...command.feedback.message].length>2000)throw Object.assign(new Error('反馈页面或描述不符合接口契约'),{code:'validation'});
+      next.feedback.push({...command.feedback,id:'feedback-'+(++sequence),status:'received',createdAt:when,updatedAt:when});
+    }
+    if(command.type==='delete'){Object.assign(next,{profile:null,legacyProfile:null,assessment:null,plans:[],tasks:[],evidence:[],feedback:[],activePlanId:null,deleted:true});snapshots.clear();}
     next.revision++;write(next);
     if(command.type!=='delete')snapshots.set(next.revision,{revision:next.revision,schemaVersion:2,savedAt:when,eventType:command.type,snapshot:structuredClone(next)});
     return {workspace:structuredClone(next),commandId:input.commandId,appliedRevision:next.revision,replayed:false};

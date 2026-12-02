@@ -120,3 +120,29 @@ test('history loads a fixed-anchor page and reads immutable detail on demand',as
   const queries=await page.evaluate(()=>(window as any).v2Fixture.historyRequests());expect(queries[0]).toEqual({anchorRevision:null,beforeRevision:null,limit:20});expect(queries[1]).toEqual({anchorRevision:21,beforeRevision:2,limit:20});
   await page.locator('.gr-v2-history-item').first().getByRole('button',{name:'查看快照',exact:true}).click();await expect(page.getByText('历史专业 21',{exact:false})).toBeVisible();
 });
+
+test('feedback enforces the API route and 2000-character boundary before sending and reuses failed command identity',async({page})=>{
+  await page.evaluate(()=>(window as any).v2Fixture.signIn('a'));
+  await page.getByRole('link',{name:'使用反馈',exact:true}).click();
+  await page.getByLabel('问题描述').fill('文'.repeat(2001));
+  await page.getByLabel('我确认预览内容并同意提交反馈').check();
+  await page.getByLabel('我了解上述用途与存储位置，同意保存本次成长资料',{exact:true}).check();
+  await page.getByRole('button',{name:'提交反馈',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('2000');
+  expect(await page.evaluate(()=>(window as any).v2Fixture.commands())).toHaveLength(0);
+  await page.getByLabel('问题描述').fill('文'.repeat(2000));await page.getByLabel('我确认预览内容并同意提交反馈').check();
+  await page.evaluate(()=>(window as any).v2Fixture.failNext('network'));
+  await page.getByRole('button',{name:'提交反馈',exact:true}).click();await expect(page.getByRole('alert')).toContainText('请求未完成');
+  await page.getByRole('button',{name:'提交反馈',exact:true}).click();await expect(page.getByRole('status')).toContainText('反馈已接收');
+  const commands=await page.evaluate(()=>(window as any).v2Fixture.commands());expect(commands).toHaveLength(2);expect(commands[0].commandId).toBe(commands[1].commandId);expect(commands[1].command.feedback.publicRoute).toBe('#growth');
+  expect(await page.evaluate(()=>(window as any).v2Fixture.record().feedback.length)).toBe(1);
+});
+
+test('V1 users can read and delete old growth history without consenting to upgrade',async({page})=>{
+  await page.evaluate(()=>{const f=(window as any).v2Fixture;f.legacy();f.signIn('a');f.seedHistory();});
+  await page.getByRole('link',{name:'历史快照',exact:true}).click();await expect(page.locator('.gr-v2-history-item')).toHaveCount(20);
+  expect(await page.evaluate(()=>(window as any).v2Fixture.commands())).toHaveLength(0);
+  await page.getByLabel('我确认删除成长档案及全部历史、计划、成果和反馈').check();
+  await page.getByRole('button',{name:'删除全部成长资料',exact:true}).click();await expect(page.getByText('暂无历史快照',{exact:true})).toBeVisible();
+  const commands=await page.evaluate(()=>(window as any).v2Fixture.commands());expect(commands).toHaveLength(1);expect(commands[0].command.type).toBe('delete');expect(commands[0].privacyConsent).toBe(false);
+});

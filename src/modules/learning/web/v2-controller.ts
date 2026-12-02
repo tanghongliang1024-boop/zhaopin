@@ -34,7 +34,7 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
   function showError(cause:unknown){
     const code=typeof cause==='object'&&cause!==null&&'code'in cause?String(cause.code):'unknown';errorCode=code;
     const messages:Record<string,string>={conflict:'保存冲突：云端已有更新。当前修改仍留在本页，请核对后再重新读取。',session:'登录状态已改变，请重新登录后读取自己的资料。',consent:'请先主动勾选保存同意。',upgrade_required:'请先明确确认升级成长档案。',limit:'已达到本项数量上限，请整理已有记录。',not_found:'该记录已不存在，请重新读取。',network:'请求未完成，修改仍留在本页。重试将保留同一操作编号。',validation:'资料未通过校验，请按提示检查填写内容。'};
-    error=messages[code]||'操作未完成，当前修改仍留在本页。请重试或记录反馈。';
+    error=messages[code]||'操作未完成，当前修改仍留在本页。请重试或记录反馈。';notice='操作未完成，当前修改仍留在本页。';
     if(code==='validation'&&cause&&typeof cause==='object'&&'message'in cause&&typeof cause.message==='string')error=[...cause.message.replace(/[\u0000-\u001f\u007f]/g,' ').trim()].slice(0,300).join('')+'。'+error;
   }
   function sourceNote(source:Source){const p=el('p',undefined,'gr-source'),url=safeGrowthUrl(source.url);p.append(doc.createTextNode((source.kind==='official'?'官方来源':'规划参考')+' · '),url?link(source.title,url,true):doc.createTextNode(source.title),doc.createTextNode(' · 核对 '+source.checkedAt));return p;}
@@ -157,14 +157,14 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
       for(const check of comparison.checks)row.append(paragraph(check.label+'：'+diagnosisLabels[check.state]+' · '+check.explanation));const url=safeGrowthUrl(job.sourceUrl);if(url)row.append(link('查看招聘原文',url,true));if(job.legacyHref&&/^#job\?id=[a-zA-Z0-9_-]+$/.test(job.legacyHref))row.append(doc.createTextNode(' · '),link('查看站内岗位详情',job.legacyHref));box.append(row);}
     const previous=button('上一页岗位',()=>{jobPage--;render();}),next=button('下一页岗位',()=>{jobPage++;render();});previous.disabled=jobPage<=1;next.disabled=jobPage>=pages;box.append(actions(previous,next));return box;
   }
-  function feedbackPayload(){return {category:feedbackCategory,message:feedbackText,clientVersion:'2.0-beta',publicRoute:'growth/feedback',publicJobId:''};}
+  function feedbackPayload(){return {category:feedbackCategory,message:feedbackText,clientVersion:'2.0-beta',publicRoute:'#growth',publicJobId:''};}
   async function refreshFeedback(){const id=owner;if(!id||busy)return;const version=epoch;busy=true;render();try{const next=await service.read();if(active(id,version)){workspace=next;notice='已读取反馈最新状态。';}}catch(cause){if(active(id,version))showError(cause);}finally{if(active(id,version)){busy=false;render();}}}
   function feedbackPage(){
     const box=card('使用反馈');box.append(paragraph('先检查预览，再主动提交。默认只含类别、手工描述、产品版本和不含个人参数的页面标识，不附带档案、成果、邮箱或会话。请勿填写证件、口令或他人隐私。'));
     const previewField=field('反馈预览',JSON.stringify(feedbackPayload(),null,2),()=>{},{multiline:true,readonly:true});
     function updatePreview(){feedbackConfirmed=false;const consentInput=root.querySelector<HTMLInputElement>('input[aria-label="我确认预览内容并同意提交反馈"]');if(consentInput)consentInput.checked=false;previewField.querySelector('textarea')!.value=JSON.stringify(feedbackPayload(),null,2);}
-    box.append(select('反馈类别',feedbackCategory,{bug:'问题报告',data:'数据问题',suggestion:'改进建议'},v=>{feedbackCategory=v;updatePreview();}),field('问题描述',feedbackText,v=>{feedbackText=v;updatePreview();},{max:3000,multiline:true}),previewField,check('我确认预览内容并同意提交反馈',feedbackConfirmed,v=>feedbackConfirmed=v));
-    const valid=()=>{if([...feedbackText].length<=3000)return true;setNotice('问题描述最多 3000 个字符，请缩短后再操作。');return false;};
+    box.append(select('反馈类别',feedbackCategory,{bug:'问题报告',data:'数据问题',suggestion:'改进建议'},v=>{feedbackCategory=v;updatePreview();}),field('问题描述',feedbackText,v=>{feedbackText=v;updatePreview();},{max:2000,multiline:true}),previewField,check('我确认预览内容并同意提交反馈',feedbackConfirmed,v=>feedbackConfirmed=v));
+    const valid=()=>{if(!feedbackText.trim()){setNotice('请填写问题描述。');return false;}if([...feedbackText].length<=2000)return true;setNotice('问题描述最多 2000 个字符，请缩短后再操作。');return false;};
     box.append(actions(button('提交反馈',()=>{if(!feedbackConfirmed){setNotice('请先检查预览并确认提交反馈。');return;}if(valid())void mutate({type:'feedback.submit',feedback:feedbackPayload()},()=>{feedbackConfirmed=false;notice='反馈已接收，请查看回执与实际处理状态。';});},true),button('复制反馈',()=>{if(!valid())return;const text=JSON.stringify(feedbackPayload(),null,2);const fallback=()=>{const field=previewField.querySelector('textarea')!;field.focus();field.select();setNotice('无法自动复制，已选中反馈，可手动复制或下载。');};if(browser.navigator.clipboard)void browser.navigator.clipboard.writeText(text).then(()=>setNotice('反馈已复制，可自行发送。')).catch(fallback);else fallback();}),button('下载反馈 JSON',()=>{if(!valid())return;const url=URL.createObjectURL(new Blob([JSON.stringify(feedbackPayload(),null,2)],{type:'application/json;charset=utf-8'}));downloadUrls.add(url);const anchor=link('下载',url);anchor.download='gaojiu-growth-feedback.json';doc.body.append(anchor);anchor.click();anchor.remove();setNotice('反馈文件已生成。');})));
     box.append(el('h3','已提交反馈'),button('刷新反馈状态',()=>void refreshFeedback()));for(const report of workspace.feedback){const row=el('article',undefined,'gr-diagnosis');row.append(el('h4','回执 '+report.id),paragraph(({received:'已接收',processing:'处理中',resolved:'已解决'} as const)[report.status]),paragraph(report.message),paragraph('提交 '+report.createdAt+' · 更新 '+report.updatedAt,'gr-source'));box.append(row);}return box;
   }
@@ -176,8 +176,8 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     const status=el('p',notice,'gr-status');status.setAttribute('role','status');status.dataset.v2Status='';root.replaceChildren(hero,beta,nav,status);
     if(error){const alert=el('div',undefined,'gr-error');alert.setAttribute('role','alert');alert.dataset.v2Error='';alert.append(paragraph(error));if(owner){let acknowledged=false;if(dirty||errorCode==='conflict')alert.append(check('我已核对未保存修改，同意重新读取云端档案',false,v=>acknowledged=v));alert.append(button('重新读取云端档案',()=>{if((dirty||errorCode==='conflict')&&!acknowledged){setNotice('请先确认已核对未保存修改。');return;}pending=null;void reload();}));}root.append(alert);}
     const views:Record<string,()=>HTMLElement>={'':overview,profile:profilePage,targets:targetsPage,evidence:evidencePage,gaps:gapsPage,tasks:tasksPage,path:pathPage,history:historyPage,jobs:jobsPage,feedback:feedbackPage};
-    const content=el('div',undefined,'gr-content');content.append(workspace.needsUpgrade?upgradePage():(views[page()]||overview)());root.append(content);
-    if(workspace.needsUpgrade||!['history','jobs'].includes(page()))root.append(privacy());
+    const content=el('div',undefined,'gr-content');content.append(workspace.needsUpgrade&&!['history','jobs'].includes(page())?upgradePage():(views[page()]||overview)());root.append(content);
+    if(!['history','jobs'].includes(page()))root.append(privacy());
     root.setAttribute('aria-busy',String(busy));if(busy)root.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLTextAreaElement|HTMLSelectElement>('input,button,textarea,select').forEach(node=>node.disabled=true);
     queueMicrotask(revealActiveTab);
   }
