@@ -2,8 +2,7 @@ import {test,expect} from 'vitest';
 // @ts-expect-error Real isolated PostgreSQL fixture, never production.
 import {startDatabase} from '../../scripts/test/local-db.mjs';
 // @ts-expect-error Actual native Windows pg_ctl wrapper.
-import {createTestPostgres} from '../../scripts/test/postgres-process.mjs';
-import {pg_ctl} from '@embedded-postgres/windows-x64';
+import {createTestPostgres,pg_ctl} from '../../scripts/test/postgres-process.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,readFile} from 'node:fs/promises';

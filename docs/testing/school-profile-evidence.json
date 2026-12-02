@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-02",
+  "scope": "University detail overview and source-backed 985/211/double-first-class membership",
+  "baseline": "3039d134fdd51a129a84bf4cc5b1103de8cbb33d",
+  "red": [
+    {"suite": "domain/renderer", "command": "npm run test:unit", "result": "23 failed, 3 passed on valid empty behavior skeleton; wrong membership/unknown-state/markup outcomes, not import errors"},
+    {"suite": "production-data acceptance", "command": "npm run test:unit", "result": "15 failed with empty valid registry; checked memberships returned unknown"},
+    {"suite": "round label", "command": "npm run test:unit", "result": "1 failed, 41 passed; double-first-class card omitted explicit second-round label"},
+    {"suite": "UI mock flow", "command": "npm run test:ui", "result": "failed waiting for missing university overview after opening a school from the existing list"}
+  ],
+  "green": {
+    "npm run typecheck": "passed (strict TypeScript)",
+    "npm run test:unit": "42 passed: 26 domain/renderer + 16 official-data acceptance",
+    "npm run build:school-profile": "passed; writes only school-profile.js and school-profile.css",
+    "npm run test:ui": "passed: list navigation, direct links, designation combinations, independent college, source links, favorite/reload regression, unknown school, 320/390/768/1280px",
+    "UI_environment": "Local static files and fresh anonymous browser; all non-localhost requests blocked. Windows Edge via BROWSER_EXECUTABLE; CI uses Playwright Chromium."
+  },
+  "not_executed": ["Database/RLS/API/system E2E: unchanged, no server or user-data rules introduced; UI test does not prove cloud synchronization"],
+  "data_scope": "Official historical lists: 39 985 entries, 112 211 entries mapped to 115 independent modern entities, 147 second-round double-first-class institutions. Existing catalogue matches 38/112/144 respectively; unmatched military institutions are not invented. Local/provincial key designations and unmarked ownership stay unknown.",
+  "source_fixtures": "Minimal public factual lists, explicit code mappings and source URLs/raw-file hashes. Full acquired originals remain in workspace outputs/school-profile/sources, not shipped as site content.",
+  "compatibility": "New pure TS module is exposed through a bootstrap-only legacy facade; existing admissions router owns rendering. Existing source assets and the newer Sites growth feature are preserved.",
+  "rollback": "Revert the feature PR and republish the previous static assets; no user storage/schema changes."
+}

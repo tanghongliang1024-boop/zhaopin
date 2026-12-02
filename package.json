@@ -12,9 +12,11 @@
     "test:contract": "vitest run tests/contract",
     "test:e2e": "playwright test",
     "lint:architecture": "node scripts/test/architecture.mjs",
-    "build": "node scripts/build/growth.mjs",
+    "build": "node scripts/build/growth.mjs && node scripts/build/school-profile.mjs dist",
     "check:fast": "npm run typecheck && npm run lint:architecture && npm run test:unit && npm run build",
-    "check:release": "node scripts/test/release.mjs"
+    "check:release": "node scripts/test/release.mjs",
+    "build:school-profile": "node scripts/build/school-profile.mjs dist",
+    "test:ui": "node tests/e2e/ui/school-profile.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

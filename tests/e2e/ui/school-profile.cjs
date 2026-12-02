@@ -1,0 +1,26 @@
+const {chromium}=require('@playwright/test');
+const {createServer}=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');const vm=require('node:vm');
+const root=path.resolve(process.env.SITE_ROOT||'.');
+(async()=>{
+ const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const f=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!f.startsWith(root+path.sep))throw Error('outside root');const data=await fs.readFile(f);res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'})[path.extname(f)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/`;
+ const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
+ try{const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // UI-only test: no production APIs, authentication, email or external network calls.
+  await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  const c={window:{}};vm.runInNewContext(await fs.readFile(path.join(root,'admissions-data.js'),'utf8'),c);const schools=c.window.GaojiuAdmissionsData.schools;
+  const panel=page.locator('[data-school-profile]');
+  await page.goto(base+'#admissions/schools');await page.locator('.ad-school-card').first().waitFor();
+  await page.locator('#ad-search').fill('中南大学');await page.getByRole('link',{name:'查看院校',exact:true}).first().click();
+  await panel.getByRole('heading',{name:'院校概况',exact:true}).waitFor({timeout:5000});
+  for(const key of ['project985','project211','doubleFirstClass'])assert.equal(await panel.locator(`[data-designation=${key}]`).getAttribute('data-status'),'yes');
+  assert.ok((await panel.innerText()).includes('教育部'));
+  await page.locator('[data-ad-favorite="schools"]').first().click();await page.reload();await panel.waitFor();assert.equal(await page.locator('[data-ad-favorite="schools"]').first().getAttribute('aria-pressed'),'true');
+  const fixtures=[['南昌大学',['no','yes','yes']],['湘潭大学',['no','no','yes']],['长沙学院',['no','no','no']],['南昌大学科学技术学院',['no','no','no']]];
+  for(const [name,states] of fixtures){const school=schools.find(s=>s.name===name);assert.ok(school,`catalogue missing ${name}`);await page.goto(base+'#admissions/school?id='+encodeURIComponent(school.id));await panel.waitFor();for(const [i,key] of ['project985','project211','doubleFirstClass'].entries())assert.equal(await panel.locator(`[data-designation=${key}]`).getAttribute('data-status'),states[i],name+key);assert.ok(!(await panel.innerText()).includes('非重点'));}
+  const school=schools.find(s=>s.name==='中南大学');await page.goto(base+'#admissions/school?id='+school.id);await panel.waitFor();assert.ok(await panel.locator('a[href^="http"]').count()>0);
+  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:960});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`overflow ${width}`);if(width===390){await fs.mkdir('test-results',{recursive:true});await panel.screenshot({path:'test-results/school-profile-mobile.png'});}}
+  await page.goto(base+'#admissions/school?id=missing');await page.getByRole('heading',{name:'这条资料暂未收录'}).waitFor();assert.equal(await panel.count(),0);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,scope:'UI mock flow on local static files; external network blocked; no auth/database E2E',scenarios:['list-to-detail','direct links','985/211/double-first-class combinations','independent college','sources','favorite reload regression','unknown school','responsive 320/390/768/1280'],errors}));
+ }finally{await browser.close();await new Promise(r=>server.close(r))}
+})().catch(e=>{console.error(e);process.exitCode=1});

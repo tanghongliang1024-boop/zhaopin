@@ -1,5 +1,6 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import {pg_ctl} from '@embedded-postgres/windows-x64';
+export {pg_ctl};
 import {spawn,execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';

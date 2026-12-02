@@ -1,0 +1,89 @@
+[
+  {
+    "id": "moe-985",
+    "url": "https://www.moe.gov.cn/srcsite/A22/s7065/200612/t20061206_128833.html",
+    "sha256": "805be4997e8f90cec98e1e82cc353375479cac750937d7e4d49e00fa02f8677a",
+    "bytes": 32029,
+    "file": "moe-985.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "moe-211",
+    "url": "https://www.moe.gov.cn/srcsite/A22/s7065/200512/t20051223_82762.html",
+    "sha256": "ea764c119e184f381ed04f26bc5d88c4c31254afd1ab704e37a5d46b89c1aa4e",
+    "bytes": 66201,
+    "file": "moe-211.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "moe-double-first",
+    "url": "https://www.moe.gov.cn/srcsite/A22/s7065/202202/t20220211_598710.html",
+    "sha256": "d29d43f7c627437a0b87ab644666b46d3158e005b28b42d3f2e5a6bd4c4731c8",
+    "bytes": 17827,
+    "file": "moe-double-first.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "moe-shanghai-sport-rename",
+    "url": "https://www.moe.gov.cn/srcsite/A03/s181/202306/t20230616_1064609.html",
+    "sha256": "efe8f062e4a819172097446ea4d6706c4cf609ace87a39e2739596208f59e0e3",
+    "bytes": 16299,
+    "file": "moe-shanghai-sport-rename.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "moe-2026-new-round",
+    "url": "https://www.moe.gov.cn/jyb_zzjg/huodong/202601/t20260108_1426054.html",
+    "sha256": "1f7b3c181c81296068818c660d652ace285029b6e9008dbade79c9bc10bb484b",
+    "bytes": 20340,
+    "file": "moe-2026-new-round.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "cumtb-charter",
+    "url": "https://dzb.cumtb.edu.cn/info/1062/1260.htm",
+    "sha256": "3459d6d32a601738d9edc59e536a48bb3b19a524d50d090c02d9b110c9ed4142",
+    "bytes": 97958,
+    "file": "cumtb-charter.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "cugb-charter",
+    "url": "https://www.cugb.edu.cn/xxzc.jhtml",
+    "sha256": "5c7c4a39a35ed566be9c61512fe8465a3447a11fd6da34e5ed48759abf90efc9",
+    "bytes": 73229,
+    "file": "cugb-charter.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "cup-charter",
+    "url": "https://www.cup.edu.cn/xxgk/xxzc/index.htm",
+    "sha256": "4b54c434f2fac684b83515b5d17b2076fcb9e96d4acfdb1304427824f2c8c4eb",
+    "bytes": 115134,
+    "file": "cup-charter.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "upc-charter",
+    "url": "https://www.upc.edu.cn/xygk/sdzc1.htm",
+    "sha256": "d01d9595720207e363e0bddd3b5b7445a4dbe8ef9a85d7142780ccf75f0307da",
+    "bytes": 80287,
+    "file": "upc-charter.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "cug-overview",
+    "url": "https://en.cug.edu.cn/About/Overview.htm",
+    "sha256": "321dceb8754cee77f332ee22e7e636afcd4e023a24416f4a74340f4d50eb843e",
+    "bytes": 40228,
+    "file": "cug-overview.html",
+    "retrievedAt": "2026-12-02"
+  },
+  {
+    "id": "moe-double-first-pdf",
+    "url": "https://www.moe.gov.cn/srcsite/A22/s7065/202202/W020220214318455516037.pdf",
+    "file": "moe-double-first-list.pdf",
+    "sha256": "305f73ed08c091984a75e3c29289c166fbaf6778b87fb9802afa176104c1f7ac",
+    "retrievedAt": "2026-12-02"
+  }
+]
