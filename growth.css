@@ -3,3 +3,4 @@
 .gr{font-family:"Microsoft YaHei","Segoe UI",sans-serif}.gr-nav{height:auto;min-height:0}.gr-nav a{border:0;flex-shrink:0}
 
 .gr-save-area{margin-top:22px;padding:20px;background:#eef3f9;border:1px solid var(--gr-edge);border-radius:11px}.gr-privacy h2{font-size:17px;margin:0 0 12px}.gr-privacy p{font-size:13px}.gr-privacy .gr-check{align-items:flex-start;line-height:1.8}.gr-privacy input{margin-top:5px}.gr-save-area .gr-actions{margin-top:16px}
+.gr h3,.gr h4{overflow-wrap:anywhere}.gr-v2-goal{padding:18px 0;border-top:1px solid var(--gr-edge)}.gr-v2-history-item>button{margin-top:8px}

@@ -18,6 +18,7 @@
           <button type="button" data-mode="signup">注册</button>
         </div>
         <p data-signup-note class="ct-muted" hidden>注册后，请打开邮箱中来自「高就」的验证链接，再登录同步志愿资料、简历与求职记录。</p>
+        <p data-recovery-note class="ct-muted" hidden>邮箱验证已完成。请输入并确认新的登录密码，至少8个字符。</p>
         <form>
           <label for="gj-account-email">邮箱</label>
           <input type="email" id="gj-account-email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -28,6 +29,10 @@
           <span id="gj-account-mismatch" role="alert" hidden>两次输入的密码不一致，请重新确认。</span>
           <button type="submit" class="gj-account-primary">登录</button>
         </form>
+        <div data-help class="gj-account-actions gj-account-help">
+          <button type="button" data-recover class="gj-account-secondary">找回密码</button>
+          <button type="button" data-resend class="gj-account-secondary">重发验证邮件</button>
+        </div>
       </div>
       <div data-member hidden>
         <p>当前登录邮箱<br><strong data-address></strong></p>
@@ -80,26 +85,37 @@
       button.setAttribute('aria-pressed', String(mode === button.dataset.mode));
     }
     clearPasswords();
-    confirmation.required = mode === 'signup';
+    confirmation.required = mode === 'signup' || mode === 'recovery';
     confirmation.hidden = !confirmation.required;
     find('label[for="gj-account-confirm"]').hidden = confirmation.hidden;
     password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    password.minLength = mode === 'login' ? 1 : 8;
+    password.maxLength = 128;
+    email.hidden = mode === 'recovery';
+    email.required = !email.hidden;
+    find('label[for="gj-account-email"]').hidden = email.hidden;
+    find('.gj-account-modes').hidden = mode === 'recovery';
+    find('[data-help]').hidden = mode === 'recovery';
     find('[data-signup-note]').hidden = mode !== 'signup';
-    submit.textContent = mode === 'login' ? '登录账号' : '注册账号';
+    find('[data-recovery-note]').hidden = mode !== 'recovery';
+    submit.textContent = mode === 'login' ? '登录账号' : mode === 'recovery' ? '保存新密码' : '注册账号';
   }
 
   function render() {
     const ready = service === 'ready';
+    const recovering = ready && account.recoveryPending?.();
+    if (recovering && mode !== 'recovery') setMode('recovery');
+    if (!recovering && !current && mode === 'recovery') setMode('login');
     if (entry) entry.textContent = current ? '我的账号' : '登录 / 注册';
-    title.textContent = current ? '我的账号' : '高就账号';
-    find('[data-login]').hidden = !ready || !!current;
-    find('[data-member]').hidden = !ready || !current;
+    title.textContent = recovering ? '设置新密码' : current ? '我的账号' : '高就账号';
+    find('[data-login]').hidden = !ready || (!!current && !recovering);
+    find('[data-member]').hidden = !ready || !current || !!recovering;
     find('[data-address]').textContent = current?.email || '';
     find('[data-choice-status]').textContent = current ? choices?.describe() || '' : '';
     importButton.hidden = !current || !choices?.guestCount();
     importButton.disabled = working;
     find('[data-retry]').hidden = service !== 'failed';
-    for (const control of dialog.querySelectorAll('form input, form button, [data-mode], [data-logout], [data-resume]')) {
+    for (const control of dialog.querySelectorAll('form input, form button, [data-mode], [data-logout], [data-resume], [data-recover], [data-resend]')) {
       control.disabled = working;
     }
     if (service === 'waiting') status.textContent = '正在连接账号服务…';
@@ -115,6 +131,7 @@
     }
     current = next;
     render();
+    if (account.recoveryPending?.() && !dialog.open) open();
   }
 
   async function connect() {
@@ -147,12 +164,12 @@
     if (dialog.open) return;
     visit++;
     fromEditor = !!document.querySelector('#careerToolsDialog[open] #ct-resume-text');
-    setMode('login');
+    setMode(account.recoveryPending?.() ? 'recovery' : 'login');
     email.value = '';
-    status.textContent = working ? '正在等待账号服务…' : '';
+    status.textContent = working ? '正在等待账号服务…' : account.authNotice?.() || '';
     render();
     dialog.showModal();
-    const focus = service === 'ready' && !current && !working ? email : title;
+    const focus = mode === 'recovery' ? password : service === 'ready' && !current && !working ? email : title;
     focus.focus({preventScroll:true});
   }
   account.signInUI = open;
@@ -206,14 +223,22 @@
   async function authenticate(action) {
     if (working || service !== 'ready') return;
     const activeVisit = visit;
-    const label = {login:'登录', signup:'注册', logout:'退出登录'}[action];
+    const label = {login:'登录', signup:'注册', logout:'退出登录',recoverMail:'发送找回邮件',resend:'重发验证邮件',recovery:'更新密码'}[action];
     const address = email.value.trim();
     working = true;
     render();
     status.textContent = '正在' + label + '…';
     try {
       let needsConfirmation = false;
-      if (action === 'signup') {
+      if (action === 'recoverMail' || action === 'resend') {
+        await (action === 'recoverMail' ? account.requestPasswordReset(address) : account.resendVerification(address));
+        if (activeVisit === visit && dialog.open) status.textContent = action === 'recoverMail'
+          ? '如果该邮箱已注册，你将收到找回密码邮件。请在当前浏览器中打开邮件链接。'
+          : '如果该邮箱需要验证，你将收到验证邮件。请检查收件箱和垃圾邮件。';
+        return;
+      } else if (action === 'recovery') {
+        await account.updatePassword(password.value);
+      } else if (action === 'signup') {
         const result = await account.signUp(address, password.value);
         needsConfirmation = result.needsConfirmation;
       } else if (action === 'login') {
@@ -228,7 +253,9 @@
         return;
       }
       setMode('login');
-      if (action === 'logout') {
+      if (action === 'recovery') {
+        status.textContent = '密码已更新。当前账号已登录。';
+      } else if (action === 'logout') {
         status.textContent = '已退出登录。';
       } else if (!current) {
         email.value = address;
@@ -253,7 +280,7 @@
   });
   form.onsubmit = event => {
     event.preventDefault();
-    if (mode === 'signup' && password.value !== confirmation.value) {
+    if ((mode === 'signup' || mode === 'recovery') && password.value !== confirmation.value) {
       status.textContent = '';
       showMismatch(true);
       confirmation.focus();
@@ -262,5 +289,7 @@
     authenticate(mode);
   };
   find('[data-logout]').onclick = () => authenticate('logout');
+  find('[data-recover]').onclick = () => { if (email.reportValidity()) authenticate('recoverMail'); };
+  find('[data-resend]').onclick = () => { if (email.reportValidity()) authenticate('resend'); };
   connect();
 })();
