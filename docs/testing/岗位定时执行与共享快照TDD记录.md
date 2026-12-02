@@ -33,7 +33,11 @@
 - 真实本机 Chrome 流程使用整份 `dist` 与原生 fetch/localStorage，浏览器路由禁止全部外连并提供合成 manifest、不可变快照。脏表单阻止导航；reset 后切换；断网后恢复缓存版本 `bbbbbbbbbbbbbbbb`。实际观察 2 次 manifest、1 次快照请求。这仍是模拟远端的浏览器流程。
 - 另外用 Chrome 复现全页系统测试旧断言的失败：启动新增 manifest 请求使 `external=[]` 不成立。五个全页 spec 改用共同的离线网络 fixture：精确 manifest 本地返回 503，只放行 loopback，其他外部请求拦截并使测试失败。类型检查和系统/Auth 测试清单加载通过；完整系统执行由后续本机或 GitHub CI 记录。
 
-独立交叉审查已经复核冷却跨失败保留、业务游标不推进及生产互斥；完整集成 diff 另交独立审查。GitHub CI 和生产运行结果不包含在上述本机结论中。
+全页离线 fixture 接入后，本机 `node node_modules/@playwright/test/cli.js test --project=system` 为 9 / 9、`node node_modules/@playwright/test/cli.js test --config playwright.auth.config.ts` 为 4 / 4。使用真实 Chrome 与隔离 PostgreSQL/PostgREST/GoTrue/SMTP capture；旧 V1 `growth-system.spec.ts` 未列入当前系统配置，不计入通过数。
+
+首次 Linux CI（Actions 46890329733）在镜像检查失败：`app.js`、`eligibility.js`、`jobs.js`、`paper-catalog.js`、`positions.js`、`workbook.js` 的根镜像 Git 对象为 CRLF，`dist` 为 LF。六对文件仅归一化行尾后完全相同；Windows 工作区的自动行尾转换曾掩盖这个历史差异。为这六对文件声明 `text eol=lf` 并仅重新规范化对应 Git 对象；逐对验证暂存 Git blob 一致，忽略行尾空白的 diff 为空，基础数据指纹及 13,671,643 字节均保持不变。CI 随新提交重新执行，不把原失败记录写成通过。
+
+独立交叉审查已经复核冷却跨失败保留、业务游标不推进及生产互斥；完整集成 diff 另交独立审查。生产运行结果不包含在上述本机与离线 CI 结论中。
 
 ## 运维验收边界
 

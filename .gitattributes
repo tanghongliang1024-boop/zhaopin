@@ -22,3 +22,15 @@
 /account-ui.css text eol=lf
 /dist/job-snapshot-client.js text eol=lf
 /job-snapshot-client.js text eol=lf
+/app.js text eol=lf
+/dist/app.js text eol=lf
+/eligibility.js text eol=lf
+/dist/eligibility.js text eol=lf
+/jobs.js text eol=lf
+/dist/jobs.js text eol=lf
+/paper-catalog.js text eol=lf
+/dist/paper-catalog.js text eol=lf
+/positions.js text eol=lf
+/dist/positions.js text eol=lf
+/workbook.js text eol=lf
+/dist/workbook.js text eol=lf
