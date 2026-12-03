@@ -1,0 +1,1524 @@
+{
+  "210103": {
+    "title": "210103 智慧农业技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_nlmydl/nlmydl_nyl/202502/P020250207562444554501.pdf",
+    "sha256": "094cb6016ef2db529f7d0d63a8775aca62e2a23f714aefa3162d3bee1d9add48",
+    "matches": {
+      "agri-extension": "农业技术指导人员"
+    }
+  },
+  "260101": {
+    "title": "260101 机械设计制造及自动化",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207563926311806.pdf",
+    "sha256": "e2a256226bf3247a9bf49459fc8bb85106e2fa404781039ff94d40df32de4adb",
+    "matches": {
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "260102": {
+    "title": "260102 智能制造工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207563797508922.pdf",
+    "sha256": "c2255d9a611204711efd90ef7bec4231d2c8748f8bc5ccc41449f5c8d67f9440",
+    "matches": {
+      "process-engineer": "制造工艺设计"
+    }
+  },
+  "260104": {
+    "title": "260104 工业设计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207563639287543.pdf",
+    "sha256": "dcefacae25ebbd357b4373506c99a31bf555566d0eec9ce2ff85ae9184f28065",
+    "matches": {
+      "industrial-design": "工业设计工程技术人员"
+    }
+  },
+  "260301": {
+    "title": "260301 机械电子工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_zdhl/202502/P020250207564804191258.pdf",
+    "sha256": "3b07165df9aad80524e097b44fd8eb23806ae42f56ff3de8bf42b835821f1964",
+    "matches": {
+      "equipment-repair": "机电设备维修",
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "260302": {
+    "title": "260302 电气工程及自动化",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_zdhl/202502/P020250207564611752213.pdf",
+    "sha256": "d7d8f1c7e5837bb6420cce3302cd93904137e2a949ea0d931a7a79ca7de71bcf",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员",
+      "power-system-operations": "电力系统运行与维护"
+    }
+  },
+  "260304": {
+    "title": "260304 机器人技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_zdhl/202502/P020250207564494315583.pdf",
+    "sha256": "730d92642da375959152f2854c2880eb36a87b336c0180032d2642bfe8f43d0e",
+    "matches": {
+      "robot-maintenance": "工业机器人系统运维员"
+    }
+  },
+  "260305": {
+    "title": "260305 自动化技术与应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_zdhl/202502/P020250207564339672631.pdf",
+    "sha256": "fce0cafa222451344cbd29f7bbcde62c2bb03d9ee9e282ae479f5e770d5f8549",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "260601": {
+    "title": "260601 航空智能制造技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_zbzzdl/zbzzdl_hkzbl/202502/P020250207565266766891.pdf",
+    "sha256": "92f419ba517bc4f5495653edc8c67c683a8281d877b18af38e6b111a3c474a6f",
+    "matches": {
+      "process-engineer": "制造工艺设计"
+    }
+  },
+  "310102": {
+    "title": "310102 物联网工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_dzyxxdl/dzxxdl_dzxxl/202502/P020250207565309725111.pdf",
+    "sha256": "129eae308f105f46b2255cdba883ecc391f3432463fbfaae61c652091136f55d",
+    "matches": {
+      "embedded-software": "嵌入式系统设计工程技术人员"
+    }
+  },
+  "310201": {
+    "title": "310201 计算机应用工程",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_dzyxxdl/dzxxdl_jsjl/202502/P020250207565640134588.pdf",
+    "sha256": "6487b23d27478dd702d432f92c5cb665a1d91fed8354fe1c0b3dc4cc07b731a8",
+    "matches": {
+      "software-development": "软件开发"
+    }
+  },
+  "310203": {
+    "title": "310203 软件工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_dzyxxdl/dzxxdl_jsjl/202502/P020250207566227063194.pdf",
+    "sha256": "d7b891a4ab9cd038959950cf3cbaf2d2409e055952e82df990359246d34737a5",
+    "matches": {
+      "software-development": "软件开发",
+      "software-testing": "软件测试"
+    }
+  },
+  "310204": {
+    "title": "310204 数字媒体技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_dzyxxdl/dzxxdl_jsjl/202502/P020250207566452863349.pdf",
+    "sha256": "28498c90d0342af1f2dd031f9f58ad5d0e6e0e75e7a51e20810fe57f660526b2",
+    "matches": {
+      "visual-design": "视觉传达设计"
+    }
+  },
+  "310205": {
+    "title": "310205 大数据工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_dzyxxdl/dzxxdl_jsjl/202502/P020250207566821328685.pdf",
+    "sha256": "9d91d6d4c3127c2b07ce4feedc4e22dcf254acc06785473aa1893eb2d355c4f3",
+    "matches": {
+      "data-engineer": "大数据工程技术人员"
+    }
+  },
+  "320201": {
+    "title": "320201 护理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_yywsdl/yywsdl_hll/202502/P020250207566027467426.pdf",
+    "sha256": "04f89ced9dcf76993f3810febb7d5ba07d8b3ef3c8e8981f098cb8efb5f46540",
+    "matches": {
+      "nurse": "护士"
+    }
+  },
+  "320301": {
+    "title": "320301 药学",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_yywsdl/yywsdl_yxl/202502/P020250207566355586763.pdf",
+    "sha256": "0ea60b92be59963367289c4b8304469916e3800ec9d18460e0399d6324aaf1fd",
+    "matches": {
+      "pharmacist": "药师"
+    }
+  },
+  "320401": {
+    "title": "320401 中药制药",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_yywsdl/yywsdl_zyyl/202502/P020250207566597532468.pdf",
+    "sha256": "514939095fc39708c9b39ac7438b28d379a825cc8fa4672992c0457eb6d600d1",
+    "matches": {
+      "pharma-production": "药物制剂工"
+    }
+  },
+  "320601": {
+    "title": "320601 康复治疗",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_yywsdl/yywsdl_kfzll/202502/P020250207567009670238.pdf",
+    "sha256": "aa6c663ca7d1d704db5f90401c8163be16d7ee10cf2e9a94179e889d35e2dc25",
+    "matches": {
+      "rehab-therapist": "康复治疗师"
+    }
+  },
+  "330301": {
+    "title": "330301 大数据与财务管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_cjsmdl/cjsmdl_cwkjl/202502/P020250207566480893342.pdf",
+    "sha256": "0483d4565fed25e450a9372a6ef9d5f9e2a76d6cc3593911a06ce0e2d23a481c",
+    "matches": {
+      "accountant": "会计专业人员"
+    }
+  },
+  "330302": {
+    "title": "330302 大数据与会计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_cjsmdl/cjsmdl_cwkjl/202502/P020250207566340615173.pdf",
+    "sha256": "866b8089dcaf0851dd61c889bf2ffe6ce4fde5964519bfad4322d0e87f507ece",
+    "matches": {
+      "accountant": "会计专业人员",
+      "audit-assistant": "审计专业人员"
+    }
+  },
+  "330501": {
+    "title": "330501 国际经济与贸易",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_cjsmdl/cjsmdl_jjmyl/202502/P020250207566641826499.pdf",
+    "sha256": "555cd4a395a20d29f691a3e8c0f2b7e47bfd9bca69e13bbb0a578ed24bdf523f",
+    "matches": {
+      "ecommerce": "电商运营",
+      "foreign-trade": "外贸业务"
+    }
+  },
+  "330602": {
+    "title": "330602 市场营销",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_cjsmdl/cjsmdl_gsggl/202502/P020250207566839993435.pdf",
+    "sha256": "9c9eb042324a450812ec975d553f08cd74fdfb9efb2be7d0f0ad73c684fed899",
+    "matches": {
+      "ai-label": "人工智能训练师"
+    },
+    "transferOnly": [
+      "ai-label"
+    ]
+  },
+  "330701": {
+    "title": "330701 电子商务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_cjsmdl/cjsmdl_dzswl/202502/P020250207567023099509.pdf",
+    "sha256": "8645e7c5b7b5904875b58b80585f3734e1ea572dee5eb907d29c333f8a4e0080",
+    "matches": {
+      "data-analysis": "数据分析师",
+      "procurement": "采购经理",
+      "ecommerce": "电子商务师"
+    }
+  },
+  "340101": {
+    "title": "340101 旅游管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_lydl/lydl_lyl/202502/P020250207567924015791.pdf",
+    "sha256": "0adf66b9ac12bea1e1d7f348dacdc9511036a086349ac910a7a2e042d43b6c65",
+    "matches": {
+      "tour-planner": "旅行社计调"
+    }
+  },
+  "350102": {
+    "title": "350102 视觉传达设计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_whysdl/whysdl_yssjl/202502/P020250207567958976854.pdf",
+    "sha256": "284f7c897b6f2c17beaac3b774b2c3cf8a1dc3a0c9a54179a4b23b25a638b21d",
+    "matches": {
+      "visual-design": "视觉传达设计"
+    }
+  },
+  "350201": {
+    "title": "350201 音乐表演",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_whysdl/whysdl_byysl/202502/P020250207568370441730.pdf",
+    "sha256": "b3a0cd4dc671d8f44e88b3dfcbed7bfd36373baed6ed9bba19526a77ee20bbd1",
+    "matches": {
+      "school-teacher": "小学教师"
+    },
+    "transferOnly": [
+      "school-teacher"
+    ]
+  },
+  "350202": {
+    "title": "350202 舞蹈表演与编导",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_whysdl/whysdl_byysl/202502/P020250207568261557583.pdf",
+    "sha256": "ecaa37c7e3a8af3dc5e5e8af9059b654f8c46a92e362a5197e76662ce36f3b6b",
+    "matches": {
+      "school-teacher": "小学教师"
+    },
+    "transferOnly": [
+      "school-teacher"
+    ]
+  },
+  "360101": {
+    "title": "360101 网络与新媒体",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_xwcbdl/xwcbdl_xwcbl/202502/P020250207568741316006.pdf",
+    "sha256": "a0dfab1259d0809ffae79342a73c55c44912fc12c6b9a30c640eafc7f856ec5e",
+    "matches": {
+      "ecommerce": "电子商务师",
+      "content-editor": "文字编辑"
+    }
+  },
+  "370101": {
+    "title": "370101 学前教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_jyytydl/jyytydl_jyl/202502/P020250207568901431338.pdf",
+    "sha256": "caf20965b669831ce0cfe88093e49d2ae45a309a68cdc8d8eaed4b8232c5c592",
+    "matches": {
+      "kindergarten-teacher": "幼儿园教师"
+    }
+  },
+  "370201": {
+    "title": "370201 应用英语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_jyytydl/jyytydl_yyl/202502/P020250207569140066989.pdf",
+    "sha256": "5fca7ee769ba80c72cc4414a92273da744ca77354409931781a905ca1098d259",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "370301": {
+    "title": "370301 社会体育指导与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_bk/bk_jyytydl/jyytydl_tyl/202502/P020250207569313952777.pdf",
+    "sha256": "d6e3bc82bb4755ceea8aeb7c3965e133f3674a493047a9fa1959bb839560908b",
+    "matches": {
+      "sports-instructor": "社会体育指导员"
+    }
+  },
+  "410102": {
+    "title": "410102 作物生产与经营管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207513945119934.pdf",
+    "sha256": "c3431e2fbd34ba9f9efbee1866cb8ce5fc9f79a4fdf7e86680e447f4ecbe6247",
+    "matches": {
+      "agri-extension": "农业技术指导人员"
+    }
+  },
+  "410103": {
+    "title": "410103 现代农业技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207513521959802.pdf",
+    "sha256": "1669c72293178a31bd0a154f0a592aa4317397212462392b74ee088754e7b542",
+    "matches": {
+      "agri-extension": "农业技术指导人员"
+    }
+  },
+  "410114": {
+    "title": "410114 农产品加工与质量检测",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207511451306420.pdf",
+    "sha256": "b492aedaca1655cfcbfde460bd823737c368f1985c4008b378300ec355eb248b",
+    "matches": {
+      "food-testing": "农产品食品检验员"
+    }
+  },
+  "410115": {
+    "title": "410115 绿色食品生产技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207511163141253.pdf",
+    "sha256": "de0f4e7fb611ddf0a891a5949cfba22be8684310c64b386107bd1752c7691202",
+    "matches": {
+      "agri-extension": "农业技术指导人员"
+    }
+  },
+  "410118": {
+    "title": "410118 休闲农业经营与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207510428642862.pdf",
+    "sha256": "b811eea863d60aa8f8a1afe55de22ae085326ccadbc2af2e53ab6096bf8ce607",
+    "matches": {
+      "ecommerce": "电子商务师",
+      "agri-extension": "农业技术指导人员"
+    }
+  },
+  "410120": {
+    "title": "410120 农村新型经济组织管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207509130045237.pdf",
+    "sha256": "a4a1e1a46a244b418f5d1be06ce8b6b6d4fd0215b9c6effa156763961378b889",
+    "matches": {
+      "ecommerce": "电子商务师"
+    }
+  },
+  "410302": {
+    "title": "410302 动物药学",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_xmyl/202502/P020250207520898037685.pdf",
+    "sha256": "896daad43141b995c48c61ab3aa807899559057e4b8a8c5aef64895b323ec7f2",
+    "matches": {
+      "pharma-production": "药物制剂工"
+    },
+    "transferOnly": [
+      "pharma-production"
+    ]
+  },
+  "410303": {
+    "title": "410303 畜牧兽医",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_xmyl/202502/P020250207520502285384.pdf",
+    "sha256": "aec3ea10016850ed2cc79b977fba61fc969d1474aea7110443bbad9e1e385334",
+    "matches": {
+      "animal-health": "畜禽疾病防控"
+    }
+  },
+  "420301": {
+    "title": "420301 工程测量技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hcdlxxl/202502/P020250207505875304431.pdf",
+    "sha256": "b156a88f55fb5a092f4211895711411ba190a96e870609a905d33fddeed3f923",
+    "matches": {
+      "survey-technician": "工程测量、"
+    }
+  },
+  "420302": {
+    "title": "420302 测绘工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hcdlxxl/202502/P020250207505709210099.pdf",
+    "sha256": "9a77dfce7ee85cacc9c88a5afa214bd4be6d8e162554e1cfca7756a83814230e",
+    "matches": {
+      "survey-technician": "工程测量、"
+    }
+  },
+  "420308": {
+    "title": "420308 矿山测量",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hcdlxxl/202502/P020250207504756718943.pdf",
+    "sha256": "555544c32d049abde3026384cba39888be63758ccd1a3d38c44ce9db1405431d",
+    "matches": {
+      "survey-technician": "工程测量员"
+    }
+  },
+  "420801": {
+    "title": "420801 环境监测技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hjbhl/202502/P020250207508723794615.pdf",
+    "sha256": "a3c813c7d826ceb5f52302cfde93a57f8968b86d8a6f81713202e381da3fd3e8",
+    "matches": {
+      "environment-monitoring": "环境监测工程技术人员"
+    }
+  },
+  "420811": {
+    "title": "420811 智能环保装备技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hjbhl/202502/P020250207507941696792.pdf",
+    "sha256": "4aeb1e383ab1694eb057face28cf949229c6699a11a1b8f1b270e2158efdb9b6",
+    "matches": {
+      "environment-monitoring": "环境监测工程技术人员"
+    }
+  },
+  "430206": {
+    "title": "430206 热工自动化技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nydlycldl/zyhjyaqdl_rnyfdgcl/202502/P020250207509307809080.pdf",
+    "sha256": "802beb823a15c636363c854ba186d300d717e71d13db5e9ac93dfd3f7c19dae6",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "440404": {
+    "title": "440404 建筑智能化工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_tmjzdl/tmjzdl_jzsbl/202502/P020250207513618372652.pdf",
+    "sha256": "5b5f61ccba9340ae625bb4b4e96a427638b2715f53a7b9456864d5b3fb6909bd",
+    "matches": {
+      "smart-building": "建筑智能化系统安装、调试、维护"
+    }
+  },
+  "440501": {
+    "title": "440501 工程造价",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_tmjzdl/tmjzdl_jsgcgll/202502/P020250207514680118756.pdf",
+    "sha256": "10a54598db390489d02e14cd326e0477cde7aa07b458a06772a31ea5caf74838",
+    "matches": {
+      "construction-cost": "工程造价工程技术人员"
+    }
+  },
+  "440703": {
+    "title": "440703 现代物业管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_tmjzdl/tmjzdl_fdcl/202502/P020250207515446679094.pdf",
+    "sha256": "d7cf10dbfd49d97b100f6097c0652c61148f2e41ccd93251be1b310939a4ff28",
+    "matches": {
+      "smart-building": "智能楼宇管理员"
+    }
+  },
+  "450403": {
+    "title": "450403 水生态修复技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_sldl/sldl_stbcyshjl/202502/P020250207516907205219.pdf",
+    "sha256": "5fbf46af01496ab5f5b5b2af7b4109cef52c9f94cf312ca06b2254880cb1046a",
+    "matches": {
+      "environment-monitoring": "生态环境监测"
+    }
+  },
+  "460101": {
+    "title": "460101 机械设计与制造",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207522292941420.pdf",
+    "sha256": "26c955a1817e1c29603bc669bb8c641010215e7a51037b6ab55a937618d49c2d",
+    "matches": {
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "460102": {
+    "title": "460102 数字化设计与制造技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207522150759734.pdf",
+    "sha256": "ef6eb220bb2958385b5efc2caed79abbd7000541f4c02f534de7edc8e4653ba6",
+    "matches": {
+      "process-engineer": "制造工艺设计"
+    }
+  },
+  "460103": {
+    "title": "460103 数控技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207522001246931.pdf",
+    "sha256": "d55ac0d8a10d17fa298d8a017b2f538b9c1a06e7e2538fda222712e7ed727312",
+    "matches": {
+      "cnc-operator": "数控设备操作",
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "460104": {
+    "title": "460104 机械制造及自动化",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521767506887.pdf",
+    "sha256": "f62c0b14dbfe2f37f5055e87cd6c5c3fc03557ce13eddbd19cd191883fb86991",
+    "matches": {
+      "equipment-repair": "机电设备安装调试及维修"
+    }
+  },
+  "460105": {
+    "title": "460105 工业设计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521569193404.pdf",
+    "sha256": "3536d08b48381ede69af94d05085624750dddeb4763a1f91b001a2ff3803b776",
+    "matches": {
+      "industrial-design": "工业设计工程技术人员"
+    }
+  },
+  "460110": {
+    "title": "460110 智能焊接技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521217866718.pdf",
+    "sha256": "7de2c46b26f19b817a3fe49a45a7538452a4b367613430c75b5db95d3c652fad",
+    "matches": {
+      "welder": "焊工"
+    }
+  },
+  "460112": {
+    "title": "460112 增材制造技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207520781405987.pdf",
+    "sha256": "3c9735f2da5de875596a2f48237b3fb28cc915b51e677841bf0f56add8bd6411",
+    "matches": {
+      "additive-manufacturing": "增材制造设备操作员"
+    }
+  },
+  "460119": {
+    "title": "460119 工业产品质量检测技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207518583988209.pdf",
+    "sha256": "a68be99cdbdcfdea64df51c945c3bb1b06fab4121ec91b6c666e7916e0a76c5f",
+    "matches": {
+      "quality-engineer": "产品质量分析与管理"
+    }
+  },
+  "460120": {
+    "title": "460120 理化测试与质检技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207518345526728.pdf",
+    "sha256": "b55586b7725792494116a3dbecc3d60d244ce50692309f5f2ab919d906b10f96",
+    "matches": {
+      "ndt-inspector": "无损检测"
+    }
+  },
+  "460301": {
+    "title": "460301 机电一体化技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207525314104497.pdf",
+    "sha256": "40081df80139a2f812850ddc85a0d6b851b5846e7e5dfe6d89478dcf34eff05d",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员",
+      "equipment-repair": "机电设备维修",
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "460302": {
+    "title": "460302 智能机电技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207525125369656.pdf",
+    "sha256": "96262bca852a2af6f4a9d817ff3fbc144d7fc011eacbf795e7003009b9012f82",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "460303": {
+    "title": "460303 智能控制技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524950667082.pdf",
+    "sha256": "2f3938f71988adb7834ff62eb933306e9b5903c7e570059931c8bd1a2840b745",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员",
+      "industrial-vision": "工业视觉系统运维"
+    }
+  },
+  "460304": {
+    "title": "460304 智能机器人技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524709773761.pdf",
+    "sha256": "e2ff303d4d9ed766af26e6e171dfc7e9bf9088b4d3597c8c5f989b149f5f7280",
+    "matches": {
+      "industrial-vision": "工业视觉系统运维"
+    }
+  },
+  "460305": {
+    "title": "460305 工业机器人技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524455884017.pdf",
+    "sha256": "04dd105867217d2c346ca918771d7df1ec81f4863847b906d3a0fdac99d5bf3f",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员",
+      "robot-maintenance": "工业机器人系统运维员"
+    }
+  },
+  "460306": {
+    "title": "460306 电气自动化技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524248703966.pdf",
+    "sha256": "7405b7dd370cd7d56e8f2fe3da56b5e0107971b6fb6bf036b53f9a2b13efd488",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "460307": {
+    "title": "460307 工业过程自动化技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524099196484.pdf",
+    "sha256": "5947ddb3b5182702a2f2c61fa0761fce82aa97ac0b771a3fe9283900b58ced53",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "460308": {
+    "title": "460308 工业自动化仪表技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207523895093236.pdf",
+    "sha256": "070eda0e8f3b327896e6d7598c70e6bc086dff94354b01919ecc0c1bc4529251",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "460310": {
+    "title": "460310 工业互联网应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207523505902572.pdf",
+    "sha256": "1551c2c49bd3fa8ed8014c80d3aedcab907564c8817c2c1e35599bc5fb8b4dbd",
+    "matches": {
+      "electrical-automation": "自动控制工程技术人员"
+    }
+  },
+  "460401": {
+    "title": "460401 铁道机车车辆制造与维护",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_gdzbl/202502/P020250207525868408805.pdf",
+    "sha256": "4a2e8d36ea95ec281b39bd5b477182492fe87ae793f0f0b4b6832385f21c6ef1",
+    "matches": {
+      "rail-maintenance": "铁路车辆制修工"
+    }
+  },
+  "460403": {
+    "title": "460403 城市轨道交通车辆制造与维护",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_gdzbl/202502/P020250207525546854319.pdf",
+    "sha256": "0ef1afc30b51eec610c104c050a91c7ee7cf20e19154f33e4d6b3ece91406de5",
+    "matches": {
+      "rail-maintenance": "铁路车辆制修工"
+    }
+  },
+  "460701": {
+    "title": "460701 汽车制造与试验技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_qczzl/202502/P020250207528835215404.pdf",
+    "sha256": "db4416190ab1f7aa37f775a2187537754bee59f5fb0ff3d79a8aadb4f5858307",
+    "matches": {
+      "connected-vehicle-test": "智能网联汽车测试"
+    }
+  },
+  "460704": {
+    "title": "460704 智能网联汽车技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_qczzl/202502/P020250207528412902948.pdf",
+    "sha256": "e73c006e00d3833097d0627d6ebe2cd236d002dfcd7e64adc4a08edba5cb02ae",
+    "matches": {
+      "auto-mechanic": "汽车维修工",
+      "connected-vehicle-test": "智能网联汽车测试"
+    }
+  },
+  "470101": {
+    "title": "470101 食品生物技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_swyhgdl/zbzzdl_swjsl/202502/P020250207520998255022.pdf",
+    "sha256": "9658456482fa512b6eef7f856b24a3dbbe7d8b73fa414c06a2debd65a1046769",
+    "matches": {
+      "food-testing": "农产品食品检验员"
+    }
+  },
+  "470102": {
+    "title": "470102 药品生物技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_swyhgdl/zbzzdl_swjsl/202502/P020250207521381867895.pdf",
+    "sha256": "4f3e0d2169dbc5bc2ed33679c9e312199356f2126a1b5e7671f25409ab697048",
+    "matches": {
+      "pharma-production": "药物制剂工"
+    }
+  },
+  "470201": {
+    "title": "470201 应用化工技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_swyhgdl/zbzzdl_hgjsl/202502/P020250207523467068832.pdf",
+    "sha256": "c2108665f4bc5f41258144eed525e83f0fa52618ab0a9668c6f43a751efbb453",
+    "matches": {
+      "chemical-control": "化工生产中控操作员"
+    }
+  },
+  "470210": {
+    "title": "470210 化工装备技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_swyhgdl/zbzzdl_hgjsl/202502/P020250207524606338993.pdf",
+    "sha256": "1b403f9f4a8d4efdeb34e849efa566661f4af0e4e5a2610c485f695503512d3c",
+    "matches": {
+      "fitter": "机修钳工",
+      "ndt-inspector": "无损检测"
+    }
+  },
+  "480409": {
+    "title": "480409 现代非织造技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_qgfzdl/qgfzdl_fzfzl/202502/P020250207524087593358.pdf",
+    "sha256": "18073955fc3b12388a681b50da15ec4e04e8028a247fe746a219f16e31a5e16c",
+    "matches": {
+      "ecommerce": "电子商务师"
+    }
+  },
+  "490101": {
+    "title": "490101 食品智能加工技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_spl/202502/P020250207526318199733.pdf",
+    "sha256": "6a1c1593bdfa7c6e1b5910fc2a55b32f8f336d6137cbe3aa8e51eeba57999bbc",
+    "matches": {
+      "food-testing": "食品检验检测",
+      "food-rd": "食品产品研发"
+    }
+  },
+  "490103": {
+    "title": "490103 食品营养与健康",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_spl/202502/P020250207525797928021.pdf",
+    "sha256": "71b813c4a72c1c982b598499082a69461c6449e39c4f3596ea4b0d33645a1794",
+    "matches": {
+      "food-testing": "食品检验工"
+    }
+  },
+  "490104": {
+    "title": "490104 食品检验检测技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_spl/202502/P020250207525558989236.pdf",
+    "sha256": "b24caaf3b84d539d4cd9aaa4e2a6797e3e221ba2462cbb04379501c6654a2732",
+    "matches": {
+      "food-testing": "食品检验检测"
+    }
+  },
+  "490203": {
+    "title": "490203 药物制剂技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207529491755456.pdf",
+    "sha256": "d4e4712622dca67f984f002263a7971f746674e5686f4ff90b3686ab0953a8b0",
+    "matches": {
+      "pharma-production": "药品生产操作"
+    }
+  },
+  "490206": {
+    "title": "490206 药品质量与安全",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207529055295257.pdf",
+    "sha256": "9391131124f2fa8906dd113f60a8cfad8824309261382753ac5b5dfd08661c96",
+    "matches": {
+      "pharmacist": "药师"
+    },
+    "transferOnly": [
+      "pharmacist"
+    ]
+  },
+  "490208": {
+    "title": "490208 药品经营与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207528635083862.pdf",
+    "sha256": "876d07eacdec5843bde5fa73356b30303cb0a4ec5f3a3e7929b88b30198184a4",
+    "matches": {
+      "pharmacist": "药师"
+    },
+    "transferOnly": [
+      "pharmacist"
+    ]
+  },
+  "490209": {
+    "title": "490209 食品药品监督管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207528394815234.pdf",
+    "sha256": "4d7e8f2a02a0556ad8202c3f91c71e7e3a34714d71711c0603ad8bbe4a291805",
+    "matches": {
+      "pharmacist": "药师"
+    },
+    "transferOnly": [
+      "pharmacist"
+    ]
+  },
+  "490214": {
+    "title": "490214 医疗器械经营与服务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207527346501536.pdf",
+    "sha256": "282186927976a8a19c83e3c1332cd85f8f545c2d92b95eadf09639dfa415087e",
+    "matches": {
+      "ecommerce": "电子商务师"
+    }
+  },
+  "490215": {
+    "title": "490215 康复工程技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207527130502451.pdf",
+    "sha256": "5b695b1588d3644b61a5398ce4900b5091c264492d12ee8f8cfb6047a919c4af",
+    "matches": {
+      "mechanical-design": "机械设计工程技术人员"
+    }
+  },
+  "490301": {
+    "title": "490301 粮食工程技术与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_lsl/202502/P020250207530692988770.pdf",
+    "sha256": "c141ba78e4b34e523c1c554a8a4f0da307366fe1730c33a43938b135c06ce67c",
+    "matches": {
+      "food-testing": "农产品食品检验员"
+    }
+  },
+  "490302": {
+    "title": "490302 粮食储运与质量安全",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_lsl/202502/P020250207530462034658.pdf",
+    "sha256": "6933f077b845abddefcdb7b472521510b4c09dc9bf21f06d17cd0b13a5949520",
+    "matches": {
+      "food-testing": "农产品食品检验员"
+    }
+  },
+  "500105": {
+    "title": "500105 铁道机车运用与维护",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tdysl/202502/P020250207529084204705.pdf",
+    "sha256": "3552c6385687dbf8160f01e4e5c5790b8696db5fe21260ad0ba910227f9ce389",
+    "matches": {
+      "rail-maintenance": "铁路机车车辆制动钳工"
+    }
+  },
+  "500106": {
+    "title": "500106 铁道车辆技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tdysl/202502/P020250207529496672785.pdf",
+    "sha256": "28688a41dfe64a754eef8496f0da33baca36a0c19b3a5b6d1fa2994e14cba17c",
+    "matches": {
+      "rail-maintenance": "铁路车辆制修工"
+    }
+  },
+  "500204": {
+    "title": "500204 道路工程检测技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tlysl/202502/P020250207532005559902.pdf",
+    "sha256": "fb01a271132863be5383027e93d748bc8403a665fa626dfd934db00addeecffa",
+    "matches": {
+      "ndt-inspector": "无损检测"
+    }
+  },
+  "500205": {
+    "title": "500205 道路工程造价",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tlysl/202502/P020250207532312900255.pdf",
+    "sha256": "8c39c7e4c541cee1df801f1999f9675d2bf61b28d36e81becae4f2ce3e50b20e",
+    "matches": {
+      "construction-cost": "工程造价工程技术人员"
+    }
+  },
+  "500211": {
+    "title": "500211 汽车检测与维修技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tlysl/202502/P020250207534872340549.pdf",
+    "sha256": "516545dde2c4fdd557552c93207a61442f931600d0157f437ce3fc4c3ea82e96",
+    "matches": {
+      "auto-mechanic": "汽车机电维修"
+    }
+  },
+  "500603": {
+    "title": "500603 城市轨道交通机电技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_csgdjtl/202502/P020250207551144536867.pdf",
+    "sha256": "c9416d72c3143b3ef14ea3e726936add445cb76e49670f519101ac7ddea6d9ca",
+    "matches": {
+      "equipment-repair": "机电设备维修"
+    }
+  },
+  "500605": {
+    "title": "500605 城市轨道交通供配电技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_csgdjtl/202502/P020250207551893050449.pdf",
+    "sha256": "bbdc6013d7c5df4891e3f714a534f9069b9d285dcf717dd5f6f665122fc340a6",
+    "matches": {
+      "power-system-operations": "变配电运行"
+    }
+  },
+  "510102": {
+    "title": "510102 物联网应用技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_dzxxl/202502/P020250516598419967636.pdf",
+    "sha256": "405d260b692ab6e6280ea5f2dbd7ff1a288582d70ba8d283f9bad0f880436fcf",
+    "matches": {
+      "embedded-software": "嵌入式系统设计工程技术人员"
+    }
+  },
+  "510106": {
+    "title": "510106 移动互联应用技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_dzxxl/202502/P020250207529945327359.pdf",
+    "sha256": "6449ba4a901a0182eaa41689c8a9922c1f64041ffb44ff7750326257dab63df2",
+    "matches": {
+      "software-testing": "软件测试",
+      "embedded-software": "嵌入式系统设计工程技术人员"
+    }
+  },
+  "510107": {
+    "title": "510107 汽车智能技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_dzxxl/202502/P020250207529806114127.pdf",
+    "sha256": "bd665d6f9edda36d041bd82fab53e17e2da9ef7cbc7205ed5849b19e337893fe",
+    "matches": {
+      "connected-vehicle-test": "智能网联汽车测试"
+    }
+  },
+  "510108": {
+    "title": "510108 智能产品开发与应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_dzxxl/202502/P020250207529676018674.pdf",
+    "sha256": "5315f5a07e72e35f66948c326ae7d73aaf7cfb855822927c39d9bf6aa35be447",
+    "matches": {
+      "software-development": "软件开发",
+      "embedded-software": "嵌入式系统设计工程技术人员"
+    }
+  },
+  "510203": {
+    "title": "510203 软件技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207533323690137.pdf",
+    "sha256": "a1d6ad2c0e5bc34671d689aa0f5e17f08b87eaa899f416056eba32d3c96bd4a7",
+    "matches": {
+      "software-development": "软件开发",
+      "software-testing": "软件测试"
+    }
+  },
+  "510204": {
+    "title": "510204 数字媒体技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207533156662261.pdf",
+    "sha256": "a18978773121ce3d382b4ba57163e7711d00cb20c237b694bb3ab50cdf7661dd",
+    "matches": {
+      "visual-design": "视觉传达设计"
+    }
+  },
+  "510205": {
+    "title": "510205 大数据技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532993683513.pdf",
+    "sha256": "f0120863b80a6ff200c5d026da1aeb4d1536b93dbbfdee716077720ed9ee71d3",
+    "matches": {
+      "data-analysis": "大数据分析与可视化",
+      "data-engineer": "大数据工程技术人员"
+    }
+  },
+  "510209": {
+    "title": "510209 人工智能技术应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532415004946.pdf",
+    "sha256": "0e617a255d54e8abece0954c48cd1fc33b8213ffba5b0438411a55691a721bec",
+    "matches": {
+      "ai-application": "人工智能应用开发",
+      "ai-evaluation": "算法模型训练与测试",
+      "ml-engineer": "算法模型训练与测试",
+      "ai-label": "人工智能训练师"
+    }
+  },
+  "510210": {
+    "title": "510210 嵌入式技术应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532273794538.pdf",
+    "sha256": "5cfd563790197c355e93202d40ec4d08472a067d373c432ee3ed9280cf08d5b5",
+    "matches": {
+      "software-development": "软件开发",
+      "embedded-software": "嵌入式软件开发",
+      "hardware-engineer": "嵌入式硬件设计"
+    }
+  },
+  "510213": {
+    "title": "510213 移动应用开发",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207531781244062.pdf",
+    "sha256": "36f951889059ca94da6606efeb235904d0c6c9d1b3283a6ccdb5c303cd1508ad",
+    "matches": {
+      "software-testing": "软件测试"
+    }
+  },
+  "510214": {
+    "title": "510214 工业软件开发技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207531557565344.pdf",
+    "sha256": "7cd4666609745fdf8d137e910089142181f751ceeebcf593383cae077d304408",
+    "matches": {
+      "software-development": "软件开发",
+      "software-testing": "软件测试",
+      "embedded-software": "嵌入式系统设计工程技术人员"
+    }
+  },
+  "510303": {
+    "title": "510303 通信软件技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_txl/202502/P020250207534966444348.pdf",
+    "sha256": "311b8f9d8cec13124eff5c3c047bdfc518f1b5c8b80b382ab6608528b67ff600",
+    "matches": {
+      "software-development": "软件开发",
+      "software-testing": "软件测试"
+    }
+  },
+  "520101K": {
+    "title": "520101K 临床医学",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_lcyxl/202502/P020250207532476574372.pdf",
+    "sha256": "a4cae4465f32ac20cebd75b5632d6ccf6b49f8c6e1422dd7a1ed5721731adc4e",
+    "matches": {
+      "clinical-doctor": "全科医师"
+    }
+  },
+  "520201": {
+    "title": "520201 护理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_hll/202502/P020250207533183854585.pdf",
+    "sha256": "f3044d1789b5ba76d706cf7a0cd3924113d0a0aa1ba103f13e17ec8e8a70c5b4",
+    "matches": {
+      "nurse": "护士"
+    }
+  },
+  "520202": {
+    "title": "520202 助产",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_hll/202502/P020250207532975079267.pdf",
+    "sha256": "7b23965fd582393c042ed6675025bca34d3fef3ca07ac08f9ab1c61e96ef8957",
+    "matches": {
+      "nurse": "临床护理"
+    }
+  },
+  "520301": {
+    "title": "520301 药学",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_yxl/202502/P020250207533553493396.pdf",
+    "sha256": "9716f3213d342c9689057dd7a4dec1805ff9a5142cd96c6ba8e3bb0576b28293",
+    "matches": {
+      "pharmacist": "药师"
+    }
+  },
+  "520410": {
+    "title": "520410 中药学",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_zyyl/202502/P020250207535418367068.pdf",
+    "sha256": "159085565f5e58ebc4bb7f9485693d6a5bca6f233874ecddc6a456e79e3ba391",
+    "matches": {
+      "pharmacist": "药师",
+      "pharma-production": "药物制剂工"
+    }
+  },
+  "520415": {
+    "title": "520415 中药制药",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_zyyl/202502/P020250207534898851265.pdf",
+    "sha256": "46d71d4a98419c1dc525bf9a2f589b47269058696e546b7289b49b2ef6e455c4",
+    "matches": {
+      "pharmacist": "药师",
+      "pharma-production": "药物制剂工"
+    },
+    "transferOnly": [
+      "pharmacist"
+    ]
+  },
+  "520416": {
+    "title": "520416 中医康复技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_zyyl/202502/P020250207534483733385.pdf",
+    "sha256": "bfc2b3cf69009be48c2315d6d9beeb42e7c6c36e012aefebe6930924ba3f6570",
+    "matches": {
+      "rehab-therapist": "康复治疗师"
+    }
+  },
+  "520501": {
+    "title": "520501 医学检验技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_yxjsl/202502/P020250207539424195317.pdf",
+    "sha256": "243264f7a80c9533ba20c7a2141f661ae8578b06b608758088d2c5bf2c1c8ebb",
+    "matches": {
+      "lab-technologist": "临床医学检验"
+    }
+  },
+  "520601": {
+    "title": "520601 康复治疗技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_kfzll/202502/P020250207539797507117.pdf",
+    "sha256": "c40dd721a72925dd8a17211d42682de6cfe159ec532149967505d2f1308f8913",
+    "matches": {
+      "rehab-therapist": "康复技师"
+    }
+  },
+  "530101": {
+    "title": "530101 财税大数据应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_czswl/202502/P020250207536495240932.pdf",
+    "sha256": "1a9a9a6aca398d9d1b5dbb20b5b8c1f1354b5c614fc6de76fa490f85748876c6",
+    "matches": {
+      "accountant": "会计专业人员"
+    }
+  },
+  "530201": {
+    "title": "530201 金融服务与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_jrl/202502/P020250207537478444864.pdf",
+    "sha256": "2b83a2681d6de40a6f9c28fcab48ea0b388e915f53e43dc2a068f9ddf521334d",
+    "matches": {
+      "bank-service": "电话客服岗"
+    }
+  },
+  "530301": {
+    "title": "530301 大数据与财务管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207538181154911.pdf",
+    "sha256": "72aa519bc03022a307f0ccf8ecc8e91f0cee8185c581c7a49f05f22fb2bbfe47",
+    "matches": {
+      "accountant": "会计专业人员"
+    }
+  },
+  "530302": {
+    "title": "530302 大数据与会计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207538044820150.pdf",
+    "sha256": "7e0f9226757a77f28596d24d3590c433d571199c2141b055a1662844f3a71dc4",
+    "matches": {
+      "accountant": "企业会计核算",
+      "audit-assistant": "审计专业人员"
+    }
+  },
+  "530303": {
+    "title": "530303 大数据与审计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207537833291309.pdf",
+    "sha256": "53c078fb4d7d43574daf749d669fe4dc944d1fdf8a895473a5070e002ade4e7f",
+    "matches": {
+      "audit-assistant": "审计专业人员"
+    }
+  },
+  "530304": {
+    "title": "530304 会计信息管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207537700760215.pdf",
+    "sha256": "59fc296c03e8e734d46ede85e6b7fe59ed77d39646b7710f5c83b65b71a5e9fd",
+    "matches": {
+      "accountant": "会计专业人员"
+    }
+  },
+  "530401": {
+    "title": "530401 统计与大数据分析",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_tjl/202502/P020250207539162364092.pdf",
+    "sha256": "bf1ad709518c24cd4dc4667b961722e416a697547d5321d60e31fff57486b418",
+    "matches": {
+      "data-analysis": "数据分析师"
+    }
+  },
+  "530403": {
+    "title": "530403 市场调查与统计分析",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_tjl/202502/P020250207539014668581.pdf",
+    "sha256": "81bee6da6b988ffd9afdb0d3888ff15972040829fabe567036c6d0107617b8de",
+    "matches": {
+      "data-analysis": "数据分析师",
+      "market-research": "市场调查员"
+    }
+  },
+  "530501": {
+    "title": "530501 国际经济与贸易",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_jjmyl/202502/P020250207539714114779.pdf",
+    "sha256": "45013e494269f5590188184296223c8f59593290664359e4570d2f806aed76c2",
+    "matches": {
+      "foreign-trade": "外贸业务员"
+    }
+  },
+  "530602": {
+    "title": "530602 连锁经营与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_gsggl/202502/P020250207540463735777.pdf",
+    "sha256": "5f90f7f2cbe050ed259f7f975a21f8ed2cfbac3c6ab67cc02e0fff63d3321fb9",
+    "matches": {
+      "procurement": "采购员"
+    }
+  },
+  "530604": {
+    "title": "530604 中小企业创业与经营",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_gsggl/202502/P020250207540138120226.pdf",
+    "sha256": "b0127e45f7b3ec368285e37bf4367def47c6f4361b75467a1d3b7f86aec288e2",
+    "matches": {
+      "ecommerce": "电子商务师"
+    }
+  },
+  "530701": {
+    "title": "530701 电子商务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207542604495307.pdf",
+    "sha256": "571b7da339f9a600855708391fe2d234c1b2dcb3c77c3aa85115ff8718cfa119",
+    "matches": {
+      "procurement": "采购员",
+      "ecommerce": "电子商务师"
+    }
+  },
+  "530702": {
+    "title": "530702 跨境电子商务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207542467420725.pdf",
+    "sha256": "879cda3b466f3485666e6fab03cc4de8f3608305df4f4723f345d0280e92ffd5",
+    "matches": {
+      "ecommerce": "电商运营"
+    }
+  },
+  "530703": {
+    "title": "530703 移动商务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207542306648526.pdf",
+    "sha256": "e885d1fb774b8232506b343443071a39826d3f02a330511eecd4bb1c6b3a070f",
+    "matches": {
+      "data-analysis": "数据分析师",
+      "procurement": "采购员",
+      "ecommerce": "电子商务师"
+    }
+  },
+  "530705": {
+    "title": "530705 农村电子商务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207541892624991.pdf",
+    "sha256": "5288e76bc0e3510ac924622ce661fcc77171275974c84668416b8636b5e84c76",
+    "matches": {
+      "procurement": "采购员",
+      "ecommerce": "电子商务师"
+    }
+  },
+  "530706": {
+    "title": "530706 商务数据分析与应用",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207541733654070.pdf",
+    "sha256": "b4b3abf503f7a5449368dbe6b8be4d3afa00c02d8e32a96eefcba94b8672ce7b",
+    "matches": {
+      "data-analysis": "数据分析师"
+    }
+  },
+  "530802": {
+    "title": "530802 现代物流管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_wll/202502/P020250207543564416038.pdf",
+    "sha256": "5ded7cd521704767bed3f1bb5fe8a64485ee35c795a01e3d9cffce70f39e7691",
+    "matches": {
+      "data-analysis": "数据分析员"
+    }
+  },
+  "530810": {
+    "title": "530810 供应链运营",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_wll/202502/P020250207542822991588.pdf",
+    "sha256": "f152e98658aa068534167586f420d4569161c4c077bca6226a38602ebc1ab131",
+    "matches": {
+      "procurement": "采购管理",
+      "logistics-dispatch": "运输规划与调度",
+      "production-planner": "生产计划管理"
+    }
+  },
+  "540101": {
+    "title": "540101 旅游管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546565208630.pdf",
+    "sha256": "dec89d407a44a3b977383257a9e99908bee241450cd8412db96bf047ab2d2c46",
+    "matches": {
+      "tour-planner": "旅行社计调"
+    }
+  },
+  "540102": {
+    "title": "540102 导游",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546414632408.pdf",
+    "sha256": "dd2db93ff68086644c6ef99a4939f5290e053f80f517c1fec7a7ff5206453452",
+    "matches": {
+      "tour-planner": "旅行社计调"
+    }
+  },
+  "540103": {
+    "title": "540103 旅行社经营与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546276489909.pdf",
+    "sha256": "7fe18e3c54e06de687bb10cd1135dfa812ed078731bb98daaa51a30e0f02d730",
+    "matches": {
+      "tour-planner": "旅行社计调"
+    }
+  },
+  "540105": {
+    "title": "540105 研学旅行管理与服务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546004445387.pdf",
+    "sha256": "5982eb61664298c45ec9b569c3e7f90bb157c105b45338aad51ed4c4b6a1e819",
+    "matches": {
+      "museum-guide": "讲解员",
+      "tour-planner": "旅行社计调"
+    },
+    "transferOnly": [
+      "museum-guide"
+    ]
+  },
+  "540106": {
+    "title": "540106 酒店管理与数字化运营",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207545833502724.pdf",
+    "sha256": "14dacf368f37d1e7be2c6ed736b1f45d7b067d45761a1b41eb14b3fa05a47471",
+    "matches": {
+      "hotel-front-desk": "前厅服务员"
+    }
+  },
+  "540110": {
+    "title": "540110 智慧景区开发与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207545091577643.pdf",
+    "sha256": "4ea54f292afda031ad87d1ce993f5b1750f472b99134dee2e3b3891c7c303645",
+    "matches": {
+      "museum-guide": "讲解员"
+    },
+    "transferOnly": [
+      "museum-guide"
+    ]
+  },
+  "550102": {
+    "title": "550102 视觉传达设计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_yssjl/202502/P020250207554444051937.pdf",
+    "sha256": "74c747fa3b570563023f4d25ccc7774ab43c32bd6ffe11cf8b1de28b52d3af86",
+    "matches": {
+      "visual-design": "视觉传达设计"
+    }
+  },
+  "550104": {
+    "title": "550104 产品艺术设计",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_yssjl/202502/P020250207553930760438.pdf",
+    "sha256": "471983d92ce15d6eba404d3446351cd25090b2698e8115506ed63ad29aa45ca4",
+    "matches": {
+      "industrial-design": "工业设计师"
+    }
+  },
+  "550107": {
+    "title": "550107 书画艺术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_yssjl/202502/P020250207553125494008.pdf",
+    "sha256": "9589d8ba9f0bfe6a87c034f232f1a6c4a4e77fc7bb3cdc6badff9b00ee1c2149",
+    "matches": {
+      "school-teacher": "小学教师",
+      "kindergarten-teacher": "幼儿园教师"
+    },
+    "transferOnly": [
+      "school-teacher",
+      "kindergarten-teacher"
+    ]
+  },
+  "550218": {
+    "title": "550218 舞台艺术设计与制作",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_byysl/202502/P020250207556023479149.pdf",
+    "sha256": "abcbfd3a5b2ed41afe20f1d1b099f5696a2131d3a17b4f991f218722c0f7238c",
+    "matches": {
+      "stage-lighting": "灯光设计"
+    }
+  },
+  "550408": {
+    "title": "550408 石窟寺保护技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_whfwl/202502/P020250207559684959392.pdf",
+    "sha256": "a35c156cfbffa58aa62e2037141a0ca6bd0546d5a5091d065a996c37eed493ab",
+    "matches": {
+      "relic-restorer": "文物修复师"
+    }
+  },
+  "560204": {
+    "title": "560204 影视编导",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_xwcbdl/xwcbdl_gbysl/202502/P020250207549088054966.pdf",
+    "sha256": "c19d69180fb6ae5e0928438af456e4ed5132f52d8355e4c8788fd7625616f0dd",
+    "matches": {
+      "video-producer": "后期编导"
+    }
+  },
+  "560205": {
+    "title": "560205 新闻采编与制作",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_xwcbdl/xwcbdl_gbysl/202502/P020250207548927436229.pdf",
+    "sha256": "ba0af4cb009ee16e3f3694cc15b7f743db6e60f41942b6dcdea97c8dcd8f80fd",
+    "matches": {
+      "content-editor": "文字编辑"
+    }
+  },
+  "570102K": {
+    "title": "570102K 学前教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207552226994375.pdf",
+    "sha256": "a6d4f110f10a728f67f5cab89fcde50986fd8875f4f4d90456e8a80bdbad1f4a",
+    "matches": {
+      "kindergarten-teacher": "幼儿园教师"
+    }
+  },
+  "570103K": {
+    "title": "570103K 小学教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207552089033724.pdf",
+    "sha256": "27f7521e55bcde54d5e13696b4d4e8344e6b525d32aab9058903408959f273ec",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570104K": {
+    "title": "570104K 小学语文教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf",
+    "sha256": "2729ba5643b40e962aa8d4028252a54c6b6e14719fb4a88f3dcb9d3a2dd4abc6",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570105K": {
+    "title": "570105K 小学数学教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551779857595.pdf",
+    "sha256": "4bd9e46934e4a039308cc60b264da8fa0c5ea9719ac4ee8320343a780e4a51c1",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570106K": {
+    "title": "570106K 小学英语教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551632854003.pdf",
+    "sha256": "262151dc205876cbe0b971bc32d6bdf41af17b03c0ae3a9b77c43d368ecfc9fa",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570107K": {
+    "title": "570107K 小学科学教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551469205184.pdf",
+    "sha256": "2d108977d477b0dc2b267e929c9004c573ca8f0216f9075b6f5339dc95a9ebd5",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570108K": {
+    "title": "570108K 音乐教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551312797179.pdf",
+    "sha256": "8cea42243811b4f4dd3d1c3a0882cfa5e4ef7493b6e824cf841bfc76ff167947",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570109K": {
+    "title": "570109K 美术教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551182737258.pdf",
+    "sha256": "e7132c595774849165ad983e0815a0132351f6795180ae7430a42822b6941d59",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570110K": {
+    "title": "570110K 体育教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207550974309382.pdf",
+    "sha256": "9651fc1b7f584574c2d396e8d06228436cbb594759afbf7a871db58b31ca04b6",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570111K": {
+    "title": "570111K 小学道德与法治教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207550833223045.pdf",
+    "sha256": "40109919a03d244fffbaac51dc3bbc7a1c6cad27b63938952e616142f66a2a36",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570112K": {
+    "title": "570112K 舞蹈教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207550660632909.pdf",
+    "sha256": "ebf542b282785b8a12006e24101434165797b411211acedd57eca2b197095aac",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570113K": {
+    "title": "570113K 艺术教育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207550488138999.pdf",
+    "sha256": "5cab94911a1cdb10db0f178a2e33aacf68123fbc5f04ca8cfd171d76c054c745",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570115K": {
+    "title": "570115K 现代教育技术",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207550203578214.pdf",
+    "sha256": "e2d3a084129f75ff401cd1e6d228477fc1e144d58d1303b3beb18cdc51b8b5bd",
+    "matches": {
+      "school-teacher": "小学教师"
+    }
+  },
+  "570201": {
+    "title": "570201 商务英语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207554543068266.pdf",
+    "sha256": "daec7131581c5b8fe8d3896287806b35890d7911f37d9d4162b249e86fd0a1c4",
+    "matches": {
+      "ecommerce": "电商运营",
+      "foreign-trade": "外贸业务",
+      "translator": "翻译人员"
+    }
+  },
+  "570202": {
+    "title": "570202 应用英语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207554325602528.pdf",
+    "sha256": "2d472c18bf02a8f6e71d4f3873aa505f799eca91332cc224f6e598c41bb00d41",
+    "matches": {
+      "translator": "英语翻译"
+    }
+  },
+  "570203": {
+    "title": "570203 旅游英语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207554206806460.pdf",
+    "sha256": "0ae60c5ae4965c304e1e0af940f180d426e89c49f53e402ce4d9964e4ea0f22b",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570204": {
+    "title": "570204 应用韩语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207554037937743.pdf",
+    "sha256": "cc8d70935f1667b6b5a42704963a5b5a80b6a4040c492b04780954c9393d1f2f",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570205": {
+    "title": "570205 商务日语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553894679190.pdf",
+    "sha256": "ff75b89bc741449131807b83ecce7cc4bf349543c1897eea4eeff83bd4c7543b",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570206": {
+    "title": "570206 应用日语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553725698114.pdf",
+    "sha256": "013449ed8f9e72c743aaa7ab8354f5f67c1392fc9289b80ac1f608f231a4630b",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570207": {
+    "title": "570207 旅游日语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553577664362.pdf",
+    "sha256": "33296b18e06127d562edf868ec90b68f938dec3ae1868e9a738a1d9ada0c807f",
+    "matches": {
+      "tour-planner": "旅行社计调"
+    }
+  },
+  "570210": {
+    "title": "570210 应用俄语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553440081615.pdf",
+    "sha256": "1d30aa0128729e3c6ed5b289ed84c430528ba6f1cad3b9c0d454fd851c885c34",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570211": {
+    "title": "570211 应用法语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553283148114.pdf",
+    "sha256": "7970c3a547bcf09587ff3c6e6690c544a3c5966cb8e47b65f5c997d007859faf",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570212": {
+    "title": "570212 应用西班牙语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207553125582710.pdf",
+    "sha256": "211f46564e074f17e3844deebea7236f95819a4c4afc89ca5e200e560da3b0e0",
+    "matches": {
+      "foreign-trade": "外贸业务员",
+      "translator": "翻译人员"
+    }
+  },
+  "570213": {
+    "title": "570213 应用德语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207552882455306.pdf",
+    "sha256": "e3f465c003447c7ba997998b416d1020468854d68cb1ef216638e16e789f8017",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570214": {
+    "title": "570214 应用泰语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207552735872087.pdf",
+    "sha256": "b886a17c559fb919add616ac739baeb6f5b524fa9213c3fdf009258749281c66",
+    "matches": {
+      "ecommerce": "电商运营",
+      "translator": "翻译人员"
+    }
+  },
+  "570215": {
+    "title": "570215 应用越南语",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207552588185250.pdf",
+    "sha256": "dc36fe83499097c4698ae6160e6368ef7da2931c44aacb643dea5f83bde82392",
+    "matches": {
+      "translator": "翻译人员"
+    }
+  },
+  "570301": {
+    "title": "570301 社会体育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_tyl/202502/P020250207556346780340.pdf",
+    "sha256": "9848a4c2bd371ce1c67adda20b8a845eb4e290d0e9e492df0c35e77104193545",
+    "matches": {
+      "sports-instructor": "社会体育指导员"
+    }
+  },
+  "570302": {
+    "title": "570302 休闲体育",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_tyl/202502/P020250207556195554292.pdf",
+    "sha256": "22af3422694566e0925adba787c26232b7742f23c623e9d0bdd4f400387dd54c",
+    "matches": {
+      "sports-instructor": "社会体育指导员"
+    }
+  },
+  "570314": {
+    "title": "570314 冰雪运动与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_tyl/202502/P020250207554889741156.pdf",
+    "sha256": "b8695e9bb2d686012df7db34f150b64d648ee0e9fdd1b15e22118e5368f2fc6c",
+    "matches": {
+      "sports-instructor": "社会体育指导员"
+    }
+  },
+  "570316": {
+    "title": "570316 体育艺术表演",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_tyl/202502/P020250207554753674432.pdf",
+    "sha256": "682550734dc58eac76a299e861fce1633468b1a94e36a6c4016ad464d5161ff7",
+    "matches": {
+      "social-worker": "社会工作专业人员"
+    },
+    "transferOnly": [
+      "social-worker"
+    ]
+  },
+  "580401": {
+    "title": "580401 法律事务",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_gaysfdl/gaysfdl_flswl/202502/P020250207554127095580.pdf",
+    "sha256": "4e51b7022544c4bb4fd9f67409a0fe213902df508d00235871599ad904847367",
+    "matches": {
+      "legal-assistant": "基层法律服务助理"
+    }
+  },
+  "590101": {
+    "title": "590101 社会工作",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_ggsyl/202502/P020250207557219470920.pdf",
+    "sha256": "cb75afa677679a4415db45ffa045ff90577a7c77d56f4a2a83ae7e268a057768",
+    "matches": {
+      "social-worker": "社会工作服务"
+    }
+  },
+  "590202": {
+    "title": "590202 人力资源管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_gggll/202502/P020250207557906950427.pdf",
+    "sha256": "26c86ac3df5ca2404fe7bb11ca3aec6b60c46155ce6db5df28df83296ac275e1",
+    "matches": {
+      "hr-specialist": "人力资源管理专业人员"
+    }
+  },
+  "590302": {
+    "title": "590302 智慧健康养老服务与管理",
+    "sourceUrl": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_ggfwl/202502/P020250207558594318394.pdf",
+    "sha256": "eaed413ba2d558010d0ec15e055e2d21f950ccdbf7d9fff08a99c032c3f4df56",
+    "matches": {
+      "eldercare": "养老护理员"
+    }
+  }
+}

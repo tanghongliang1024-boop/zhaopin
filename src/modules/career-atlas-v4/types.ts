@@ -35,7 +35,7 @@ export interface AtlasMajor {
   sourceUrl:string;
   locator:string;
 }
-export interface MajorMatch {careerId:string;reason:string;sourceUrl:string}
+export interface MajorMatch {kind:"direct"|"related";careerId:string;reason:string;sourceUrl:string}
 export interface MajorExploration {
   state:'direct'|'related'|'pending';
   matches:MajorMatch[];
