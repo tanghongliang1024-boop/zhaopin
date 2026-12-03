@@ -13,6 +13,13 @@ it('does not let degree, cohort and major stand in for computing skills or field
   }
 });
 const query={cohort:2027,at:'2026-12-03T04:00:00Z'};
+it('preserves independent field experience and the office skills listed in the original requirements column',()=>{
+  const historical=jobs.find(j=>j.id==='whca-202608-system')!;
+  expect(historical.requirements.filter(r=>r.priority==='hard').map(r=>r.quote).join(' ')).toMatch(/消防.*独立/);
+  expect(historical.requirements.find(r=>r.id==='systems')?.quote).not.toContain('或相关系统');
+  const trainee=jobs.find(j=>j.id==='whjx-2026q2-49-accounting')!;
+  expect(trainee.requirements.some(r=>r.priority==='hard'&&/Word.*Excel/i.test(r.quote))).toBe(true);
+});
 it('keeps previously saved applicant keys and never grants open status to a historical source candidate',()=>{
  const preserved=jobs.find(j=>j.company.includes('数字工程院') && j.title==='软件开发岗');
  expect(preserved?.legacyKeys).toContain(JSON.stringify(['湖南省水利水电勘测设计规划研究总院有限公司','数字工程院','软件开发岗','湖南省水电设计院2027年度校园招聘','岗位表序号22','湖南长沙，随项目地点而定','计算机科学与技术、软件工程、地理信息系统、水利工程（智慧水利方向）等相关专业','校园招聘']));

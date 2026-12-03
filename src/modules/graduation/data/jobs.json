@@ -945,7 +945,7 @@
       },
       {
         "id": "systems",
-        "quote": "来源条款摘要 · 须有机房供配电、精密空调或相关系统的现场实操经验，具体设备和独立维护要求见岗位表。",
+        "quote": "来源条款摘要 · 熟悉机房高低压供配电运维全流程，并具备电路管控、精密空调、消防系统的独立维护实操经历。",
         "priority": "hard",
         "when": "application",
         "mode": "all",
@@ -961,8 +961,46 @@
       },
       {
         "id": "admission",
-        "quote": "来源条款摘要 · 本次公告另列学历取得期限、应聘基本条件、限制和优先项，请按原文核对。",
+        "quote": "来源条款摘要 · 学历学位须于 2026 年 6 月 30 日前取得。每人限报一个岗位，其他应聘基本条件按公告核验。",
         "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "site-equipment",
+        "quote": "来源条款摘要 · 掌握配电柜、UPS、蓄电池、精密空调与消防设备的日常巡检、故障判断及基础维修。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "full-time",
+        "quote": "来源条款摘要 · 学历须为全日制本科及以上。全日制性质须独立核对。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "fullTime",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      },
+      {
+        "id": "related-major",
+        "quote": "来源条款摘要 · 公告列有计算机、电子信息、电气工程、机电一体化等相关专业。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "other-preference",
+        "quote": "来源条款摘要 · 招聘方还列有优先条件，见系统维护岗位表。",
+        "priority": "preferred",
         "when": "application",
         "mode": "all",
         "conditions": []
@@ -1109,6 +1147,22 @@
             "openList": true
           }
         ]
+      },
+      {
+        "id": "office-skills",
+        "quote": "来源条款摘要 · 须熟悉办公室流程，能使用 Word、Excel 与办公设备，并能查找相关资料。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "work-practice",
+        "quote": "来源条款摘要 · 要求表达沟通、协调、保密意识和承压能力，在工作情境中说明。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ]
   }
