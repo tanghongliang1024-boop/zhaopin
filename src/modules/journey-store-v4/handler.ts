@@ -5,7 +5,7 @@ import type {Command,Data,Domain,Entry,Envelope,Report,Workspace} from './index'
 import {careers} from '../graduation';
 
 export interface JourneyEnvironment {DB:DecisionsDB;SUPABASE_URL:string;SUPABASE_PUBLISHABLE_KEY:string;JOURNEY_BRIDGE_KEY?:string;}
-interface Control extends PrivateState {stamp:number;revision:number;admissions:AdmissionPointer;pending:boolean;erasing:boolean;receipt:string|null;rules:Entry[];}
+interface Control extends PrivateState {legacyMigrated:boolean;legacyVersions:Record<string,number>;stamp:number;revision:number;admissions:AdmissionPointer;pending:boolean;erasing:boolean;receipt:string|null;rules:Entry[];}
 const allowedOrigins=new Set(['https://xiangqi-careers-board.tanghongliang1024.chatgpt.site','https://tanghongliang1024-boop.github.io','https://gaojiu-journey-api.tanghongliang1024.chatgpt.site']);
 const local=(url:URL)=>['127.0.0.1','localhost','[::1]'].includes(url.hostname);
 const canonical=(x:unknown):string=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':isObject(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x)??'null';
@@ -13,6 +13,12 @@ const encoder=new TextEncoder();
 const fingerprint=async (v:unknown)=>hex(await crypto.subtle.digest('SHA-256',encoder.encode(canonical(v))));
 function validEnvelope(v:unknown):asserts v is Envelope{
   if(!isObject(v))throw new RequestError(400,'Invalid request');
+  if(v.op==='legacy.read'){checkedFields(v,['op']);return;}
+  if(v.op==='legacy.save'){
+    checkedFields(v,['op','key','value','expectedRevision','commandId']);
+    if(!['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1'].includes(String(v.key))||!uuid(v.commandId)||!Number.isSafeInteger(v.expectedRevision)||Number(v.expectedRevision)<0||!Object.hasOwn(v,'value'))throw new RequestError(400,'Invalid historical draft');
+    return;
+  }
   if(v.op==='report'){checkedFields(v,['op','audience','period','scope']);if(!['operations','school','calibration'].includes(String(v.audience))||!/^20\d\d-(0[1-9]|1[0-2])$/.test(String(v.period))||(v.scope!==undefined&&typeof v.scope!=='string'))throw new RequestError(400,'Invalid report');return;}
   if(!['admissions','career'].includes(String(v.domain)))throw new RequestError(400,'Invalid domain');
   if(v.op==='read'){checkedFields(v,['op','domain']);return;}
@@ -42,9 +48,10 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   const authorization=request.headers.get('authorization')??'';
   if(!/^Bearer [^\s]+$/.test(authorization))throw new RequestError(401,'Please sign in');
   const raw=await request.text();
-  if(raw.length>65000)throw new RequestError(413,'Request too large');
+  if(encoder.encode(raw).length>790000)throw new RequestError(413,'Request too large');
   let envelope:unknown;try{envelope=JSON.parse(raw);}catch{throw new RequestError(400,'Invalid JSON');}
   validEnvelope(envelope);const input=envelope;
+  if(input.op!=='legacy.save'&&raw.length>65000)throw new RequestError(413,'Request too large');
   const upstream=new URL(env.SUPABASE_URL);
   if(upstream.protocol!=='https:'&&!local(upstream))throw new Error('Invalid upstream');
   const headers={Authorization:authorization,apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
@@ -63,7 +70,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     if(!resp.ok){const info=await resp.json().catch(()=>({}));throw failure(resp,info.code);}
     return await resp.json() as T;
   }
-  const id=input.op==='mutate'?input.commandId:undefined;
+  const id=input.op==='mutate'||input.op==='legacy.save'?input.commandId:undefined;
   const control=()=>rpc<Control>({action:'control',id:id??null});
   async function cleanup(c:Control){
     if(!c.pending)return c;
@@ -81,6 +88,28 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     if(report.groups.every(g=>g.status==='observing'))return report;
     const shown=await rpc<Report|null>({action:'disclose',...params,epoch:raw.epoch,report});
     return shown??{period:input.period,groups:report.groups.map(g=>({metric:g.metric,status:'suppressed'}))};
+  }
+  if(input.op==='legacy.read'||input.op==='legacy.save'){
+    if(!c.legacyMigrated){
+      const source=await rpc<{choices:{choice_key:string;value:unknown;revision:number}[];sourceHash:string}>({action:'legacySource'});
+      const docs=await admissionRecords(env.DB,owner,c.admissions);
+      docs.legacy=source.choices.map(row=>({id:row.choice_key,version:row.revision,data:{value:row.value}}));
+      const cmd=crypto.randomUUID();
+      await stageAdmission(env.DB,owner,c.admissions,cmd,source.sourceHash,docs);
+      c=await rpc<Control>({action:'commit',kind:'legacy.migrate',domain:'admissions',stamp:c.stamp,id:cmd,fingerprint:source.sourceHash,sourceHash:source.sourceHash});
+      await discardOld(env.DB,owner,c.admissions);
+      c=await control();
+    }
+    const records=await admissionRecords(env.DB,owner,c.admissions);
+    const rows=Object.entries(c.legacyVersions).map(([k,revision])=>({choice_key:k,revision,value:records.legacy?.find(e=>e.id===k)?.data.value??null}));
+    if(input.op==='legacy.read')return {choices:rows};
+    const fp=await fingerprint(input),version=c.legacyVersions[input.key]??0;
+    if(c.receipt){if(c.receipt!==fp||version!==input.expectedRevision+1)throw new RequestError(409,waitMessage);return {revision:version};}
+    if(version!==input.expectedRevision)throw new RequestError(409,waitMessage);
+    records.legacy=[{id:input.key,version:version+1,data:{value:input.value}},...(records.legacy??[]).filter(x=>x.id!==input.key)];
+    await stageAdmission(env.DB,owner,c.admissions,input.commandId,fp,records);
+    const next=await rpc<Control>({action:'commit',kind:'legacy.save',domain:'admissions',stamp:c.stamp,id:input.commandId,fingerprint:fp,legacyKey:input.key,expectedLegacyRevision:version});
+    await discardOld(env.DB,owner,next.admissions);return {revision:next.legacyVersions[input.key]};
   }
   const domain:Domain=input.domain;
   const docs=async(s:Control)=>domain==='admissions'?admissionRecords(env.DB,owner,s.admissions):s.records;
@@ -119,4 +148,3 @@ export async function handleJourneyRequest(request:Request,env:JourneyEnvironmen
   try{return new Response(JSON.stringify(await serve(request,env,fetcher)),{headers});}
   catch(e){const error=e instanceof RequestError?e:new RequestError(503,'Private service unavailable');return new Response(JSON.stringify({error:error.message}),{status:error.status,headers});}
 }
-

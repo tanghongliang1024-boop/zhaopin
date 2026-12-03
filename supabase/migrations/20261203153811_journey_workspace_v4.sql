@@ -7,6 +7,7 @@ create table journey_private_v4.workspaces (
   owner uuid primary key references auth.users(id) on delete cascade,
   stamp bigint not null default 0,revision bigint not null default 0,
   admission_revision bigint not null default 0,generation bigint not null default 0,head uuid,
+  legacy_migrated boolean not null default false,legacy_versions jsonb not null default '{}',
   pending boolean not null default false,erasing boolean not null default false,
   records jsonb not null default '{}',consents jsonb not null default '{"transfer":false,"operations":false,"school":false,"calibration":false}'
 );
@@ -44,6 +45,20 @@ do $$ declare ns text; begin
     format('select encode(%I.hmac(convert_to($1,''UTF8''),decode($2,''hex''),''sha256''),''hex'')',ns));
 end $$;
 
+create function journey_private_v4.legacy_keys() returns text[] language sql immutable set search_path='' as $$select array['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1']::text[]$$;
+create function journey_private_v4.guard_legacy() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if new.choice_key=any(journey_private_v4.legacy_keys()) then
+    perform pg_advisory_xact_lock(hashtextextended(new.user_id::text,41));
+    if exists(select 1 from journey_private_v4.workspaces where owner=new.user_id and legacy_migrated) then raise exception 'Admissions storage migrated' using errcode='42501';end if;
+  end if;
+  return new;
+end $$;
+create trigger journey_admissions_v4_fence before insert or update on public.gaojiu_choices for each row execute function journey_private_v4.guard_legacy();
+create function journey_private_v4.legacy_source(subject uuid) returns jsonb language sql stable set search_path='' as $$
+select coalesce(jsonb_agg(jsonb_build_object('choice_key',choice_key,'value',value,'revision',revision) order by choice_key),'[]') from public.gaojiu_choices where user_id=subject and choice_key=any(journey_private_v4.legacy_keys())
+$$;
+
 create function journey_private_v4.execute(p_body text,p_mac text) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare uid uuid:=growth_private.require_user(); b jsonb; a text; w journey_private_v4.workspaces%rowtype;
@@ -60,7 +75,11 @@ begin
   insert into journey_private_v4.workspaces(owner) values(uid) on conflict do nothing;
   select * into strict w from journey_private_v4.workspaces where owner=uid for update;
   select coalesce(jsonb_agg(jsonb_build_object('role',role,'scope',scope)),'[]') into current_roles from journey_private_v4.roles where owner=uid;
-  if a='ack' and w.generation=(b->>'generation')::bigint then
+  if a='legacySource' then
+    if w.erasing or w.pending then raise exception 'Retired workspace' using errcode='40001';end if;
+    result:=case when w.legacy_migrated then '[]'::jsonb else journey_private_v4.legacy_source(uid) end;
+    return jsonb_build_object('choices',result,'sourceHash',encode(sha256(convert_to(result::text,'UTF8')),'hex'));
+  elsif a='ack' and w.generation=(b->>'generation')::bigint then
     if w.erasing then delete from auth.users where id=uid;return '{"erased":true}'::jsonb;end if;
     update journey_private_v4.workspaces set pending=false where owner=uid;
   elsif a='commit' then
@@ -72,6 +91,9 @@ begin
       insert into journey_private_v4.receipts values(uid,command_uuid,b->>'fingerprint');
       if kind='domain.clear' or kind='account.erase' then
         if domain_name='admissions' or kind='account.erase' then
+          perform pg_advisory_xact_lock(hashtextextended(uid::text,41));
+          update journey_private_v4.workspaces set legacy_migrated=true,legacy_versions=(select jsonb_object_agg(k,greatest(coalesce((w.legacy_versions->>k)::bigint,0),coalesce((select revision from public.gaojiu_choices where user_id=uid and choice_key=k),0))+1) from unnest(journey_private_v4.legacy_keys()) k) where owner=uid;
+          delete from public.gaojiu_choices where user_id=uid and choice_key=any(journey_private_v4.legacy_keys());
           update journey_private_v4.workspaces set generation=generation+1,head=null,pending=true,erasing=(kind='account.erase'),records=records-'transfer',consents=jsonb_set(consents,'{transfer}','false'),admission_revision=admission_revision+1,revision=revision+1 where owner=uid;
         end if;
         if domain_name='career' or kind='account.erase' then
@@ -79,6 +101,16 @@ begin
           delete from journey_private_v4.events where owner=uid;
         else delete from journey_private_v4.events where owner=uid and source_domain='admissions'; end if;
       elsif domain_name='admissions' then
+        if kind='legacy.migrate' then
+          perform pg_advisory_xact_lock(hashtextextended(uid::text,41));
+          result:=journey_private_v4.legacy_source(uid);
+          if w.legacy_migrated or b->>'sourceHash' is distinct from encode(sha256(convert_to(result::text,'UTF8')),'hex') then raise exception 'Legacy drafts changed' using errcode='40001';end if;
+          update journey_private_v4.workspaces set legacy_migrated=true,legacy_versions=coalesce((select jsonb_object_agg(row->>'choice_key',row->'revision') from jsonb_array_elements(result) row),'{}') where owner=uid;
+          delete from public.gaojiu_choices where user_id=uid and choice_key=any(journey_private_v4.legacy_keys());
+        elsif kind='legacy.save' then
+          if not w.legacy_migrated or not ((b->>'legacyKey')=any(journey_private_v4.legacy_keys())) or coalesce((w.legacy_versions->>(b->>'legacyKey'))::bigint,0)<>(b->>'expectedLegacyRevision')::bigint then raise exception 'Legacy draft changed' using errcode='40001';end if;
+          update journey_private_v4.workspaces set legacy_versions=jsonb_set(legacy_versions,array[b->>'legacyKey'],to_jsonb((b->>'expectedLegacyRevision')::bigint+1)) where owner=uid;
+        end if;
         update journey_private_v4.workspaces set head=command_uuid,admission_revision=admission_revision+1 where owner=uid;
       else
         update journey_private_v4.workspaces set records=b->'records',consents=b->'consents',revision=revision+1 where owner=uid;
@@ -140,7 +172,7 @@ begin
   select * into w from journey_private_v4.workspaces where owner=uid;
   select fingerprint into receipt from journey_private_v4.receipts where owner=uid and command_id=command_uuid;
   return jsonb_build_object('stamp',w.stamp,'revision',w.revision,'records',w.records,'consents',w.consents,'roles',current_roles,'receipt',receipt,
-    'admissions',jsonb_build_object('generation',w.generation,'revision',w.admission_revision,'head',w.head),'pending',w.pending,'erasing',w.erasing,
+    'admissions',jsonb_build_object('generation',w.generation,'revision',w.admission_revision,'head',w.head),'pending',w.pending,'erasing',w.erasing,'legacyMigrated',w.legacy_migrated,'legacyVersions',w.legacy_versions,
     'opportunities',(select coalesce(jsonb_agg(entry order by id),'[]') from journey_private_v4.opportunities),
     'rules',(select coalesce(jsonb_agg(entry||jsonb_build_object('state',state) order by id),'[]') from journey_private_v4.rules where exists(select 1 from journey_private_v4.roles r where r.owner=uid and r.role in ('editor','reviewer','publisher'))));
 end $$;

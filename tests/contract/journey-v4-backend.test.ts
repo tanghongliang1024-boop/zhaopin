@@ -67,3 +67,24 @@ it('rejects a caller-supplied verified claim and unauthorized monthly reports',a
   expect(rejected.status).toBe(400);
   expect((await call({op:'report',audience:'school',scope:'school/one',period:'2025-06'},b)).status).toBe(403);
 });
+
+it('lazily migrates private admissions drafts by owner, preserves old revisions and fences stale legacy writes after a clear',async()=>{
+  const key='gaojiu:admissions-plans:1',unmigrated='00000000-0000-4000-8000-00000000000c';
+  await api.db.client.query('insert into auth.users(id,email) values($1,$2)',[unmigrated,'unmigrated@example.test']);
+  await api.db.client.query('insert into public.gaojiu_choices(user_id,choice_key,value,revision) values($1,$3,$4,7),($2,$3,$5,4)',[unmigrated,b,key,{title:'甲的草稿'},{title:'乙的草稿'}]);
+  const read:Envelope={op:'legacy.read'};
+  const downloaded=await call(read,b);expect(downloaded.status,await downloaded.clone().text()).toBe(200);
+  expect(await downloaded.json()).toEqual({choices:[{choice_key:key,value:{title:'乙的草稿'},revision:4}]});
+  expect((await api.db.client.query('select user_id from public.gaojiu_choices where choice_key=$1',[key])).rows).toEqual([{user_id:unmigrated}]);
+  const save:Envelope={op:'legacy.save',key,value:{title:'新草稿'},expectedRevision:4,commandId:randomUUID()};
+  const saved=await call(save,b);expect(saved.status,await saved.clone().text()).toBe(200);expect(await saved.json()).toEqual({revision:5});
+  expect(await (await call(save,b)).json()).toEqual({revision:5});
+  expect((await call({...save,commandId:randomUUID()},b)).status).toBe(409);
+  const stale=await fetch(api.url+'/rpc/save_gaojiu_choice',{method:'POST',headers:{Authorization:'Bearer '+tokenFor(b),'Content-Type':'application/json'},body:JSON.stringify({p_key:key,p_value:{title:'旧页重传'},p_expected_revision:0})});
+  expect(stale.ok).toBe(false);
+  const snapshot=await ok(await call({op:'read',domain:'admissions'},b));
+  await ok(await call(mutate('admissions',snapshot.revision,{type:'domain.clear',data:{confirm:true}}),b));
+  const after=await (await call(read,b)).json();expect(after.choices.find((x:{choice_key:string})=>x.choice_key===key)).toMatchObject({value:null,revision:6});
+  expect((await call({...save,expectedRevision:0,commandId:randomUUID()},b)).status).toBe(409);
+  expect((await api.db.client.query('select value from public.gaojiu_choices where user_id=$1',[unmigrated])).rows[0].value.title).toBe('甲的草稿');
+});
