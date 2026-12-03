@@ -47,7 +47,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     result.innerHTML=`${c?`<aside><b>${esc(c.name)}</b> · ${esc(c.evidence)}${c.aiSupport?`<p>AI 可辅助 · ${esc(c.aiSupport)}</p>`:''}${c.onsite?`<p>现场任务 · ${esc(c.onsite)}</p>`:''}</aside>`:''}
     <p><b>${esc(heading)}</b> · ${esc(cohort)} 届</p><p class="muted">${esc(data.coverageReason)} ${external(data.searchUrl,'查找招聘原文')}</p>
     <small>盘点版本 ${esc(data.catalogVersion)} · 数据截至 ${esc(data.asOf)}${data.lastCheckedAt?' · 最近核验 '+esc(data.lastCheckedAt):''}</small>
-    <div class="job-grid">${all.slice(0,pageSize).map(({job,status,eligible})=>`<article data-job-id="${esc(job.id)}"><small>${esc(kindNames[job.kind])} · ${esc(eligible?'本届可投':statusNames[status])} · ${esc(job.cohorts.join('、')||'届别待核实')}</small><h3>${esc(job.title)}</h3><p>${esc(job.company)}<br>${esc(textFor(job.location))}</p><small>${esc(job.batch)}</small><div class="actions">${button(job,'detail','查看岗位')}${button(job,'pick',picks.has(unique(job))?'移出比较':'加入比较')}</div></article>`).join('')}</div>
+    <div class="job-grid">${all.slice(0,pageSize).map(({job,status,eligible})=>`<article data-job-id="${esc(job.id)}"><small>${esc(kindNames[job.kind])} · ${esc(eligible?'本届可投':statusNames[status])} · ${esc(job.cohorts.join('、')||'届别待核实')}</small><h3>${esc(job.title)}</h3><p>${esc(job.company)}<br>${esc(textFor(job.location))}</p><small>${esc(job.batch)} · ${external(job.sourceUrl,'招聘原文',job.title+'的招聘原文')}</small><div class="actions">${button(job,'detail','查看岗位')}${button(job,'pick',picks.has(unique(job))?'移出比较':'加入比较')}</div></article>`).join('')}</div>
     ${all.length===0?'<p>当前筛选下暂无可展示的具体职位。</p>':''}${all.length>pageSize?'<button type="button" data-more>显示更多岗位</button>':''}`;
   }
   function renderCompare(){

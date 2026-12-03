@@ -4,9 +4,9 @@ export function esc(value: unknown):string {
 export function option(value:string,label:string,selected=false):string {
   return `<option value="${esc(value)}" ${selected?'selected':''}>${esc(label)}</option>`;
 }
-export function external(url:string,label:string):string {
+export function external(url:string,label:string,accessibleName=label):string {
   try {const parsed = new URL(url); if (['https:','http:'].includes(parsed.protocol))
-    return `<a href="${esc(parsed.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+    return `<a href="${esc(parsed.href)}" aria-label="${esc(accessibleName)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   } catch { /* a missing source is rendered without an actionable URL */ }
   return '原文暂不可用';
 }

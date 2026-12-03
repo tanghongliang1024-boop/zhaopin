@@ -52,6 +52,10 @@ async function run() {
     assert.doesNotMatch(filteredSummary,/已核验可投(?:至少)?\s*\d+\s*条/);
     assert.match(filteredSummary,/盘点未完成/);
     await textFilter.fill('');
+    const hvacCard=page.locator('[data-job-id="zime-10411-1"]');
+    const source=hvacCard.getByRole('link',{name:'洁净暖通实施工程师助理的招聘原文'});
+    assert.equal(await source.count(),1,'岗位卡须提供对应职位的原文链接');
+    assert.equal(await source.getAttribute('href'),'https://jy.zime.edu.cn/my/zp_view1.aspx?id=10411');
     await page.locator('[data-job-id="accelink-2027-app-software"]').getByRole('button',{name:'查看岗位'}).click();
     assert.equal(await page.locator('#v3-detail select[data-fact="dev-code"]').count(),1,'现场布尔能力须能选择是或否');
     await page.locator('#v3-detail [data-fact="dev-code"]').selectOption('false');
