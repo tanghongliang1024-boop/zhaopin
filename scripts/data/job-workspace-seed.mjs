@@ -10,6 +10,7 @@ if (!['--write','--check'].includes(mode) || !migration) {
 }
 const dataDirectory = sourceDirectory || fileURLToPath(new URL('../../src/modules/graduation/data/', import.meta.url));
 const groups = await Promise.all(['jobs.json','legacy-jobs.json'].map(async name => JSON.parse(await readFile(resolve(dataDirectory,name),'utf8'))));
+const reviews = JSON.parse(await readFile(resolve(dataDirectory,'classification-reviews.json'),'utf8'));
 const sqlText = value => "'" + value.replaceAll("'", "''") + "'";
 const versions = new Set();
 const lines = [];
@@ -24,12 +25,25 @@ for (const job of groups.flat()) {
   lines.push('('+[id,batch,version,versionAt,JSON.stringify(job)].map(sqlText).join(',')+')');
 }
 if (!lines.length) throw new Error('No trusted postings in release');
-const sql = '-- Generated with scripts/data/job-workspace-seed.mjs from the published V3 job data.\n'
+let sql = '-- Generated with scripts/data/job-workspace-seed.mjs from the published V3 job data.\n'
   + 'set standard_conforming_strings=on;\n'
   + 'insert into job_private.postings(job_id,batch,version,published_at,terms) values\n'
   + lines.join(',\n')+';\n';
+// Rejected postings remain in the review denominator, even when they have
+// deliberately been removed from the published job directory.
+if (!Array.isArray(reviews)) throw new Error('Missing public review ledger');
+if (reviews.length) {
+  const records=reviews.map(review=>{
+    const {id,batch,version,reviewedAt,confirmed,sourceUrl,reason}=review;
+    if ([id,batch,version,reviewedAt,sourceUrl,reason].some(v=>typeof v!=='string'||!v.trim())
+        || typeof confirmed!=='boolean' || !Number.isFinite(Date.parse(reviewedAt))) throw new Error('Invalid editorial review');
+    return '('+[id,batch,version,reviewedAt,sourceUrl,reason].map(sqlText).join(',')+','+String(confirmed)+')';
+  });
+  sql+='insert into job_private.posting_reviews(job_id,batch,version,reviewed_at,source_url,review_note,incorrect) values\n'
+    +records.join(',\n')+';\n';
+}
 if (mode==='--check') {
   const existing=(await readFile(migration,'utf8')).replaceAll('\r\n','\n');
   if (existing!==sql) throw new Error('Trusted DB seed diverges from the public data release');
 } else await writeFile(migration, sql);
-console.log(versions.size+' immutable job revisions '+(mode==='--check'?'verified':'written'));
+console.log(versions.size+' immutable job revisions and '+reviews.length+' editorial reviews '+(mode==='--check'?'verified':'written'));

@@ -39,7 +39,7 @@ create table job_private.operators (user_id uuid primary key references auth.use
 create table job_private.posting_reviews (
   review_id bigint generated always as identity primary key, job_id text not null, batch text not null,
   version text not null, reviewed_at timestamptz not null, incorrect boolean not null,
-  foreign key(job_id,batch,version) references job_private.postings
+  source_url text, review_note text
 );
 create index job_reviews_month on job_private.posting_reviews(reviewed_at);
 create table job_private.release_flags(singleton boolean primary key check(singleton),writes_enabled boolean not null);
@@ -183,7 +183,7 @@ begin
     update job_private.applications set stage=stage_name,reason=coalesce(p_command->>'reason',reason),
       interview_at=coalesce(p_command->>'interviewAt',interview_at),
       application_intent=case when frozen is not null then p_command->>'intent' else application_intent end,
-      snapshot=coalesce(snapshot,frozen) where id=app.id;
+      snapshot=case when p_command->>'reason'='' then coalesce(snapshot,frozen)-'reason' else coalesce(snapshot,frozen) end where id=app.id;
   elsif op='consent.growth' then
     if p_command->'enabled'='false'::jsonb then perform job_private.scrub_link(uid);
     else update job_private.owners set growth_link=linked where user_id=uid; end if;
@@ -276,7 +276,7 @@ begin
   if p_month is null or extract(day from p_month)<>1 or not isfinite(p_month) then raise exception 'Expected first day of month' using errcode='22023'; end if;
   select jsonb_build_object('status',case when count(*)=0 then 'empty' else 'ok' end,
     'numerator',count(*) filter(where had_error),'denominator',count(*)) into correction from
-    (select bool_or(incorrect) had_error from job_private.posting_reviews where reviewed_at>=starts and reviewed_at<ends
+    (select bool_or(incorrect) had_error from job_private.posting_reviews where reviewed_at>=starts and reviewed_at<ends and reviewed_at<=statement_timestamp()
      group by job_id,batch,version) reviewed;
   if ends+interval '30 days'>clock_timestamp() then return jsonb_build_object('month',p_month,'state','observing','groups','[]'::jsonb,'correctionRate',correction); end if;
 
