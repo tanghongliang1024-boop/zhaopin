@@ -1,3 +1,4 @@
+import {RequestError} from './error';
 import type {Entry} from './index';
 export interface Statement {bind(...args:unknown[]):Statement; first<T>():Promise<T|null>;all<T>():Promise<{results:T[]}>;run():Promise<unknown>}
 export interface DecisionsDB {prepare(sql:string):Statement;batch(statements:Statement[]):Promise<unknown>;}
@@ -7,8 +8,8 @@ export async function ownerKey(id:string) {return hex(await crypto.subtle.digest
 export function hex(input:ArrayBuffer){return Array.from(new Uint8Array(input),v=>v.toString(16).padStart(2,'0')).join('');}
 export async function admissionRecords(db:DecisionsDB,owner:string,p:AdmissionPointer):Promise<Records>{
   if(!p.head)return {};
-  const row=await db.prepare('SELECT records,block_count FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?').bind(owner,p.generation,p.head).first<{records:string;block_count:number}>();
-  if(!row)throw new Error('Admission revision unavailable');
+  const row=await db.prepare('SELECT records,block_count,revision FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?').bind(owner,p.generation,p.head).first<{records:string;block_count:number;revision:number}>();
+  if(!row||row.revision!==p.revision)throw new Error('Admission revision unavailable');
   if(!row.block_count)return JSON.parse(row.records) as Records;
   const chunks:string[]=[];
   for(let start=0;start<row.block_count;start+=8){
@@ -29,9 +30,9 @@ export async function stageAdmission(db:DecisionsDB,owner:string,p:AdmissionPoin
   const count=chunks.length>1?chunks.length:0;
   await db.prepare('INSERT INTO admission_workspaces(owner_key,generation,command_id,revision,fingerprint,records,block_count) SELECT ?,?,?,?,?,?,? WHERE ? >= COALESCE((SELECT generation FROM admission_fences WHERE owner_key=?),0) ON CONFLICT DO NOTHING')
     .bind(owner,p.generation,id,p.revision+1,fingerprint,count?'':json,count,p.generation,owner).run();
-  const check=await db.prepare('SELECT fingerprint FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?')
-    .bind(owner,p.generation,id).first<{fingerprint:string}>();
-  if(check?.fingerprint!==fingerprint)throw new Error('Admission request expired or command reused');
+  const check=await db.prepare('SELECT fingerprint,revision FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?')
+    .bind(owner,p.generation,id).first<{fingerprint:string;revision:number}>();
+  if(check?.fingerprint!==fingerprint||check.revision!==p.revision+1)throw new RequestError(409,'Admission request expired. Reload and submit a new command.');
   for(let start=0;start<count;start+=8)await db.batch(chunks.slice(start,start+8).map((body,i)=>
     db.prepare('INSERT INTO admission_blocks(owner_key,generation,command_id,ordinal,body) SELECT owner_key,generation,command_id,?,? FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=? ON CONFLICT DO NOTHING').bind(start+i,body,owner,p.generation,id)));
   if(count){

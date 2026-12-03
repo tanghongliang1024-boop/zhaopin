@@ -150,3 +150,69 @@ it('empty legacy migration is concurrent with first decision and cannot change t
   const confirm=mutate('admissions',prior.revision,{type:'decision.save',data:{careerIds:['software-development']}});
   const saved=await ok(await call(confirm,fresh));expect(saved.revision).toBe(1);
 });
+
+it('persists an immediately unreadable erasure fence if the second store fails, then retries without leaving documents or resurrecting a superseded command',async()=>{
+  const u='00000000-0000-4000-8000-000000000012';await api.db.client.query("insert into auth.users(id,email) values($1,'erase@example.test')",[u]);
+  const ad=await ok(await call({op:'read',domain:'admissions'},u));
+  const old=mutate('admissions',ad.revision,{type:'decision.save',data:{careerIds:['electrical-automation'],major:'已删除原件'}});
+  await ok(await call(old,u));
+  const career=await ok(await call({op:'read',domain:'career'},u));
+  const clear=mutate('career',career.revision,{type:'account.erase',data:{confirm:true}});
+  const actual=db.batch.bind(db);db.batch=async()=>{throw Error('Synthetic D1 cleanup failure');};
+  try{
+    expect((await call(clear,u)).status).toBe(503);
+    expect((await call({op:'read',domain:'admissions'},u)).status).toBe(503);
+    expect((await api.db.client.query('select erasing,pending from journey_private_v4.workspaces where owner=$1',[u])).rows).toEqual([{erasing:true,pending:true}]);
+  }finally{db.batch=actual;}
+  const erased=await call(clear,u);expect(erased.status,await erased.clone().text()).toBe(200);expect(await erased.json()).toEqual({erased:true});
+  expect((await api.db.client.query('select count(*)::int n from auth.users where id=$1',[u])).rows[0].n).toBe(0);
+  expect(db.sql.prepare("select count(*) n from admission_workspaces where records like '%已删除原件%'").get().n).toBe(0);
+  expect((await call(old,u)).status).toBe(403);
+});
+
+it('returns 10/20 for a consented interview-independent risk cohort and suppresses the old report after a contributor leaves',async()=>{
+  const op='00000000-0000-4000-8000-000000000010';
+  await api.db.client.query("insert into journey_private_v4.roles values($1,'operator','all') on conflict do nothing",[op]);
+  const students=Array.from({length:20},(_,i)=>'00000000-0000-4000-8000-'+(256+i).toString(16).padStart(12,'0'));
+  for(const [i,owner] of students.entries()){
+    await api.db.client.query("insert into auth.users(id,email) values($1,$2)",[owner,'metric'+i+'@example.test']);
+    await api.db.client.query("insert into journey_private_v4.workspaces(owner,consents) values($1,'{\"operations\":true,\"school\":false,\"transfer\":false,\"calibration\":false}')",[owner]);
+    await api.db.client.query("insert into journey_private_v4.events(owner,purpose,source_domain,command_id,kind,at,facts) values($1,'operations','career',$2,'warning','2025-01-02T00:00Z',$3)",[owner,randomUUID(),{category:'risk',context:'job',objectId:'j'}]);
+    if(i<10)await api.db.client.query("insert into journey_private_v4.events(owner,purpose,source_domain,command_id,kind,at,facts) values($1,'operations','career',$2,'change','2025-01-30T00:00Z',$3)",[owner,randomUUID(),{context:'job',objectId:'j'}]);
+  }
+  const fetchReport=async()=>{const response=await call({op:'report',audience:'operations',period:'2025-01'},op);expect(response.status,await response.clone().text()).toBe(200);return (await response.json()).groups.find((g:{metric:string})=>g.metric==='changedAfterWarning');};
+  expect(await fetchReport()).toEqual({metric:'changedAfterWarning',status:'ready',numerator:10,denominator:20,unknown:0});
+  const owner=students[0]!;await ok(await call(mutate('career',0,{type:'consent.set',data:{purpose:'operations',enabled:false}}),owner));
+  expect(await fetchReport()).toEqual({metric:'changedAfterWarning',status:'suppressed'});
+});
+it('records only authorized admissions risk impressions, in their own domain and without changing a personal decision revision',async()=>{
+  const owner=randomUUID();await api.db.client.query("insert into auth.users(id,email) values($1,'risk@example.test')",[owner]);
+  const career=await ok(await call({op:'read',domain:'career'},owner));
+  const warn={type:'warning.seen',data:{objectId:'public-plan-a',context:'admissions',category:'constraint',ruleVersion:'v1'}};
+  await ok(await call(mutate('admissions',0,warn),owner));
+  const counts=async()=>(await api.db.client.query('select purpose,kind from journey_private_v4.events where owner=$1 order by kind',[owner])).rows;
+  expect(await counts()).toEqual([]);
+  await api.db.client.query("insert into journey_private_v4.memberships values($1,'r','dept','grade','class')",[owner]);
+  const granted=await ok(await call(mutate('career',career.revision,{type:'consent.set',data:{purpose:'school',enabled:true}}),owner));
+  const original=mutate('admissions',0,warn);
+  const result=await ok(await call(original,owner));expect(result.revision).toBe(0);expect(result.records).toEqual({});
+  await ok(await call(original,owner));expect((await call(mutate('career',granted.revision,warn),owner)).status).toBe(400);
+  await ok(await call(mutate('admissions',0,{type:'choice.change',data:{objectId:'public-plan-a',context:'admissions'}}),owner));
+  expect(await counts()).toEqual([{purpose:'school',kind:'change'},{purpose:'school',kind:'warning'}]);
+});
+
+it('rejects invalid or ambiguous opportunity dates and states and cannot subscribe to finished, recalled, or stale revisions',async()=>{
+  const editor='00000000-0000-4000-8000-00000000000e',student='00000000-0000-4000-8000-000000000001',id=randomUUID();
+  let staff=await ok(await call({op:'read',domain:'career'},editor));
+  const base={sourceUrl:'https://example.edu/talk',title:'行为时间校验',startAt:'2099-02-28T12:00:00+08:00',status:'published'};
+  const publish=(data:Record<string,unknown>)=>call(mutate('career',staff.revision,{type:'opportunity.save',id,data:{...base,...data}}),editor);
+  for(const invalid of [{endAt:'未定'},{endAt:'2099-02-30T13:00:00+08:00'},{startAt:'2099-02-28'},{startAt:'2099-02-30T12:00:00Z'},{status:'随便填写'}])
+    expect((await publish(invalid)).status,JSON.stringify(invalid)).toBe(400);
+  staff=await ok(await publish({startAt:'2020-02-27T00:00:00Z',endAt:'2020-02-28T00:00:00Z'}));
+  const me=await ok(await call({op:'read',domain:'career'},student));
+  const subscribe=(version:number)=>call(mutate('career',me.revision,{type:'subscription.save',data:{eventId:id,version,leadHours:0}}),student);
+  expect((await subscribe(1)).status).toBe(400);expect((await publish({})).status).toBe(409);
+  staff=await ok(await publish({status:'withdrawn',version:1}));expect((await subscribe(2)).status).toBe(400);
+  staff=await ok(await publish({version:2}));expect((await subscribe(2)).status).toBe(400);expect((await subscribe(3)).status).toBe(200);
+});
+

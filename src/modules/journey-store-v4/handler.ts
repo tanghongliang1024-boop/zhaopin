@@ -1,6 +1,6 @@
 import {admissionRecords,discardOld,hex,ownerKey,purgeAdmissions,stageAdmission,type AdmissionPointer,type DecisionsDB,type Records} from './admissions';
 import {aggregateReport,type Calendar,type Observation} from './metrics';
-import {applyCommand,checkedFields,isObject,RequestError,uuid,type Grants,type PrivateState} from './rules';
+import {applyCommand,checkedFields,isObject,isOpenOpportunity,RequestError,uuid,type Grants,type PrivateState} from './rules';
 import type {Command,Data,Domain,Entry,Envelope,Report,Workspace} from './index';
 import {careers} from '../career-atlas-v4';
 
@@ -35,10 +35,10 @@ function failure(response:Response,code?:string){
 }
 function futureNotices(records:Records,opportunities:Entry[],now:number):Entry[]{
   return (records.subscription??[]).flatMap(s=>{
-    const e=opportunities.find(o=>o.id===s.data.eventId);if(!e||e.data.status==='cancelled')return [];
-    const start=Date.parse(String(e.data.startAt)),end=e.data.endAt?Date.parse(String(e.data.endAt)):start;
+    const e=opportunities.find(o=>o.id===s.data.eventId);if(!e||!isOpenOpportunity(e.data,now))return [];
+    const start=Date.parse(String(e.data.startAt));
     const due=start-Number(s.data.leadHours)*3600000,updated=Date.parse(String(e.data.publishedAt)),subscribed=Date.parse(String(s.data.subscribedAt));
-    if(!Number.isFinite(updated)||!Number.isFinite(subscribed)||due<Math.max(updated,subscribed)||now<due||now>end)return [];
+    if(!Number.isFinite(updated)||!Number.isFinite(subscribed)||due<Math.max(updated,subscribed)||!Number.isFinite(due)||now<due)return [];
     return [{id:s.id,version:e.version,data:{eventId:e.id,title:e.data.title,startAt:e.data.startAt,status:e.data.status??'active'}}];
   });
 }
@@ -143,7 +143,9 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   if(input.expectedRevision!==(domain==='admissions'?c.admissions.revision:c.revision))throw new RequestError(409,waitMessage);
   const source=command.type==='transfer.apply'?await admissionRecords(env.DB,owner,c.admissions):undefined;
   const computed=applyCommand(domain,command,{...c,records:await docs(c)},input.commandId,source,new Date().toISOString());
-  const converted=domain==='admissions'&&!['domain.clear','account.erase'].includes(command.type);
+  const observing=['warning.seen','choice.change','study.enter'].includes(command.type);
+  if(observing&&!c.consents.operations&&!c.consents.school&&!c.consents.calibration)return view(c);
+  const converted=domain==='admissions'&&!['domain.clear','account.erase'].includes(command.type)&&!observing;
   if(converted)await stageAdmission(env.DB,owner,c.admissions,input.commandId,fp,computed.records);
   const write:Data={action:'commit',domain,kind:command.type,id:input.commandId,stamp:c.stamp,fingerprint:fp,events:computed.events};
   if(domain==='career')Object.assign(write,{records:computed.records,consents:computed.consents,purpose:computed.purpose,enabled:computed.enabled,entry:computed.entry,entryId:command.id??input.commandId});

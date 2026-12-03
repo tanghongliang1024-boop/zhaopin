@@ -1,13 +1,17 @@
-import {atlasJobs,careers} from '../career-atlas-v4';
+import {timestamp,hasSource} from '../graduation';
+import {atlasJobs,careers,nationalRegions} from '../career-atlas-v4';
 import {deletable,entryFields,purposes,transferable,type Command,type Data,type Domain,type Entry,type EntryGroup,type Purpose,type Role} from './index';
 import type {Records} from './admissions';
-export class RequestError extends Error {constructor(public status:number,message:string){super(message);}}
+import {RequestError} from './error';
+export {RequestError} from './error';
 const reject=(message:string):never=>{throw new RequestError(400,message);};
 export const isObject=(v:unknown):v is Data=>!!v&&typeof v==='object'&&!Array.isArray(v);
 export const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 export function checkedFields(d:Data,keys:readonly string[]){for(const k of Object.keys(d))if(!keys.includes(k))reject('Unrecognized field '+k);}
 const identity=(value:unknown)=>typeof value==='string'&&value.length>0&&value.length<=200&&!/[\u0000-\u001f]/u.test(value);
 const career=(v:unknown)=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v);
+const regionCodes=new Set(nationalRegions.map(r=>r.code));
+export const isOpenOpportunity=(d:Data,now:number)=>['active','published','rescheduled'].includes(String(d.status??'published'))&&timestamp(String(d.endAt??d.startAt))>=now;
 const month=(v:unknown)=>typeof v==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(v);
 export type Grants=Record<Purpose,boolean>;
 export interface PrivateState {records:Records;consents:Grants;roles:{role:Role;scope:string}[];opportunities:Entry[];}
@@ -29,10 +33,10 @@ function validate(group:EntryGroup,d:Data){
   if('careerId'in d&&(!career(d.careerId)||!careers.some(c=>c.id===d.careerId)))reject('Invalid career');
   if('careerIds'in d&&(!Array.isArray(d.careerIds)||d.careerIds.length>3||d.careerIds.some(v=>!career(v)||!careers.some(c=>c.id===v))||new Set(d.careerIds).size!==d.careerIds.length))reject('Invalid goals');
   if(d.primaryCareer&&(!Array.isArray(d.careerIds)||!d.careerIds.includes(d.primaryCareer)))reject('Primary career must be a selected goal');
-  if(d.region&&!(typeof d.region==='string'&&/^\d{6}$/.test(d.region)))reject('Invalid region code');
+  if(d.region&&!(typeof d.region==='string'&&regionCodes.has(d.region)))reject('Invalid region code');
   for(const key of ['entryMonth','graduationMonth','month'])if(d[key]&&!month(d[key]))reject('Invalid month');
   if(d.cohort!==undefined&&(!Number.isInteger(d.cohort)||Number(d.cohort)<2000||Number(d.cohort)>2150))reject('Invalid cohort');
-  if(d.sourceUrl&&!(typeof d.sourceUrl==='string'&&/^https?:\/\//i.test(d.sourceUrl)))reject('Invalid source URL');
+  if(d.sourceUrl&&!(typeof d.sourceUrl==='string'&&hasSource(d.sourceUrl)))reject('Invalid source URL');
   switch(group){
     case 'admission':required(d,['school','major','education','entryMonth']);break;
     case 'decision':if(!Array.isArray(d.careerIds)||d.careerIds.length===0)reject('Select at least one goal');break;
@@ -44,7 +48,13 @@ function validate(group:EntryGroup,d:Data){
     case 'application':required(d,['careerId','title','stage']);break;
     case 'primary':required(d,['applicationId']);break;
     case 'outcome':if(!['seeking','employed','other'].includes(String(d.status)))reject('Invalid outcome');if(d.status!=='employed'&&(d.region||d.careerId||d.employer))reject('Only confirmed employment can specify a destination');break;
-    case 'opportunity':required(d,['sourceUrl','title','startAt']);if(!Number.isFinite(Date.parse(String(d.startAt)))||(d.endAt&&Date.parse(String(d.endAt))<Date.parse(String(d.startAt))))reject('Invalid opportunity dates');break;
+    case 'opportunity':{
+      required(d,['sourceUrl','title','startAt']);
+      const start=timestamp(String(d.startAt)),end=timestamp(String(d.endAt??d.startAt));
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)reject('Invalid opportunity dates');
+      if(d.status!==undefined&&!['active','published','rescheduled','cancelled','withdrawn'].includes(String(d.status)))reject('Invalid opportunity status');
+      break;
+    }
     case 'correction':required(d,['objectId','reason']);break;
     case 'warning':required(d,['objectId','context','category','ruleVersion']);break;
     case 'choice':required(d,['objectId','context']);break;
@@ -78,7 +88,9 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     out.records.transfer=[{id:recordId,version:1,data:{decisionId:d.decisionId,sourceVersion:d.version,careerId:d.careerId,fields}}];return out;
   }
   if(c.type==='study.enter'){if(domain!=='career')reject('Invalid domain');checkedFields(d,[]);out.events.push({kind:'study'});return out;}
-  if(!Object.hasOwn(entryFields,group)||(domain==='admissions')!==['decision','admission'].includes(group))reject('Invalid domain or record type');
+  const observation=group==='warning'||group==='choice';
+  if(!Object.hasOwn(entryFields,group)||(!observation&&(domain==='admissions')!==['decision','admission'].includes(group)))reject('Invalid domain or record type');
+  if(observation&&((domain==='admissions')!==(d.context==='admissions')))reject('Observation must belong to its own domain');
   const previous=group==='opportunity'?state.opportunities.find(e=>e.id===recordId):latest(out.records,group,recordId);
   if(group==='decision'&&['hide','show'].includes(action)){
     checkedFields(d,['version']);const target=out.records.decision?.find(e=>e.id===recordId&&(!d.version||e.version===d.version));
@@ -97,8 +109,8 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   const special:Record<string,string[]>={admission:['confirm'],warning:['seen'],choice:['change'],calibration:['propose','review','publish','rollback']};
   if(!(special[group]??['save']).includes(action))reject('Unsupported command');
   validate(group,d);
-  if(group==='opportunity'&&d.version!==undefined&&d.version!==(previous?.version??0))throw new RequestError(409,'Opportunity changed');
-  if(group==='subscription'&&!state.opportunities.some(e=>e.id===d.eventId&&e.version===d.version&&e.data.status!=='cancelled'))reject('Opportunity unavailable');
+  if(group==='opportunity'&&(previous||d.version!==undefined)&&d.version!==(previous?.version??0))throw new RequestError(409,'Opportunity changed');
+  if(group==='subscription'&&!state.opportunities.some(e=>e.id===d.eventId&&e.version===d.version&&isOpenOpportunity(e.data,Date.parse(now))))reject('Opportunity unavailable');
   if(group==='primary'&&!(out.records.application??[]).some(e=>e.id===d.applicationId&&!['待投递','planned'].includes(String(e.data.stage))))reject('Confirm a submitted application first');
   if(group==='outcome'&&d.applicationId&&(!(out.records.application??[]).some(e=>e.id===d.applicationId)||d.origin==='external'))reject('Unknown or inconsistent application');
   if(group==='calibration'){
@@ -140,9 +152,11 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     entry.data.applicationSnapshot=frozen??(['待投递','planned'].includes(String(d.stage))?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
   }
   const versions=out.records[group]??[];
-  if(group==='outcome')out.records[group]=[entry];
-  else if(['subscription','offer','opportunity','primary'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==entry.id)];
-  else out.records[group]=[entry,...versions];
+  if(!observation){
+    if(group==='outcome')out.records[group]=[entry];
+    else if(['subscription','offer','opportunity','primary'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==entry.id)];
+    else out.records[group]=[entry,...versions];
+  }
   out.entry=entry;
   if(group==='admission')out.events.push({kind:'admitted',cohort:d.cohort??null});
   if(group==='decision'&&d.primaryCareer)out.events.push({kind:'schoolTarget',career:d.primaryCareer});
