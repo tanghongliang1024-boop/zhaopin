@@ -329,6 +329,20 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "electrical-drawing",
+        "quote": "具备二次电气原理图识图能力",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "electrical-drawing",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
       }
     ],
     "learningTask": "electrical-automation:electrical-drawing:foundation"
