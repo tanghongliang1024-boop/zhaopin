@@ -11,7 +11,7 @@ function setup(storage = new MemoryStorage(), initialRows: Row[] = []) {
   const service = {
     ready: async () => {}, user: () => user,
     subscribe: (fn: (user: {id: string}) => void) => { listeners.add(fn); return () => listeners.delete(fn); },
-    readChoices: vi.fn(async (_owner: string): Promise<Row[]> => [...rows.values()]),
+    readChoices: vi.fn(async (_owner: string, _group: string): Promise<Row[]> => [...rows.values()]),
     saveChoice: vi.fn(async (key: string, value: unknown, revision: number, _owner: string) => {
       if ((rows.get(key)?.revision ?? 0) !== revision) throw Object.assign(new Error('conflict'), {code: 'conflict'});
       rows.set(key, {choice_key: key, value, revision: revision + 1});
@@ -23,6 +23,31 @@ function setup(storage = new MemoryStorage(), initialRows: Row[] = []) {
 }
 
 describe('legacy choices: observable synchronization behavior with fake transport', () => {
+  it('saves the account preference while an admissions read is still waiting, and drops its late response after switching accounts',async()=>{
+    const portal='gaojiu:portal:1',draft='gaojiu:admissions-plans:1';
+    const archive=deferred<Row[]>(),requested=deferred<void>();
+    const {choices,service,storage,switchOwner}=setup();
+    service.readChoices.mockImplementation(async(id,group)=>{
+      if(id==='A'&&group==='admissions'){requested.resolve();return archive.promise;}
+      return id==='A'?[]:[{choice_key:portal,value:{identity:'admissions'},revision:3}];
+    });
+    choices.connect(service);
+    const initial=choices.refresh();
+    await requested.promise;
+    await choices.refresh(portal);
+    expect(choices.status(portal)).toMatchObject({owner:'A',phase:'synced',loaded:true});
+    expect(choices.status(draft).loaded).toBe(false);
+    choices.setItem(portal,JSON.stringify({identity:'careers'}),{confirmIdentity:true});
+    await choices.refresh(portal);
+    expect(service.saveChoice).toHaveBeenCalledWith(portal,{identity:'careers'},0,'A');
+    switchOwner('B');
+    await choices.refresh();
+    archive.resolve([{choice_key:draft,value:['A private'],revision:1}]);
+    await initial;
+    expect(JSON.parse(choices.getItem(portal))).toEqual({identity:'admissions'});
+    expect(choices.getItem(draft)).toBeNull();
+    expect(storage.getItem(storageKey('A',draft))).toBeNull();
+  });
   it('merges offline additions/removals without reviving a removed bookmark', async () => {
     const key = 'xiangqi:bookmarks:1', storage = new MemoryStorage();
     storage.setItem(storageKey('A', key), JSON.stringify({revision: 1, base: ['remove', 'keep'], value: ['keep', 'local'], pending: true}));

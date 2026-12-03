@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const settings = window.GAOJIU_CLOUD;
+  let settings = window.GAOJIU_CLOUD;
   const listeners = new Set();
   let client;
   let session;
@@ -27,7 +27,23 @@
     });
     return initializing;
   }
+  // Retry only the missing same-site resources on an explicit user action.
+  async function reloadMissingComponents() {
+    const missing=[];
+    if (!window.supabase?.createClient) missing.push('sdk');
+    if (!window.GAOJIU_CLOUD?.url || !window.GAOJIU_CLOUD.publishableKey) missing.push('config');
+    await Promise.all(missing.map(component=>new Promise((resolve,reject)=>{
+      const original=document.querySelector('script[data-account-component="'+component+'"]');
+      if (!original || new URL(original.src).origin!==location.origin) { reject(fail('账号组件未加载。','unconfigured')); return; }
+      const script=document.createElement('script');
+      script.onload=()=>{script.remove();resolve();};
+      script.onerror=()=>{script.remove();reject(fail('账号组件暂未加载。','unconfigured'));};
+      script.src=original.src;
+      original.after(script);
+    })));
+  }
   async function initialize() {
+    settings=window.GAOJIU_CLOUD;
     if (!settings?.url || !settings?.publishableKey || !window.supabase) {
       throw fail('账号服务尚未配置完成。', 'unconfigured');
     }
@@ -195,16 +211,22 @@
     return Array.isArray(result) ? result[0] : result;
   }
   const admissionKeys=['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1'];
-  async function readChoices(owner) {
-    const legacy=await journeyV4({op:'legacy.read'},owner);
+  async function readOrdinaryChoices(owner) {
     const rows = [];
     for (;;) {
       const query = new URLSearchParams({select:'choice_key,value,revision',user_id:'eq.'+owner,
         choice_key:'not.in.('+admissionKeys.join(',')+')',order:'choice_key.asc',limit:'500',offset:String(rows.length)});
-      const page = await accountRequest('gaojiu_choices?' + query, {}, owner);
+      const page = await accountRequest('gaojiu_choices?' + query, {signal:AbortSignal.timeout(15000)}, owner);
       rows.push(...page);
-      if (page.length < 500) return rows.concat(legacy.choices);
+      if (page.length < 500) return rows;
     }
+  }
+  async function readChoices(owner, group) {
+    if (group === 'ordinary') return readOrdinaryChoices(owner);
+    const drafts = journeyV4({op:'legacy.read'},owner).then(result => result.choices);
+    if (group === 'admissions') return drafts;
+    const [ordinary, admissions] = await Promise.all([readOrdinaryChoices(owner),drafts]);
+    return ordinary.concat(admissions);
   }
   function saveChoice(key, value, revision, owner) {
     if(admissionKeys.includes(key)){
@@ -291,6 +313,7 @@
   }
   window.GaojiuAccount = {
     journeyPolicy,
+    reloadMissingComponents,
     journeyFeatures,
     journeyV4,
     graduateRpc,

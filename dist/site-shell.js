@@ -54,8 +54,22 @@
   }
   function chooserContent(modal = false) {
     const state = identity.state();
-    if (!state.ready || !state.canChoose) return `<div class="gj-identity-wait"><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.ready?'暂时无法读取默认身份':'正在读取你的默认身份'}</h${modal?'2':'1'}><p>${state.ready?'请恢复网络后重试。你仍可查看院校和岗位，已有身份不会被覆盖。':'登录状态和个人设置读取完成后，将进入你的首页。'}</p>${state.ready?'<button type="button" class="gj-secondary" data-shell-action="retry-identity">重新读取</button>':''}<div class="gj-inline-actions"><a href="#admissions" data-close-identity>先看高考志愿</a><a href="#positions" data-close-identity>先看招聘岗位</a></div></div>`;
-    return `<div class="gj-welcome"><p class="gj-eyebrow">一个高就，陪伴不同阶段</p><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${state.identity?'切换你的默认身份':'你现在主要想做什么？'}</h${modal?'2':'1'}><p>选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。</p></div><div class="gj-entry-grid">${['admissions','careers'].map(type=>`<article class="gj-entry-card ${type==='admissions'?'gj-admission-entry':''}"><span class="gj-audience">${type==='admissions'?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${type==='admissions'?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${entryStats(type)}${state.identity===type?'<p class="gj-identity-current">当前默认身份</p>':!state.identity&&state.suggested===type?'<p class="gj-identity-current">你上次查看的模块 · 请确认选择</p>':''}<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button></article>`).join('')}</div><p class="gj-sync-note">${state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器；登录后使用账号自己的默认身份。'} 两个模块的已有资料都会保留。</p><p class="gj-identity-error" data-identity-error role="status"></p>`;
+    const title=state.canChoose&&state.identity?'切换你的默认身份':'你现在主要想做什么？';
+    let note=state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器，登录后使用账号自己的默认身份。';
+    if (!state.canChoose) {
+      note=!state.ready?'正在读取登录状态和默认身份。':state.phase==='offline'?'浏览器当前离线，联网后可以重新读取默认身份。':'暂未读到账号的默认身份，可以稍后重新读取。';
+      note+=' 先浏览不会更改已保存的身份。';
+    }
+    const cards=['admissions','careers'].map(type=>{
+      const admission=type==='admissions';
+      const action=state.canChoose
+        ? `<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button>`
+        : `<a class="gj-primary" href="${admission?'#admissions':'#positions'}" data-close-identity>${admission?'先看高考志愿':'先看招聘岗位'}</a>`;
+      const current=state.canChoose&&state.identity===type?'当前默认身份':state.canChoose&&!state.identity&&state.suggested===type?'你上次查看的模块 · 请确认选择':'';
+      return `<article class="gj-entry-card ${admission?'gj-admission-entry':''}"><span class="gj-audience">${admission?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${admission?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${entryStats(type)}${current?`<p class="gj-identity-current">${current}</p>`:''}${action}</article>`;
+    }).join('');
+    const retry=state.ready&&!state.canChoose?'<button type="button" class="gj-secondary" data-shell-action="retry-identity">重新读取</button>':'';
+    return `<div class="gj-welcome"><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${title}</h${modal?'2':'1'}><p>${state.canChoose?'选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。':'选择本次要浏览的内容。'}</p></div><div class="gj-entry-grid">${cards}</div><p class="gj-sync-note" role="status">${note}</p>${retry}<p class="gj-identity-error" data-identity-error role="status"></p>`;
   }
   function home() {sections.home.innerHTML = `<div class="gj-portal">${chooserContent()}</div>`;}
   function profileCard(type) {
@@ -144,13 +158,23 @@
     if(action==='papers')window.openGaojiuPapers?.();
     if(action==='switch-identity')openChooser();
     if(action==='close-identity')chooser.close();
-    if(action==='retry-identity')identity.refresh();
+    if(action==='retry-identity') {
+      const retry=event.target.closest('button');
+      retry.disabled=true;
+      Promise.resolve().then(()=>window.GaojiuAccount?.reloadMissingComponents?.())
+        .then(()=>identity.refresh()).catch(()=>{
+          const feedback=retry.parentElement?.querySelector('[data-identity-error]');
+          if(feedback)feedback.textContent='登录组件暂未加载，可以先浏览，稍后再试。';
+        }).finally(()=>{retry.disabled=false;});
+    }
   });
   window.addEventListener('hashchange',()=>{landingAfterAccount=false;render();});
   document.addEventListener('gaojiu:identity-changed',()=>{
     const state=identity.state();
     if(state.owner!==previous.owner) {
-      landingAfterAccount=['','#home','#my','#positions','#admissions'].includes(location.hash);
+      // Restoring a session can finish after the visitor has opened a public entrance.
+      const restoringFirstAccount=!previous.owner&&!previous.canChoose;
+      landingAfterAccount=!restoringFirstAccount&&['','#home','#my','#positions','#admissions'].includes(location.hash);
       chooser.close();
     }
     previous=state;
