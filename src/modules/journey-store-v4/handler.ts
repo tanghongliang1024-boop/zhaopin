@@ -11,6 +11,12 @@ const local=(url:URL)=>['127.0.0.1','localhost','[::1]'].includes(url.hostname);
 const canonical=(x:unknown):string=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':isObject(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x)??'null';
 const encoder=new TextEncoder();
 const fingerprint=async (v:unknown)=>hex(await crypto.subtle.digest('SHA-256',encoder.encode(canonical(v))));
+export async function journeySigningKey(env:JourneyEnvironment):Promise<CryptoKey>{
+  const secret=env.JOURNEY_BRIDGE_KEY??(await env.DB.prepare("SELECT value FROM journey_config WHERE key='bridge'").first<{value:string}>())?.value;
+  if(!secret||!/^[0-9a-f]{64}$/i.test(secret))throw new Error('Bridge not configured');
+  return crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g)!,p=>parseInt(p,16)),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+}
+export const signJourneyMessage=async(key:CryptoKey,body:string)=>hex(await crypto.subtle.sign('HMAC',key,encoder.encode(body)));
 function validEnvelope(v:unknown):asserts v is Envelope{
   if(!isObject(v))throw new RequestError(400,'Invalid request');
   if(v.op==='legacy.read'){checkedFields(v,['op']);return;}
@@ -62,12 +68,10 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   const user:unknown=await live.json();
   if(!isObject(user)||!uuid(user.id)||!user.email||user.is_anonymous===true)throw new RequestError(403,'Permanent account required');
   const subject=user.id,owner=await ownerKey(subject);
-  const secret=env.JOURNEY_BRIDGE_KEY??(await env.DB.prepare("SELECT value FROM journey_config WHERE key='bridge'").first<{value:string}>())?.value;
-  if(!secret||!/^[0-9a-f]{64}$/i.test(secret))throw new Error('Bridge not configured');
-  const key=await crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g)!,p=>parseInt(p,16)),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const key=await journeySigningKey(env);
   async function rpc<T>(params:Data):Promise<T>{
     const body=JSON.stringify({...params,subject,time:new Date().toISOString()});
-    const mac=hex(await crypto.subtle.sign('HMAC',key,encoder.encode(body)));
+    const mac=await signJourneyMessage(key,body);
     const resp=await fetcher(new URL('/rest/v1/rpc/journey_workspace_v4',upstream),{method:'POST',headers,body:JSON.stringify({p_body:body,p_mac:mac}),redirect:'manual'});
     if(!resp.ok){const info=await resp.json().catch(()=>({}));throw failure(resp,info.code);}
     return await resp.json() as T;

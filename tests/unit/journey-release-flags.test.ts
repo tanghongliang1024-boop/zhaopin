@@ -3,6 +3,12 @@ import {serveJourneyWorker} from '../../hosting/journey-api/worker';
 const url='https://gaojiu-journey-api.tanghongliang1024.chatgpt.site/api/journey/v4';
 const env={DB:{} as never,SUPABASE_URL:'https://test.invalid',SUPABASE_PUBLISHABLE_KEY:'public'};
 const origin='https://tanghongliang1024-boop.github.io';
+it('returns unavailable when only the first database migration exists and the remote bridge is unconfigured',async()=>{
+  const incomplete={DB:{prepare:()=>({first:async()=>({name:'admission_workspaces'})})} as never,SUPABASE_URL:'',SUPABASE_PUBLISHABLE_KEY:''};
+  const r=await serveJourneyWorker(new Request('https://service.test/health'),incomplete);
+  expect(r.status).toBe(503);
+  expect(await r.json()).toMatchObject({ready:false});
+});
 const post=(payload:unknown)=>new Request(url,{method:'POST',headers:{origin,Authorization:'Bearer test-only','Content-Type':'application/json'},body:JSON.stringify(payload)});
 const input=(type:string,data:Record<string,unknown>={})=>({op:'mutate',domain:'career',command:{type,data}});
 it('publishes four independent, read-only flags to a guest across frontend origins',async()=>{

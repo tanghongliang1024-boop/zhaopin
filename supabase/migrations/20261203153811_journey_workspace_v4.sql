@@ -266,3 +266,15 @@ create function public.read_journey_policy_v4() returns jsonb language sql secur
 revoke all on function journey_private_v4.active_policy(),public.read_journey_policy_v4() from public,anon,authenticated;
 grant usage on schema journey_private_v4 to anon;
 grant execute on function journey_private_v4.active_policy(),public.read_journey_policy_v4() to anon,authenticated;
+
+-- A release probe can verify both database migrations and the signing pair without an account or workspace.
+create function journey_private_v4.bridge_ready(p_epoch bigint,p_mac text) returns boolean language sql security definer set search_path='' as $$
+  select coalesce(abs(extract(epoch from clock_timestamp())-p_epoch)<=60 and length(p_mac)=64
+    and exists(select 1 from journey_private_v4.bridge_secret where singleton
+      and journey_private_v4.mac('gaojiu-v4-health/'||p_epoch::text,secret_hex)=p_mac),false)
+$$;
+create function public.read_journey_bridge_ready_v4(p_epoch bigint,p_mac text) returns boolean language sql security invoker set search_path='' as $$
+  select journey_private_v4.bridge_ready(p_epoch,p_mac)
+$$;
+revoke all on function journey_private_v4.bridge_ready(bigint,text),public.read_journey_bridge_ready_v4(bigint,text) from public,anon,authenticated;
+grant execute on function journey_private_v4.bridge_ready(bigint,text),public.read_journey_bridge_ready_v4(bigint,text) to anon,authenticated;
