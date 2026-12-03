@@ -18,7 +18,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   const browser=root.ownerDocument.defaultView!;
   const account=svc.account,panes:{[K in Exclude<Page,'explore'>]:Screen}={admissions:admissionsScreen(),study:studyScreen(),jobs:jobsScreen(),personal:managementScreen(),staff:managementScreen()};
   let epoch=0,viewTicket=0,disposed=false,writing=false,pending:{domain:Domain;envelope:Record<string,unknown>;owner:string}|undefined;
-  let message='',failure=false;
+  let message='',failure=false,initializing=false;
   const reads={admissions:0,career:0},loading={admissions:false,career:false};
   const route=():Page=>{const key=browser.location.hash.slice(1);return Object.hasOwn(pages,key)?key as Page:'explore';};
   const defaultView=()=>({skillTerm:'',cohort:svc.now().getFullYear()+(svc.now().getMonth()>=6?1:0),careerId:svc.atlas.careers[0]?.id??'',region:'',otherRegion:'',majorText:'',majorCode:'',majorLevel:'bachelor' as const});
@@ -37,7 +37,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     const norm:Domain=c.page==='admissions'?'admissions':'career';
     const nav=Object.entries(pages).map(([k,l])=>'<button type="button" data-nav="'+k+'"'+(k===c.page?' aria-current="page"':'')+'>'+l+'</button>').join('');
     const guestPublic=['admissions','jobs','explore'].includes(c.page);
-    const waiting=c.owner&&c.page!=='explore'&&!c.work[norm]&&loading[norm]&&!guestPublic;
+    const waiting=!!c.owner&&c.page!=='explore'&&(initializing||(!c.work[norm]&&loading[norm]&&!guestPublic));
     const body=waiting?panel('正在读取个人资料','<p>请稍候…</p>'):c.page==='explore'?explore(svc.atlas,c.view,svc.now(),svc.market):panes[c.page].render(c);
     root.innerHTML='<nav class="workflow" aria-label="规划阶段">'+nav+'</nav><div class="feedback" data-message role="'+(failure?'alert':'status')+'" aria-live="polite">'+esc(message)+'</div>'+
       (pending?'<div class="actions">'+btn('重试原操作','retry')+btn('放弃重试并刷新','reset-retry')+'</div>':'')+
@@ -45,9 +45,11 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     if(writing)root.querySelectorAll<HTMLButtonElement>('form button,button[data-act]').forEach(x=>x.disabled=true);
   }
   async function read(domain:Domain){
-    const who=c.owner,g=epoch,seq=++reads[domain];if(!c.active(who))return false;
+    const who=c.owner,g=epoch,seq=++reads[domain];if(!c.active(who)||writing)return false;
     loading[domain]=true;render();
     try{const result=workspace(await account.rpc({op:'read',domain}));if(!c.active(who)||g!==epoch||seq!==reads[domain])return false;
+      if(result.revision<(c.work[domain]?.revision??0))return false;
+      if(domain==='career'&&c.work.career?.consents.transfer&&!result.consents.transfer){delete c.work.admissions;panes.study.clear();}
       c.work[domain]=result;return true;
     }catch(e){if(g===epoch&&c.active(who)&&seq===reads[domain]){delete c.work[domain];say('读取失败。'+errorText(e),true);}return false;}
     finally{if(g===epoch&&seq===reads[domain]){loading[domain]=false;render();}}
@@ -58,7 +60,8 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     try{const raw=await account.rpc(q.envelope);if(!c.active(who)||g!==epoch)return false;
       if((q.envelope.command as Command).type==='account.erase'&&raw&&typeof raw==='object'&&'erased' in raw&&raw.erased===true){pending=undefined;c.work={};Object.values(panes).forEach(p=>p.clear());await account.afterErase?.();say('账号资料已清理。');return true;}
       const result=workspace(raw);
-      c.work[q.domain]=result;pending=undefined;say('已同步');return true;
+      reads[q.domain]++;loading[q.domain]=false;c.work[q.domain]=result;pending=undefined;
+      const kind=(q.envelope.command as Command).type;if(kind==='domain.clear'){if(q.domain==='admissions'){delete c.work.career;panes.study.clear();panes.admissions.clear();}else{panes.study.clear();panes.jobs.clear();panes.staff.clear();}}say('已同步');return true;
     }catch(e){if(!c.active(who)||g!==epoch)return false;
       const error=e as {code?:string;status?:number},known=['conflict','validation','forbidden','session','consent','not_found'].includes(error?.code??'')||[400,401,403,404,409,422].includes(error?.status??0);
       pending=known?undefined:q;say('未同步。'+errorText(e),true);
@@ -71,31 +74,34 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     return send({owner:c.owner,domain,envelope:{op:'mutate',domain,commandId:svc.id(),expectedRevision:c.work[domain]!.revision,command:cmd}});
   }
   async function onPage(){
-    viewTicket++;panes.staff.clear();void refreshFeatures();c.page=route();message='';failure=false;render();
-    if(!c.owner||c.page==='explore')return;
+    viewTicket++;panes.staff.clear();c.page=route();message='';failure=false;initializing=!!c.owner&&c.page!=='explore';render();
+    const flags=refreshFeatures();if(!initializing){await flags;return;}
     const target=c.page,who=c.owner,stamp=viewTicket;
-    if(await read(target==='admissions'?'admissions':'career')&&target==='study'&&stamp===viewTicket&&c.active(who)){
-      await write('career',{type:'study.enter',data:{}});
-    }
+    try{const [ok]=await Promise.all([read(target==='admissions'?'admissions':'career'),flags]);
+      if(ok&&target==='study'&&stamp===viewTicket&&c.active(who))await write('career',{type:'study.enter',data:{}});
+    }finally{if(stamp===viewTicket&&c.active(who)){initializing=false;render();}}
   }
   function switchOwner(){
     const next=account.user()?.id??'';if(disposed||c.owner===next)return;
-    epoch++;viewTicket++;reads.admissions++;reads.career++;loading.admissions=false;loading.career=false;writing=false;pending=undefined;c.work={};c.owner=next;c.view=defaultView();
+    epoch++;viewTicket++;reads.admissions++;reads.career++;loading.admissions=false;loading.career=false;writing=false;pending=undefined;c.work={};initializing=false;c.owner=next;c.view=defaultView();
     Object.values(panes).forEach(p=>p.clear());message='';failure=false;render();
     if(next&&c.page!=='explore')void onPage();
   }
-  function run(fn:()=>void|Promise<void>){const g=epoch,v=viewTicket;void Promise.resolve().then(fn).catch(e=>{if(g===epoch&&v===viewTicket&&!disposed)say(errorText(e),true);});}
+  function run(fn:(ctx:FormContext)=>void|Promise<void>){const g=epoch,v=viewTicket,who=c.owner;
+    const current=()=>!disposed&&g===epoch&&v===viewTicket&&c.owner===who&&(account.user()?.id??'')===who;
+    const bound:FormContext={...c,read:d=>current()?read(d):Promise.resolve(false),write:(d,cmd)=>current()?write(d,cmd):Promise.resolve(false),request:r=>current()?c.request(r):Promise.reject(Error('账号或页面已变更。')),say:(m,b)=>{if(current())say(m,b);},render:()=>{if(current())render();},active:u=>u===who&&current()};
+    void Promise.resolve().then(()=>{if(current())return fn(bound);}).catch(e=>{if(current())say(errorText(e),true);});}
   function click(ev:Event){const target=(ev.target as HTMLElement).closest<HTMLButtonElement>('button');if(!target)return;
     const nav=target.dataset.nav;if(nav&&Object.hasOwn(pages,nav)){if(c.page!==nav)browser.location.hash=nav;return;}
     const k=target.dataset.act,id=target.dataset.value??'';if(!k)return;
     if(k==='login'){account.login();return;}if(k==='browse'){c.view.careerId=id;render();return;}
     if(k==='retry'&&pending){const q=pending;void send(q);return;}if(k==='reset-retry')pending=undefined;
     if(k==='reset-retry'||k==='refresh'){void onPage();return;}
-    if(c.page!=='explore'){const screen=panes[c.page];run(()=>screen.click?.(c,k,id));}
+    if(c.page!=='explore'){const screen=panes[c.page];run(ctx=>screen.click?.(ctx,k,id));}
   }
   function submit(ev:Event){const form=ev.target as HTMLFormElement,k=form.dataset.form;if(!k)return;ev.preventDefault();
     const data=new FormData(form);if(c.page==='explore'&&k==='find-skill'){c.view.skillTerm=str(data,'skill-term');render();return;}if(c.page==='explore'&&k==='find-major'){c.view.majorText=str(data,'major-text');c.view.majorLevel=str(data,'major-level') as typeof c.view.majorLevel;c.view.majorCode='';render();return;}
-    if(c.page!=='explore'){const screen=panes[c.page];run(()=>screen.submit?.(c,k,data));}
+    if(c.page!=='explore'){const screen=panes[c.page];run(ctx=>screen.submit?.(ctx,k,data));}
   }
   function change(ev:Event){const field=ev.target as HTMLInputElement,k=field.name,v=field.value;
     if(c.page==='explore'){
