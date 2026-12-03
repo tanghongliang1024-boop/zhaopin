@@ -33,7 +33,9 @@ export function openingStatus(job:Job, now:number):Status {
   if (now >= closes) return 'closed';
   const opens=boundary(job.opensAt, job.dateOffset, false);
   if (now < opens && (!Number.isFinite(closes) || opens<closes)) return 'upcoming';
-  if (!job.timingEvidence || (job.opensAt && !Number.isFinite(opens)) || (job.closesAt && !Number.isFinite(closes))) return 'unknown';
+  const verification=day.test(job.verifiedAt) ? boundary(job.verifiedAt,job.dateOffset,false) : timestamp(job.verifiedAt);
+  if (!Number.isFinite(verification) || verification>now || !job.timingEvidence ||
+      (job.opensAt && !Number.isFinite(opens)) || (job.closesAt && !Number.isFinite(closes))) return 'unknown';
   if (job.openEvidenceAt && job.dateOffset && zone.test(job.dateOffset)) {
     const observed=timestamp(job.openEvidenceAt);
     const offsetMinutes=(job.dateOffset[0]==='-'?-1:1)*(Number(job.dateOffset.slice(1,3))*60+Number(job.dateOffset.slice(4)));

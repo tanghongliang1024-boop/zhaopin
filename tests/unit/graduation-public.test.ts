@@ -30,6 +30,7 @@ describe('V3 public selection',()=>{
   for(const override of [{kind:'internship' as const},{cohorts:[2026]},{sourceUrl:'javascript:bad'},{dateOffset:''},{timingEvidence:''},{opensAt:'2026-02-30'},{closesAt:''},{opensAt:'2026-12-04'}]){
     expect(queryJobs(q,[{...base,...override}]).openCount).toBe(0);
   }
+  for(const verifiedAt of ['','2026-02-30','2026-12-12']) expect(queryJobs(q,[{...base,verifiedAt}]).openCount).toBe(0);
  });
  it('shows unknown for never audited, partial/unavailable and verified zero as different states',()=>{
   const cell:CoverageCell={careerId:'software-testing',regionCode:'420100',cohort:2027,asOf:'2026-12-03',reason:'核对的数据源范围',sourceUrls:['https://example.org/notice'],state:'complete'};

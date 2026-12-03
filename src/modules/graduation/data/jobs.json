@@ -1,5 +1,148 @@
 [
   {
+    "id": "accelink-2027-app-software",
+    "batch": "武汉光迅2027届秋季招聘",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "careerIds": [
+      "software-development"
+    ],
+    "title": "应用软件工程师",
+    "company": "武汉光迅科技股份有限公司",
+    "regionCodes": [
+      "420100"
+    ],
+    "location": "湖北省武汉市江夏区",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "opensAt": "2026-09-04T10:11:20+08:00",
+    "closesAt": "2026-12-30T23:59:59+08:00",
+    "dateOffset": "+08:00",
+    "timingEvidence": "企业在四川大学就业指导中心列出全职职位的发布时间、有效期和校招投递渠道。",
+    "sourceUrl": "https://jy.scu.edu.cn/index/index/employjobdetail.html?data=MDAwMDAwMDAwMJG6n3_Ed6imi4qQtLh4Y96Kz7bOspzddricp9CWi5qikaeWacSdqLqGfaK2w4iil5C4zNbGiL-E",
+    "headcount": 10,
+    "education": "本科及以上",
+    "major": "计算机或电子信息类相关专业，原文列有软件工程、通信工程、自动化等",
+    "experience": "实习实践经验无要求",
+    "certificate": "大学英语四级及以上",
+    "shift": "未列明",
+    "salary": "职位栏列示 12000–20000，计薪周期须核实",
+    "learningTask": "software-development:dev-code:foundation",
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027年应届毕业生",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "本科及以上学历",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "bachelor",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "计算机、电子信息类相关专业",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "major",
+            "value": [
+              "计算机科学与技术",
+              "软件工程",
+              "信息工程",
+              "电子信息工程",
+              "数学与应用数学",
+              "信息与计算科学",
+              "通信工程",
+              "自动化"
+            ],
+            "operator": "oneOf",
+            "openList": true
+          }
+        ]
+      },
+      {
+        "id": "cet",
+        "quote": "英语4级及以上",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "cert:英语四级及以上",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "dev-code",
+        "quote": "掌握 C/C++开发",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "dev-code",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "technical",
+        "quote": "详见原文的开发技术栈与数据库要求",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "accelink:技术栈逐项核对",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "collaboration",
+        "quote": "良好的沟通及表达能力",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": [
+          {
+            "key": "accelink:沟通与团队协作",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "ncrail-2027-02-coach",
     "batch": "南昌局2027年度大专（高职）招聘（二）",
     "version": "2026-12-03.1",
