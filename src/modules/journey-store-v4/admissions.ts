@@ -1,5 +1,5 @@
 import type {Entry} from './index';
-export interface Statement {bind(...args:unknown[]):Statement; first<T>():Promise<T|null>;run():Promise<unknown>}
+export interface Statement {bind(...args:unknown[]):Statement; first<T>():Promise<T|null>;all<T>():Promise<{results:T[]}>;run():Promise<unknown>}
 export interface DecisionsDB {prepare(sql:string):Statement;batch(statements:Statement[]):Promise<unknown>;}
 export interface AdmissionPointer {generation:number;head:string|null;revision:number;}
 export type Records=Record<string,Entry[]>;
@@ -7,16 +7,37 @@ export async function ownerKey(id:string) {return hex(await crypto.subtle.digest
 export function hex(input:ArrayBuffer){return Array.from(new Uint8Array(input),v=>v.toString(16).padStart(2,'0')).join('');}
 export async function admissionRecords(db:DecisionsDB,owner:string,p:AdmissionPointer):Promise<Records>{
   if(!p.head)return {};
-  const row=await db.prepare('SELECT records FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?').bind(owner,p.generation,p.head).first<{records:string}>();
+  const row=await db.prepare('SELECT records,block_count FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?').bind(owner,p.generation,p.head).first<{records:string;block_count:number}>();
   if(!row)throw new Error('Admission revision unavailable');
-  return JSON.parse(row.records) as Records;
+  if(!row.block_count)return JSON.parse(row.records) as Records;
+  const chunks:string[]=[];
+  for(let start=0;start<row.block_count;start+=8){
+    const batch=await db.prepare('SELECT ordinal,body FROM admission_blocks WHERE owner_key=? AND generation=? AND command_id=? AND ordinal>=? AND ordinal<? ORDER BY ordinal')
+      .bind(owner,p.generation,p.head,start,start+8).all<{ordinal:number;body:string}>();
+    for(const block of batch.results){if(block.ordinal!==chunks.length)throw Error('Incomplete admissions archive');chunks.push(block.body);}
+  }
+  if(chunks.length!==row.block_count)throw Error('Incomplete admissions archive');
+  return JSON.parse(chunks.join('')) as Records;
 }
 export async function stageAdmission(db:DecisionsDB,owner:string,p:AdmissionPointer,id:string,fingerprint:string,records:Records){
-  await db.prepare('INSERT INTO admission_workspaces(owner_key,generation,command_id,revision,fingerprint,records) SELECT ?,?,?,?,?,? WHERE ? >= COALESCE((SELECT generation FROM admission_fences WHERE owner_key=?),0) ON CONFLICT DO NOTHING')
-    .bind(owner,p.generation,id,p.revision+1,fingerprint,JSON.stringify(records),p.generation,owner).run();
+  const json=JSON.stringify(records),chunks:string[]=[];
+  let offset=0;
+  while(offset<json.length){let end=Math.min(offset+24576,json.length);const last=json.charCodeAt(end-1);
+    if(end<json.length&&last>=0xd800&&last<=0xdbff)end--;
+    chunks.push(json.slice(offset,end));offset=end;
+  }
+  const count=chunks.length>1?chunks.length:0;
+  await db.prepare('INSERT INTO admission_workspaces(owner_key,generation,command_id,revision,fingerprint,records,block_count) SELECT ?,?,?,?,?,?,? WHERE ? >= COALESCE((SELECT generation FROM admission_fences WHERE owner_key=?),0) ON CONFLICT DO NOTHING')
+    .bind(owner,p.generation,id,p.revision+1,fingerprint,count?'':json,count,p.generation,owner).run();
   const check=await db.prepare('SELECT fingerprint FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=?')
     .bind(owner,p.generation,id).first<{fingerprint:string}>();
   if(check?.fingerprint!==fingerprint)throw new Error('Admission request expired or command reused');
+  for(let start=0;start<count;start+=8)await db.batch(chunks.slice(start,start+8).map((body,i)=>
+    db.prepare('INSERT INTO admission_blocks(owner_key,generation,command_id,ordinal,body) SELECT owner_key,generation,command_id,?,? FROM admission_workspaces WHERE owner_key=? AND generation=? AND command_id=? ON CONFLICT DO NOTHING').bind(start+i,body,owner,p.generation,id)));
+  if(count){
+    const saved=await db.prepare('SELECT count(*) AS n FROM admission_blocks WHERE owner_key=? AND generation=? AND command_id=?').bind(owner,p.generation,id).first<{n:number}>();
+    if(saved?.n!==count)throw new Error('Admission archive incomplete');
+  }
 }
 export async function purgeAdmissions(db:DecisionsDB,owner:string,generation:number){
   await db.batch([
@@ -28,4 +49,3 @@ export async function discardOld(db:DecisionsDB,owner:string,p:AdmissionPointer)
   if(!p.head)return;
   await db.prepare('DELETE FROM admission_workspaces WHERE owner_key=? AND generation=? AND revision<=? AND command_id<>?').bind(owner,p.generation,p.revision,p.head).run();
 }
-
