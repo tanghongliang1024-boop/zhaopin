@@ -29,7 +29,7 @@ export function jobsScreen():Screen{
       const materials=authorizedMaterials(grant);
       const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业原文',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资原文',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+link(selected.sourceUrl,'当前公告原文'))+
         (c.owner&&c.features.transfer?select('job-profile','本人选择带入的职业档案版本',[['','手工核对，不带入'],...profiles.filter(p=>value(p,'careerId')===selected?.careerId).map(p=>[p.id+'@'+p.version,'版本 '+p.version+' · '+value(p,'term')] as [string,string])],profileKey):'')+
-        (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别；成果可单独选择。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
+        (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别，成果可单独选择。改用其他职业或版本时，以前申请里的授权材料将同时移除。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
         (currentGrant?note('求职已授权的成长版本　'+value(currentGrant,'profileVersion'))+btn('撤回成长授权','revoke-growth'):'')+
         requirementPreview(selected,answers)+btn('查看岗位风险提醒','job-warning')+(warningJob===selected.id?note(warningText):'')+'<form data-form="resume-preview"><fieldset><legend>选择要使用的公告关键词</legend>'+(selected.keywords??selected.quotes.map(q=>({term:q,quote:q,source:selected!.sourceUrl}))).map((x,i)=>'<div>'+check('quote',x.term,String(i))+note(x.quote)+link(x.source,'关键词原文')+'</div>').join('')+'</fieldset>'+
         (materials.length?'<fieldset><legend>选择本人确认的成果</legend>'+materials.map(m=>check('evidence',value(m,'title'),m.id)).join('')+'</fieldset>':'')+
@@ -70,9 +70,9 @@ export function jobsScreen():Screen{
       }
       if(k==='external-apply')await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['title','careerId','region','sourceUrl','batch','stage']),origin:'external'}});
       if(k==='update-application'||k==='offer-status'){const group=k==='offer-status'?'offer':'application',id=str(f,'id'),r=latest(w,group).find(x=>x.id===id);if(!r)throw Error('记录已更新，请刷新。');const {applicationSnapshot:_frozen,provenance:_source,growthSource:_growth,...editable}=r.data;await c.write('career',{type:group+'.save',id,data:{...editable,...from([group==='offer'?'status':'stage'])}});}
-      if(k==='primary')await c.write('career',{type:'primary.save',id:latest(w,'primary')[0]?.id??c.svc.id(),data:{applicationId:str(f,'applicationId')}});
+      if(k==='primary'){const chosen=str(f,'applicationId'),previous=latest(w,'primary')[0];if(chosen){await c.write('career',{type:'primary.save',id:previous?.id??c.svc.id(),data:{applicationId:chosen}});}else if(previous){await c.write('career',{type:'primary.remove',id:previous.id,data:{}});}else{c.say('当前暂未指定主求职岗位。');}}
       if(k==='offer')await c.write('career',{type:'offer.save',id:c.svc.id(),data:{...from(['title','employer','applicationId','region','salary','salaryPeriod','benefits','shift','expiresAt']),status:'pending',origin:str(f,'applicationId')?'internal':'external'}});
-      if(k==='outcome')await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data:from(['status','careerId','region','month','origin','applicationId'])});
+      if(k==='outcome')await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data:str(f,'status')==='employed'?from(['status','careerId','region','month','origin','applicationId']):{status:str(f,'status')}});
       if(k==='requirements'&&selected){answers=readFacts(selected,f);c.render();}
       if(k==='resume-preview'&&selected){
         const quotes=strings(f,'quote').map(n=>selected!.keywords?.[Number(n)]?.term??selected!.quotes[Number(n)]).filter(Boolean);
