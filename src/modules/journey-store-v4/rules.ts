@@ -19,6 +19,8 @@ function statisticalMajor(data:Data):string|null {
   const matches=majors.filter(m=>m.level===data.education&&(m.code===data.major||m.name===data.major));
   return matches.length===1?matches[0]!.level+'|'+matches[0]!.code:null;
 }
+const submittedStages=new Set(['已投递','笔试','面试','已获录用','已结束']);
+const plannedStage=(value:unknown)=>value==='待投递'||value==='planned';
 const month=(v:unknown)=>typeof v==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(v);
 export type Grants=Record<Purpose,boolean>;
 export interface PrivateState {records:Records;consents:Grants;roles:{role:Role;scope:string}[];opportunities:Entry[];}
@@ -52,7 +54,7 @@ function validate(group:EntryGroup,d:Data){
     case 'assessment':required(d,['planId','evidenceId']);break;
     case 'subscription':required(d,['eventId']);if(!Number.isFinite(d.leadHours)||Number(d.leadHours)<0||Number(d.leadHours)>720)reject('Invalid reminder time');break;
     case 'offer':required(d,['title']);break;
-    case 'application':required(d,['careerId','title','stage']);break;
+    case 'application':required(d,['careerId','title','stage']);if(!plannedStage(d.stage)&&!submittedStages.has(String(d.stage)))reject('Unrecognized application stage');break;
     case 'primary':required(d,['applicationId']);break;
     case 'outcome':if(d.region&&!workCities.has(String(d.region)))reject('Provide an actual work city');if(!['seeking','employed','other'].includes(String(d.status)))reject('Invalid outcome');if(d.status!=='employed'&&(d.region||d.careerId||d.employer))reject('Only confirmed employment can specify a destination');break;
     case 'opportunity':{
@@ -129,7 +131,6 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   validate(group,d);
   if(group==='opportunity'&&(previous||d.version!==undefined)&&d.version!==(previous?.version??0))throw new RequestError(409,'Opportunity changed');
   if(group==='subscription'&&!state.opportunities.some(e=>e.id===d.eventId&&e.version===d.version&&isOpenOpportunity(e.data,Date.parse(now))))reject('Opportunity unavailable');
-  if(group==='primary'&&!(out.records.application??[]).some(e=>e.id===d.applicationId&&!['待投递','planned'].includes(String(e.data.stage))))reject('Confirm a submitted application first');
   if(group==='outcome'&&d.applicationId&&(!(out.records.application??[]).some(e=>e.id===d.applicationId)||d.origin==='external'))reject('Unknown or inconsistent application');
   if(group==='calibration'){
     if(action==='propose'){
@@ -164,11 +165,26 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
       careerId:target.careerId,directionId:target.directionId??null,term:target.term,taskId:target.taskId,state:'submitted',qualification:'unknown'};
   }
   if(group==='decision')entry.data.provenance='student-confirmed-preview';
+  if(group==='primary'){
+    const application=latest(out.records,'application',String(d.applicationId));
+    if(!application||!submittedStages.has(String(application.data.stage)))throw new RequestError(400,'Confirm the latest submitted application first');
+    const source=application.data;
+    Object.assign(entry.data,{applicationVersion:application.version,careerId:source.careerId??null,directionId:source.directionId??null,
+      jobId:source.jobId??null,batch:source.batch??null,jobVersion:source.version??null,title:source.title??null});
+    out.events.push({kind:'primaryJob',career:source.careerId??null,cohort:d.cohort??null});
+  }
   if(group==='application'){
+    const identityFields=['careerId','directionId','origin','jobId','batch','version'];
+    if(!d.jobId)identityFields.push('title');
+    if(previous&&identityFields.some(field=>(previous.data[field]||null)!==(d[field]||null)))reject('Use a separate application for a different target or published job revision');
+    if(plannedStage(d.stage)){
+      entry.data.stage='待投递';
+      if(out.records.primary?.[0]?.data.applicationId===recordId)out.records.primary=[];
+    }
     attachGrowth(out.records,entry,previous);
     const trusted=atlasJobs.find(j=>j.id===d.jobId&&j.batch===d.batch&&j.version===d.version&&j.careerIds.includes(String(d.careerId)));
     const frozen=previous?.data.applicationSnapshot;
-    entry.data.applicationSnapshot=frozen??(['待投递','planned'].includes(String(d.stage))?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
+    entry.data.applicationSnapshot=frozen??(plannedStage(d.stage)?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
   }
   const versions=out.records[group]??[];
   if(!observation){
@@ -187,7 +203,6 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
       out.events.push({kind:'preference',changed:!!p&&signature(p)!==signature(d),term:d.term??null});
     }
   }
-  if(group==='primary'){const job=latest(out.records,'application',String(d.applicationId));out.events.push({kind:'primaryJob',career:job?.data.careerId??null,cohort:d.cohort??null});}
   if(group==='warning')out.events.push({kind:'warning',objectId:d.objectId,context:d.context,category:d.category,ruleVersion:d.ruleVersion});
   if(group==='choice')out.events.push({kind:'change',objectId:d.objectId,context:d.context});
   if(group==='outcome')out.events.push({kind:'outcome',employed:d.status==='employed',career:d.careerId??null,region:d.region??null,cohort:d.cohort??null});

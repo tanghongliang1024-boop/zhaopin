@@ -159,7 +159,9 @@ begin
         elsif kind in ('growth.use','growth.revoke') then
           insert into journey_private_v4.consent_history(owner,purpose,enabled) values(uid,'growth',kind='growth.use');
         end if;
-        if kind='primary.remove' then delete from journey_private_v4.events e where e.owner=uid and e.kind='primaryJob';end if;
+        if kind='primary.remove' or (kind='application.save' and w.records#>>'{primary,0,data,applicationId}'=b->>'entryId' and b#>'{records,primary,0}' is null) then
+          delete from journey_private_v4.events e where e.owner=uid and e.kind='primaryJob';
+        end if;
         if kind='consent.set' and b->>'enabled'='false' then delete from journey_private_v4.events where owner=uid and purpose=b->>'purpose';end if;
         if kind='outcome.withdraw' then delete from journey_private_v4.events e where e.owner=uid and e.kind='outcome';end if;
         if kind='opportunity.save' or kind='opportunity.remove' then

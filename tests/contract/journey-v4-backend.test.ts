@@ -297,3 +297,29 @@ it('audits explicit changes of purpose with server times and preserves only the 
   state=await ok(await call(mutate('career',state.revision,{type:'domain.clear',data:{confirm:true}}),owner));
   expect(state.consentHistory??[]).toEqual([]);
 });
+
+it('binds a primary selection to the latest submitted application, freezes its target and revision, and retracts a reverted submission',async()=>{
+  const owner=randomUUID(),app=randomUUID(),primary=randomUUID();
+  await api.db.client.query("insert into auth.users(id,email) values($1,'primary-version@example.test')",[owner]);
+  let state=await ok(await call({op:'read',domain:'career'},owner));
+  const apply=(type:string,id:string,data:Record<string,unknown>)=>call(mutate('career',state.revision,{type,id,data}),owner);
+  const save=async(type:string,id:string,data:Record<string,unknown>)=>{state=await ok(await apply(type,id,data));};
+  await save('consent.set',randomUUID(),{purpose:'operations',enabled:true});
+  const job={careerId:'school-teacher',directionId:'chinese',jobId:'teacher-x',batch:'2026秋',version:'公告一',title:'长沙语文教师',origin:'external'};
+  expect((await apply('application.save',app,{...job,stage:'其他'})).status).toBe(400);
+  await save('application.save',app,{...job,stage:'planned'});
+  expect((await apply('primary.save',primary,{applicationId:app})).status).toBe(400);
+  await save('application.save',app,{...job,stage:'已投递'});
+  await save('primary.save',primary,{applicationId:app});
+  const selected=state.records.primary![0]!;
+  expect(selected.data).toMatchObject({applicationId:app,applicationVersion:2,careerId:'school-teacher',directionId:'chinese',jobId:'teacher-x',batch:'2026秋',jobVersion:'公告一',title:'长沙语文教师'});
+  expect(Number.isFinite(Date.parse(selected.createdAt!))).toBe(true);
+  for(const changed of [{careerId:'electrical-automation'},{directionId:'math'},{jobId:'teacher-y'},{batch:'2027春'},{version:'公告二'}])
+    expect((await apply('application.save',app,{...job,...changed,stage:'面试'})).status).toBe(400);
+  for(const stage of ['笔试','面试','已获录用','已结束'])await save('application.save',app,{...job,stage});
+  expect(state.records.primary?.[0]).toEqual(selected);
+  await save('application.save',app,{...job,stage:'待投递'});
+  expect(state.records.primary??[]).toEqual([]);expect((await apply('primary.save',primary,{applicationId:app})).status).toBe(400);
+  expect((await api.db.client.query("select count(*)::int n from journey_private_v4.events where owner=$1 and kind='primaryJob'",[owner])).rows[0].n).toBe(0);
+  expect(state.records.application?.length).toBe(7);
+});
