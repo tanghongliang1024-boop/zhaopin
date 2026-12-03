@@ -1,0 +1,77 @@
+[
+  {
+    "careers": [
+      "nurse"
+    ],
+    "title": "国家卫健委 · 执业护士查询",
+    "url": "https://zwfw.nhc.gov.cn/cxx/ywrycx/zyhscx/",
+    "scope": "公告要求执业注册时，可核对护士执业登记。报名时及上岗时需要提供哪些材料，以当地公告为准。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "clinical-doctor"
+    ],
+    "title": "国家卫健委 · 执业医师查询",
+    "url": "https://zwfw.nhc.gov.cn/cxx/ywrycx/zyyscx/",
+    "scope": "查看医师执业注册信息。比较职位的执业类别、执业范围以及公告要求的取得时点。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "school-teacher",
+      "kindergarten-teacher"
+    ],
+    "title": "中国教师资格网 · 教师资格证书查询",
+    "url": "https://www.jszg.edu.cn/validationList.html",
+    "scope": "按实际教师资格的种类与学科对照本次招考。新认定证书可能延后可查，急需证明时联系发证机关。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "pharmacist"
+    ],
+    "title": "国家药监局 · 执业药师注册人员查询",
+    "url": "https://app.gjzwfw.gov.cn/jmopen/webapp/html5/Zyyszcry/index.html?login=false",
+    "scope": "岗位涉及执业药师注册时可查本人注册信息。医院的卫生专业技术资格按医院公告单独核对。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "electrical-automation",
+      "welder",
+      "hvac-service",
+      "power-system-operations",
+      "datacenter-operations",
+      "storage-station",
+      "charging-maintenance",
+      "smart-building",
+      "chemical-control"
+    ],
+    "title": "应急管理部 · 特种作业操作证查询",
+    "url": "https://cx.mem.gov.cn/",
+    "scope": "具体作业属于应急管理部门特种作业范围时，核对证书记载的作业类别、操作项目和有效期。独立值守的单位授权向用人单位另查。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "welder",
+      "ndt-inspector"
+    ],
+    "title": "市场监管总局 · 全国特种设备公示信息查询平台",
+    "url": "https://cnse.samr.gov.cn/info-pub/pub?flag=back",
+    "scope": "承担特种设备焊接或检验检测工作且公告要求相应资格时，在从业人员资格认定栏目按证书查询。其他工艺、材料与签发职责须逐项核对。",
+    "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "pharmacist",
+      "rehab-therapist",
+      "lab-technologist"
+    ],
+    "title": "国家卫生健康委人才交流服务中心 · 卫生专业技术资格考试信息查询",
+    "url": "https://www.21wecan.com/wsrcw/c100008/xxcxidx.shtml",
+    "scope": "公告要求卫生专业技术资格时，先对照年度考试专业、级别及成绩。取得证书和履职授权仍须按招聘或聘任单位要求查验。",
+    "checkedAt": "2026-12-04"
+  }
+]

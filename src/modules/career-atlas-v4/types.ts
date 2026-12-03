@@ -7,6 +7,7 @@ export interface LearningTask {
   action:string;
   deliverable:string;
 }
+export interface QualificationSource {title:string;url:string;scope:string;checkedAt:string}
 export interface AtlasCareer {
   id:string;
   name:string;
@@ -16,6 +17,7 @@ export interface AtlasCareer {
   requirement:string;
   evidence:string;
   qualification:string;
+  qualificationSources:readonly QualificationSource[];
   industry:string;
   aiSupport:string;
   onsite:string;

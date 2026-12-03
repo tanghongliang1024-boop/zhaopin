@@ -1,4 +1,5 @@
 import rawPaths from './data/paths.json';
+import qualificationResources from './data/qualifications.json';
 import standards from './data/standards.json';
 import {fieldDeployment} from './linked-direction';
 import type {AtlasCareer,Batch,LearningTask} from './types';
@@ -14,7 +15,9 @@ export const careers:readonly AtlasCareer[]=rawPaths.map(p=>{
   const standard=published[p.standardCode];
   if(!standard)throw new Error('职业缺少教学标准：'+p.id);
   const directions=p.id===fieldDeployment.parent?[...p.directions,fieldDeployment]:p.directions;
-  return {...p,directions,batch:p.batch as Batch,tasks:p.tasks as LearningTask[],sourceUrl:standard.url,sourceTitle:standard.title};
+  return {...p,directions,batch:p.batch as Batch,tasks:p.tasks as LearningTask[],
+    qualificationSources:qualificationResources.filter(row=>row.careers.includes(p.id)).map(({careers:_,...source})=>source),
+    sourceUrl:standard.url,sourceTitle:standard.title};
 });
 function normalize(term:string) {return term.normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
 const lookup=new Map<string,AtlasCareer>();
