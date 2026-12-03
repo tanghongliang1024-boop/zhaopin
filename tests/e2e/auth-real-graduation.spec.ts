@@ -7,8 +7,15 @@ const password = 'Local-only-graduate-27!';
 // The local GoTrue service sends to the fixture SMTP inbox. No production
 // address or real inbox is involved, including when verification fails.
 async function confirmAccount(request: APIRequestContext, page: Page, email: string) {
-  const signup = await request.post(base + '/auth/v1/signup', {data: {email, password}});
-  expect(signup.ok(), 'isolated signup').toBe(true);
+  await page.goto(base + '/#positions');
+  await page.locator('#accountEntry').click();
+  const dialog = page.locator('#accountDialog');
+  await dialog.getByRole('button',{name:'注册',exact:true}).click();
+  await dialog.getByLabel('邮箱',{exact:true}).fill(email);
+  await dialog.getByLabel('密码',{exact:true}).fill(password);
+  await dialog.getByLabel('确认密码',{exact:true}).fill(password);
+  await dialog.getByRole('button',{name:'注册账号',exact:true}).click();
+  await expect(dialog.locator('[data-status]')).toContainText('需要验证邮箱');
   let link: string | undefined;
   await expect.poll(async () => {
     const response = await request.get('http://127.0.0.1:55464/messages');
@@ -48,7 +55,7 @@ test('real confirmed accounts can record a destination, isolate it, and withdraw
   const outcome = page.locator('#v3-outcome');
   await outcome.getByLabel('去向状态').selectOption('employed');
   await outcome.getByRole('button', {name: '保存去向', exact: true}).click();
-  await expect(page.locator('#v3-message')).toContainText(/保存|同步成功/);
+  await expect(page.locator('#v3-message')).toHaveText('已同步');
   await page.reload();
   await expect(outcome.getByLabel('去向状态')).toHaveValue('employed');
   await page.locator('#accountEntry').click();
@@ -68,7 +75,45 @@ test('real confirmed accounts can record a destination, isolate it, and withdraw
   await expect(outcome.getByLabel('去向状态')).toHaveValue('employed');
   await outcome.getByRole('button', {name: '撤回去向', exact: true}).click();
   await outcome.getByRole('button', {name: '确认撤回去向', exact: true}).click();
-  await expect(page.locator('#v3-message')).toContainText(/撤回|删除/);
+  await expect(page.locator('#v3-message')).toHaveText('已同步');
   await page.reload();
   await expect(outcome.getByLabel('去向状态')).not.toHaveValue('employed');
+});
+
+test('a graduate brings an exact electrical goal to a real job, tracks it, and withdraws consent while retaining the application',async ({page,request})=>{
+  test.setTimeout(75000);
+  await confirmAccount(request,page,'graduate-journey@example.test');
+  await page.evaluate(async () => {
+    const api=(window as any).GaojiuAccount;
+    const state=await api.growthV2Rpc('read_growth_v2',{});
+    const profile={stage:'university',education:'college',major:'电气自动化技术',phase:'job-search',
+      goals:[{careerId:'electrical-automation',regionCodes:['430100']}],travel:'yes',shifts:'unknown',
+      admissionDate:'2024-09-01',expectedGraduationDate:'2027-06-30',claims:{}};
+    return api.growthV2Rpc('mutate_growth_v2',{p_command:{type:'upgrade',profile,catalogVersion:state.catalog.version},
+      p_expected_revision:state.revision,p_command_id:crypto.randomUUID(),p_privacy_consent:true});
+  });
+  await page.goto(base+'/graduate.html');
+  const personal=page.locator('#v3-personal');
+  await personal.getByRole('button',{name:'选择档案版本'}).click();
+  await personal.getByLabel('目标与版本').selectOption({label:'版本 1 · 电气自动化'});
+  await personal.getByRole('button',{name:'确认带入所选档案'}).click();
+  await expect(page.locator('#v3-message')).toContainText('已带入');
+  await page.locator('#v3-career').selectOption({label:'电气自动化'});
+  const hvac=page.locator('article[data-job-id]').filter({hasText:'洁净暖通实施工程师助理'});
+  await hvac.getByRole('button',{name:'加入比较'}).click();
+  await hvac.getByRole('button',{name:'查看岗位'}).click();
+  await expect(page.locator('#v3-detail')).toContainText('洁净暖通');
+  await page.locator('#v3-compare').getByRole('button',{name:'加入待投递'}).click();
+  const application=personal.locator('article[data-app]').filter({hasText:'洁净暖通实施工程师助理'});
+  await expect(application).toContainText('待投递');
+  await application.getByLabel('投递阶段').selectOption('已投递');
+  await application.getByLabel('选岗理由').fill('有暖通实训经历');
+  await application.getByLabel('我确认当前展示的条款是实际提交时的条款').check();
+  await application.getByRole('button',{name:'保存进度'}).click();
+  await expect(application.locator('small').first()).toContainText('已投递');
+  await personal.getByRole('button',{name:'撤回档案授权'}).click();
+  await expect(personal.getByRole('button',{name:'撤回档案授权'})).toHaveCount(0);
+  await application.locator('summary').filter({hasText:'申请时的依据'}).click();
+  await expect(application).toContainText('关联材料已撤回');
+  await expect(application).toContainText('有暖通实训经历');
 });
