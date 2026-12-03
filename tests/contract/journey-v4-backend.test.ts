@@ -249,3 +249,26 @@ it('only carries explicitly selected growth revisions into an application, and r
   await save('growth.use',undefined,grant);await save('evidence.remove',proof,{});
   expect(state.records.jobGrowth??[]).toEqual([]);expect(state.records.application).toHaveLength(3);
 });
+it('computes a protected major-to-occupation-to-actual-city cohort through signed APIs and removes a published cohort on withdrawal',async()=>{
+  const staff=randomUUID(),members=Array.from({length:20},()=>randomUUID()),scope='example-school/faculty/year/class';
+  await api.db.client.query("insert into auth.users(id,email) values($1,'flowstaff@example.test')",[staff]);
+  await api.db.client.query("insert into journey_private_v4.roles values($1,'counselor',$2)",[staff,scope]);
+  await api.db.client.query("insert into journey_private_v4.calendars values('2025-09',$1,$2)",[scope,{cohort:2025,academicStart:'2024-09-01',graduationDay:'2025-06-30',term:'春',termStart:'2025-02-01',termEnd:'2025-07-01'}]);
+  for(let i=0;i<members.length;i++){
+    const owner=members[i]!;
+    await api.db.client.query('insert into auth.users(id,email) values($1,$2)',[owner,'flow'+i+'@example.test']);
+    await api.db.client.query("insert into journey_private_v4.memberships values($1,'example-school','faculty','year','class')",[owner]);
+    let state=await ok(await call({op:'read',domain:'career'},owner));
+    state=await ok(await call(mutate('career',state.revision,{type:'consent.set',data:{purpose:'school',enabled:true}}),owner));
+    state=await ok(await call(mutate('career',state.revision,{type:'profile.save',data:{careerId:'software-testing',cohort:2025,term:'春',major:'软件技术',education:'college'}}),owner));
+    if(i<10)await ok(await call(mutate('career',state.revision,{type:'outcome.save',data:{status:'employed',careerId:'software-testing',region:'430100'}}),owner));
+  }
+  // Replay only these synthetic server events into a closed cohort.
+  await api.db.client.query("update journey_private_v4.events set at=case when kind='outcome' then '2025-06-15'::timestamptz else '2025-03-01'::timestamptz end where owner=any($1::uuid[])",[members]);
+  const report=async()=>await (await call({op:'report',audience:'school',period:'2025-09',scope},staff)).json();
+  expect((await report()).flows).toEqual({status:'ready',cohort:2025,scope,total:20,unknown:10,rows:[{major:'college|510203',career:'software-testing',region:'430100',count:10}]});
+  const departing=members[0]!,state=await ok(await call({op:'read',domain:'career'},departing));
+  await ok(await call(mutate('career',state.revision,{type:'consent.set',data:{purpose:'school',enabled:false}}),departing));
+  expect((await report()).flows).toEqual({status:'suppressed',cohort:2025,scope});
+});
+

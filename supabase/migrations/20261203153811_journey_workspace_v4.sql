@@ -217,7 +217,17 @@ begin
       end if;
       result:=result||jsonb_build_array(ev);
     end loop;
-    return jsonb_build_object('period',b->>'period','groups',result);
+    ev:=b#>'{report,flows}';
+    if ev is not null and ev->>'status'<>'observing' then
+      state_name:='flows/'||coalesce(ev->>'cohort',b->>'period');
+      insert into journey_private_v4.disclosures values(audience,report_scope,state_name,ev) on conflict do nothing;
+      select document into prior_doc from journey_private_v4.disclosures d where d.audience=b->>'audience' and d.scope=report_scope and d.period=state_name for update;
+      if prior_doc is distinct from ev then
+        update journey_private_v4.disclosures d set document='null' where d.audience=b->>'audience' and d.scope=report_scope and d.period=state_name;
+        ev:=jsonb_build_object('scope',report_scope,'cohort',ev->'cohort','status','suppressed');
+      end if;
+    end if;
+    return jsonb_build_object('period',b->>'period','groups',result,'flows',ev);
   elsif a not in('control','ack') then raise exception 'Unknown gateway action'; end if;
   select * into w from journey_private_v4.workspaces where owner=uid;
   select fingerprint into receipt from journey_private_v4.receipts where owner=uid and command_id=command_uuid;

@@ -14,7 +14,10 @@ export type Envelope=
   |{op:'legacy.read'}
   |{op:'legacy.save';key:string;value:unknown;expectedRevision:number;commandId:string}
   |{op:'report';audience:'operations'|'school'|'calibration';period:string;scope?:string};
-export interface Report {period:string;groups:{metric:string;status:'ready'|'observing'|'empty'|'suppressed';numerator?:number;denominator?:number;unknown?:number}[]}
+export type ReportStatus='ready'|'observing'|'empty'|'suppressed';
+export interface Flow {major:string;career:string;region:string;count:number;}
+export interface FlowReport {scope:string;cohort:number|null;status:ReportStatus;total?:number;unknown?:number;rows?:Flow[];}
+export interface Report {period:string;flows?:FlowReport;groups:{metric:string;status:'ready'|'observing'|'empty'|'suppressed';numerator?:number;denominator?:number;unknown?:number}[]}
 
 // The server validates fields at the boundary. These names are shared with the browser.
 // Fields identifying the owner, verification, roles or authority are never supplied by a caller.
