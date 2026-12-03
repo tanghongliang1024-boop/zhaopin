@@ -234,7 +234,33 @@
     if (!Object.hasOwn(fields,name) || !args || Object.keys(args).length!==fields[name].length || fields[name].some(key=>!Object.hasOwn(args,key))) return Promise.reject(fail('选岗请求字段不正确。','validation'));
     return accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},user()?.id);
   }
+  async function journeyV4(envelope) {
+    await ready();
+    const owner=user()?.id;
+    if (!owner) throw fail('请先登录。','session');
+    const {data,error}=await client.auth.getSession();
+    if (error || data.session?.user.id!==owner || user()?.id!==owner) throw fail('登录账号已改变。','session');
+    if (!settings.journeyUrl) throw fail('全链路档案服务尚未配置。','unconfigured');
+    let response;
+    try {
+      response=await fetch(settings.journeyUrl,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+        signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(envelope)});
+    } catch { throw fail('档案服务暂时无法连接，请稍后重试。','network'); }
+    if (user()?.id!==owner) throw fail('登录账号已改变。','session');
+    let body;
+    try { body=await response.json(); } catch { throw fail('档案服务返回异常，请稍后重试。','network'); }
+    if (user()?.id!==owner) throw fail('登录账号已改变。','session');
+    if (!response.ok) {
+      const statusErrors={400:['资料无法核对，请检查输入。','validation'],401:['登录已失效，请重新登录。','session'],
+        403:['当前账号没有相应权限。','forbidden'],404:['记录已不存在，请重新载入。','not_found'],
+        409:['记录或授权已有变化，请重新读取。','conflict'],422:['资料无法核对，请检查输入。','validation'],
+        503:['服务暂时不可用，请稍后重试。','network']};
+      throw fail(...(statusErrors[response.status]||['服务暂时不可用，请稍后重试。','network']));
+    }
+    return body;
+  }
   window.GaojiuAccount = {
+    journeyV4,
     graduateRpc,
     ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,
     resendVerification,requestPasswordReset,updatePassword,recoveryPending,growthV2Rpc,

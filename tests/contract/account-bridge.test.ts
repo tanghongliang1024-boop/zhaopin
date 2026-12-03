@@ -10,13 +10,31 @@ function bridge(fetcher:(url:string,options:RequestInit)=>Promise<unknown> = asy
   const timeout=vi.fn((_ms:number)=>timeoutController.signal);
   const getSession=vi.fn(async()=>({data:{session:current},error:null}));
   const sdk={createClient:vi.fn(()=>({auth:{getSession,onAuthStateChange(fn:typeof listener){listener=fn;}}}))};
-  const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key'},supabase:sdk}) as EventTarget & Record<string,any>;
+  const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key',journeyUrl:'https://synthetic-journey.invalid/api/journey/v4'},supabase:sdk}) as EventTarget & Record<string,any>;
   const fetch=vi.fn(fetcher);
   loadLegacy('account-service.js',{window,fetch,AbortSignal:{timeout}});
   return {api:window.GaojiuAccount,fetch,timeout,timeoutController,getSession,switchUser(id:string|null){current=id?session(id):null;listener?.('SIGNED_IN',current);}};
 }
 
 describe('actual account-service adapter with injected SDK and fetch; not server-auth proof',()=>{
+  test('V4 uses its configured service and rejects a late private response after switching accounts',async()=>{
+    const network=deferred<unknown>(),started=deferred<void>();
+    const b=bridge(async()=>{started.resolve();return network.promise;});await b.api.ready();
+    const operation=b.api.journeyV4({op:'read',domain:'admissions'});
+    await started.promise;
+    const [url,options]=b.fetch.mock.calls[0]!;
+    expect(url).toBe('https://synthetic-journey.invalid/api/journey/v4');
+    expect(options).toMatchObject({method:'POST',cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer synthetic-token-A'}});
+    expect(JSON.parse(String(options.body))).toEqual({op:'read',domain:'admissions'});
+    b.switchUser('B');network.resolve(success({privateValue:'A'}));
+    await expect(operation).rejects.toMatchObject({code:'session'});
+  });
+  test('V4 denies logged-out requests and distinguishes school permission from an expired session',async()=>{
+    const b=bridge(async()=>({ok:false,status:403,json:async()=>({code:'forbidden'})}));
+    await b.api.ready();await expect(b.api.journeyV4({op:'report',audience:'school',period:'2027'})).rejects.toMatchObject({code:'forbidden'});
+    b.switchUser(null);await expect(b.api.journeyV4({op:'read',domain:'career'})).rejects.toMatchObject({code:'session'});
+    expect(b.fetch).toHaveBeenCalledTimes(1);
+  });
   test('FR-005/006 sends only the defined growth RPC arguments and binds the authenticated session',async()=>{
     const b=bridge();await b.api.ready();
     await b.api.readGrowth();await b.api.saveGrowth({stage:'university'},7,true);await b.api.deleteGrowth(8);
