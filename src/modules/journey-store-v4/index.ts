@@ -27,7 +27,7 @@ export const entryFields={
   assessment:['planId','evidenceId','profileId'],
   subscription:['eventId','version','leadHours'],
   offer:['careerId','title','employer','region','salary','benefits','shift','expiresAt','status','applicationId','origin','salaryPeriod'],
-  application:['careerId','directionId','jobId','batch','version','title','stage','origin','sourceUrl','region','reason','profileVersion','keywords','intent','terms','scoreVersion','interviewAt'],
+  application:['careerId','directionId','jobId','batch','version','title','stage','origin','sourceUrl','region','reason','profileId','profileVersion','keywords','intent','terms','scoreVersion','interviewAt'],
   outcome:['status','careerId','directionId','region','month','origin','applicationId','employer','cohort'],
   primary:['applicationId','cohort'],
   warning:['objectId','context','category','ruleVersion'],
