@@ -24,6 +24,7 @@ export const entryFields={
   profile:['careerIds','primaryCareer','careerId','directionId','region','term','termCalendar','major','education','phase','stage','cohort','graduationMonth','school','subjects','preferences','reason','previousVersion'],
   plan:['careerId','directionId','term','taskId','title','phase','status','dueDate','note','deliverable','requirementId'],
   evidence:['careerId','directionId','type','title','contribution','verification','verificationMethod','url','occurredOn','term','taskId','requirementId'],
+  assessment:['planId','evidenceId','profileId'],
   subscription:['eventId','version','leadHours'],
   offer:['careerId','title','employer','region','salary','benefits','shift','expiresAt','status','applicationId','origin','salaryPeriod'],
   application:['careerId','directionId','jobId','batch','version','title','stage','origin','sourceUrl','region','reason','profileVersion','keywords','intent','terms','scoreVersion','interviewAt'],
@@ -31,7 +32,7 @@ export const entryFields={
   primary:['applicationId','cohort'],
   warning:['objectId','context','category','ruleVersion'],
   choice:['objectId','context','warningId','replacementId'],
-  opportunity:['title','careerId','region','startAt','endAt','sourceUrl','status','kind','version'],
+  opportunity:['organizer','venue','cohort','term','title','careerId','region','startAt','endAt','sourceUrl','status','kind','version'],
   correction:['objectId','sourceUrl','reason','status'],
   calibration:['phase','weights','title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','evidence','cohort','previousVersion','releaseId']
 } as const;
