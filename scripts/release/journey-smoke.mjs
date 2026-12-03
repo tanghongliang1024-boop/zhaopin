@@ -1,0 +1,60 @@
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {chromium,expect} from '@playwright/test';
+
+const homes=['https://xiangqi-careers-board.tanghongliang1024.chatgpt.site/','https://tanghongliang1024-boop.github.io/zhaopin/'];
+const files=['journey-v4.js','journey-v4.css','account-config.js','account-service.js'];
+const cwd=new URL('../../',import.meta.url),sha=execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim();
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const expected=Object.fromEntries(files.map(file=>[file,hash(execFileSync('git',['cat-file','blob',sha+':dist/'+file],{cwd,maxBuffer:25*1024*1024}))]));
+const publicAPI='https://gaojiu-journey-api.tanghongliang1024.chatgpt.site';
+const browser=await chromium.launch({channel:'chrome'});
+try{
+  for(const home of homes){
+    const context=await browser.newContext({viewport:{width:320,height:800},serviceWorkers:'block'});
+    context.setDefaultTimeout(30000);
+    try{
+      const page=await context.newPage();
+      const errors=[],writes=[],assets=new Map();
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('response',r=>{if(['script','stylesheet'].includes(r.request().resourceType()))assets.set(r.url(),r);});
+      await context.route('**/*',async route=>{
+        const req=route.request(),url=new URL(req.url());
+        if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+        if(req.method()==='POST'&&url.origin==='https://xaklxubzlqzxnaropcnt.supabase.co'&&url.pathname==='/rest/v1/rpc/read_journey_policy_v4'&&req.postData()==='{}')return route.continue();
+        if(req.method()==='POST'&&url.origin===publicAPI&&url.pathname==='/api/journey/v4'&&req.postData()==='{"op":"read","domain":"career"}'&&!req.headers().authorization)return route.continue();
+        if(url.pathname.startsWith('/cdn-cgi/'))return route.continue();
+        writes.push(req.method()+' '+url.pathname);return route.abort();
+      });
+      expect((await page.goto(home))?.status()).toBe(200);
+      await page.locator('a[href*="journey.html"]:visible').first().click();
+      await expect(page.getByRole('heading',{name:'学业与职业规划',exact:true})).toBeVisible();
+      const select=page.getByLabel('选择职业',{exact:true});await expect(select.locator('option')).toHaveCount(80);
+      for(const career of ['电气自动化','数据中心运维技术员','中小学教师']){
+        await select.selectOption({label:career});await expect(select.locator('option:checked')).toHaveText(career);
+        await expect(page.getByRole('region',{name:'职业资料'}).getByRole('link',{name:'查看职业依据'})).toHaveAttribute('href',/^https?:\/\//);
+      }
+      const hashes={};
+      for(const file of files){
+        const attr=file.endsWith('.js')?'src':'href',tag=page.locator((attr==='src'?'script':'link[rel=stylesheet]')+'['+attr+'*="'+file+'"]');
+        await expect(tag).toHaveCount(1);
+        const url=await tag.evaluate((el,key)=>el[key],attr);
+        const response=assets.get(url);
+        expect(response,'Resource loaded by this document: '+url).toBeDefined();expect(response.status()).toBe(200);
+        hashes[file]=hash(await response.body());expect(hashes[file]).toBe(expected[file]);
+      }
+      await page.getByRole('button',{name:'学期成长',exact:true}).click();
+      await expect(page.getByRole('button',{name:'登录后保存个人资料'})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      const services=await page.evaluate(async api=>{
+        const flags=await fetch(api+'/api/journey/v4/features',{credentials:'omit'});const health=await fetch(api+'/health',{credentials:'omit'});
+        const guest=await fetch(api+'/api/journey/v4',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'read',domain:'career'})});
+        return {flags:await flags.json(),status:health.status,service:await health.json(),anonymousRead:guest.status};
+      },publicAPI);
+      expect(services.flags).toEqual({recommendations:true,transfer:true,notifications:true,schoolReports:true});
+      expect(services).toMatchObject({status:200,service:{version:4,ready:true},anonymousRead:401});
+      expect(errors).toEqual([]);expect(writes).toEqual([]);
+      console.log(JSON.stringify({url:page.url(),at:new Date().toISOString(),sha,careers:80,mobileWidth:320,services,hashes,writes,errors}));
+    }finally{await context.close();}
+  }
+}finally{await browser.close();}

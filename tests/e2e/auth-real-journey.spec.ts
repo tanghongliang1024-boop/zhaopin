@@ -1,4 +1,4 @@
-import {expect} from '@playwright/test';
+import {expect,type Page} from '@playwright/test';
 import {test} from './fixtures/offline-board';
 import {confirmAccount} from './fixtures/confirm-local-account';
 test('A01/A08: visitor enters V4 at 320 pixels and can select retained and new careers without an account',async({page})=>{
@@ -12,6 +12,10 @@ test('A01/A08: visitor enters V4 at 320 pixels and can select retained and new c
     await expect(career.locator('option:checked')).toHaveText(name);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await career.selectOption('ai-application');
+  const direction=page.getByRole('link',{name:/前线部署.*岗位|查看此方向岗位/});await direction.click();
+  await expect(page.locator('#v3-career')).toHaveValue('ai-forward-deployed-engineer');
+  await expect(page.locator('article[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
 });
 test('A03: signed-up users reach two distinct domains with their real session and revoke a selected transfer',async({page,request})=>{
   test.setTimeout(75000);
@@ -26,4 +30,98 @@ test('A03: signed-up users reach two distinct domains with their real session an
   });
   expect(initial.admissions.revision).toBe(0);expect(initial.career.revision).toBe(0);
   expect(initial.career.consents).toMatchObject({transfer:false,school:false,operations:false,calibration:false});
+  const scenario=await page.evaluate(async()=>{
+    const api=(window as any).GaojiuAccount;
+    const input=(domain:string,revision:number,type:string,data:any,id?:string)=>({op:'mutate',domain,expectedRevision:revision,commandId:crypto.randomUUID(),command:{type,data,...(id?{id}:{})}});
+    const decision=await api.journeyV4(input('admissions',0,'decision.save',{major:'电气自动化技术',region:'430100',rank:16500,careerIds:['electrical-automation','school-teacher']},'a03-decision'));
+    let career=await api.journeyV4(input('career',0,'profile.save',{careerId:'electrical-automation',term:'2030年春季',major:'本人独立登记'}));
+    const grant=await api.journeyV4(input('career',career.revision,'consent.set',{purpose:'transfer',enabled:true}));
+    const chosen=input('career',grant.revision,'transfer.apply',{decisionId:'a03-decision',version:decision.records.decision[0].version,careerId:'electrical-automation',fields:['major','region']});
+    career=await api.journeyV4(chosen);
+    const duplicate=await api.journeyV4(chosen);
+    const copied=career.records.transfer[0];
+    let denied='';
+    try{await api.journeyV4(input('career',career.revision,'transfer.apply',{...chosen.command.data,version:99}));}catch(e){denied=(e as any).code;}
+    const revoked=await api.journeyV4(input('career',career.revision,'consent.set',{purpose:'transfer',enabled:false}));
+    const replay=await api.journeyV4(chosen).catch(()=>null);
+    return {chosen,duplicateCount:duplicate.records.transfer.length,copied,wrongVersion:denied,revoked:revoked.consents.transfer,replayCopy:replay?.records?.transfer??[]};
+  });
+  expect(scenario.duplicateCount).toBe(1);
+  expect(scenario.copied.data.fields).toEqual({major:'电气自动化技术',region:'430100'});
+  expect(scenario.wrongVersion).toMatch(/validation|conflict/);expect(scenario.revoked).toBe(false);expect(scenario.replayCopy).toEqual([]);
+  const second=await page.context().newPage();await second.goto('/journey.html');await second.evaluate(()=>(window as any).GaojiuAccount.ready());
+  const persisted=await second.evaluate(async()=>{const api=(window as any).GaojiuAccount;return {career:await api.journeyV4({op:'read',domain:'career'}),admissions:await api.journeyV4({op:'read',domain:'admissions'})};});
+  expect(persisted.career.records.transfer??[]).toEqual([]);expect(persisted.career.records.profile[0].data.major).toBe('本人独立登记');
+  expect(persisted.admissions.records.decision[0].data.rank).toBe(16500);
+  await second.close();
 });
+
+// Only public school facts and the recruiting organisation's outbound page are replaced.
+// The application, browser account SDK, GoTrue, SMTP, Worker, SQLite and PostgreSQL are real.
+async function schoolFixture(page:Page,major:string,category:string,degree:string){
+  const src='https://public-school.example.test/catalog',province='湖南';
+  await page.route('**/admissions-db/manifest.json',route=>route.fulfill({json:{provinces:[{province,files:[{file:'plans.json',year:2026,type:'plan'}]}],sources:[{id:'fixture-plan',url:src}]}}));
+  await page.route('**/admissions-db/plans.json',route=>route.fulfill({json:{records:['甲','乙'].map((s,i)=>({id:'synthetic-'+i,type:'plan',sourceId:'fixture-plan',province,year:2026,category,batch:degree,schoolName:'隔离测试学院'+s,level:'major',majorName:major,subjectRequirements:'不限'}))}}));
+}
+function records(page:Page,domain:'career'|'admissions'='career'){
+  return page.evaluate(async d=>(await (window as any).GaojiuAccount.journeyV4({op:'read',domain:d})).records,domain);
+}
+for(const teacher of [false,true]){
+  const name=teacher?'长沙语文教师':'高职电气自动化';
+  test('A08 '+name+' completes a full browser journey on isolated services',async({page,request})=>{
+    test.setTimeout(120000);
+    const career=teacher?'school-teacher':'electrical-automation',major=teacher?'汉语言文学':'电气自动化技术',category=teacher?'历史类':'物理类';
+    const school='隔离测试学院甲',work=teacher?'初中语文教师':'数据中心带教运维助理',evidence=teacher?'阅读教学设计与试讲':'去标识配电工单与交接';
+    const email='a08-'+(teacher?'teacher':'technician')+'@example.test';
+    const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+    await schoolFixture(page,major,category,teacher?'普通本科':'专科批');
+    await confirmAccount(request,page,email);await page.goto('/journey.html#admissions');
+    await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
+    expect((await records(page)).profile??[]).toEqual([]);
+    await page.getByLabel('生源省份',{exact:true}).fill('湖南');await page.getByLabel('招生年份').fill('2026');
+    await page.getByLabel('科类或首选科目').fill(category);await page.getByLabel('想查询的招生专业').fill(major);
+    await page.getByLabel('意向职业 1',{exact:true}).selectOption(career);await page.getByLabel('意向就业城市').selectOption('430100');
+    await page.getByRole('button',{name:'查询并比较方案'}).click();
+    await page.getByRole('button',{name:'加入方案比较'}).first().click();await page.getByRole('button',{name:'加入方案比较'}).click();
+    await page.getByLabel('本次选择或放弃其他方案的理由').fill(name+'培养方案与实际目标相符');
+    await page.getByRole('button',{name:'确认并保存决策快照'}).click();
+    await expect(page.getByRole('region',{name:'决策历史'})).toContainText('培养方案与实际目标相符');
+    await page.getByLabel('实际录取院校').fill(school);await page.getByLabel('实际录取专业').fill(major);
+    await page.getByLabel('录取学历').selectOption(teacher?'bachelor':'college');
+    await page.getByLabel('实际入学年月').fill('2026-09');await page.getByLabel('预计毕业年月').fill('2030-06');
+    await page.getByRole('button',{name:'确认实际录取'}).click();await expect.poll(async()=>(await records(page,'admissions')).admission?.length).toBe(1);
+    await page.getByRole('button',{name:'学期成长',exact:true}).click();await page.getByLabel('学期职业目标').selectOption(career);
+    if(teacher)await page.getByLabel('目标方向',{exact:true}).selectOption('junior-chinese');
+    await page.getByLabel('学期名称').fill('2027年春季');await page.getByLabel('本人实际专业').fill(major);
+    await page.getByLabel('在读学历').selectOption(teacher?'bachelor':'college');await page.getByLabel('未来就业城市').selectOption('430100');
+    await page.getByRole('button',{name:'保存学期目标'}).click();await page.getByRole('button',{name:'确认加入本学期'}).first().click();
+    await expect(page.getByRole('region',{name:'学期任务'})).toContainText('本学期已确认');
+    await page.getByLabel('成果标题').fill(evidence);await page.getByLabel('本人承担的部分').fill(teacher?'本人备课及现场试讲':'随带教师傅到场核对 AI 汇总的告警');
+    await page.getByLabel('成果类别').selectOption('practice');await page.getByLabel('验证方法或待核实事项').fill('由指导老师复核，待核实');
+    await page.getByRole('button',{name:'保存本人填报的成果'}).click();await expect(page.getByRole('region',{name:'我的成果'})).toContainText(evidence);
+    if(!teacher){
+      await page.getByRole('button',{name:'查看本人高考版本'}).click();
+      for(const field of ['专业','意向城市'])await page.getByRole('checkbox',{name:field,exact:true}).check();
+      await page.getByRole('button',{name:'同意带入所选字段'}).click();
+      await expect.poll(async()=>(await records(page)).transfer?.[0]?.data.fields).toEqual({major,region:'430100'});
+    }else expect((await records(page)).transfer??[]).toEqual([]);
+    await page.getByRole('button',{name:'求职与录用',exact:true}).click();
+    await page.getByLabel('本人实际申请的岗位').fill(work);await page.getByLabel('站外申请职业').selectOption(career);
+    await page.getByLabel('申请时意向城市').selectOption('430100');await page.getByLabel('站外公告链接').fill('https://recruiting.example.test/'+career);
+    await page.getByRole('button',{name:'确认本人站外申请'}).click();
+    await expect.poll(async()=>(await records(page)).application?.[0]?.data.title).toBe(work);
+    for(const title of [work+' A',work+' B']){
+      await page.getByLabel('录用岗位名称').fill(title);await page.getByRole('button',{name:'保存录用意向'}).click();
+      await expect.poll(async()=>(await records(page)).offer?.[0]?.data.title).toBe(title);
+    }
+    await page.getByLabel('录用决定').first().selectOption('accepted');await page.getByRole('button',{name:'更新本人决定'}).first().click();
+    await expect.poll(async()=>(await records(page)).offer?.[0]?.data.status).toBe('accepted');expect((await records(page)).outcome??[]).toEqual([]);
+    await page.getByLabel('本人当前去向').selectOption('employed');await page.getByLabel('实际职业',{exact:true}).selectOption(career);
+    await page.getByLabel('最终实际工作城市').selectOption(teacher?'430100':'430200');await page.getByLabel('入职月份').fill('2030-07');
+    await page.getByRole('button',{name:'本人确认去向'}).click();await expect.poll(async()=>(await records(page)).outcome?.[0]?.data.region).toBe(teacher?'430100':'430200');
+    await page.reload();await page.getByRole('button',{name:'学校与运营',exact:true}).click();
+    await expect(page.getByRole('region',{name:'学校与运营',exact:true})).toContainText('没有可用的学校或运营权限');
+    const saved=await records(page);expect(saved.profile[0].data.region).toBe('430100');expect(saved.evidence[0].data.verification).toBe('self');
+    expect(saved.offer.filter((r:any)=>r.data.status==='accepted')).toHaveLength(1);expect(errors).toEqual([]);
+  });
+}
