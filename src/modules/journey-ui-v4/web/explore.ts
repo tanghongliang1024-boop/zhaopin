@@ -2,7 +2,7 @@ import type {Atlas,ViewState} from '../contracts';
 import {btn,esc,facts,field,grid,item,link,note,panel,save,select} from './html';
 export const phaseNames:Readonly<Record<string,string>>={foundation:'基础学习',project:'项目实践',internship:'实习准备',job:'求职准备','job-search':'求职准备'};
 export function careerOptions(atlas:Atlas):[string,string][]{return atlas.careers.map(c=>[c.id,c.name]);}
-export function regionOptions(atlas:Atlas):[string,string][]{return atlas.cities.map(c=>[c.code,c.province+' · '+c.name]);}
+export function regionOptions(atlas:Atlas):[string,string][]{return (atlas.regions??atlas.cities).map(c=>[c.code,c.province+' · '+c.name]);}
 export const educationOptions:[string,string][]=[['bachelor','普通本科'],['vocational-bachelor','职业本科'],['college','高职专科']];
 export function explore(atlas:Atlas,s:ViewState){
   const c=atlas.careers.find(x=>x.id===s.careerId);
