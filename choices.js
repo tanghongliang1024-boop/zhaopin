@@ -1,19 +1,21 @@
 (() => {
   'use strict';
+  const admissionsKeys = new Set(['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1']);
   const fixedKeys = new Set([
     'xiangqi:bookmarks:1', 'xiangqi:checklist:1', 'xiangqi:eligibility:1', 'xiangqi:compare:1',
     'xiangqi:filters:1', 'gaojiu:stage-guide:1', 'gaojiu:assessment:1', 'gaojiu:papers:1',
-    'gaojiu:admissions-profile:1', 'gaojiu:admissions-plans:1', 'gaojiu:admissions-favorites:1', 'gaojiu:portal:1'
+    ...admissionsKeys, 'gaojiu:portal:1'
   ]);
   const scopedPrefix = 'gaojiu:account-choices:1:';
   const allowed = key => typeof key === 'string' && (fixedKeys.has(key) || key.startsWith('xiangqi:application:1:'));
   const accountPrefix = id => scopedPrefix + id + '/';
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const empty = () => ({revision:0, base:null, value:null, pending:false});
-  let account, owner = null, generation = 0, running, pull = false, again = false;
-  let retryTimer, retryDelay = 2000, phase = 'loading';
+  let account, owner = null, generation = 0, sessionPhase = 'loading';
   let sessionReady = false, restoring, unsubscribe;
-  const loadedOwners = new Set();
+  const groupFor = key => admissionsKeys.has(key) ? 'admissions' : 'ordinary';
+  const newChannel = group => ({group, running:null, pull:true, again:false, loaded:false, phase:'syncing', retryTimer:null, retryDelay:2000});
+  let channels = {ordinary:newChannel('ordinary'), admissions:newChannel('admissions')};
 
   function keysFor(id) {
     const prefix = id ? accountPrefix(id) : '';
@@ -73,9 +75,16 @@
   function announce(keys, ownerChanged = false) {
     document.dispatchEvent(new CustomEvent('gaojiu:choices-changed', {detail:{keys, ownerChanged}}));
   }
-  function setPhase(next) {
-    phase = next;
+  function setPhase(next, channel) {
+    if (channel) channel.phase = next;
+    else sessionPhase = next;
     document.dispatchEvent(new Event('gaojiu:choices-status'));
+  }
+  function status(key) {
+    if (!owner || !sessionReady) return {owner, phase:sessionPhase, loaded:sessionReady && !owner};
+    const selected = key ? [channels[groupFor(key)]] : Object.values(channels);
+    const phase = ['offline','error','syncing','synced'].find(p => selected.some(channel => channel.phase === p));
+    return {owner, phase, loaded:selected.every(channel => channel.loaded)};
   }
   function describe() {
     return ({
@@ -83,7 +92,7 @@
       guest:'访客选择保存在此浏览器，登录后可导入账号。', syncing:'正在同步个人记录…',
       synced:'个人记录已同步到账号。', offline:'当前离线，联网后会同步此设备上的更改。',
       error:'个人记录同步未完成，将自动重试。'
-    })[phase];
+    })[status().phase];
   }
   function receive(id, rows) {
     const changed = [];
@@ -102,23 +111,23 @@
     }
     if (changed.length) announce(changed);
   }
-  async function synchronize(id, version) {
+  async function synchronize(id, version, channel) {
     const active = () => generation === version && account.user()?.id === id;
     if (!active()) return;
     async function readRemote() {
-      const rows = await account.readChoices(id);
+      const rows = await account.readChoices(id, channel.group);
       if (active()) {
-        loadedOwners.add(id);
-        receive(id, rows);
+        receive(id, rows.filter(row => groupFor(row.choice_key) === channel.group));
+        channel.loaded = true;
         document.dispatchEvent(new Event('gaojiu:choices-status'));
       }
     }
-    setPhase('syncing');
+    setPhase('syncing', channel);
     do {
-      again = false;
-      if (pull || !loadedOwners.has(id)) { pull = false; await readRemote(); }
+      channel.again = false;
+      if (channel.pull || !channel.loaded) { channel.pull = false; await readRemote(); }
       if (!active()) return;
-      for (const key of keysFor(id)) {
+      for (const key of keysFor(id).filter(k => groupFor(k) === channel.group)) {
         if (!active()) return;
         const sent = record(id, key);
         if (!sent.pending) continue;
@@ -129,7 +138,7 @@
           if (!active()) return;
           if (error.code !== 'conflict') throw error;
           await readRemote();
-          again = true;
+          channel.again = true;
           continue;
         }
         if (!active()) return;
@@ -137,26 +146,26 @@
         if (latest.revision < revision) {
           const pending = !same(latest.value, sent.value);
           put(id, key, {base:sent.value, revision, value:latest.value, pending, identityIntent:latest.identityIntent});
-          if (pending) again = true;
+          if (pending) channel.again = true;
         }
       }
-    } while (active() && (again || pull));
-    if (active()) { retryDelay = 2000; setPhase('synced'); }
+    } while (active() && (channel.again || channel.pull));
+    if (active()) { channel.retryDelay = 2000; setPhase('synced', channel); }
   }
-  function run() {
+  function run(channel) {
     if (!owner) return Promise.resolve();
-    if (running) { again = true; return running; }
-    clearTimeout(retryTimer);
-    if (!navigator.onLine) { setPhase('offline'); return Promise.resolve(); }
+    if (channel.running) { channel.again = true; return channel.running; }
+    clearTimeout(channel.retryTimer);
+    if (!navigator.onLine) { setPhase('offline', channel); return Promise.resolve(); }
     const id = owner, version = generation;
-    running = Promise.resolve().then(() => synchronize(id, version)).catch(() => {
+    channel.running = Promise.resolve().then(() => synchronize(id, version, channel)).catch(() => {
       if (generation !== version) return;
-      pull = true;
-      setPhase(navigator.onLine ? 'error' : 'offline');
-      retryTimer = setTimeout(refresh, retryDelay);
-      retryDelay = Math.min(retryDelay * 2, 60000);
-    }).finally(() => { if (generation === version) running = null; });
-    return running;
+      channel.pull = true;
+      setPhase(navigator.onLine ? 'error' : 'offline', channel);
+      channel.retryTimer = setTimeout(() => run(channel), channel.retryDelay);
+      channel.retryDelay = Math.min(channel.retryDelay * 2, 60000);
+    }).finally(() => { channel.running = null; });
+    return channel.running;
   }
   function restoreSession() {
     if (sessionReady) return Promise.resolve();
@@ -175,22 +184,21 @@
     }).finally(() => { if (account === service) restoring = null; });
     return restoring;
   }
-  function refresh() {
-    if (!sessionReady) return restoreSession().then(() => sessionReady ? refresh() : undefined);
-    pull = true;
-    return run();
+  function refresh(key) {
+    if (!sessionReady) return restoreSession().then(() => sessionReady ? refresh(key) : undefined);
+    const selected = key ? [channels[groupFor(key)]] : Object.values(channels);
+    return Promise.all(selected.map(channel => { channel.pull = true; return run(channel); }));
   }
   function changeOwner(user) {
     const next = user?.id || null;
     if (next === owner) return;
     generation++;
     owner = next;
-    loadedOwners.delete(next);
-    clearTimeout(retryTimer);
-    running = null; again = false; pull = true; retryDelay = 2000;
+    for (const channel of Object.values(channels)) clearTimeout(channel.retryTimer);
+    channels = {ordinary:newChannel('ordinary'), admissions:newChannel('admissions')};
     setPhase(next ? 'syncing' : 'guest');
     announce(null, true);
-    if (next) run();
+    if (next) refresh();
   }
   function getItem(key) {
     if (!allowed(key)) return null;
@@ -209,7 +217,7 @@
     const explicitIdentity = key === 'gaojiu:portal:1' && confirmIdentity && ['admissions','careers'].includes(value?.identity);
     if (same(value, old.value) && !explicitIdentity) return;
     put(owner, key, {...old, value, pending:true, ...(explicitIdentity ? {identityIntent:value.identity} : {})});
-    run();
+    run(channels[groupFor(key)]);
   }
   function guestCount() {
     try { return keysFor(null).length; } catch { return 0; }
@@ -218,7 +226,7 @@
     const version = generation;
     if (!owner) throw new Error('请先登录账号。');
     await refresh();
-    if (generation !== version || phase !== 'synced') throw new Error('请在联网并同步账号后再导入。');
+    if (generation !== version || status().phase !== 'synced') throw new Error('请在联网并同步账号后再导入。');
     const changed = [];
     for (const key of keysFor(null)) {
       let guest;
@@ -241,9 +249,9 @@
       if (!same(value, row.value)) { write(key, value); changed.push(key); }
     }
     if (changed.length) announce(changed);
-    await run();
+    await Promise.all(Object.values(channels).map(run));
     if (generation !== version) return '';
-    return phase === 'synced' ? '已合并本机访客记录。' : describe();
+    return status().phase === 'synced' ? '已合并本机访客记录。' : describe();
   }
   window.addEventListener('storage', event => {
     if (event.storageArea !== localStorage) return;
@@ -254,21 +262,21 @@
     const key = event.key.slice(prefix.length);
     const before = JSON.parse(event.oldValue) || empty(), after = JSON.parse(event.newValue) || empty();
     if (!same(before.value, after.value)) announce([key]);
-    if (after.pending) run();
+    if (after.pending) run(channels[groupFor(key)]);
   });
-  window.addEventListener('online', refresh);
-  window.addEventListener('offline', () => { if (owner) setPhase('offline'); });
+  window.addEventListener('online', () => refresh());
+  window.addEventListener('offline', () => { if (owner) for (const channel of Object.values(channels)) setPhase('offline',channel); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && owner) refresh(); });
   window.GaojiuChoices = {
     getItem, setItem:(key, raw, options) => write(key, JSON.parse(raw), options?.confirmIdentity === true), removeItem:key => write(key, null),
     keys:() => keysFor(owner).filter(key => getItem(key) !== null), describe, guestCount, importGuest, refresh,
-    status:() => ({owner, phase, loaded:sessionReady && (!owner || loadedOwners.has(owner))}),
+    status,
     connect(service) {
       if (account === service) return;
       if (typeof unsubscribe === 'function') unsubscribe();
       sessionReady = false;
       restoring = null;
-      loadedOwners.clear();
+      changeOwner(null);
       account = service;
       unsubscribe = account.subscribe(user => {
         if (sessionReady) changeOwner(user);

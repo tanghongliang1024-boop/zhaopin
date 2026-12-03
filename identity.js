@@ -12,7 +12,7 @@
     } catch { return {}; }
   }
   function state() {
-    const status = choices.status();
+    const status = choices.status(key);
     // An unresolved session is not a guest. Never display that browser's guest identity
     // while restoring an account, nor reuse a previous account's choice after sign-out.
     const sessionKnown = Boolean(status.owner) || status.loaded;
@@ -38,13 +38,13 @@
   }
   function choose(value) {
     if (!valid(value)) throw new Error('请选择高考志愿或招聘就业。');
-    if (!state().canChoose) throw new Error('默认身份尚未读取完成，请联网后重新读取，再确认选择。');
+    if (!state().canChoose) throw new Error('默认身份尚未读取完成，请重新读取后再确认选择。');
     choices.setItem(key, JSON.stringify({...portal(), identity:value}), {confirmIdentity:true});
     publish();
     return state();
   }
   function refresh() {
-    return Promise.resolve(choices.refresh()).finally(publish);
+    return Promise.resolve(choices.refresh(key)).finally(publish);
   }
   function home() {
     return ({admissions:'#admissions', careers:'#positions'})[state().identity] || '#home';

@@ -211,16 +211,22 @@
     return Array.isArray(result) ? result[0] : result;
   }
   const admissionKeys=['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1'];
-  async function readChoices(owner) {
-    const legacy=await journeyV4({op:'legacy.read'},owner);
+  async function readOrdinaryChoices(owner) {
     const rows = [];
     for (;;) {
       const query = new URLSearchParams({select:'choice_key,value,revision',user_id:'eq.'+owner,
         choice_key:'not.in.('+admissionKeys.join(',')+')',order:'choice_key.asc',limit:'500',offset:String(rows.length)});
-      const page = await accountRequest('gaojiu_choices?' + query, {}, owner);
+      const page = await accountRequest('gaojiu_choices?' + query, {signal:AbortSignal.timeout(15000)}, owner);
       rows.push(...page);
-      if (page.length < 500) return rows.concat(legacy.choices);
+      if (page.length < 500) return rows;
     }
+  }
+  async function readChoices(owner, group) {
+    if (group === 'ordinary') return readOrdinaryChoices(owner);
+    const drafts = journeyV4({op:'legacy.read'},owner).then(result => result.choices);
+    if (group === 'admissions') return drafts;
+    const [ordinary, admissions] = await Promise.all([readOrdinaryChoices(owner),drafts]);
+    return ordinary.concat(admissions);
   }
   function saveChoice(key, value, revision, owner) {
     if(admissionKeys.includes(key)){
