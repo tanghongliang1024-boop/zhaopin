@@ -33,7 +33,7 @@ export const entryFields={
   choice:['objectId','context','warningId','replacementId'],
   opportunity:['title','careerId','region','startAt','endAt','sourceUrl','status','kind','version'],
   correction:['objectId','sourceUrl','reason','status'],
-  calibration:['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','evidence','cohort','previousVersion','releaseId']
+  calibration:['phase','weights','title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','evidence','cohort','previousVersion','releaseId']
 } as const;
 export type EntryGroup=keyof typeof entryFields;
 export const deletable:readonly EntryGroup[]=['profile','plan','evidence','subscription','offer','opportunity'];

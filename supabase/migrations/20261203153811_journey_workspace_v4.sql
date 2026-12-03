@@ -27,6 +27,31 @@ create index journey_v4_report_events on journey_private_v4.events(purpose,at);
 create table journey_private_v4.opportunities(id text primary key,entry jsonb not null);
 create table journey_private_v4.rules(id text primary key,entry jsonb not null,author uuid references auth.users(id) on delete set null,
   reviewer uuid references auth.users(id) on delete set null,state text not null);
+-- Only a trusted evaluation job can register a protocol or write held-out outcomes.
+create table journey_private_v4.evaluation_protocol (
+  rule_id text primary key references journey_private_v4.rules(id),min_cases integer not null check(min_cases>0),
+  tolerated_loss numeric not null check(tolerated_loss>=0 and tolerated_loss<=1),groups text[] not null check(cardinality(groups)>0),
+  baseline_set text not null,holdout_set text not null check(holdout_set<>baseline_set),registered_at timestamptz not null default clock_timestamp()
+);
+create table journey_private_v4.evaluation_cases (
+  rule_id text references journey_private_v4.evaluation_protocol(rule_id) on delete cascade,partition text not null check(partition in('train','holdout')),
+  sample_key text not null,group_id text not null,owner uuid references auth.users(id) on delete cascade,source text not null,
+  observed_at timestamptz not null default clock_timestamp(),actual int not null check(actual in(0,1)),
+  baseline numeric not null check(baseline>=0 and baseline<=1),candidate numeric not null check(candidate>=0 and candidate<=1),
+  primary key(rule_id,partition,sample_key)
+);
+create function journey_private_v4.evaluation_passes(rid text)returns boolean language sql stable set search_path='' as $$
+  select exists(
+    select 1 from journey_private_v4.evaluation_protocol p join journey_private_v4.rules r on r.id=p.rule_id
+    where p.rule_id=rid and p.baseline_set=r.entry#>>'{data,baseline}' and p.holdout_set=r.entry#>>'{data,holdout}'
+    and exists(select 1 from journey_private_v4.evaluation_cases c where c.rule_id=rid and c.partition='train')
+    and not exists(select 1 from journey_private_v4.evaluation_cases a join journey_private_v4.evaluation_cases b on a.rule_id=b.rule_id and a.partition<>b.partition and (a.sample_key=b.sample_key or a.owner=b.owner) where a.rule_id=rid)
+    and not exists(select 1 from journey_private_v4.evaluation_cases c where c.rule_id=rid and (c.observed_at<p.registered_at or c.source='' or (c.owner is not null and not exists(select 1 from journey_private_v4.workspaces w where w.owner=c.owner and w.consents->>'calibration'='true'))))
+    and not exists(select 1 from unnest(p.groups) g where not exists(
+      select 1 from journey_private_v4.evaluation_cases c where c.rule_id=rid and c.partition='holdout' and c.group_id=g
+      having count(*)>=p.min_cases and avg(power(c.candidate-c.actual,2)-power(c.baseline-c.actual,2))<=p.tolerated_loss))
+  )
+$$;
 create table journey_private_v4.publications(id bigint generated always as identity primary key,rule_id text not null references journey_private_v4.rules(id),action text not null,at timestamptz not null default now());
 create table journey_private_v4.calendars(period text not null,scope text not null,calendar jsonb not null,primary key(period,scope));
 create table journey_private_v4.families(career_id text primary key,family text not null);
@@ -34,7 +59,7 @@ create table journey_private_v4.report_version(singleton boolean primary key che
 insert into journey_private_v4.report_version values(true,0);
 create table journey_private_v4.disclosures(audience text not null,scope text not null,period text not null,document jsonb not null,primary key(audience,scope,period));
 do $$ declare t text; begin
-  foreach t in array array['bridge_secret','workspaces','receipts','memberships','roles','events','opportunities','rules','publications','calendars','families','report_version','disclosures'] loop
+  foreach t in array array['bridge_secret','workspaces','receipts','memberships','roles','events','opportunities','rules','evaluation_protocol','evaluation_cases','publications','calendars','families','report_version','disclosures'] loop
     execute format('alter table journey_private_v4.%I enable row level security',t);
   end loop;
 end $$;
@@ -119,7 +144,11 @@ begin
         if kind='opportunity.save' or kind='opportunity.remove' then
           if not exists(select 1 from journey_private_v4.roles where owner=uid and role='editor') then raise exception 'Editor required' using errcode='42501';end if;
           if kind='opportunity.remove' then delete from journey_private_v4.opportunities where id=b->>'entryId';
-          else insert into journey_private_v4.opportunities values(b->>'entryId',b->'entry') on conflict(id) do update set entry=excluded.entry;end if;
+          else
+            insert into journey_private_v4.opportunities values(b->>'entryId',jsonb_set(b->'entry','{data,publishedAt}',to_jsonb(clock_timestamp()))) on conflict(id) do update set entry=excluded.entry
+            where (excluded.entry->>'version')::int=(journey_private_v4.opportunities.entry->>'version')::int+1;
+            if not found then raise exception 'Opportunity changed' using errcode='40001';end if;
+          end if;
         end if;
         if kind like 'calibration.%' then
           rule_id:=b->>'entryId';
@@ -127,8 +156,8 @@ begin
           role_name:=case kind when 'calibration.propose' then 'editor' when 'calibration.review' then 'reviewer' else 'publisher' end;
           if not exists(select 1 from journey_private_v4.roles where owner=uid and role=role_name) then raise exception 'Role required' using errcode='42501';end if;
           if kind='calibration.propose' and previous_state is null then insert into journey_private_v4.rules values(rule_id,b->'entry',uid,null,'proposed');
-          elsif kind='calibration.review' and previous_state='proposed' and uid<>author_id then update journey_private_v4.rules set state='reviewed',reviewer=uid where id=rule_id;
-          elsif kind='calibration.publish' and previous_state='reviewed' and uid<>author_id and uid<>reviewer_id then update journey_private_v4.rules set state='published' where id=rule_id;insert into journey_private_v4.publications(rule_id,action)values(rule_id,'publish');
+          elsif kind='calibration.review' and previous_state='proposed' and uid<>author_id and journey_private_v4.evaluation_passes(rule_id) then update journey_private_v4.rules set state='reviewed',reviewer=uid where id=rule_id;
+          elsif kind='calibration.publish' and previous_state='reviewed' and uid<>author_id and uid<>reviewer_id and journey_private_v4.evaluation_passes(rule_id) then update journey_private_v4.rules set state='published' where id=rule_id;insert into journey_private_v4.publications(rule_id,action)values(rule_id,'publish');
           elsif kind='calibration.rollback' and previous_state='published' then update journey_private_v4.rules set state='rolled-back' where id=rule_id;insert into journey_private_v4.publications(rule_id,action)values(rule_id,'rollback');
           else raise exception 'Invalid review state or reviewer' using errcode='42501';end if;
         end if;
@@ -141,6 +170,11 @@ begin
           end if;
         end loop;
       end loop;
+      if kind in ('outcome.withdraw','domain.clear','account.erase') or (kind='consent.set' and b->>'purpose'='calibration' and b->>'enabled'='false') then
+        update journey_private_v4.rules set state='needs-review' where state in('reviewed','published')
+          and id in (select e.rule_id from journey_private_v4.evaluation_cases e where e.owner=uid);
+        delete from journey_private_v4.evaluation_cases where owner=uid;
+      end if;
       update journey_private_v4.report_version set version=version+1 where singleton;
       update journey_private_v4.workspaces set stamp=stamp+1 where owner=uid;
     end if;
@@ -161,17 +195,24 @@ begin
       return jsonb_build_object('events',result,'epoch',report_version,'calendar',report_calendar,'families',family_map);
     end if;
     if (b->>'epoch')::bigint is distinct from report_version then raise exception 'Report changed. Refresh required' using errcode='40001';end if;
-    insert into journey_private_v4.disclosures values(audience,report_scope,b->>'period',b->'report') on conflict do nothing;
-    select document into prior_doc from journey_private_v4.disclosures d where d.audience=b->>'audience' and d.scope=report_scope and d.period=b->>'period' for update;
-    if prior_doc is distinct from b->'report' then
-      update journey_private_v4.disclosures d set document='null' where d.audience=b->>'audience' and d.scope=report_scope and d.period=b->>'period';
-      return 'null'::jsonb;
-    end if;
-    return prior_doc;
+    result:='[]';
+    for ev in select * from jsonb_array_elements(b#>'{report,groups}') loop
+      if ev->>'status'<>'observing' then
+        state_name:=(ev->>'metric')||'/'||(b->'windowKeys'->>(ev->>'metric'));
+        insert into journey_private_v4.disclosures values(audience,report_scope,state_name,ev) on conflict do nothing;
+        select document into prior_doc from journey_private_v4.disclosures d where d.audience=b->>'audience' and d.scope=report_scope and d.period=state_name for update;
+        if prior_doc is distinct from ev then
+          update journey_private_v4.disclosures d set document='null' where d.audience=b->>'audience' and d.scope=report_scope and d.period=state_name;
+          ev:=jsonb_build_object('metric',ev->>'metric','status','suppressed');
+        end if;
+      end if;
+      result:=result||jsonb_build_array(ev);
+    end loop;
+    return jsonb_build_object('period',b->>'period','groups',result);
   elsif a not in('control','ack') then raise exception 'Unknown gateway action'; end if;
   select * into w from journey_private_v4.workspaces where owner=uid;
   select fingerprint into receipt from journey_private_v4.receipts where owner=uid and command_id=command_uuid;
-  return jsonb_build_object('stamp',w.stamp,'revision',w.revision,'records',w.records,'consents',w.consents,'roles',current_roles,'receipt',receipt,
+  return jsonb_build_object('stamp',w.stamp,'revision',w.revision,'records',case when domain_name='career' then w.records else '{}'::jsonb end,'consents',w.consents,'roles',current_roles,'receipt',receipt,
     'admissions',jsonb_build_object('generation',w.generation,'revision',w.admission_revision,'head',w.head),'pending',w.pending,'erasing',w.erasing,'legacyMigrated',w.legacy_migrated,'legacyVersions',w.legacy_versions,
     'opportunities',(select coalesce(jsonb_agg(entry order by id),'[]') from journey_private_v4.opportunities),
     'rules',(select coalesce(jsonb_agg(entry||jsonb_build_object('state',state) order by id),'[]') from journey_private_v4.rules where exists(select 1 from journey_private_v4.roles r where r.owner=uid and r.role in ('editor','reviewer','publisher'))));
@@ -181,3 +222,16 @@ revoke all on all functions in schema journey_private_v4 from public,anon,authen
 revoke all on function public.journey_workspace_v4(text,text) from public,anon,authenticated;
 grant usage on schema journey_private_v4 to authenticated;
 grant execute on function journey_private_v4.execute(text,text),public.journey_workspace_v4(text,text) to authenticated;
+
+create function journey_private_v4.active_policy() returns jsonb language sql stable security definer set search_path='' as $$
+  select jsonb_object_agg(p.phase,(
+    select jsonb_build_object('id',r.id,'ruleVersion',r.entry#>>'{data,ruleVersion}','phase',p.phase,'weights',r.entry#>'{data,weights}')
+    from journey_private_v4.publications ev join journey_private_v4.rules r on r.id=ev.rule_id
+    where r.state='published' and ev.action='publish' and r.entry#>>'{data,phase}'=p.phase and r.entry#>'{data,weights}' is not null
+    order by ev.id desc limit 1))
+  from (values('admissions'),('study'),('career')) p(phase)
+$$;
+create function public.read_journey_policy_v4() returns jsonb language sql security invoker set search_path='' as $$select journey_private_v4.active_policy()$$;
+revoke all on function journey_private_v4.active_policy(),public.read_journey_policy_v4() from public,anon,authenticated;
+grant usage on schema journey_private_v4 to anon;
+grant execute on function journey_private_v4.active_policy(),public.read_journey_policy_v4() to anon,authenticated;

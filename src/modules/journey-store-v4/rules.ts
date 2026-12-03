@@ -1,3 +1,4 @@
+import {atlasJobs,careers} from '../career-atlas-v4';
 import {deletable,entryFields,purposes,transferable,type Command,type Data,type Domain,type Entry,type EntryGroup,type Purpose,type Role} from './index';
 import type {Records} from './admissions';
 export class RequestError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -25,8 +26,8 @@ function validateValue(value:unknown,depth=0):boolean {
 function required(d:Data,keys:string[]){for(const k of keys)if(!identity(d[k]))reject('Missing or invalid '+k);}
 function validate(group:EntryGroup,d:Data){
   checkedFields(d,entryFields[group]);if(!validateValue(d))reject('Invalid record values');
-  if('careerId'in d&&!career(d.careerId))reject('Invalid career');
-  if('careerIds'in d&&(!Array.isArray(d.careerIds)||d.careerIds.length>3||d.careerIds.some(v=>!career(v))||new Set(d.careerIds).size!==d.careerIds.length))reject('Invalid goals');
+  if('careerId'in d&&(!career(d.careerId)||!careers.some(c=>c.id===d.careerId)))reject('Invalid career');
+  if('careerIds'in d&&(!Array.isArray(d.careerIds)||d.careerIds.length>3||d.careerIds.some(v=>!career(v)||!careers.some(c=>c.id===v))||new Set(d.careerIds).size!==d.careerIds.length))reject('Invalid goals');
   if(d.primaryCareer&&(!Array.isArray(d.careerIds)||!d.careerIds.includes(d.primaryCareer)))reject('Primary career must be a selected goal');
   if(d.region&&!(typeof d.region==='string'&&/^\d{6}$/.test(d.region)))reject('Invalid region code');
   for(const key of ['entryMonth','graduationMonth','month'])if(d[key]&&!month(d[key]))reject('Invalid month');
@@ -48,7 +49,7 @@ function validate(group:EntryGroup,d:Data){
     case 'choice':required(d,['objectId','context']);break;
   }
 }
-export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:string,admissionEntries?:Records):Result {
+export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:string,admissionEntries:Records|undefined,now:string):Result {
   const out:Result={records:structuredClone(state.records),consents:{...state.consents},events:[]};
   const d=c.data??{};
   if(!isObject(d)||!validateValue(d))reject('Invalid command data');
@@ -72,41 +73,63 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     if(domain!=='career'||!out.consents.transfer)throw new RequestError(403,'Grant transfer permission first');
     const original=admissionEntries?.decision?.find(e=>e.id===d.decisionId&&e.version===d.version);
     if(!original||!Array.isArray(original.data.careerIds)||!original.data.careerIds.includes(d.careerId)||!Array.isArray(d.fields)||!d.fields.length||d.fields.some(f=>!transferable.includes(f as typeof transferable[number])))reject('Wrong goal, version or transfer fields');
-    const fields=Object.fromEntries((d.fields as string[]).filter(k=>Object.hasOwn(original!.data,k)).map(k=>[k,original!.data[k]]));
+    const fields=Object.fromEntries((d.fields as string[]).filter(k=>Object.hasOwn(original!.data,k)).filter(k=>k!=='primaryCareer'||original!.data.primaryCareer===d.careerId).map(k=>[k,k==='careerIds'?[d.careerId]:original!.data[k]]));
     out.records.transfer=[{id:recordId,version:1,data:{decisionId:d.decisionId,sourceVersion:d.version,careerId:d.careerId,fields}}];return out;
   }
   if(c.type==='study.enter'){if(domain!=='career')reject('Invalid domain');checkedFields(d,[]);out.events.push({kind:'study'});return out;}
   if(!Object.hasOwn(entryFields,group)||(domain==='admissions')!==['decision','admission'].includes(group))reject('Invalid domain or record type');
-  const previous=latest(out.records,group,recordId);
+  const previous=group==='opportunity'?state.opportunities.find(e=>e.id===recordId):latest(out.records,group,recordId);
   if(group==='decision'&&['hide','show'].includes(action)){
     checkedFields(d,['version']);const target=out.records.decision?.find(e=>e.id===recordId&&(!d.version||e.version===d.version));
     if(!target)reject('Snapshot not found');target!.hidden=action==='hide';return out;
   }
   if(action==='remove'||c.type==='outcome.withdraw'){
     if(!deletable.includes(group)&&group!=='outcome')reject('Removal not supported');
-    checkedFields(d,[]);out.records[group]=group==='outcome'?[]:(out.records[group]??[]).filter(r=>r.id!==recordId);return out;
+    checkedFields(d,[]);out.records[group]=group==='outcome'?[]:(out.records[group]??[]).filter(r=>r.id!==recordId);
+    if(group==='evidence'||group==='plan'){
+      const field=group==='evidence'?'evidenceRefs':'taskRefs';
+      for(const profile of out.records.profile??[]){const refs=profile.data[field];if(Array.isArray(refs))profile.data[field]=refs.filter(r=>isObject(r)&&r.id!==recordId);}
+    }
+    return out;
   }
   const special:Record<string,string[]>={admission:['confirm'],warning:['seen'],choice:['change'],calibration:['propose','review','publish','rollback']};
   if(!(special[group]??['save']).includes(action))reject('Unsupported command');
   validate(group,d);
-  if(group==='subscription'&&!state.opportunities.some(e=>e.id===d.eventId&&e.data.status!=='cancelled'))reject('Opportunity unavailable');
+  if(group==='opportunity'&&d.version!==undefined&&d.version!==(previous?.version??0))throw new RequestError(409,'Opportunity changed');
+  if(group==='subscription'&&!state.opportunities.some(e=>e.id===d.eventId&&e.version===d.version&&e.data.status!=='cancelled'))reject('Opportunity unavailable');
   if(group==='primary'&&!(out.records.application??[]).some(e=>e.id===d.applicationId&&!['待投递','planned'].includes(String(e.data.stage))))reject('Confirm a submitted application first');
   if(group==='outcome'&&d.applicationId&&(!(out.records.application??[]).some(e=>e.id===d.applicationId)||d.origin==='external'))reject('Unknown or inconsistent application');
   if(group==='calibration'){
     if(action==='propose'){
       required(d,['sourceUrl','ruleVersion','baseline','holdout']);
+      if(d.weights!==undefined&&(!isObject(d.weights)||Object.keys(d.weights).sort().join(',')!=='C,P,R,S'||Object.values(d.weights).some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0||v>100)||Object.values(d.weights).reduce<number>((a,v)=>a+Number(v),0)!==100||!['admissions','study','career'].includes(String(d.phase))))reject('Invalid published scoring weights');
       if(d.baseline===d.holdout)reject('Independent evaluation is required');
-    }else if(action==='review'&&d.validation!=='passed')reject('Validated independent evidence required');
+    }
   }
   const entry:Entry={id:recordId,version:(previous?.version??0)+1,data:{...d}};
+  if(group==='subscription'){
+    const existing=(out.records.subscription??[]).find(r=>r.data.eventId===d.eventId);
+    if(existing){entry.id=existing.id;entry.version=existing.version+1;}
+    entry.data.subscribedAt=now;
+  }
+  if(group==='profile'){
+    const refs=(group:'plan'|'evidence')=>{
+      const seen=new Set<string>();return (out.records[group]??[]).filter(e=>{
+        if(seen.has(e.id))return false;seen.add(e.id);
+        return e.data.careerId===d.careerId&&e.data.directionId===d.directionId;
+      }).map(e=>({id:e.id,version:e.version}));
+    };
+    entry.data.evidenceRefs=refs('evidence');entry.data.taskRefs=refs('plan');
+  }
   if(group==='decision')entry.data.provenance='student-confirmed-preview';
   if(group==='application'){
+    const trusted=atlasJobs.find(j=>j.id===d.jobId&&j.batch===d.batch&&j.version===d.version&&j.careerIds.includes(String(d.careerId)));
     const frozen=previous?.data.applicationSnapshot;
-    entry.data.applicationSnapshot=frozen??(['待投递','planned'].includes(String(d.stage))?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:d.sourceUrl??null,terms:d.terms??null,provenance:'student-confirmed-preview'});
+    entry.data.applicationSnapshot=frozen??(['待投递','planned'].includes(String(d.stage))?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
   }
   const versions=out.records[group]??[];
   if(group==='outcome')out.records[group]=[entry];
-  else if(['subscription','offer','opportunity','primary'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==recordId)];
+  else if(['subscription','offer','opportunity','primary'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==entry.id)];
   else out.records[group]=[entry,...versions];
   out.entry=entry;
   if(group==='admission')out.events.push({kind:'admitted',cohort:d.cohort??null});
@@ -125,4 +148,3 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   if(group==='outcome')out.events.push({kind:'outcome',employed:d.status==='employed',career:d.careerId??null,region:d.region??null,cohort:d.cohort??null});
   return out;
 }
-

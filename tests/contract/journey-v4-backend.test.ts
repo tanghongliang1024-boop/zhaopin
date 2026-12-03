@@ -88,3 +88,53 @@ it('lazily migrates private admissions drafts by owner, preserves old revisions 
   expect((await call({...save,expectedRevision:0,commandId:randomUUID()},b)).status).toBe(409);
   expect((await api.db.client.query('select value from public.gaojiu_choices where user_id=$1',[unmigrated])).rows[0].value.title).toBe('甲的草稿');
 });
+
+it('uses operator credentials, permission-specific event ledgers and immutable disclosure history',async()=>{
+  const user='00000000-0000-4000-8000-00000000000d';
+  await api.db.client.query('insert into auth.users(id,email) values($1,$2)',[user,'purpose@example.test']);
+  let c=await ok(await call({op:'read',domain:'career'},user));
+  await api.db.client.query("insert into journey_private_v4.memberships values($1,'s','d','g','c')",[user]);
+  c=await ok(await call(mutate('career',c.revision,{type:'consent.set',data:{purpose:'school',enabled:true}}),user));
+  c=await ok(await call(mutate('career',c.revision,{type:'study.enter'}),user));
+  expect((await api.db.client.query('select purpose,kind from journey_private_v4.events where owner=$1',[user])).rows).toEqual([{purpose:'school',kind:'study'}]);
+  await api.db.client.query("insert into journey_private_v4.roles values($1,'counselor','s/d/g/c')",[user]);
+  expect((await call({op:'report',audience:'school',scope:'s/d/g/other',period:'2020-01'},user)).status).toBe(403);
+  const school=await call({op:'report',audience:'school',scope:'s/d/g/c',period:'2020-01'},user);
+  expect(school.status,await school.clone().text()).toBe(200);expect((await school.json()).groups).toHaveLength(5);
+  await ok(await call(mutate('career',c.revision,{type:'consent.set',data:{purpose:'school',enabled:false}}),user));
+  expect((await api.db.client.query('select count(*)::int n from journey_private_v4.events where owner=$1',[user])).rows[0].n).toBe(0);
+});
+
+it('requires independent evaluation cases before a reviewer may approve a candidate; labels from the client cannot certify a rule',async()=>{
+  const p='00000000-0000-4000-8000-00000000000e',r='00000000-0000-4000-8000-00000000000f',q='00000000-0000-4000-8000-000000000010',id=randomUUID();
+  await api.db.client.query("insert into auth.users(id,email) values($1,'editor@example.test'),($2,'reviewer@example.test')",[p,r]);
+  await api.db.client.query("insert into journey_private_v4.roles values($1,'editor','all'),($2,'reviewer','all')",[p,r]);
+  await api.db.client.query("insert into auth.users (id,email) values($1,'publisher@example.test')",[q]);await api.db.client.query("insert into journey_private_v4.roles values($1,'publisher','all')",[q]);
+  const editor=await ok(await call({op:'read',domain:'career'},p)),reviewer=await ok(await call({op:'read',domain:'career'},r));
+  await ok(await call(mutate('career',editor.revision,{type:'calibration.propose',id,data:{title:'候选',sourceUrl:'https://example.edu/rules',ruleVersion:'candidate',baseline:'train',holdout:'later',phase:'career',weights:{P:40,C:30,S:20,R:10}}}),p));
+  const review=()=>call(mutate('career',reviewer.revision,{type:'calibration.review',id,data:{validation:'passed'}}),r);
+  expect((await review()).status).toBe(403);
+  await api.db.client.query("insert into journey_private_v4.evaluation_protocol(rule_id,min_cases,tolerated_loss,groups,baseline_set,holdout_set) values($1,1,0,array['college'],'train','later')",[id]);
+  await api.db.client.query("insert into journey_private_v4.evaluation_cases(rule_id,partition,sample_key,group_id,source,actual,baseline,candidate) values($1,'train','duplicate','college','official-fixture',1,0.4,0.8),($1,'holdout','duplicate','college','official-fixture',1,0.4,0.8)",[id]);
+  expect((await review()).status).toBe(403);
+  await api.db.client.query("update journey_private_v4.evaluation_cases set sample_key='independent' where rule_id=$1 and partition='holdout'",[id]);
+  expect((await review()).status).toBe(200);
+  const pub=await ok(await call({op:'read',domain:'career'},q));
+  const published=await ok(await call(mutate('career',pub.revision,{type:'calibration.publish',id,data:{}}),q));
+  const publicPolicy=async()=>(await fetch(api.url+'/rpc/read_journey_policy_v4',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+  expect((await publicPolicy()).career).toEqual({id,ruleVersion:'candidate',phase:'career',weights:{P:40,C:30,S:20,R:10}});
+  await ok(await call(mutate('career',published.revision,{type:'calibration.rollback',id,data:{}}),q));expect((await publicPolicy()).career).toBeNull();
+});
+
+it('deduplicates published opportunity revisions and does not deliver a reschedule whose reminder time is already past',async()=>{
+  const editor='00000000-0000-4000-8000-00000000000e',u='00000000-0000-4000-8000-000000000001';
+  let sw=await ok(await call({op:'read',domain:'career'},editor)),uw=await ok(await call({op:'read',domain:'career'},u));
+  const eventId=randomUUID(),when=(ms:number)=>new Date(Date.now()+ms).toISOString();
+  const data={title:'合成宣讲',careerId:'electrical-automation',region:'430100',sourceUrl:'https://example.edu/event',startAt:when(7*86400000),endAt:when(8*86400000),status:'active'};
+  sw=await ok(await call(mutate('career',sw.revision,{type:'opportunity.save',id:eventId,data}),editor));
+  uw=await ok(await call(mutate('career',uw.revision,{type:'subscription.save',data:{eventId,version:1,leadHours:48}}),u));
+  expect(uw.notifications).toEqual([]);
+  sw=await ok(await call(mutate('career',sw.revision,{type:'opportunity.save',id:eventId,data:{...data,startAt:when(3600000),endAt:when(86400000),version:1}}),editor));
+  const checked=await ok(await call({op:'read',domain:'career'},u));
+  expect(checked.notifications).toEqual([]);expect(sw.opportunities.find(x=>x.id===eventId)?.version).toBe(2);
+});
