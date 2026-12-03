@@ -1,0 +1,3281 @@
+[
+  {
+    "code": "110000",
+    "name": "北京市",
+    "province": "北京",
+    "kind": "municipality",
+    "aliases": [
+      "北京"
+    ]
+  },
+  {
+    "code": "120000",
+    "name": "天津市",
+    "province": "天津",
+    "kind": "municipality",
+    "aliases": [
+      "天津"
+    ]
+  },
+  {
+    "code": "130100",
+    "name": "石家庄市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "石家庄"
+    ]
+  },
+  {
+    "code": "130200",
+    "name": "唐山市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "唐山"
+    ]
+  },
+  {
+    "code": "130300",
+    "name": "秦皇岛市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "秦皇岛"
+    ]
+  },
+  {
+    "code": "130400",
+    "name": "邯郸市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "邯郸"
+    ]
+  },
+  {
+    "code": "130500",
+    "name": "邢台市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "邢台"
+    ]
+  },
+  {
+    "code": "130600",
+    "name": "保定市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "保定"
+    ]
+  },
+  {
+    "code": "130700",
+    "name": "张家口市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "张家口"
+    ]
+  },
+  {
+    "code": "130800",
+    "name": "承德市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "承德"
+    ]
+  },
+  {
+    "code": "130900",
+    "name": "沧州市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "沧州"
+    ]
+  },
+  {
+    "code": "131000",
+    "name": "廊坊市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "廊坊"
+    ]
+  },
+  {
+    "code": "131100",
+    "name": "衡水市",
+    "province": "河北",
+    "kind": "city",
+    "aliases": [
+      "衡水"
+    ]
+  },
+  {
+    "code": "140100",
+    "name": "太原市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "太原"
+    ]
+  },
+  {
+    "code": "140200",
+    "name": "大同市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "大同"
+    ]
+  },
+  {
+    "code": "140300",
+    "name": "阳泉市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "阳泉"
+    ]
+  },
+  {
+    "code": "140400",
+    "name": "长治市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "长治"
+    ]
+  },
+  {
+    "code": "140500",
+    "name": "晋城市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "晋城"
+    ]
+  },
+  {
+    "code": "140600",
+    "name": "朔州市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "朔州"
+    ]
+  },
+  {
+    "code": "140700",
+    "name": "晋中市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "晋中"
+    ]
+  },
+  {
+    "code": "140800",
+    "name": "运城市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "运城"
+    ]
+  },
+  {
+    "code": "140900",
+    "name": "忻州市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "忻州"
+    ]
+  },
+  {
+    "code": "141000",
+    "name": "临汾市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "临汾"
+    ]
+  },
+  {
+    "code": "141100",
+    "name": "吕梁市",
+    "province": "山西",
+    "kind": "city",
+    "aliases": [
+      "吕梁"
+    ]
+  },
+  {
+    "code": "150100",
+    "name": "呼和浩特市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "呼和浩特"
+    ]
+  },
+  {
+    "code": "150200",
+    "name": "包头市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "包头"
+    ]
+  },
+  {
+    "code": "150300",
+    "name": "乌海市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "乌海"
+    ]
+  },
+  {
+    "code": "150400",
+    "name": "赤峰市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "赤峰"
+    ]
+  },
+  {
+    "code": "150500",
+    "name": "通辽市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "通辽"
+    ]
+  },
+  {
+    "code": "150600",
+    "name": "鄂尔多斯市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "鄂尔多斯"
+    ]
+  },
+  {
+    "code": "150700",
+    "name": "呼伦贝尔市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "呼伦贝尔"
+    ]
+  },
+  {
+    "code": "150800",
+    "name": "巴彦淖尔市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "巴彦淖尔"
+    ]
+  },
+  {
+    "code": "150900",
+    "name": "乌兰察布市",
+    "province": "内蒙古",
+    "kind": "city",
+    "aliases": [
+      "乌兰察布"
+    ]
+  },
+  {
+    "code": "152200",
+    "name": "兴安盟",
+    "province": "内蒙古",
+    "kind": "league",
+    "aliases": []
+  },
+  {
+    "code": "152500",
+    "name": "锡林郭勒盟",
+    "province": "内蒙古",
+    "kind": "league",
+    "aliases": []
+  },
+  {
+    "code": "152900",
+    "name": "阿拉善盟",
+    "province": "内蒙古",
+    "kind": "league",
+    "aliases": []
+  },
+  {
+    "code": "210100",
+    "name": "沈阳市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "沈阳"
+    ]
+  },
+  {
+    "code": "210200",
+    "name": "大连市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "大连"
+    ]
+  },
+  {
+    "code": "210300",
+    "name": "鞍山市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "鞍山"
+    ]
+  },
+  {
+    "code": "210400",
+    "name": "抚顺市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "抚顺"
+    ]
+  },
+  {
+    "code": "210500",
+    "name": "本溪市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "本溪"
+    ]
+  },
+  {
+    "code": "210600",
+    "name": "丹东市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "丹东"
+    ]
+  },
+  {
+    "code": "210700",
+    "name": "锦州市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "锦州"
+    ]
+  },
+  {
+    "code": "210800",
+    "name": "营口市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "营口"
+    ]
+  },
+  {
+    "code": "210900",
+    "name": "阜新市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "阜新"
+    ]
+  },
+  {
+    "code": "211000",
+    "name": "辽阳市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "辽阳"
+    ]
+  },
+  {
+    "code": "211100",
+    "name": "盘锦市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "盘锦"
+    ]
+  },
+  {
+    "code": "211200",
+    "name": "铁岭市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "铁岭"
+    ]
+  },
+  {
+    "code": "211300",
+    "name": "朝阳市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "朝阳"
+    ]
+  },
+  {
+    "code": "211400",
+    "name": "葫芦岛市",
+    "province": "辽宁",
+    "kind": "city",
+    "aliases": [
+      "葫芦岛"
+    ]
+  },
+  {
+    "code": "220100",
+    "name": "长春市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "长春"
+    ]
+  },
+  {
+    "code": "220200",
+    "name": "吉林市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "吉林"
+    ]
+  },
+  {
+    "code": "220300",
+    "name": "四平市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "四平"
+    ]
+  },
+  {
+    "code": "220400",
+    "name": "辽源市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "辽源"
+    ]
+  },
+  {
+    "code": "220500",
+    "name": "通化市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "通化"
+    ]
+  },
+  {
+    "code": "220600",
+    "name": "白山市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "白山"
+    ]
+  },
+  {
+    "code": "220700",
+    "name": "松原市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "松原"
+    ]
+  },
+  {
+    "code": "220800",
+    "name": "白城市",
+    "province": "吉林",
+    "kind": "city",
+    "aliases": [
+      "白城"
+    ]
+  },
+  {
+    "code": "222400",
+    "name": "延边朝鲜族自治州",
+    "province": "吉林",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "230100",
+    "name": "哈尔滨市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "哈尔滨"
+    ]
+  },
+  {
+    "code": "230200",
+    "name": "齐齐哈尔市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "齐齐哈尔"
+    ]
+  },
+  {
+    "code": "230300",
+    "name": "鸡西市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "鸡西"
+    ]
+  },
+  {
+    "code": "230400",
+    "name": "鹤岗市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "鹤岗"
+    ]
+  },
+  {
+    "code": "230500",
+    "name": "双鸭山市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "双鸭山"
+    ]
+  },
+  {
+    "code": "230600",
+    "name": "大庆市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "大庆"
+    ]
+  },
+  {
+    "code": "230700",
+    "name": "伊春市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "伊春"
+    ]
+  },
+  {
+    "code": "230800",
+    "name": "佳木斯市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "佳木斯"
+    ]
+  },
+  {
+    "code": "230900",
+    "name": "七台河市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "七台河"
+    ]
+  },
+  {
+    "code": "231000",
+    "name": "牡丹江市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "牡丹江"
+    ]
+  },
+  {
+    "code": "231100",
+    "name": "黑河市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "黑河"
+    ]
+  },
+  {
+    "code": "231200",
+    "name": "绥化市",
+    "province": "黑龙江",
+    "kind": "city",
+    "aliases": [
+      "绥化"
+    ]
+  },
+  {
+    "code": "232700",
+    "name": "大兴安岭地区",
+    "province": "黑龙江",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "310000",
+    "name": "上海市",
+    "province": "上海",
+    "kind": "municipality",
+    "aliases": [
+      "上海"
+    ]
+  },
+  {
+    "code": "320100",
+    "name": "南京市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "南京"
+    ]
+  },
+  {
+    "code": "320200",
+    "name": "无锡市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "无锡"
+    ]
+  },
+  {
+    "code": "320300",
+    "name": "徐州市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "徐州"
+    ]
+  },
+  {
+    "code": "320400",
+    "name": "常州市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "常州"
+    ]
+  },
+  {
+    "code": "320500",
+    "name": "苏州市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "苏州"
+    ]
+  },
+  {
+    "code": "320600",
+    "name": "南通市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "南通"
+    ]
+  },
+  {
+    "code": "320700",
+    "name": "连云港市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "连云港"
+    ]
+  },
+  {
+    "code": "320800",
+    "name": "淮安市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "淮安"
+    ]
+  },
+  {
+    "code": "320900",
+    "name": "盐城市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "盐城"
+    ]
+  },
+  {
+    "code": "321000",
+    "name": "扬州市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "扬州"
+    ]
+  },
+  {
+    "code": "321100",
+    "name": "镇江市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "镇江"
+    ]
+  },
+  {
+    "code": "321200",
+    "name": "泰州市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "泰州"
+    ]
+  },
+  {
+    "code": "321300",
+    "name": "宿迁市",
+    "province": "江苏",
+    "kind": "city",
+    "aliases": [
+      "宿迁"
+    ]
+  },
+  {
+    "code": "330100",
+    "name": "杭州市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "杭州"
+    ]
+  },
+  {
+    "code": "330200",
+    "name": "宁波市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "宁波"
+    ]
+  },
+  {
+    "code": "330300",
+    "name": "温州市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "温州"
+    ]
+  },
+  {
+    "code": "330400",
+    "name": "嘉兴市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "嘉兴"
+    ]
+  },
+  {
+    "code": "330500",
+    "name": "湖州市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "湖州"
+    ]
+  },
+  {
+    "code": "330600",
+    "name": "绍兴市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "绍兴"
+    ]
+  },
+  {
+    "code": "330700",
+    "name": "金华市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "金华"
+    ]
+  },
+  {
+    "code": "330800",
+    "name": "衢州市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "衢州"
+    ]
+  },
+  {
+    "code": "330900",
+    "name": "舟山市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "舟山"
+    ]
+  },
+  {
+    "code": "331000",
+    "name": "台州市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "台州"
+    ]
+  },
+  {
+    "code": "331100",
+    "name": "丽水市",
+    "province": "浙江",
+    "kind": "city",
+    "aliases": [
+      "丽水"
+    ]
+  },
+  {
+    "code": "340100",
+    "name": "合肥市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "合肥"
+    ]
+  },
+  {
+    "code": "340200",
+    "name": "芜湖市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "芜湖"
+    ]
+  },
+  {
+    "code": "340300",
+    "name": "蚌埠市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "蚌埠"
+    ]
+  },
+  {
+    "code": "340400",
+    "name": "淮南市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "淮南"
+    ]
+  },
+  {
+    "code": "340500",
+    "name": "马鞍山市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "马鞍山"
+    ]
+  },
+  {
+    "code": "340600",
+    "name": "淮北市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "淮北"
+    ]
+  },
+  {
+    "code": "340700",
+    "name": "铜陵市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "铜陵"
+    ]
+  },
+  {
+    "code": "340800",
+    "name": "安庆市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "安庆"
+    ]
+  },
+  {
+    "code": "341000",
+    "name": "黄山市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "黄山"
+    ]
+  },
+  {
+    "code": "341100",
+    "name": "滁州市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "滁州"
+    ]
+  },
+  {
+    "code": "341200",
+    "name": "阜阳市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "阜阳"
+    ]
+  },
+  {
+    "code": "341300",
+    "name": "宿州市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "宿州"
+    ]
+  },
+  {
+    "code": "341500",
+    "name": "六安市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "六安"
+    ]
+  },
+  {
+    "code": "341600",
+    "name": "亳州市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "亳州"
+    ]
+  },
+  {
+    "code": "341700",
+    "name": "池州市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "池州"
+    ]
+  },
+  {
+    "code": "341800",
+    "name": "宣城市",
+    "province": "安徽",
+    "kind": "city",
+    "aliases": [
+      "宣城"
+    ]
+  },
+  {
+    "code": "350100",
+    "name": "福州市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "福州"
+    ]
+  },
+  {
+    "code": "350200",
+    "name": "厦门市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "厦门"
+    ]
+  },
+  {
+    "code": "350300",
+    "name": "莆田市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "莆田"
+    ]
+  },
+  {
+    "code": "350400",
+    "name": "三明市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "三明"
+    ]
+  },
+  {
+    "code": "350500",
+    "name": "泉州市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "泉州"
+    ]
+  },
+  {
+    "code": "350600",
+    "name": "漳州市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "漳州"
+    ]
+  },
+  {
+    "code": "350700",
+    "name": "南平市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "南平"
+    ]
+  },
+  {
+    "code": "350800",
+    "name": "龙岩市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "龙岩"
+    ]
+  },
+  {
+    "code": "350900",
+    "name": "宁德市",
+    "province": "福建",
+    "kind": "city",
+    "aliases": [
+      "宁德"
+    ]
+  },
+  {
+    "code": "360100",
+    "name": "南昌",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "南昌市"
+    ]
+  },
+  {
+    "code": "360200",
+    "name": "景德镇",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "景德镇市"
+    ]
+  },
+  {
+    "code": "360300",
+    "name": "萍乡",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "萍乡市"
+    ]
+  },
+  {
+    "code": "360400",
+    "name": "九江",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "九江市"
+    ]
+  },
+  {
+    "code": "360500",
+    "name": "新余",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "新余市"
+    ]
+  },
+  {
+    "code": "360600",
+    "name": "鹰潭",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "鹰潭市"
+    ]
+  },
+  {
+    "code": "360700",
+    "name": "赣州",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "赣州市"
+    ]
+  },
+  {
+    "code": "360800",
+    "name": "吉安",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "吉安市"
+    ]
+  },
+  {
+    "code": "360900",
+    "name": "宜春",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "宜春市"
+    ]
+  },
+  {
+    "code": "361000",
+    "name": "抚州",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "抚州市"
+    ]
+  },
+  {
+    "code": "361100",
+    "name": "上饶",
+    "province": "江西",
+    "kind": "city",
+    "aliases": [
+      "上饶市"
+    ]
+  },
+  {
+    "code": "370100",
+    "name": "济南市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "济南"
+    ]
+  },
+  {
+    "code": "370200",
+    "name": "青岛市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "青岛"
+    ]
+  },
+  {
+    "code": "370300",
+    "name": "淄博市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "淄博"
+    ]
+  },
+  {
+    "code": "370400",
+    "name": "枣庄市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "枣庄"
+    ]
+  },
+  {
+    "code": "370500",
+    "name": "东营市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "东营"
+    ]
+  },
+  {
+    "code": "370600",
+    "name": "烟台市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "烟台"
+    ]
+  },
+  {
+    "code": "370700",
+    "name": "潍坊市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "潍坊"
+    ]
+  },
+  {
+    "code": "370800",
+    "name": "济宁市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "济宁"
+    ]
+  },
+  {
+    "code": "370900",
+    "name": "泰安市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "泰安"
+    ]
+  },
+  {
+    "code": "371000",
+    "name": "威海市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "威海"
+    ]
+  },
+  {
+    "code": "371100",
+    "name": "日照市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "日照"
+    ]
+  },
+  {
+    "code": "371300",
+    "name": "临沂市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "临沂"
+    ]
+  },
+  {
+    "code": "371400",
+    "name": "德州市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "德州"
+    ]
+  },
+  {
+    "code": "371500",
+    "name": "聊城市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "聊城"
+    ]
+  },
+  {
+    "code": "371600",
+    "name": "滨州市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "滨州"
+    ]
+  },
+  {
+    "code": "371700",
+    "name": "菏泽市",
+    "province": "山东",
+    "kind": "city",
+    "aliases": [
+      "菏泽"
+    ]
+  },
+  {
+    "code": "410100",
+    "name": "郑州市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "郑州"
+    ]
+  },
+  {
+    "code": "410200",
+    "name": "开封市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "开封"
+    ]
+  },
+  {
+    "code": "410300",
+    "name": "洛阳市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "洛阳"
+    ]
+  },
+  {
+    "code": "410400",
+    "name": "平顶山市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "平顶山"
+    ]
+  },
+  {
+    "code": "410500",
+    "name": "安阳市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "安阳"
+    ]
+  },
+  {
+    "code": "410600",
+    "name": "鹤壁市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "鹤壁"
+    ]
+  },
+  {
+    "code": "410700",
+    "name": "新乡市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "新乡"
+    ]
+  },
+  {
+    "code": "410800",
+    "name": "焦作市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "焦作"
+    ]
+  },
+  {
+    "code": "410900",
+    "name": "濮阳市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "濮阳"
+    ]
+  },
+  {
+    "code": "411000",
+    "name": "许昌市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "许昌"
+    ]
+  },
+  {
+    "code": "411100",
+    "name": "漯河市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "漯河"
+    ]
+  },
+  {
+    "code": "411200",
+    "name": "三门峡市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "三门峡"
+    ]
+  },
+  {
+    "code": "411300",
+    "name": "南阳市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "南阳"
+    ]
+  },
+  {
+    "code": "411400",
+    "name": "商丘市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "商丘"
+    ]
+  },
+  {
+    "code": "411500",
+    "name": "信阳市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "信阳"
+    ]
+  },
+  {
+    "code": "411600",
+    "name": "周口市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "周口"
+    ]
+  },
+  {
+    "code": "411700",
+    "name": "驻马店市",
+    "province": "河南",
+    "kind": "city",
+    "aliases": [
+      "驻马店"
+    ]
+  },
+  {
+    "code": "419001",
+    "name": "济源市",
+    "province": "河南",
+    "kind": "direct_city",
+    "aliases": [
+      "济源"
+    ]
+  },
+  {
+    "code": "420100",
+    "name": "武汉",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "武汉市",
+      "江夏区",
+      "汉阳区",
+      "蔡甸区",
+      "硚口区"
+    ]
+  },
+  {
+    "code": "420200",
+    "name": "黄石",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "黄石市"
+    ]
+  },
+  {
+    "code": "420300",
+    "name": "十堰",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "十堰市"
+    ]
+  },
+  {
+    "code": "420500",
+    "name": "宜昌",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "宜昌市"
+    ]
+  },
+  {
+    "code": "420600",
+    "name": "襄阳",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "襄阳市"
+    ]
+  },
+  {
+    "code": "420700",
+    "name": "鄂州",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "鄂州市"
+    ]
+  },
+  {
+    "code": "420800",
+    "name": "荆门",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "荆门市"
+    ]
+  },
+  {
+    "code": "420900",
+    "name": "孝感",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "孝感市"
+    ]
+  },
+  {
+    "code": "421000",
+    "name": "荆州",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "荆州市",
+      "荆州区",
+      "沙市区"
+    ]
+  },
+  {
+    "code": "421100",
+    "name": "黄冈",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "黄冈市",
+      "麻城市",
+      "麻城"
+    ]
+  },
+  {
+    "code": "421200",
+    "name": "咸宁",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "咸宁市"
+    ]
+  },
+  {
+    "code": "421300",
+    "name": "随州",
+    "province": "湖北",
+    "kind": "city",
+    "aliases": [
+      "随州市"
+    ]
+  },
+  {
+    "code": "422800",
+    "name": "恩施土家族苗族自治州",
+    "province": "湖北",
+    "kind": "autonomous_prefecture",
+    "aliases": [
+      "恩施",
+      "恩施州",
+      "恩施市",
+      "利川市"
+    ]
+  },
+  {
+    "code": "429004",
+    "name": "仙桃市",
+    "province": "湖北",
+    "kind": "direct_city",
+    "aliases": [
+      "仙桃"
+    ]
+  },
+  {
+    "code": "429005",
+    "name": "潜江市",
+    "province": "湖北",
+    "kind": "direct_city",
+    "aliases": [
+      "潜江"
+    ]
+  },
+  {
+    "code": "429006",
+    "name": "天门市",
+    "province": "湖北",
+    "kind": "direct_city",
+    "aliases": [
+      "天门"
+    ]
+  },
+  {
+    "code": "429021",
+    "name": "神农架林区",
+    "province": "湖北",
+    "kind": "forest_district",
+    "aliases": [
+      "神农架"
+    ]
+  },
+  {
+    "code": "430100",
+    "name": "长沙",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "长沙市",
+      "长沙县",
+      "浏阳市",
+      "浏阳",
+      "宁乡市",
+      "宁乡"
+    ]
+  },
+  {
+    "code": "430200",
+    "name": "株洲",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "株洲市"
+    ]
+  },
+  {
+    "code": "430300",
+    "name": "湘潭",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "湘潭市"
+    ]
+  },
+  {
+    "code": "430400",
+    "name": "衡阳",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "衡阳市"
+    ]
+  },
+  {
+    "code": "430500",
+    "name": "邵阳",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "邵阳市"
+    ]
+  },
+  {
+    "code": "430600",
+    "name": "岳阳",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "岳阳市"
+    ]
+  },
+  {
+    "code": "430700",
+    "name": "常德",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "常德市"
+    ]
+  },
+  {
+    "code": "430800",
+    "name": "张家界",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "张家界市"
+    ]
+  },
+  {
+    "code": "430900",
+    "name": "益阳",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "益阳市"
+    ]
+  },
+  {
+    "code": "431000",
+    "name": "郴州",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "郴州市"
+    ]
+  },
+  {
+    "code": "431100",
+    "name": "永州",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "永州市"
+    ]
+  },
+  {
+    "code": "431200",
+    "name": "怀化",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "怀化市",
+      "芷江侗族自治县",
+      "芷江县"
+    ]
+  },
+  {
+    "code": "431300",
+    "name": "娄底",
+    "province": "湖南",
+    "kind": "city",
+    "aliases": [
+      "娄底市"
+    ]
+  },
+  {
+    "code": "433100",
+    "name": "湘西土家族苗族自治州",
+    "province": "湖南",
+    "kind": "autonomous_prefecture",
+    "aliases": [
+      "湘西",
+      "湘西州",
+      "湘西自治州",
+      "吉首市",
+      "吉首",
+      "古丈县",
+      "古丈"
+    ]
+  },
+  {
+    "code": "440100",
+    "name": "广州市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "广州"
+    ]
+  },
+  {
+    "code": "440200",
+    "name": "韶关市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "韶关"
+    ]
+  },
+  {
+    "code": "440300",
+    "name": "深圳市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "深圳"
+    ]
+  },
+  {
+    "code": "440400",
+    "name": "珠海市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "珠海"
+    ]
+  },
+  {
+    "code": "440500",
+    "name": "汕头市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "汕头"
+    ]
+  },
+  {
+    "code": "440600",
+    "name": "佛山市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "佛山"
+    ]
+  },
+  {
+    "code": "440700",
+    "name": "江门市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "江门"
+    ]
+  },
+  {
+    "code": "440800",
+    "name": "湛江市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "湛江"
+    ]
+  },
+  {
+    "code": "440900",
+    "name": "茂名市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "茂名"
+    ]
+  },
+  {
+    "code": "441200",
+    "name": "肇庆市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "肇庆"
+    ]
+  },
+  {
+    "code": "441300",
+    "name": "惠州市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "惠州"
+    ]
+  },
+  {
+    "code": "441400",
+    "name": "梅州市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "梅州"
+    ]
+  },
+  {
+    "code": "441500",
+    "name": "汕尾市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "汕尾"
+    ]
+  },
+  {
+    "code": "441600",
+    "name": "河源市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "河源"
+    ]
+  },
+  {
+    "code": "441700",
+    "name": "阳江市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "阳江"
+    ]
+  },
+  {
+    "code": "441800",
+    "name": "清远市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "清远"
+    ]
+  },
+  {
+    "code": "441900",
+    "name": "东莞市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "东莞"
+    ]
+  },
+  {
+    "code": "442000",
+    "name": "中山市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "中山"
+    ]
+  },
+  {
+    "code": "445100",
+    "name": "潮州市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "潮州"
+    ]
+  },
+  {
+    "code": "445200",
+    "name": "揭阳市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "揭阳"
+    ]
+  },
+  {
+    "code": "445300",
+    "name": "云浮市",
+    "province": "广东",
+    "kind": "city",
+    "aliases": [
+      "云浮"
+    ]
+  },
+  {
+    "code": "450100",
+    "name": "南宁市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "南宁"
+    ]
+  },
+  {
+    "code": "450200",
+    "name": "柳州市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "柳州"
+    ]
+  },
+  {
+    "code": "450300",
+    "name": "桂林市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "桂林"
+    ]
+  },
+  {
+    "code": "450400",
+    "name": "梧州市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "梧州"
+    ]
+  },
+  {
+    "code": "450500",
+    "name": "北海市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "北海"
+    ]
+  },
+  {
+    "code": "450600",
+    "name": "防城港市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "防城港"
+    ]
+  },
+  {
+    "code": "450700",
+    "name": "钦州市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "钦州"
+    ]
+  },
+  {
+    "code": "450800",
+    "name": "贵港市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "贵港"
+    ]
+  },
+  {
+    "code": "450900",
+    "name": "玉林市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "玉林"
+    ]
+  },
+  {
+    "code": "451000",
+    "name": "百色市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "百色"
+    ]
+  },
+  {
+    "code": "451100",
+    "name": "贺州市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "贺州"
+    ]
+  },
+  {
+    "code": "451200",
+    "name": "河池市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "河池"
+    ]
+  },
+  {
+    "code": "451300",
+    "name": "来宾市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "来宾"
+    ]
+  },
+  {
+    "code": "451400",
+    "name": "崇左市",
+    "province": "广西",
+    "kind": "city",
+    "aliases": [
+      "崇左"
+    ]
+  },
+  {
+    "code": "460100",
+    "name": "海口市",
+    "province": "海南",
+    "kind": "city",
+    "aliases": [
+      "海口"
+    ]
+  },
+  {
+    "code": "460200",
+    "name": "三亚市",
+    "province": "海南",
+    "kind": "city",
+    "aliases": [
+      "三亚"
+    ]
+  },
+  {
+    "code": "460300",
+    "name": "三沙市",
+    "province": "海南",
+    "kind": "city",
+    "aliases": [
+      "三沙"
+    ]
+  },
+  {
+    "code": "460400",
+    "name": "儋州市",
+    "province": "海南",
+    "kind": "city",
+    "aliases": [
+      "儋州"
+    ]
+  },
+  {
+    "code": "469001",
+    "name": "五指山市",
+    "province": "海南",
+    "kind": "direct_city",
+    "aliases": [
+      "五指山"
+    ]
+  },
+  {
+    "code": "469002",
+    "name": "琼海市",
+    "province": "海南",
+    "kind": "direct_city",
+    "aliases": [
+      "琼海"
+    ]
+  },
+  {
+    "code": "469005",
+    "name": "文昌市",
+    "province": "海南",
+    "kind": "direct_city",
+    "aliases": [
+      "文昌"
+    ]
+  },
+  {
+    "code": "469006",
+    "name": "万宁市",
+    "province": "海南",
+    "kind": "direct_city",
+    "aliases": [
+      "万宁"
+    ]
+  },
+  {
+    "code": "469007",
+    "name": "东方市",
+    "province": "海南",
+    "kind": "direct_city",
+    "aliases": [
+      "东方"
+    ]
+  },
+  {
+    "code": "469021",
+    "name": "定安县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469022",
+    "name": "屯昌县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469023",
+    "name": "澄迈县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469024",
+    "name": "临高县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469025",
+    "name": "白沙黎族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469026",
+    "name": "昌江黎族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469027",
+    "name": "乐东黎族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469028",
+    "name": "陵水黎族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469029",
+    "name": "保亭黎族苗族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "469030",
+    "name": "琼中黎族苗族自治县",
+    "province": "海南",
+    "kind": "direct_county",
+    "aliases": []
+  },
+  {
+    "code": "500000",
+    "name": "重庆市",
+    "province": "重庆",
+    "kind": "municipality",
+    "aliases": [
+      "重庆"
+    ]
+  },
+  {
+    "code": "510100",
+    "name": "成都市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "成都"
+    ]
+  },
+  {
+    "code": "510300",
+    "name": "自贡市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "自贡"
+    ]
+  },
+  {
+    "code": "510400",
+    "name": "攀枝花市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "攀枝花"
+    ]
+  },
+  {
+    "code": "510500",
+    "name": "泸州市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "泸州"
+    ]
+  },
+  {
+    "code": "510600",
+    "name": "德阳市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "德阳"
+    ]
+  },
+  {
+    "code": "510700",
+    "name": "绵阳市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "绵阳"
+    ]
+  },
+  {
+    "code": "510800",
+    "name": "广元市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "广元"
+    ]
+  },
+  {
+    "code": "510900",
+    "name": "遂宁市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "遂宁"
+    ]
+  },
+  {
+    "code": "511000",
+    "name": "内江市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "内江"
+    ]
+  },
+  {
+    "code": "511100",
+    "name": "乐山市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "乐山"
+    ]
+  },
+  {
+    "code": "511300",
+    "name": "南充市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "南充"
+    ]
+  },
+  {
+    "code": "511400",
+    "name": "眉山市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "眉山"
+    ]
+  },
+  {
+    "code": "511500",
+    "name": "宜宾市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "宜宾"
+    ]
+  },
+  {
+    "code": "511600",
+    "name": "广安市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "广安"
+    ]
+  },
+  {
+    "code": "511700",
+    "name": "达州市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "达州"
+    ]
+  },
+  {
+    "code": "511800",
+    "name": "雅安市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "雅安"
+    ]
+  },
+  {
+    "code": "511900",
+    "name": "巴中市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "巴中"
+    ]
+  },
+  {
+    "code": "512000",
+    "name": "资阳市",
+    "province": "四川",
+    "kind": "city",
+    "aliases": [
+      "资阳"
+    ]
+  },
+  {
+    "code": "513200",
+    "name": "阿坝藏族羌族自治州",
+    "province": "四川",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "513300",
+    "name": "甘孜藏族自治州",
+    "province": "四川",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "513400",
+    "name": "凉山彝族自治州",
+    "province": "四川",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "520100",
+    "name": "贵阳市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "贵阳"
+    ]
+  },
+  {
+    "code": "520200",
+    "name": "六盘水市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "六盘水"
+    ]
+  },
+  {
+    "code": "520300",
+    "name": "遵义市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "遵义"
+    ]
+  },
+  {
+    "code": "520400",
+    "name": "安顺市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "安顺"
+    ]
+  },
+  {
+    "code": "520500",
+    "name": "毕节市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "毕节"
+    ]
+  },
+  {
+    "code": "520600",
+    "name": "铜仁市",
+    "province": "贵州",
+    "kind": "city",
+    "aliases": [
+      "铜仁"
+    ]
+  },
+  {
+    "code": "522300",
+    "name": "黔西南布依族苗族自治州",
+    "province": "贵州",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "522600",
+    "name": "黔东南苗族侗族自治州",
+    "province": "贵州",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "522700",
+    "name": "黔南布依族苗族自治州",
+    "province": "贵州",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "530100",
+    "name": "昆明市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "昆明"
+    ]
+  },
+  {
+    "code": "530300",
+    "name": "曲靖市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "曲靖"
+    ]
+  },
+  {
+    "code": "530400",
+    "name": "玉溪市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "玉溪"
+    ]
+  },
+  {
+    "code": "530500",
+    "name": "保山市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "保山"
+    ]
+  },
+  {
+    "code": "530600",
+    "name": "昭通市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "昭通"
+    ]
+  },
+  {
+    "code": "530700",
+    "name": "丽江市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "丽江"
+    ]
+  },
+  {
+    "code": "530800",
+    "name": "普洱市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "普洱"
+    ]
+  },
+  {
+    "code": "530900",
+    "name": "临沧市",
+    "province": "云南",
+    "kind": "city",
+    "aliases": [
+      "临沧"
+    ]
+  },
+  {
+    "code": "532300",
+    "name": "楚雄彝族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "532500",
+    "name": "红河哈尼族彝族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "532600",
+    "name": "文山壮族苗族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "532800",
+    "name": "西双版纳傣族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "532900",
+    "name": "大理白族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "533100",
+    "name": "德宏傣族景颇族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "533300",
+    "name": "怒江傈僳族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "533400",
+    "name": "迪庆藏族自治州",
+    "province": "云南",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "540100",
+    "name": "拉萨市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "拉萨"
+    ]
+  },
+  {
+    "code": "540200",
+    "name": "日喀则市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "日喀则"
+    ]
+  },
+  {
+    "code": "540300",
+    "name": "昌都市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "昌都"
+    ]
+  },
+  {
+    "code": "540400",
+    "name": "林芝市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "林芝"
+    ]
+  },
+  {
+    "code": "540500",
+    "name": "山南市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "山南"
+    ]
+  },
+  {
+    "code": "540600",
+    "name": "那曲市",
+    "province": "西藏",
+    "kind": "city",
+    "aliases": [
+      "那曲"
+    ]
+  },
+  {
+    "code": "542500",
+    "name": "阿里地区",
+    "province": "西藏",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "610100",
+    "name": "西安市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "西安"
+    ]
+  },
+  {
+    "code": "610200",
+    "name": "铜川市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "铜川"
+    ]
+  },
+  {
+    "code": "610300",
+    "name": "宝鸡市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "宝鸡"
+    ]
+  },
+  {
+    "code": "610400",
+    "name": "咸阳市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "咸阳"
+    ]
+  },
+  {
+    "code": "610500",
+    "name": "渭南市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "渭南"
+    ]
+  },
+  {
+    "code": "610600",
+    "name": "延安市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "延安"
+    ]
+  },
+  {
+    "code": "610700",
+    "name": "汉中市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "汉中"
+    ]
+  },
+  {
+    "code": "610800",
+    "name": "榆林市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "榆林"
+    ]
+  },
+  {
+    "code": "610900",
+    "name": "安康市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "安康"
+    ]
+  },
+  {
+    "code": "611000",
+    "name": "商洛市",
+    "province": "陕西",
+    "kind": "city",
+    "aliases": [
+      "商洛"
+    ]
+  },
+  {
+    "code": "620100",
+    "name": "兰州市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "兰州"
+    ]
+  },
+  {
+    "code": "620200",
+    "name": "嘉峪关市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "嘉峪关"
+    ]
+  },
+  {
+    "code": "620300",
+    "name": "金昌市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "金昌"
+    ]
+  },
+  {
+    "code": "620400",
+    "name": "白银市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "白银"
+    ]
+  },
+  {
+    "code": "620500",
+    "name": "天水市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "天水"
+    ]
+  },
+  {
+    "code": "620600",
+    "name": "武威市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "武威"
+    ]
+  },
+  {
+    "code": "620700",
+    "name": "张掖市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "张掖"
+    ]
+  },
+  {
+    "code": "620800",
+    "name": "平凉市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "平凉"
+    ]
+  },
+  {
+    "code": "620900",
+    "name": "酒泉市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "酒泉"
+    ]
+  },
+  {
+    "code": "621000",
+    "name": "庆阳市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "庆阳"
+    ]
+  },
+  {
+    "code": "621100",
+    "name": "定西市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "定西"
+    ]
+  },
+  {
+    "code": "621200",
+    "name": "陇南市",
+    "province": "甘肃",
+    "kind": "city",
+    "aliases": [
+      "陇南"
+    ]
+  },
+  {
+    "code": "622900",
+    "name": "临夏回族自治州",
+    "province": "甘肃",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "623000",
+    "name": "甘南藏族自治州",
+    "province": "甘肃",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "630100",
+    "name": "西宁市",
+    "province": "青海",
+    "kind": "city",
+    "aliases": [
+      "西宁"
+    ]
+  },
+  {
+    "code": "630200",
+    "name": "海东市",
+    "province": "青海",
+    "kind": "city",
+    "aliases": [
+      "海东"
+    ]
+  },
+  {
+    "code": "632200",
+    "name": "海北藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "632300",
+    "name": "黄南藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "632500",
+    "name": "海南藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "632600",
+    "name": "果洛藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "632700",
+    "name": "玉树藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "632800",
+    "name": "海西蒙古族藏族自治州",
+    "province": "青海",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "640100",
+    "name": "银川市",
+    "province": "宁夏",
+    "kind": "city",
+    "aliases": [
+      "银川"
+    ]
+  },
+  {
+    "code": "640200",
+    "name": "石嘴山市",
+    "province": "宁夏",
+    "kind": "city",
+    "aliases": [
+      "石嘴山"
+    ]
+  },
+  {
+    "code": "640300",
+    "name": "吴忠市",
+    "province": "宁夏",
+    "kind": "city",
+    "aliases": [
+      "吴忠"
+    ]
+  },
+  {
+    "code": "640400",
+    "name": "固原市",
+    "province": "宁夏",
+    "kind": "city",
+    "aliases": [
+      "固原"
+    ]
+  },
+  {
+    "code": "640500",
+    "name": "中卫市",
+    "province": "宁夏",
+    "kind": "city",
+    "aliases": [
+      "中卫"
+    ]
+  },
+  {
+    "code": "650100",
+    "name": "乌鲁木齐市",
+    "province": "新疆",
+    "kind": "city",
+    "aliases": [
+      "乌鲁木齐"
+    ]
+  },
+  {
+    "code": "650200",
+    "name": "克拉玛依市",
+    "province": "新疆",
+    "kind": "city",
+    "aliases": [
+      "克拉玛依"
+    ]
+  },
+  {
+    "code": "650400",
+    "name": "吐鲁番市",
+    "province": "新疆",
+    "kind": "city",
+    "aliases": [
+      "吐鲁番"
+    ]
+  },
+  {
+    "code": "650500",
+    "name": "哈密市",
+    "province": "新疆",
+    "kind": "city",
+    "aliases": [
+      "哈密"
+    ]
+  },
+  {
+    "code": "652300",
+    "name": "昌吉回族自治州",
+    "province": "新疆",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "652700",
+    "name": "博尔塔拉蒙古自治州",
+    "province": "新疆",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "652800",
+    "name": "巴音郭楞蒙古自治州",
+    "province": "新疆",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "652900",
+    "name": "阿克苏地区",
+    "province": "新疆",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "653000",
+    "name": "克孜勒苏柯尔克孜自治州",
+    "province": "新疆",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "653100",
+    "name": "喀什地区",
+    "province": "新疆",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "653200",
+    "name": "和田地区",
+    "province": "新疆",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "654000",
+    "name": "伊犁哈萨克自治州",
+    "province": "新疆",
+    "kind": "autonomous_prefecture",
+    "aliases": []
+  },
+  {
+    "code": "654200",
+    "name": "塔城地区",
+    "province": "新疆",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "654300",
+    "name": "阿勒泰地区",
+    "province": "新疆",
+    "kind": "prefecture",
+    "aliases": []
+  },
+  {
+    "code": "659001",
+    "name": "石河子市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "石河子"
+    ]
+  },
+  {
+    "code": "659002",
+    "name": "阿拉尔市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "阿拉尔"
+    ]
+  },
+  {
+    "code": "659003",
+    "name": "图木舒克市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "图木舒克"
+    ]
+  },
+  {
+    "code": "659004",
+    "name": "五家渠市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "五家渠"
+    ]
+  },
+  {
+    "code": "659005",
+    "name": "北屯市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "北屯"
+    ]
+  },
+  {
+    "code": "659006",
+    "name": "铁门关市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "铁门关"
+    ]
+  },
+  {
+    "code": "659007",
+    "name": "双河市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "双河"
+    ]
+  },
+  {
+    "code": "659008",
+    "name": "可克达拉市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "可克达拉"
+    ]
+  },
+  {
+    "code": "659009",
+    "name": "昆玉市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "昆玉"
+    ]
+  },
+  {
+    "code": "659010",
+    "name": "胡杨河市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "胡杨河"
+    ]
+  },
+  {
+    "code": "659011",
+    "name": "新星市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "新星"
+    ]
+  },
+  {
+    "code": "659012",
+    "name": "白杨市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "白杨"
+    ]
+  },
+  {
+    "code": "659013",
+    "name": "草湖市",
+    "province": "新疆",
+    "kind": "direct_city",
+    "aliases": [
+      "草湖"
+    ]
+  },
+  {
+    "code": "710000",
+    "name": "台湾省",
+    "province": "台湾",
+    "kind": "province_level",
+    "aliases": []
+  },
+  {
+    "code": "810000",
+    "name": "香港特别行政区",
+    "province": "香港",
+    "kind": "province_level",
+    "aliases": []
+  },
+  {
+    "code": "820000",
+    "name": "澳门特别行政区",
+    "province": "澳门",
+    "kind": "province_level",
+    "aliases": []
+  }
+]

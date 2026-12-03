@@ -1,0 +1,758 @@
+[
+  {
+    "id": "ncrail-2027-02-coach",
+    "batch": "南昌局2027年度大专（高职）招聘（二）",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "regionCodes": [],
+    "dateOffset": "+08:00",
+    "timingEvidence": "公告明确 11 月 16 日至 12 月 20 日报名",
+    "education": "全日制普通高等院校应届大专（高职）",
+    "major": "铁道车辆技术、动车组检修技术等及相近专业",
+    "experience": "未列明",
+    "certificate": "未列明",
+    "shift": "需适应夜班和轮班",
+    "salary": "未列明",
+    "sourceUrl": "https://career.xujc.com/2026/1123/c3959a174202/page.htm",
+    "company": "中国铁路南昌局集团有限公司",
+    "careerIds": [
+      "rail-maintenance"
+    ],
+    "title": "铁路动客车检修操作技能岗位",
+    "location": "工作单位及工作地须核对分配安排",
+    "headcount": 44,
+    "opensAt": "2026-11-16",
+    "closesAt": "2026-12-20",
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027届",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "专科",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "college",
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "enrollment",
+        "quote": "全日制",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "fullTime",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "铁道车辆技术、动车组检修技术等及相近专业",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "铁道车辆技术",
+              "动车组检修技术",
+              "高速铁路动车组制造与维护",
+              "城市轨道车辆应用技术"
+            ],
+            "openList": true
+          }
+        ]
+      },
+      {
+        "id": "shift",
+        "quote": "夜班、轮班制工作环境",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "shift",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ],
+    "onsite": "车辆部件检查及交接，现场分工由单位确定"
+  },
+  {
+    "id": "jingce-j12230",
+    "batch": "精测2027校招",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "regionCodes": [
+      "420100"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "原文未能确认当前报名期",
+    "education": "本科及以上",
+    "major": "机械、材料、机电、工业工程等相关专业",
+    "experience": "相关实习经验优先",
+    "certificate": "未列明",
+    "shift": "未列明",
+    "salary": "面议",
+    "sourceUrl": "https://jingce.zhiye.com/zpdetail/390852919",
+    "company": "武汉精测电子集团股份有限公司",
+    "careerIds": [
+      "process-engineer"
+    ],
+    "title": "工艺工程师（J12230）",
+    "location": "武汉市",
+    "headcount": 6,
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027届",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "本科及以上学历",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "bachelor",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "机械、材料、机电、工业工程等相关专业",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "机械",
+              "材料",
+              "机电",
+              "工业工程"
+            ],
+            "openList": true
+          }
+        ]
+      },
+      {
+        "id": "internship",
+        "quote": "相关实习经验优先",
+        "when": "application",
+        "mode": "all",
+        "priority": "preferred",
+        "conditions": [
+          {
+            "key": "processInternship",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zime-10411-1",
+    "batch": "杭州众控2027届招聘",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "regionCodes": [
+      "330100",
+      "330400"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "院校招聘栏列出发布、应聘入口及截至时刻",
+    "education": "全日制大专及以上",
+    "major": "机电、暖通、机械设备、电气、自动化、物联网等相关专业",
+    "experience": "未列明",
+    "certificate": "低压电工作业证优先",
+    "shift": "未列明",
+    "salary": "岗位栏 3500–4500 元，正文另列基本工资与绩效",
+    "sourceUrl": "https://jy.zime.edu.cn/my/zp_view1.aspx?id=10411",
+    "company": "杭州众控自动化科技有限公司",
+    "careerIds": [
+      "hvac-service",
+      "electrical-automation"
+    ],
+    "title": "洁净暖通实施工程师助理",
+    "location": "杭州、海宁（嘉兴）",
+    "training": "导师带教",
+    "onsite": "项目驻场协助调试、记录与交接",
+    "headcount": 5,
+    "opensAt": "2026-10-18",
+    "closesAt": "2027-01-16T00:00:00+08:00",
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027届",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "大专及以上学历",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "college",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "fullTime",
+        "quote": "全日制",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "fullTime",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "机电、暖通、机械设备、电气、自动化、物联网等相关专业",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "机电一体化技术",
+              "电气自动化技术",
+              "智能控制技术",
+              "机械制造与自动化",
+              "暖通",
+              "物联网应用技术"
+            ],
+            "openList": true
+          }
+        ]
+      },
+      {
+        "id": "low-voltage",
+        "quote": "低压电工作业证",
+        "when": "application",
+        "mode": "all",
+        "priority": "preferred",
+        "conditions": [
+          {
+            "key": "cert:低压电工",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "travel",
+        "quote": "项目出差驻场",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "travel",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ],
+    "learningTask": "electrical-automation:electrical-drawing:foundation"
+  },
+  {
+    "id": "zime-10411-2",
+    "batch": "杭州众控2027届招聘",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "regionCodes": [
+      "330100",
+      "330400"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "院校招聘栏列出发布、应聘入口及截至时刻",
+    "education": "全日制大专及以上",
+    "major": "机电、暖通、机械设备、电气、自动化、物联网等相关专业",
+    "experience": "未列明",
+    "certificate": "低压电工作业证优先",
+    "shift": "未列明",
+    "salary": "岗位栏 3500–4500 元，正文另列基本工资与绩效",
+    "sourceUrl": "https://jy.zime.edu.cn/my/zp_view1.aspx?id=10411",
+    "company": "杭州众控自动化科技有限公司",
+    "careerIds": [
+      "hvac-service",
+      "equipment-repair"
+    ],
+    "title": "洁净暖通运维工程师助理",
+    "location": "杭州、海宁（嘉兴）",
+    "training": "导师带教",
+    "onsite": "设备巡检、协助故障排查，需接受外勤安排",
+    "headcount": 5,
+    "opensAt": "2026-10-18",
+    "closesAt": "2027-01-16T00:00:00+08:00",
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027届",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "大专及以上学历",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "college",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "fullTime",
+        "quote": "全日制",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "fullTime",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "机电、暖通、机械设备、电气、自动化、物联网等相关专业",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "机电一体化技术",
+              "电气自动化技术",
+              "智能控制技术",
+              "机械制造与自动化",
+              "暖通",
+              "物联网应用技术"
+            ],
+            "openList": true
+          }
+        ]
+      },
+      {
+        "id": "low-voltage",
+        "quote": "低压电工作业证",
+        "when": "application",
+        "mode": "all",
+        "priority": "preferred",
+        "conditions": [
+          {
+            "key": "cert:低压电工",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "travel",
+        "quote": "外勤巡检",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "travel",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "deepexi-campus-c4",
+    "batch": "滴普科技2027届校园招聘",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "graduate",
+    "cohorts": [
+      2027
+    ],
+    "regionCodes": [
+      "110000"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "原文未能确认当前报名期",
+    "education": "本科及以上",
+    "major": "计算机科学、软件工程、人工智能、电子信息等相关专业",
+    "experience": "未列明",
+    "certificate": "未列明",
+    "shift": "未列明",
+    "salary": "未列明",
+    "sourceUrl": "https://www.deepexi.com/join-us/campus/c4",
+    "company": "滴普科技股份有限公司",
+    "careerIds": [
+      "ai-inference"
+    ],
+    "title": "大模型开发工程师（Infra方向）",
+    "location": "北京",
+    "requirements": [
+      {
+        "id": "cohort",
+        "quote": "2027届",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cohort",
+            "value": 2027,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "quote": "本科及以上学历",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "bachelor",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "计算机科学、软件工程、人工智能、电子信息等相关专业",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "计算机科学与技术",
+              "软件工程",
+              "人工智能",
+              "电子信息"
+            ],
+            "openList": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "whca-202608-system",
+    "batch": "湖北省网络信息安全技术管控中心2026年第二批",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "experienced",
+    "cohorts": [],
+    "regionCodes": [],
+    "dateOffset": "+08:00",
+    "timingEvidence": "公告列明报名期间",
+    "education": "全日制本科及以上",
+    "major": "计算机、电子信息、电气工程、机电一体化等相关专业",
+    "experience": "至少一年运维实操",
+    "certificate": "高低压电工特种作业操作证，证书有效",
+    "shift": "未列明",
+    "salary": "未列明",
+    "company": "湖北省网络信息安全技术管控中心",
+    "sourceUrl": "https://hubca.miit.gov.cn/zwgk/rcrs/art/2026/art_286db29a286f45868764c781292d4469.html",
+    "careerIds": [
+      "equipment-repair"
+    ],
+    "title": "系统维护岗（机房供配电与设备）",
+    "location": "多机房，具体工作地待核实",
+    "opensAt": "2026-08-10",
+    "closesAt": "2026-08-16",
+    "headcount": 1,
+    "requirements": [
+      {
+        "id": "education",
+        "quote": "本科及以上学历",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "bachelor",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "experience",
+        "quote": "1年以上运维实操经验",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "experienceMonths:运维",
+            "value": 12,
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "high-cert",
+        "quote": "高低压电工特种作业操作证",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cert:高压电工",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      },
+      {
+        "id": "low-cert",
+        "quote": "高低压电工特种作业操作证",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "cert:低压电工",
+            "value": true,
+            "operator": "equals"
+          }
+        ]
+      }
+    ],
+    "onsite": "机房供配电、精密空调巡检及现场配合"
+  },
+  {
+    "id": "wifa-20050",
+    "batch": "武汉泰铭恒创2026年10月实习",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "internship",
+    "cohorts": [],
+    "regionCodes": [
+      "420100"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "原文未能确认当前报名期",
+    "education": "大专及以上",
+    "major": "计算机相关专业优先",
+    "experience": "未列明",
+    "certificate": "未列明",
+    "shift": "未列明",
+    "salary": "月薪不低于2500元，无食宿交通等补贴",
+    "sourceUrl": "https://www.wifa.edu.cn/xxjsxb/view_20050.html",
+    "company": "武汉泰铭恒创信息技术股份有限公司",
+    "careerIds": [
+      "software-development",
+      "software-testing"
+    ],
+    "title": "开发或测试实习人员",
+    "location": "武汉市",
+    "requirements": [
+      {
+        "id": "education",
+        "quote": "大专及以上",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "college",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "计算机相关专业优先",
+        "when": "application",
+        "mode": "all",
+        "priority": "preferred",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "计算机科学与技术",
+              "软件工程"
+            ],
+            "openList": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "whjx-2026q2-49-accounting",
+    "batch": "武汉2026年二季度大学生就业见习",
+    "version": "2026-12-03.1",
+    "versionAt": "2026-12-03T00:00:00+08:00",
+    "verifiedAt": "2026-12-03",
+    "kind": "traineeship",
+    "cohorts": [],
+    "regionCodes": [
+      "420100"
+    ],
+    "dateOffset": "+08:00",
+    "timingEvidence": "原文未能确认当前报名期",
+    "education": "大专以上",
+    "major": "经济、财务管理、会计等相关专业",
+    "experience": "未列明",
+    "certificate": "未列明",
+    "shift": "未列明",
+    "salary": "未列明",
+    "sourceUrl": "https://rsj.wuhan.gov.cn/wechat/zpxx/sxjx/202606/P020260624362708662406.pdf#page=40",
+    "company": "湖北慧算账财务管理有限公司",
+    "careerIds": [
+      "accountant"
+    ],
+    "title": "会计助理",
+    "location": "武汉市就业见习岗位，第40页",
+    "headcount": 2,
+    "requirements": [
+      {
+        "id": "education",
+        "quote": "大专以上",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "education",
+            "value": "college",
+            "operator": "atLeast"
+          }
+        ]
+      },
+      {
+        "id": "major",
+        "quote": "经济、财务管理、会计等相关",
+        "when": "application",
+        "mode": "all",
+        "priority": "hard",
+        "conditions": [
+          {
+            "key": "major",
+            "operator": "oneOf",
+            "value": [
+              "经济学",
+              "财务管理",
+              "会计",
+              "会计学"
+            ],
+            "openList": true
+          }
+        ]
+      }
+    ]
+  }
+]

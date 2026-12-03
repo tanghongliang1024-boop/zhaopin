@@ -1,0 +1,222 @@
+[
+  {
+    "id": "software-development",
+    "name": "软件开发",
+    "group": "软件与数据",
+    "evidence": "某项功能的代码、本人承担部分及运行结果",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "software-testing",
+    "name": "软件测试",
+    "group": "软件与数据",
+    "evidence": "针对软件行为的测试用例、缺陷复现记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "data-analysis",
+    "name": "数据分析师",
+    "group": "软件与数据",
+    "evidence": "指标定义、分析过程及业务结论",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ai-application",
+    "name": "AI 应用开发工程师",
+    "group": "人工智能",
+    "evidence": "能查资料并给出出处的业务应用",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ai-evaluation",
+    "name": "AI 模型评测工程师",
+    "group": "人工智能",
+    "evidence": "评测集、评分规则及版本对比",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ml-engineer",
+    "name": "机器学习算法工程师",
+    "group": "人工智能",
+    "evidence": "模型训练实验、误差分析",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ai-inference",
+    "name": "AI 推理部署工程师",
+    "group": "人工智能",
+    "evidence": "部署记录、负载下的延时与资源对比",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ai-product",
+    "name": "AI 产品经理",
+    "group": "人工智能",
+    "evidence": "用户任务、原型、上线效果判断",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ai-label",
+    "name": "AI 数据标注员",
+    "group": "人工智能",
+    "evidence": "标注样例、疑难样本与质检记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "electrical-automation",
+    "name": "电气自动化",
+    "group": "自动化与制造",
+    "evidence": "控制逻辑和联调记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html",
+    "aiSupport": "比对设备告警、起草工单",
+    "onsite": "现场核对设备、联调和交接"
+  },
+  {
+    "id": "embedded-software",
+    "name": "嵌入式软件工程师",
+    "group": "自动化与制造",
+    "evidence": "固件模块、板级调试记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "process-engineer",
+    "name": "制造工艺工程师",
+    "group": "自动化与制造",
+    "evidence": "工序改进前后的过程数据",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "quality-engineer",
+    "name": "制造质量工程师",
+    "group": "自动化与制造",
+    "evidence": "缺陷原因、纠正措施及验证",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "equipment-repair",
+    "name": "设备维修技术员",
+    "group": "自动化与制造",
+    "evidence": "点检工单、故障排查与复机记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html",
+    "aiSupport": "从同类工单中查找线索",
+    "onsite": "检查实物、复测并说明遗留异常"
+  },
+  {
+    "id": "robot-maintenance",
+    "name": "工业机器人系统运维员",
+    "group": "自动化与制造",
+    "evidence": "工作站巡检与故障诊断记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html",
+    "aiSupport": "归纳报警并检索记录",
+    "onsite": "工作站现场核查、恢复后复测"
+  },
+  {
+    "id": "cnc-operator",
+    "name": "数控机床操作工",
+    "group": "自动化与制造",
+    "evidence": "加工实训件及尺寸检测单",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "fitter",
+    "name": "装配钳工",
+    "group": "自动化与制造",
+    "evidence": "装配工序与精度检验记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "welder",
+    "name": "焊工",
+    "group": "自动化与制造",
+    "evidence": "实训工件和质量记录，另核对岗位指定的作业资格",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "auto-mechanic",
+    "name": "汽车维修技术员",
+    "group": "车辆检修与设施维护",
+    "evidence": "维修工单与车辆故障诊断记录",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "rail-maintenance",
+    "name": "铁路车辆检修工",
+    "group": "车辆检修与设施维护",
+    "evidence": "车辆部件检修记录，另核对铁路专业与班次",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "hvac-service",
+    "name": "制冷空调系统安装维修工",
+    "group": "车辆检修与设施维护",
+    "evidence": "安装、检修工单和运行数据",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html",
+    "aiSupport": "比较能耗和温度趋势",
+    "onsite": "核对部件、检修并复测，机房液冷以公告为准"
+  },
+  {
+    "id": "procurement",
+    "name": "采购专员／采购工程师",
+    "group": "供应链、商业与财会",
+    "evidence": "供应商比较或采购交付记录；两个称呼共用一个入口",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "logistics-dispatch",
+    "name": "物流调度员",
+    "group": "供应链、商业与财会",
+    "evidence": "排班、运输安排及异常处理",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "ecommerce",
+    "name": "电商运营专员",
+    "group": "供应链、商业与财会",
+    "evidence": "店铺活动、成本与转化复盘",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "foreign-trade",
+    "name": "外贸业务员",
+    "group": "供应链、商业与财会",
+    "evidence": "询盘、报价与订单跟进样例",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "accountant",
+    "name": "会计",
+    "group": "供应链、商业与财会",
+    "evidence": "模拟凭证、对账与差异解释",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "nurse",
+    "name": "护士",
+    "group": "医疗照护与食品检验",
+    "evidence": "护理实训或实习记录；公告要求的证书及其时点单独核对",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "eldercare",
+    "name": "养老护理员",
+    "group": "医疗照护与食品检验",
+    "evidence": "照护实训记录，使用去标识的案例",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html",
+    "aiSupport": "整理交班资料",
+    "onsite": "在场观察需求、协助行动并交接"
+  },
+  {
+    "id": "food-testing",
+    "name": "食品检验员",
+    "group": "医疗照护与食品检验",
+    "evidence": "样品、方法、原始记录和结果解释",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  },
+  {
+    "id": "visual-design",
+    "name": "视觉设计师",
+    "group": "设计与传播",
+    "evidence": "设计作品、任务目标和个人贡献",
+    "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
+  }
+]
