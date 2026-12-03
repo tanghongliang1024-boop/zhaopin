@@ -14,7 +14,7 @@ it('publishes four independent, read-only flags to a guest across frontend origi
 it('pausing each function blocks new work but allows independent records, access, revocation and erasure',async()=>{
   const service=vi.fn(async()=>Response.json({revision:4,records:{},notifications:[{id:'x'}],consents:{}},{headers:{'Access-Control-Allow-Origin':origin}}));
   const flags={...env,JOURNEY_DISABLE_TRANSFER:'1',JOURNEY_DISABLE_NOTIFICATIONS:'1',JOURNEY_DISABLE_SCHOOL_REPORTS:'1',JOURNEY_DISABLE_RECOMMENDATIONS:'1'};
-  for(const body of [input('transfer.apply'),input('growth.use'),input('consent.set',{purpose:'transfer',enabled:true}),input('subscription.save'),{op:'report',audience:'school'},{op:'mutate',domain:'admissions',command:{type:'decision.save',data:{scores:{P:90}}}}]){
+  for(const body of [input('transfer.apply'),input('growth.use'),input('application.save',{profileId:'old',profileVersion:1}),input('consent.set',{purpose:'transfer',enabled:true}),input('subscription.save'),{op:'report',audience:'school'},{op:'mutate',domain:'admissions',command:{type:'decision.save',data:{scores:{P:90}}}}]){
     const res=await serveJourneyWorker(post(body),flags,service);
     expect(res.status).toBe(503);expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin);
   }

@@ -14,6 +14,7 @@ function paused(request:FeatureRequest,flags:Switches){
   if(request.op!=='mutate')return false;
   const type=request.command?.type,data=request.command?.data;
   if(!flags.transfer&&(type==='transfer.apply'||type==='growth.use'||(type==='consent.set'&&data?.purpose==='transfer'&&data.enabled===true)))return true;
+  if(!flags.transfer&&type==='application.save'&&(data?.profileId!=null||data?.profileVersion!=null))return true;
   if(!flags.notifications&&type==='subscription.save')return true;
   return !flags.recommendations&&type==='decision.save'&&!!(data?.scores||data?.scoreVersion);
 }

@@ -49,10 +49,14 @@ try{
       const services=await page.evaluate(async api=>{
         const flags=await fetch(api+'/api/journey/v4/features',{credentials:'omit'});const health=await fetch(api+'/health',{credentials:'omit'});
         const guest=await fetch(api+'/api/journey/v4',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'read',domain:'career'})});
-        return {flags:await flags.json(),status:health.status,service:await health.json(),anonymousRead:guest.status};
+        const config=window.GAOJIU_CLOUD;
+        const policy=await fetch(config.url+'/rest/v1/rpc/read_journey_policy_v4',{method:'POST',credentials:'omit',headers:{apikey:config.publishableKey,'Content-Type':'application/json'},body:'{}'});
+        const auth=await fetch(config.url+'/auth/v1/settings',{credentials:'omit',headers:{apikey:config.publishableKey}});
+        return {flags:await flags.json(),status:health.status,service:await health.json(),anonymousRead:guest.status,
+          policyStatus:policy.status,policyPhases:Object.keys(await policy.json()).sort(),authStatus:auth.status,signupEnabled:(await auth.json()).disable_signup===false};
       },publicAPI);
       expect(services.flags).toEqual({recommendations:true,transfer:true,notifications:true,schoolReports:true});
-      expect(services).toMatchObject({status:200,service:{version:4,ready:true},anonymousRead:401});
+      expect(services).toMatchObject({status:200,service:{version:4,ready:true},anonymousRead:401,policyStatus:200,policyPhases:['admissions','career','study'],authStatus:200,signupEnabled:true});
       expect(errors).toEqual([]);expect(writes).toEqual([]);
       console.log(JSON.stringify({url:page.url(),at:new Date().toISOString(),sha,careers:80,mobileWidth:320,services,hashes,writes,errors}));
     }finally{await context.close();}

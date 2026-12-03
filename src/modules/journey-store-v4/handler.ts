@@ -56,7 +56,8 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   const upstream=new URL(env.SUPABASE_URL);
   if(upstream.protocol!=='https:'&&!local(upstream))throw new Error('Invalid upstream');
   const headers={Authorization:authorization,apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
-  const live=await fetcher(new URL('/auth/v1/user',upstream),{headers,redirect:'error'});
+  // workerd supports manual redirects. A redirect is rejected below before credentials can leave the configured origin.
+  const live=await fetcher(new URL('/auth/v1/user',upstream),{headers,redirect:'manual'});
   if(!live.ok)throw failure(live);
   const user:unknown=await live.json();
   if(!isObject(user)||!uuid(user.id)||!user.email||user.is_anonymous===true)throw new RequestError(403,'Permanent account required');
@@ -67,7 +68,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   async function rpc<T>(params:Data):Promise<T>{
     const body=JSON.stringify({...params,subject,time:new Date().toISOString()});
     const mac=hex(await crypto.subtle.sign('HMAC',key,encoder.encode(body)));
-    const resp=await fetcher(new URL('/rest/v1/rpc/journey_workspace_v4',upstream),{method:'POST',headers,body:JSON.stringify({p_body:body,p_mac:mac}),redirect:'error'});
+    const resp=await fetcher(new URL('/rest/v1/rpc/journey_workspace_v4',upstream),{method:'POST',headers,body:JSON.stringify({p_body:body,p_mac:mac}),redirect:'manual'});
     if(!resp.ok){const info=await resp.json().catch(()=>({}));throw failure(resp,info.code);}
     return await resp.json() as T;
   }
