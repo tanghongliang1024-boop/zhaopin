@@ -3,20 +3,24 @@ import type {Career,Entry,Fields,Workspace} from '../../../src/modules/journey-u
 const career:Career={id:'school-teacher',name:'中小学教师',group:'教育',duty:'面向学生开展语文教学',requirement:'教学设计',evidence:'测试试讲材料',sourceUrl:'https://example.org/teacher',qualification:'按公告核对',industry:'教育',aiSupport:'资料整理',onsite:'课堂教学',directions:[{id:'junior-chinese',name:'初中语文'},{id:'primary-chinese',name:'小学语文'}],tasks:[{id:'teacher:lesson',phase:'foundation',action:'撰写语文教案',deliverable:'一份带学习目标的教案'}]};
 let owner='',listener=()=>{};const calls:Record<string,unknown>[]=[];
 const domains=new Map<string,Workspace>();const state=(d:string)=>{const key=owner+d;if(!domains.has(key))domains.set(key,{revision:0,records:{},consents:{},roles:[],opportunities:[],notifications:[]});return domains.get(key)!;};
+const electrical:Career={...career,id:'electrical-automation',name:'电气自动化',sourceUrl:'https://example.org/power',duty:'有带教的供电巡检',evidence:'去标识的随岗工单',directions:[{id:'power',name:'变配电'}],tasks:[{id:'power:draw',phase:'foundation',action:'阅读供电图纸',deliverable:'标注教学图'}]};
 const harness={login(id:string){owner=id;listener();},calls};
 Object.assign(window,{journeyTest:harness});
 mountJourney(document.getElementById('journey')!,{
+  policy:async()=>({admissions:null,study:null,career:null}),features:async()=>(window as unknown as {testJourneyFeatures?:{recommendations:boolean;transfer:boolean;notifications:boolean;schoolReports:boolean}}).testJourneyFeatures??{recommendations:true,transfer:true,notifications:true,schoolReports:true},
   account:{ready:async()=>{},user:()=>owner?{id:owner}:null,subscribe(fn){listener=()=>fn(owner?{id:owner}:null);return ()=>{listener=()=>{};};},login:()=>harness.login('student-A'),rpc:async envelope=>{
     calls.push(structuredClone(envelope));const d=String(envelope.domain);const w=state(d);
-    if(envelope.op==='read')return structuredClone(w);
+    if(envelope.op==='read'){w.roles=owner==='counselor'?[{role:'counselor',scope:'合成学校/一班'}]:[];return structuredClone(w);}
+    if(envelope.op==='report')return {period:'2026-10',groups:[{metric:'reportedEmployment',status:'suppressed',numerator:2,denominator:4}]};
     if(envelope.op!=='mutate')throw Error('unexpected test operation');
     if(envelope.expectedRevision!==w.revision)throw Error('版本冲突');const cmd=envelope.command as {type:string;id?:string;data?:Fields};
     const group=cmd.type.split('.')[0]!;w.revision++;
     if(cmd.type==='study.enter')return structuredClone(w);
     const row:Entry={id:cmd.id??'fixture-singleton',version:w.revision,data:structuredClone(cmd.data??{})};(w.records[group]??=[]).unshift(row);return structuredClone(w);
   }},
-  atlas:{version:'fixture-v1',careers:[career],cities:[{code:'430100',name:'长沙',province:'湖南',industry:'测试',asOf:'2026-12-01',sourceUrl:'https://example.org/city',supply:'待核实',salary:'待核实',competition:'待核实',flow:'待核实'}],majors:[],sources:[],exploreMajor:()=>({state:'pending',matches:[]})},
+  atlas:{version:'fixture-v1',careers:[career,electrical],cities:[{code:'430100',name:'长沙',province:'湖南',industry:'测试',asOf:'2026-12-01',sourceUrl:'https://example.org/city',supply:'待核实',salary:'待核实',competition:'待核实',flow:'待核实'}],majors:[],sources:[],exploreMajor:()=>({state:'pending',matches:[]})},
   now:()=>new Date('2026-12-03T08:00:00Z'),id:()=>crypto.randomUUID(),
-  admissions:async()=>[{id:'uni-1',schoolName:'合成学校甲',majorName:'汉语言文学',category:'普通',level:'本科',subjectRequirements:'未指定选科限额',sourceUrl:'https://example.org/admission',qualification:'eligible',band:{label:'无法分层',years:[],hits:null},reason:'测试材料'}],
-  jobs:()=>({items:[],coverage:'unreviewed',reason:'尚未盘点'})
+  match:o=>({score:o.id==='missing'?null:78.5,factors:{P:80,C:60,S:90,R:70},qualification:'eligible',gaps:[],ruleVersion:'fixture-rule'}),
+  admissions:async()=>['missing','uni-2','uni-1'].map(id=>({id,schoolName:id==='missing'?'合成缺资料学校':id==='uni-2'?'合成学校乙':'合成学校甲',majorName:'汉语言文学',category:'普通',level:'本科',subjectRequirements:'未指定选科限额',sourceUrl:'https://example.org/admission',qualification:'eligible',band:{label:'无法分层',years:[],hits:null},reason:'测试材料'} as const)),
+  jobs:id=>({items:id==='electrical-automation'?Array.from({length:49},(_,i)=>({id:'power-job-'+i,batch:'模拟2030',version:'条款初版',title:'合成供配电助理 '+(i+1),company:'模拟机房',location:'长沙',sourceUrl:'https://example.org/jobs/'+i,salary:'面议',shift:'带教轮班',major:'电气自动化',certificate:'上岗条件以原文为准',status:'模拟开放',quotes:['跟岗实习可以提交工单'],careerId:id})):[],coverage:'partial',reason:'岗位盘点未完成'})
 });

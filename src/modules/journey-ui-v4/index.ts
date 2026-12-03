@@ -1,4 +1,4 @@
-import type {Command,Domain,Page,Services,Workspace} from './contracts';
+import type {Command,Domain,Features,Page,Services,Workspace} from './contracts';
 import {admissionsScreen} from './web/admissions';
 import {explore} from './web/explore';
 import {btn,esc,panel,str} from './web/html';
@@ -21,8 +21,11 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   let message='',failure=false;
   const reads={admissions:0,career:0},loading={admissions:false,career:false};
   const route=():Page=>{const key=browser.location.hash.slice(1);return Object.hasOwn(pages,key)?key as Page:'explore';};
-  const defaultView=()=>({careerId:svc.atlas.careers[0]?.id??'',region:'',otherRegion:'',majorText:'',majorCode:'',majorLevel:'bachelor' as const});
-  const c:FormContext={
+  const defaultView=()=>({cohort:svc.now().getFullYear()+(svc.now().getMonth()>=6?1:0),careerId:svc.atlas.careers[0]?.id??'',region:'',otherRegion:'',majorText:'',majorCode:'',majorLevel:'bachelor' as const});
+  const disabled=():Features=>({recommendations:false,transfer:false,notifications:false,schoolReports:false});
+  let featureTicket=0;
+  async function refreshFeatures(){const seq=++featureTicket;let next=disabled();const policy=await svc.policy().catch(()=>({admissions:null,study:null,career:null}));try{const r=await svc.features();for(const k of Object.keys(next) as (keyof Features)[])next[k]=r[k]===true;}catch{/* Public reads and revocation remain available during an outage. */}if(disposed||seq!==featureTicket)return;const changed=JSON.stringify(next)!==JSON.stringify(c.features)||JSON.stringify(policy)!==JSON.stringify(c.policy);c.features=next;c.policy=policy;if(changed){if(!next.schoolReports)panes.staff.clear();render();}}
+  const c:FormContext={features:disabled(),policy:{admissions:null,study:null,career:null},
     svc,owner:'',page:route(),view:defaultView(),work:{},render,say,login:()=>account.login(),active:u=>!disposed&&u!==''&&u===c.owner&&u===account.user()?.id,
     confirm:t=>browser.confirm(t),currentTicket:()=>viewTicket,read,write,
     askLogin:()=>'<p>个人资料由本人登录后读取和保存。</p>'+btn('登录后保存个人资料','login'),
@@ -35,7 +38,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     const nav=Object.entries(pages).map(([k,l])=>'<button type="button" data-nav="'+k+'"'+(k===c.page?' aria-current="page"':'')+'>'+l+'</button>').join('');
     const guestPublic=['admissions','jobs','explore'].includes(c.page);
     const waiting=c.owner&&c.page!=='explore'&&!c.work[norm]&&loading[norm]&&!guestPublic;
-    const body=waiting?panel('正在读取个人资料','<p>请稍候…</p>'):c.page==='explore'?explore(svc.atlas,c.view):panes[c.page].render(c);
+    const body=waiting?panel('正在读取个人资料','<p>请稍候…</p>'):c.page==='explore'?explore(svc.atlas,c.view,svc.now(),svc.market):panes[c.page].render(c);
     root.innerHTML='<nav class="workflow" aria-label="规划阶段">'+nav+'</nav><div class="feedback" data-message role="'+(failure?'alert':'status')+'" aria-live="polite">'+esc(message)+'</div>'+
       (pending?'<div class="actions">'+btn('重试原操作','retry')+btn('放弃重试并刷新','reset-retry')+'</div>':'')+
       (c.owner&&c.page!=='explore'?'<div class="actions">'+btn('重新读取云端','refresh')+'</div>':'')+body;
@@ -52,7 +55,9 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   async function send(q:NonNullable<typeof pending>){
     const g=epoch,who=q.owner;if(!c.active(who)||writing)return false;
     writing=true;reads[q.domain]++;loading[q.domain]=false;say('正在同步…');render();
-    try{const result=workspace(await account.rpc(q.envelope));if(!c.active(who)||g!==epoch)return false;
+    try{const raw=await account.rpc(q.envelope);if(!c.active(who)||g!==epoch)return false;
+      if((q.envelope.command as Command).type==='account.erase'&&raw&&typeof raw==='object'&&'erased' in raw&&raw.erased===true){pending=undefined;c.work={};Object.values(panes).forEach(p=>p.clear());await account.afterErase?.();say('账号资料已清理。');return true;}
+      const result=workspace(raw);
       c.work[q.domain]=result;pending=undefined;say('已同步');return true;
     }catch(e){if(!c.active(who)||g!==epoch)return false;
       const error=e as {code?:string;status?:number},known=['conflict','validation','forbidden','session','consent','not_found'].includes(error?.code??'')||[400,401,403,404,409,422].includes(error?.status??0);
@@ -66,7 +71,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     return send({owner:c.owner,domain,envelope:{op:'mutate',domain,commandId:svc.id(),expectedRevision:c.work[domain]!.revision,command:cmd}});
   }
   async function onPage(){
-    viewTicket++;panes.staff.clear();c.page=route();message='';failure=false;render();
+    viewTicket++;panes.staff.clear();void refreshFeatures();c.page=route();message='';failure=false;render();
     if(!c.owner||c.page==='explore')return;
     const target=c.page,who=c.owner,stamp=viewTicket;
     if(await read(target==='admissions'?'admissions':'career')&&target==='study'&&stamp===viewTicket&&c.active(who)){
@@ -94,15 +99,16 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   }
   function change(ev:Event){const field=ev.target as HTMLInputElement,k=field.name,v=field.value;
     if(c.page==='explore'){
-      if(k==='browse-career')c.view.careerId=v;else if(k==='browse-city'){c.view.region=v;if(c.view.otherRegion===v)c.view.otherRegion='';}else if(k==='other-city')c.view.otherRegion=v;else if(k==='browse-major')c.view.majorCode=v;else return;render();
+      if(k==='browse-career')c.view.careerId=v;else if(k==='browse-city'){c.view.region=v;if(c.view.otherRegion===v)c.view.otherRegion='';}else if(k==='other-city')c.view.otherRegion=v;else if(k==='market-cohort')c.view.cohort=Number(v);else if(k==='browse-major')c.view.majorCode=v;else return;render();
     }else panes[c.page].change?.(c,k,v);
   }
   function visibility(){
     if(c.page==='staff'){viewTicket++;panes.staff.clear();delete c.work.career;render();}
+    if(!root.ownerDocument.hidden)void refreshFeatures();
     if(!root.ownerDocument.hidden&&c.page!=='explore'&&c.owner)void read(c.page==='admissions'?'admissions':'career');
   }
   root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);
   browser.addEventListener('hashchange',onPage);root.ownerDocument.addEventListener('visibilitychange',visibility);
-  const unsub=account.subscribe(switchOwner);render();void account.ready().then(switchOwner).catch(e=>say(errorText(e),true));switchOwner();
+  const unsub=account.subscribe(switchOwner);render();void refreshFeatures();void account.ready().then(switchOwner).catch(e=>say(errorText(e),true));switchOwner();
   return ()=>{disposed=true;epoch++;unsub();browser.removeEventListener('hashchange',onPage);root.ownerDocument.removeEventListener('visibilitychange',visibility);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);Object.values(panes).forEach(p=>p.clear());root.replaceChildren();};
 }

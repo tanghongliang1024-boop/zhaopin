@@ -1,9 +1,9 @@
 import type {Facts} from '../../graduation';
-import type {Command,Domain,Entry,Fields,Page,Services,ViewState,Workspace} from '../contracts';
+import type {Command,Domain,Entry,Features,Policy,Fields,Page,Services,ViewState,Workspace} from '../contracts';
 export interface AdmissionInput {province:string;year:number;subjectGroup:string;majorQuery:string;studentRank:number|null;subjects?:string[];rankByYear?:Record<number,number>;school?:string}
-export interface AdmissionOption {id:string;schoolName:string;majorName:string;category:string;level:string;subjectRequirements:string;sourceUrl:string;qualification:'eligible'|'unknown'|'ineligible';band:{label:string;hits:number|null;years:number[]};reason:string}
-export interface Match {score:number|null;factors:Record<string,number|null>;qualification:string;gaps:string[];ruleVersion:string}
-export interface AcademicDraft {input:AdmissionInput;careerIds:string[];primaryCareer:string;region:string;mode:string;weights:{P:number;C:number;S:number;R:number};subjectsText:string;constraints:string}
+export interface AdmissionOption {id:string;schoolName:string;majorName:string;category:string;level:string;educationLevel?:'bachelor'|'college'|'vocational-bachelor'|null;majorCode?:string|null;subjectRequirements:string;sourceUrl:string;qualification:'eligible'|'unknown'|'ineligible';band:{label:string;hits:number|null;years:number[];hitYears?:number[]};reason:string}
+export interface Match {score:number|null;factors:Record<string,number|null>;qualification:string;gaps:string[];ruleVersion:string;details?:Record<string,{label:string;points:number|null;weight:number;source:string}[]>}
+export interface AcademicDraft {input:AdmissionInput;careerIds:string[];primaryCareer:string;region:string;policyVersion:string;education:'bachelor'|'vocational-bachelor'|'college';mode:string;weights:{P:number;C:number;S:number;R:number};subjectsText:string;constraints:string}
 export interface JobOption {id:string;batch:string;version:string;title:string;company:string;location:string;sourceUrl:string;salary:string;shift:string;major:string;certificate:string;status:string;quotes:string[];careerId:string;inputs?:{key:string;value:string|number|boolean|string[];label:string}[];checks?:(facts:Facts)=>{label:string;status:string;detail:string}[];keywords?:{term:string;quote:string;source:string;backed:boolean}[]}
 export interface PublicReads {
   admissions(input:AdmissionInput):Promise<readonly AdmissionOption[]>;
@@ -11,7 +11,7 @@ export interface PublicReads {
   match?(option:AdmissionOption,draft:AcademicDraft):Match;
 }
 export interface FormContext {
-  svc:Services & PublicReads; view:ViewState; work:Partial<Record<Domain,Workspace>>;
+  features:Features;policy:Policy;  svc:Services & PublicReads; view:ViewState; work:Partial<Record<Domain,Workspace>>;
   owner:string; page:Page; render():void; say(text:string,error?:boolean):void; login():void;
   write(domain:Domain,cmd:Command):Promise<boolean>; read(domain:Domain):Promise<boolean>;
   request(input:Record<string,unknown>):Promise<unknown>;

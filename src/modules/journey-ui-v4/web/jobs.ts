@@ -10,17 +10,18 @@ const stageOptions=stages.map(v=>[v,v] as [string,string]);
 const decisions:[string,string][]=[['pending','待决定'],['accepted','已接受'],['declined','已谢绝']];
 export function jobsScreen():Screen{
   let career='',region='',order='career',cohort=0,selected:JobOption|undefined,resume='',profileKey='';
-  let answers:Facts={};
+  let answers:Facts={},pageNumber=1;
   const key=(j:JobOption)=>JSON.stringify([j.id,j.batch,j.version]);
   return {
-    clear(){answers={};career='';region='';cohort=0;selected=undefined;order='career';resume='';profileKey='';},
+    clear(){answers={};pageNumber=1;career='';region='';cohort=0;selected=undefined;order='career';resume='';profileKey='';},
     render(c){
       const at=c.svc.now(),catalog=c.svc.atlas,w=c.work.career;
       const year=cohort||at.getFullYear()+(at.getMonth()>=6?1:0);
       const result=c.svc.jobs(career||c.view.careerId,region,year,at.toISOString());
+      const pages=Math.max(1,Math.ceil(result.items.length/48));pageNumber=Math.min(pageNumber,pages);
       const occupation=select('job-career','求职职业',careerOptions(catalog),career||c.view.careerId),city=select('job-city','求职城市',[['','全国'],...regionOptions(catalog)],region);
       const browse=panel('查找岗位',select('job-order','检索顺序',[['career','先职业，再城市'],['city','先城市，再职业']],order)+grid((order==='career'?occupation+city:city+occupation)+field('job-year','毕业届别',year,'number'))+
-        note(result.reason||result.coverage)+'<div class="cards">'+result.items.slice(0,48).map(j=>item(j.title,facts([['单位',j.company],['公告工作地',j.location],['批次',j.batch],['报名状态',j.status]])+link(j.sourceUrl,'查看招聘原文')+' '+btn('核对岗位及条款','choose-job',key(j)))).join('')+'</div>'+
+        note(result.reason||result.coverage)+'<div class="cards">'+result.items.slice((pageNumber-1)*48,pageNumber*48).map(j=>item(j.title,facts([['单位',j.company],['公告工作地',j.location],['批次',j.batch],['报名状态',j.status]])+link(j.sourceUrl,'查看招聘原文')+' '+btn('核对岗位及条款','choose-job',key(j)))).join('')+'</div>'+(pages>1?'<div class="actions">'+(pageNumber>1?btn('上一页岗位','jobs-prev'):'')+note('第 '+pageNumber+' / '+pages+' 页')+(pageNumber<pages?btn('下一页岗位','jobs-next'):'')+'</div>':'')+
         '<a href="./graduate.html">查看毕业选岗的完整列表、个人条件逐项核对与既有投递记录</a>');
       const profiles=entries(w,'profile'),chosenProfile=profiles.find(p=>p.id+'@'+p.version===profileKey&&value(p,'careerId')===selected?.careerId);
       const materials=evidenceAtVersion(w,chosenProfile);
@@ -43,8 +44,9 @@ export function jobsScreen():Screen{
       const outcome=panel('毕业去向','<form data-form="outcome">'+grid(select('status','本人当前去向',[['seeking','继续求职'],['employed','已入职'],['other','其他去向']],value(o,'status')||'seeking')+select('careerId','实际职业',[['','未知'],...careerOptions(catalog)],value(o,'careerId'))+select('region','最终实际工作城市',[['','未知'],...regionOptions(catalog)],value(o,'region'))+field('month','入职月份',value(o,'month'),'month')+select('origin','机会来源',[['external','站外机会'],['internal','站内申请']],value(o,'origin'))+select('applicationId','去向关联申请',options,value(o,'applicationId')))+save('本人确认去向')+'</form>'+(o?btn('撤回本人去向','withdraw-outcome',o.id):''));
       return browse+job+external+tracking+offer+outcome;
     },
-    change(c,k,v){if(k==='job-order')order=v;else if(k==='job-career')career=v;else if(k==='job-city')region=v;else if(k==='job-year')cohort=Number(v);else if(k==='job-profile'){profileKey=v;answers=factsFromProfile(entries(c.work.career,'profile').find(p=>p.id+'@'+p.version===v&&value(p,'careerId')===selected?.careerId));resume='';c.render();return;}else return;selected=undefined;answers={};profileKey='';resume='';c.render();},
+    change(c,k,v){if(k==='job-order')order=v;else if(k==='job-career')career=v;else if(k==='job-city')region=v;else if(k==='job-year')cohort=Number(v);else if(k==='job-profile'){profileKey=v;answers=factsFromProfile(entries(c.work.career,'profile').find(p=>p.id+'@'+p.version===v&&value(p,'careerId')===selected?.careerId));resume='';c.render();return;}else return;selected=undefined;pageNumber=1;answers={};profileKey='';resume='';c.render();},
     async click(c,k,id){
+      if(k==='jobs-prev'||k==='jobs-next'){pageNumber=Math.max(1,pageNumber+(k==='jobs-next'?1:-1));c.render();return;}
       if(k==='choose-job'){const now=c.svc.now();selected=c.svc.jobs(career||c.view.careerId,region,cohort||now.getFullYear()+(now.getMonth()>=6?1:0),now.toISOString()).items.find(j=>key(j)===id);answers={};profileKey='';resume='';c.render();}
       if(k==='remove-offer'&&c.confirm('确认移除这份录用意向？'))await c.write('career',{type:'offer.remove',id});
       if(k==='withdraw-outcome'&&c.confirm('确认撤回就业去向及其统计贡献？'))await c.write('career',{type:'outcome.withdraw',id});
@@ -53,10 +55,12 @@ export function jobsScreen():Screen{
       const w=c.work.career,from=(keys:string[]):Fields=>Object.fromEntries(keys.map(q=>[q,str(f,q)]).filter(x=>x[1]));
       if(k==='job-apply'&&selected){
         const p=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);
+        const old=latest(w,'application').find(r=>r.data.jobId===selected!.id&&r.data.batch===selected!.batch&&r.data.origin==='internal');
+        if(old){c.say('已有本批次的申请记录，可在申请进度中继续更新。');return;}
         await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['stage','reason']),careerId:selected.careerId,directionId:value(p,'directionId'),jobId:selected.id,batch:selected.batch,version:selected.version,title:selected.title,sourceUrl:selected.sourceUrl,origin:'internal',region,terms:{quotes:selected.quotes,location:selected.location,company:selected.company,salary:selected.salary,shift:selected.shift},...(p?{profileVersion:p.version}:{})}});
       }
       if(k==='external-apply')await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['title','careerId','region','sourceUrl','batch','stage']),origin:'external'}});
-      if(k==='update-application'||k==='offer-status'){const group=k==='offer-status'?'offer':'application',id=str(f,'id'),r=latest(w,group).find(x=>x.id===id);if(!r)throw Error('记录已更新，请刷新。');await c.write('career',{type:group+'.save',id,data:{...r.data,...from([group==='offer'?'status':'stage'])}});}
+      if(k==='update-application'||k==='offer-status'){const group=k==='offer-status'?'offer':'application',id=str(f,'id'),r=latest(w,group).find(x=>x.id===id);if(!r)throw Error('记录已更新，请刷新。');const {applicationSnapshot:_frozen,provenance:_source,...editable}=r.data;await c.write('career',{type:group+'.save',id,data:{...editable,...from([group==='offer'?'status':'stage'])}});}
       if(k==='primary')await c.write('career',{type:'primary.save',id:latest(w,'primary')[0]?.id??c.svc.id(),data:{applicationId:str(f,'applicationId')}});
       if(k==='offer')await c.write('career',{type:'offer.save',id:c.svc.id(),data:{...from(['title','employer','applicationId','region','salary','salaryPeriod','benefits','shift','expiresAt']),status:'pending',origin:str(f,'applicationId')?'internal':'external'}});
       if(k==='outcome')await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data:from(['status','careerId','region','month','origin','applicationId'])});

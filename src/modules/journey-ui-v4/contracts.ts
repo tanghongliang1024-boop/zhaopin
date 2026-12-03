@@ -6,14 +6,17 @@ export type Fields=Record<string,Value>;
 export interface Entry {id:string;version:number;data:Fields;hidden?:boolean}
 export interface Workspace {revision:number;records:Record<string,Entry[]>;consents:Record<string,boolean>;roles:{role:string;scope:string}[];opportunities:Entry[];notifications:Entry[]}
 export interface Command {type:string;id?:string;data?:Fields}
-export interface Account {ready():Promise<unknown>;user():{id:string}|null;subscribe(listener:(user:{id:string}|null)=>void):()=>void;login():void;rpc(input:Record<string,unknown>):Promise<unknown>}
+export interface Account {ready():Promise<unknown>;user():{id:string}|null;subscribe(listener:(user:{id:string}|null)=>void):()=>void;login():void;afterErase?():Promise<unknown>;rpc(input:Record<string,unknown>):Promise<unknown>}
 export interface Career {id:string;name:string;group:string;duty:string;requirement:string;evidence:string;sourceUrl:string;qualification:string;industry:string;aiSupport:string;onsite:string;directions:readonly {id:string;name:string}[];tasks:readonly {id:string;phase:string;action:string;deliverable:string}[]}
 export interface City {code:string;name:string;province:string;asOf:string;sourceUrl:string;industry:string;supply:string;salary:string;competition:string;flow:string}
 export interface Major {code:string;name:string;level:'bachelor'|'vocational-bachelor'|'college';group:string;version:string;sourceUrl:string}
-export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string;opensAt?:string;closesAt?:string;validFrom?:string;validThrough?:string;education?:string;cohort?:number;cohorts?:readonly number[];schoolName?:string;majorName?:string;positionCode?:string}
+export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string;opensAt?:string;closesAt?:string;validFrom?:string;validThrough?:string;education?:string;cohort?:number;cohorts?:readonly number[];schoolName?:string;majorName?:string;positionCode?:string;school?:string;majorCode?:string;fieldLocator?:string}
 export interface Atlas {version:string;regions?:readonly {code:string;name:string;province:string}[];careers:readonly Career[];cities:readonly City[];majors:readonly Major[];sources:readonly Source[];
-  exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string}[]}}
-export interface Services {account:Account;atlas:Atlas;now():Date;id():string}
+  exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string;kind?:string}[]};coverage?(level:Major['level']):{version:string;total:number;direct:readonly string[];related:readonly string[];pending:readonly string[]}}
+export interface Features {recommendations:boolean;transfer:boolean;notifications:boolean;schoolReports:boolean}
+export type Policy=Record<'admissions'|'study'|'career',{id:string;ruleVersion:string;phase:string;weights:{P:number;C:number;S:number;R:number}}|null>;
+export interface MarketCity {code:string;coverage:string;observedOpen:number;sourceUrls:readonly string[];asOf:string|null;reason:string;searchUrl:string;salaryN:number;excludedSalary:number;quartiles:readonly number[]|null;employers:number;competition:{period:string;applications:number;seats:number;ratio:number}|null}
+export interface Services {market?(careerId:string,cohort:number,at:string,regions:string[]):MarketCity[];policy():Promise<Policy>;features():Promise<Features>;account:Account;atlas:Atlas;now():Date;id():string}
 export function entries(w:Workspace|undefined,key:string){return w?.records[key]??[];}
 export function latest(w:Workspace|undefined,key:string){
   const seen=new Set<string>();
@@ -22,4 +25,4 @@ export function latest(w:Workspace|undefined,key:string){
 export function value(row:Entry|undefined,key:string):string{
   const v=row?.data[key];return typeof v==='string'||typeof v==='number'?String(v):'';
 }
-export interface ViewState {careerId:string;region:string;otherRegion:string;majorText:string;majorLevel:Major['level'];majorCode:string}
+export interface ViewState {cohort:number;careerId:string;region:string;otherRegion:string;majorText:string;majorLevel:Major['level'];majorCode:string}

@@ -1,10 +1,10 @@
-import type {Atlas,ViewState} from '../contracts';
+import type {Atlas,ViewState,Services} from '../contracts';
 import {btn,esc,facts,field,grid,item,link,note,panel,save,select} from './html';
 export const phaseNames:Readonly<Record<string,string>>={foundation:'基础学习',project:'项目实践',internship:'实习准备',job:'求职准备','job-search':'求职准备'};
 export function careerOptions(atlas:Atlas):[string,string][]{return atlas.careers.map(c=>[c.id,c.name]);}
 export function regionOptions(atlas:Atlas):[string,string][]{return (atlas.regions??atlas.cities).map(c=>[c.code,c.province+' · '+c.name]);}
 export const educationOptions:[string,string][]=[['bachelor','普通本科'],['vocational-bachelor','职业本科'],['college','高职专科']];
-export function explore(atlas:Atlas,s:ViewState){
+export function explore(atlas:Atlas,s:ViewState,now:Date,market?:Services['market']){
   const c=atlas.careers.find(x=>x.id===s.careerId);
   const matches=atlas.majors.filter(m=>m.level===s.majorLevel&&s.majorText.length>0&&(m.code===s.majorText||m.name.includes(s.majorText)));
   const selected=atlas.majors.find(m=>m.level===s.majorLevel&&m.code===s.majorCode);
@@ -18,6 +18,17 @@ export function explore(atlas:Atlas,s:ViewState){
   const career=c?panel('职业资料','<h3>'+esc(c.name)+'</h3>'+facts([['职业职责',c.duty],['能力与入门要求',c.requirement],['可以准备的成果',c.evidence],['资格核验',c.qualification],['产业',c.industry],['AI 可辅助',c.aiSupport],['现场职责',c.onsite]])+link(c.sourceUrl,'查看职业依据')+
     '<div class="cards">'+c.tasks.map(t=>item(phaseNames[t.phase]??t.phase,'<p>'+esc(t.action)+'</p>'+note('交付物　'+t.deliverable))).join('')+'</div>'+
     publicSources.map(x=>item(x.title,facts([['来源',x.publisher],['日期',x.publishedAt],['适用范围',x.scope],['状态',x.status==='historical'?'历史资料':'参考资料']])+note(x.excerpt)+link(x.sourceUrl,'查看资料原文'))).join('')):'';
-  const cityCard=(code:string)=>{const city=atlas.cities.find(x=>x.code===code);return city?item(city.name,facts([['资料截至',city.asOf],['产业',city.industry],['岗位供给',city.supply],['薪资',city.salary],['竞争',city.competition],['就业流向',city.flow]])+link(city.sourceUrl,'城市资料来源')):'';};
-  return catalog+career+panel('城市对照',select('other-city','对照城市',[['','选择另一城市'],...regionOptions(atlas).filter(x=>x[0]!==s.region)],s.otherRegion)+'<div class="cards">'+cityCard(s.region)+cityCard(s.otherRegion)+'</div>'+(s.region?'':note('先选择目标城市，再对照产业及有来源的岗位资料。')));
+  const cityCodes=[s.region,s.otherRegion].filter(Boolean),observations=market?.(s.careerId,s.cohort,now.toISOString(),cityCodes)??[];
+  const cityCard=(code:string)=>{
+    if(!code)return '';
+    const city=atlas.cities.find(x=>x.code===code),r=observations.find(x=>x.code===code);
+    const name=(atlas.regions??atlas.cities).find(x=>x.code===code)?.name??code;
+    const count=r?.coverage==='complete'?String(r.observedOpen):r?.observedOpen?'至少 '+r.observedOpen:'盘点未完成，当前资料不足';
+    return item(name,facts([['职业和届别',(c?.name??'')+' · '+s.cohort+'届'],['已核验开放职位',count],['最近核验',r?.asOf??'尚无核验日期'],['已核验来源数',r?.sourceUrls.length??'待核实'],['城市产业',city?.industry??'本地资料待补'],['近90天可用税前月薪样本',r?.salaryN??'未知'],['排除薪资样本',r?.excludedSalary??'未知'],['覆盖单位',r?.employers??'未知'],['税前月薪中点 P25/P50/P75',r?.quartiles?.join(' / ')??'未达到可比样本门槛'],['竞争',r?.competition?r.competition.period+' · '+r.competition.applications+'人 / '+r.competition.seats+'名额':'缺同批人数或名额'],['就业流向',city?.flow??'资料待补']])+note(r?.reason??'')+
+      link(city?.sourceUrl,'城市资料来源')+' '+link(r?.searchUrl,'查找岗位原文')+(r?.sourceUrls.length?'<details><summary>核验来源</summary>'+r.sourceUrls.map((url,i)=>link(url,'来源 '+(i+1))).join(' · ')+'</details>':''));
+  };
+  const coverage=atlas.coverage?.(s.majorLevel);
+  const directory=coverage?panel('专业目录覆盖',facts([['目录版本',coverage.version],['专业总数',coverage.total],['已有直接方向',coverage.direct.length],['仅有相近方向',coverage.related.length],['待补方向',coverage.pending.length]])+'<details><summary>查看未映射专业代码</summary><p>'+esc(coverage.pending.join('、')||'暂无')+'</p></details>'):'';
+
+  return catalog+directory+career+panel('城市对照',field('market-cohort','对照毕业届别',s.cohort,'number')+select('other-city','对照城市',[['','选择另一城市'],...regionOptions(atlas).filter(x=>x[0]!==s.region)],s.otherRegion)+'<div class="cards">'+cityCard(s.region)+cityCard(s.otherRegion)+'</div>'+(s.region?'':note('先选择目标城市，再对照产业及有来源的岗位资料。')));
 }
