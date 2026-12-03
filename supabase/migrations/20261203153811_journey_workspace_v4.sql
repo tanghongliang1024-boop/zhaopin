@@ -15,6 +15,11 @@ create table journey_private_v4.receipts (
   owner uuid references journey_private_v4.workspaces(owner) on delete cascade,
   command_id uuid not null,fingerprint text not null,primary key(owner,command_id)
 );
+create table journey_private_v4.consent_history(
+  owner uuid references journey_private_v4.workspaces(owner) on delete cascade,sequence bigint generated always as identity,
+  purpose text not null,enabled boolean not null,policy_version text not null default 'v4.1',at timestamptz not null default clock_timestamp(),
+  primary key(owner,sequence)
+);
 create table journey_private_v4.memberships(owner uuid primary key references auth.users(id) on delete cascade,school text not null,department text not null,grade text not null,class_id text not null);
 create table journey_private_v4.roles(owner uuid references auth.users(id) on delete cascade,role text not null check(role in('operator','editor','reviewer','publisher','schoolAdmin','counselor')),scope text not null,primary key(owner,role,scope));
 create table journey_private_v4.events (
@@ -59,7 +64,7 @@ create table journey_private_v4.report_version(singleton boolean primary key che
 insert into journey_private_v4.report_version values(true,0);
 create table journey_private_v4.disclosures(audience text not null,scope text not null,period text not null,document jsonb not null,primary key(audience,scope,period));
 do $$ declare t text; begin
-  foreach t in array array['bridge_secret','workspaces','receipts','memberships','roles','events','opportunities','rules','evaluation_protocol','evaluation_cases','publications','calendars','families','report_version','disclosures'] loop
+  foreach t in array array['bridge_secret','workspaces','receipts','consent_history','memberships','roles','events','opportunities','rules','evaluation_protocol','evaluation_cases','publications','calendars','families','report_version','disclosures'] loop
     execute format('alter table journey_private_v4.%I enable row level security',t);
   end loop;
 end $$;
@@ -131,6 +136,7 @@ begin
         if domain_name='career' or kind='account.erase' then
           update journey_private_v4.workspaces set records='{}',consents='{"transfer":false,"operations":false,"school":false,"calibration":false}',revision=revision+1 where owner=uid;
           delete from journey_private_v4.events where owner=uid;
+          delete from journey_private_v4.consent_history where owner=uid;
         else delete from journey_private_v4.events where owner=uid and source_domain='admissions'; end if;
       elsif kind in ('study.enter','warning.seen','choice.change') then
         null; -- Event-only observations never alter a private document or its optimistic revision.
@@ -148,8 +154,14 @@ begin
         update journey_private_v4.workspaces set head=command_uuid,admission_revision=admission_revision+1 where owner=uid;
       else
         update journey_private_v4.workspaces set records=b->'records',consents=b->'consents',revision=revision+1 where owner=uid;
+        if kind='consent.set' and w.consents->(b->>'purpose') is distinct from b->'enabled' then
+          insert into journey_private_v4.consent_history(owner,purpose,enabled) values(uid,b->>'purpose',(b->>'enabled')::boolean);
+        elsif kind in ('growth.use','growth.revoke') then
+          insert into journey_private_v4.consent_history(owner,purpose,enabled) values(uid,'growth',kind='growth.use');
+        end if;
+        if kind='primary.remove' then delete from journey_private_v4.events e where e.owner=uid and e.kind='primaryJob';end if;
         if kind='consent.set' and b->>'enabled'='false' then delete from journey_private_v4.events where owner=uid and purpose=b->>'purpose';end if;
-        if kind='outcome.withdraw' then delete from journey_private_v4.events where owner=uid and kind='outcome';end if;
+        if kind='outcome.withdraw' then delete from journey_private_v4.events e where e.owner=uid and e.kind='outcome';end if;
         if kind='opportunity.save' or kind='opportunity.remove' then
           if not exists(select 1 from journey_private_v4.roles where owner=uid and role='editor') then raise exception 'Editor required' using errcode='42501';end if;
           if kind='opportunity.remove' then delete from journey_private_v4.opportunities where id=b->>'entryId';
@@ -175,7 +187,7 @@ begin
       for ev in select * from jsonb_array_elements(coalesce(b->'events','[]')) loop
         foreach g in array array['operations','school','calibration'] loop
           if w.consents->>g='true' and (g<>'school' or membership.owner is not null) then
-            insert into journey_private_v4.events(owner,purpose,source_domain,command_id,kind,facts,school,department,grade,class_id) values(uid,g,domain_name,command_uuid,ev->>'kind',ev-'kind',membership.school,membership.department,membership.grade,membership.class_id);
+            insert into journey_private_v4.events(owner,purpose,source_domain,command_id,kind,facts,school,department,grade,class_id) values(uid,g,domain_name,command_uuid,ev->>'kind',ev-'kind',case when g='school' then membership.school end,case when g='school' then membership.department end,case when g='school' then membership.grade end,case when g='school' then membership.class_id end);
           end if;
         end loop;
       end loop;
@@ -231,7 +243,7 @@ begin
   elsif a not in('control','ack') then raise exception 'Unknown gateway action'; end if;
   select * into w from journey_private_v4.workspaces where owner=uid;
   select fingerprint into receipt from journey_private_v4.receipts where owner=uid and command_id=command_uuid;
-  return jsonb_build_object('stamp',w.stamp,'revision',w.revision,'records',case when domain_name='career' then w.records else '{}'::jsonb end,'consents',w.consents,'roles',current_roles,'receipt',receipt,
+  return jsonb_build_object('stamp',w.stamp,'revision',w.revision,'records',case when domain_name='career' then w.records else '{}'::jsonb end,'consents',w.consents,'consentHistory',case when domain_name='career' then (select coalesce(jsonb_agg(jsonb_build_object('purpose',h.purpose,'enabled',h.enabled,'at',h.at,'policyVersion',h.policy_version) order by h.sequence),'[]') from journey_private_v4.consent_history h where h.owner=uid) else '[]'::jsonb end,'roles',current_roles,'receipt',receipt,
     'admissions',jsonb_build_object('generation',w.generation,'revision',w.admission_revision,'head',w.head),'pending',w.pending,'erasing',w.erasing,'legacyMigrated',w.legacy_migrated,'legacyVersions',w.legacy_versions,
     'opportunities',(select coalesce(jsonb_agg(entry order by id),'[]') from journey_private_v4.opportunities),
     'rules',(select coalesce(jsonb_agg(entry||jsonb_build_object('state',state) order by id),'[]') from journey_private_v4.rules where exists(select 1 from journey_private_v4.roles r where r.owner=uid and r.role in ('editor','reviewer','publisher'))));

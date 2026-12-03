@@ -2,8 +2,10 @@ export type Domain='admissions'|'career';
 export type Purpose='transfer'|'operations'|'school'|'calibration';
 export type Role='operator'|'editor'|'reviewer'|'publisher'|'counselor'|'schoolAdmin';
 export type Data=Record<string,unknown>;
-export interface Entry {id:string;version:number;data:Data;hidden?:boolean}
+export interface Entry {id:string;version:number;createdAt?:string;data:Data;hidden?:boolean}
+export interface ConsentChange {purpose:Purpose|'growth';enabled:boolean;at:string;policyVersion:string}
 export interface Workspace {
+  consentHistory?:ConsentChange[];
   revision:number;records:Record<string,Entry[]>;consents:Record<Purpose,boolean>;
   roles:{role:Role;scope:string}[]; opportunities:Entry[];notifications:Entry[];
 }
@@ -40,6 +42,6 @@ export const entryFields={
   calibration:['phase','weights','title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','evidence','cohort','previousVersion','releaseId']
 } as const;
 export type EntryGroup=keyof typeof entryFields;
-export const deletable:readonly EntryGroup[]=['profile','plan','evidence','subscription','offer','opportunity'];
+export const deletable:readonly EntryGroup[]=['profile','plan','evidence','subscription','offer','opportunity','primary'];
 export const purposes:readonly Purpose[]=['transfer','operations','school','calibration'];
 export const transferable=['major','region','careerIds','primaryCareer','directionId','education','province','subjects','school'] as const;
