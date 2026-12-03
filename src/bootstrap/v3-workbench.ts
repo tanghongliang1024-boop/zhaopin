@@ -1,4 +1,5 @@
 import {jobs} from '../modules/graduation/index';
+import {GROWTH_CATALOG_RELEASES_V2} from '../modules/careers/domain/catalog-v2';
 import {listLegacy} from '../modules/graduation-history/index';
 import {listGrowthChoices,readGrowthChoice,confirmGrowthTask} from '../modules/graduation-history/growth';
 import {mountPrivate} from '../modules/graduate-ui/web/private';
@@ -12,7 +13,9 @@ type Browser=Window & {
 export function bootstrapGraduate(browser:Browser){
   const doc=browser.document, account=browser.GaojiuAccount;
   const clock=()=>new Date();
+  const publishedTemplates=GROWTH_CATALOG_RELEASES_V2.filter(r=>r.status==='published').flatMap(r=>r.taskTemplates);
   const publicPane=mountPublic(doc,{
+    taskRequirement:key=>publishedTemplates.find(t=>t.id===key),
     add:job=>privatePane.add(job),view:job=>privatePane.view(job),
     locateGrowth:()=>privatePane.locateGrowth(),confirmTask:key=>void privatePane.confirmTask(key)
   },clock);

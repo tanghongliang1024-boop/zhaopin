@@ -43,6 +43,15 @@ async function run() {
     await page.locator('#v3-career').selectOption('');
     await page.locator('#v3-region').selectOption('');
     await page.locator('#v3-kind').selectOption('');
+    const textFilter=page.getByLabel('岗位条件',{exact:true});
+    await textFilter.fill('导师带教');
+    assert.match(await page.locator('#v3-results').innerText(),/已核验可投至少 2 条/);
+    await textFilter.fill('合成条件：本站无任何来源包含此字符串');
+    assert.equal(await page.locator('[data-job-id]').count(),0);
+    const filteredSummary=await page.locator('#v3-results').innerText();
+    assert.doesNotMatch(filteredSummary,/已核验可投(?:至少)?\s*\d+\s*条/);
+    assert.match(filteredSummary,/盘点未完成/);
+    await textFilter.fill('');
     await page.locator('[data-job-id="accelink-2027-app-software"]').getByRole('button',{name:'查看岗位'}).click();
     assert.equal(await page.locator('#v3-detail select[data-fact="dev-code"]').count(),1,'现场布尔能力须能选择是或否');
     await page.locator('#v3-detail [data-fact="dev-code"]').selectOption('false');

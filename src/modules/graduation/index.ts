@@ -8,6 +8,7 @@ export type * from './domain/types';
 export {careers,coverageCells,jobs,catalogVersion,dataAsOf};
 export {nationalRegions,regions as priorityRegions} from '../regions';
 export {assessRequirements} from './domain/eligibility';
+export {currentVersions} from './domain/openings';
 
 export function queryJobs(input:Query, records=jobs, cells=coverageCells):Result {
   return selectJobs(input,{jobs:records,cells,careers,regions:nationalRegions,version:catalogVersion,asOf:dataAsOf});
