@@ -1,0 +1,18 @@
+{
+  "moe-majors.pdf": {
+    "url": "https://www.moe.gov.cn/srcsite/A08/moe_1034/s3882/202604/W020260427440749576927.pdf",
+    "sha256": "51026248004546171620678895e991a6f0ada1ebf0de6498fe8c563873b43f11"
+  },
+  "voc.docx": {
+    "url": "https://t2.chei.com.cn/news/getfile/2293872807-2293872806-8d42e48185e6efc8c580dff9e81c36d6.docx",
+    "sha256": "52da92f899852713f1d4c40f9669db4ab4e6062bffea1b9689d47a740b6ed197"
+  },
+  "college-alias.docx": {
+    "url": "https://t3.chei.com.cn/news/getfile/2293872810-2293872806-4b198e59554bab266d170dea5ece1926.docx",
+    "sha256": "10a921c1514167d9f9b48af89a5854097d4341334dce641f378c069c72f09f1c"
+  },
+  "vb-alias.docx": {
+    "url": "https://t4.chei.com.cn/news/getfile/2293872811-2293872806-5624ac81843cacd932409270314535f7.docx",
+    "sha256": "4453ad8e54b1eac2fc49f42ed2e19e7c188d7b876d4b5e223a0b46aeb5addc4f"
+  }
+}

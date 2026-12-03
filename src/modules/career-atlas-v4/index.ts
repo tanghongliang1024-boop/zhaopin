@@ -1,0 +1,24 @@
+import rawPaths from './data/paths.json';
+import standards from './data/standards.json';
+import type {AtlasCareer,Batch,LearningTask} from './types';
+
+export type * from './types';
+export {majors,exploreMajor,educationCoverage,educationVersions,resolveFormerMajor} from './education';
+export {cities,coverageCells,pilotSources,pilotSources as sources,atlasVersion,queryAtlasJobs} from './geography';
+export {atlasJobs,pilotJobs} from './jobs';
+export {nationalRegions,priorityRegions,priorityRegions as regions} from '../graduation';
+
+const published:Readonly<Record<string,{url:string;title:string}>>=standards;
+export const careers:readonly AtlasCareer[]=rawPaths.map(p=>{
+  const standard=published[p.standardCode];
+  if(!standard)throw new Error('职业缺少教学标准：'+p.id);
+  return {...p,batch:p.batch as Batch,tasks:p.tasks as LearningTask[],sourceUrl:standard.url,sourceTitle:standard.title};
+});
+function normalize(term:string) {return term.normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
+const lookup=new Map<string,AtlasCareer>();
+for(const c of careers) {
+  for(const key of [c.id,c.name,...c.name.split('／')])lookup.set(normalize(key),c);
+}
+/** Exact accepted names and aliases only. General keywords are for human browsing. */
+export function resolveCareer(term:string) {return lookup.get(normalize(term));}
+

@@ -1,0 +1,3460 @@
+[
+  {
+    "id": "software-development",
+    "name": "软件开发",
+    "group": "软件与数据",
+    "batch": "v3",
+    "duty": "把功能需求转成可运行的软件模块",
+    "requirement": "写出输入输出与异常条件",
+    "evidence": "可运行程序、提交记录和演示",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510203",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "software-development-foundation",
+        "phase": "foundation",
+        "action": "写出输入输出与异常条件",
+        "deliverable": "接口说明和边界样例"
+      },
+      {
+        "id": "software-development-project",
+        "phase": "project",
+        "action": "实现一段业务流程并验证异常处理",
+        "deliverable": "可运行程序、提交记录和演示"
+      },
+      {
+        "id": "software-development-internship",
+        "phase": "internship",
+        "action": "跟踪一次缺陷从复现到修复",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "software-development-job",
+        "phase": "job",
+        "action": "用测试结果说明自己实现的部分",
+        "deliverable": "以可运行程序、提交记录和演示为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "software-testing",
+    "name": "软件测试",
+    "group": "软件与数据",
+    "batch": "v3",
+    "duty": "设计和执行软件验证用例",
+    "requirement": "从需求推导正常及异常路径",
+    "evidence": "用例结果与最短复现步骤",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510203",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "software-testing-foundation",
+        "phase": "foundation",
+        "action": "从需求推导正常及异常路径",
+        "deliverable": "用例与需求对应表"
+      },
+      {
+        "id": "software-testing-project",
+        "phase": "project",
+        "action": "对一个版本执行回归并复现缺陷",
+        "deliverable": "用例结果与最短复现步骤"
+      },
+      {
+        "id": "software-testing-internship",
+        "phase": "internship",
+        "action": "旁听缺陷分级并记录验收依据",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "software-testing-job",
+        "phase": "job",
+        "action": "解释一次误报及修订后的用例",
+        "deliverable": "以用例结果与最短复现步骤为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "data-analysis",
+    "name": "数据分析师",
+    "group": "软件与数据",
+    "batch": "v3",
+    "duty": "为业务问题定义指标并解释数据",
+    "requirement": "区分指标分母、样本和缺失值",
+    "evidence": "分析报告与可重算的数据表",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "商务服务业互联网数据服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530401",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "data-analysis-foundation",
+        "phase": "foundation",
+        "action": "区分指标分母、样本和缺失值",
+        "deliverable": "指标字典"
+      },
+      {
+        "id": "data-analysis-project",
+        "phase": "project",
+        "action": "清洗一组公开数据并按组解释差异",
+        "deliverable": "分析报告与可重算的数据表"
+      },
+      {
+        "id": "data-analysis-internship",
+        "phase": "internship",
+        "action": "核对报表交付和口径变更流程",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "data-analysis-job",
+        "phase": "job",
+        "action": "说明一个结论可推广的范围",
+        "deliverable": "以分析报告与可重算的数据表为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ai-application",
+    "name": "AI 应用开发工程师",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "将模型接入可验证的业务流程",
+    "requirement": "明确模型输入输出与人工复核点",
+    "evidence": "演示、引用和错误样例",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件与信息技术服务业互联网和相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510209",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ai-application-foundation",
+        "phase": "foundation",
+        "action": "明确模型输入输出与人工复核点",
+        "deliverable": "需求、样例与复核清单"
+      },
+      {
+        "id": "ai-application-project",
+        "phase": "project",
+        "action": "为知识问答建立带来源的演示和验证集",
+        "deliverable": "演示、引用和错误样例"
+      },
+      {
+        "id": "ai-application-internship",
+        "phase": "internship",
+        "action": "观察线上反馈如何进入修订",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ai-application-job",
+        "phase": "job",
+        "action": "说明错误回答的处置办法",
+        "deliverable": "以演示、引用和错误样例为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ai-evaluation",
+    "name": "AI 模型评测工程师",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "比较模型在具体任务中的表现",
+    "requirement": "把评测目标转成可复判的评分项",
+    "evidence": "双版本误差表与分歧复核记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件与信息技术服务业互联网和相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510209",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ai-evaluation-foundation",
+        "phase": "foundation",
+        "action": "把评测目标转成可复判的评分项",
+        "deliverable": "评价表与带说明的样例"
+      },
+      {
+        "id": "ai-evaluation-project",
+        "phase": "project",
+        "action": "在固定样本上比较两个版本",
+        "deliverable": "双版本误差表与分歧复核记录"
+      },
+      {
+        "id": "ai-evaluation-internship",
+        "phase": "internship",
+        "action": "观察盲评如何解决评分分歧",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ai-evaluation-job",
+        "phase": "job",
+        "action": "解释一次评测偏差及适用范围",
+        "deliverable": "以双版本误差表与分歧复核记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ml-engineer",
+    "name": "机器学习算法工程师",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "训练和验证机器学习模型",
+    "requirement": "区分训练、验证和独立测试数据",
+    "evidence": "可复现实验及误差分析",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件与信息技术服务业互联网和相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510209",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ml-engineer-foundation",
+        "phase": "foundation",
+        "action": "区分训练、验证和独立测试数据",
+        "deliverable": "样本划分与指标说明"
+      },
+      {
+        "id": "ml-engineer-project",
+        "phase": "project",
+        "action": "比较一个基线与一种模型的误差",
+        "deliverable": "可复现实验及误差分析"
+      },
+      {
+        "id": "ml-engineer-internship",
+        "phase": "internship",
+        "action": "观察数据漂移与模型复核记录",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ml-engineer-job",
+        "phase": "job",
+        "action": "解释指标变化来自数据还是模型",
+        "deliverable": "以可复现实验及误差分析为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ai-inference",
+    "name": "AI 推理部署工程师",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "在资源约束下部署并评估推理服务",
+    "requirement": "记录服务容量、延迟和失败条件",
+    "evidence": "部署记录与延迟、吞吐、资源数据",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "互联网和相关服务软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510206",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ai-inference-foundation",
+        "phase": "foundation",
+        "action": "记录服务容量、延迟和失败条件",
+        "deliverable": "部署环境与负载清单"
+      },
+      {
+        "id": "ai-inference-project",
+        "phase": "project",
+        "action": "以固定负载测试推理服务",
+        "deliverable": "部署记录与延迟、吞吐、资源数据"
+      },
+      {
+        "id": "ai-inference-internship",
+        "phase": "internship",
+        "action": "观察版本切换与回退验收",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ai-inference-job",
+        "phase": "job",
+        "action": "说明性能变化及服务限制",
+        "deliverable": "以部署记录与延迟、吞吐、资源数据为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ai-product",
+    "name": "AI 产品经理",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "定义人工智能产品的任务、收益与风险",
+    "requirement": "把用户需求写成可验证目标",
+    "evidence": "原型、访谈摘要和修订说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件与信息技术服务业互联网和相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510209",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ai-product-foundation",
+        "phase": "foundation",
+        "action": "把用户需求写成可验证目标",
+        "deliverable": "用户任务与验收标准"
+      },
+      {
+        "id": "ai-product-project",
+        "phase": "project",
+        "action": "制作原型并记录一次用户验证",
+        "deliverable": "原型、访谈摘要和修订说明"
+      },
+      {
+        "id": "ai-product-internship",
+        "phase": "internship",
+        "action": "观察产品上线反馈及人工复核点",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ai-product-job",
+        "phase": "job",
+        "action": "讲清一次有证据的产品取舍",
+        "deliverable": "以原型、访谈摘要和修订说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ai-label",
+    "name": "AI 数据标注员",
+    "group": "人工智能",
+    "batch": "v3",
+    "duty": "按规范标注数据并复核一致性",
+    "requirement": "识别标签边界与疑难样本",
+    "evidence": "标注集、分歧表与质检说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件与信息技术服务业互联网和相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510209",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ai-label-foundation",
+        "phase": "foundation",
+        "action": "识别标签边界与疑难样本",
+        "deliverable": "标签定义与示例"
+      },
+      {
+        "id": "ai-label-project",
+        "phase": "project",
+        "action": "对一批脱敏样本进行双人复判",
+        "deliverable": "标注集、分歧表与质检说明"
+      },
+      {
+        "id": "ai-label-internship",
+        "phase": "internship",
+        "action": "观察质检抽样和退回修改",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ai-label-job",
+        "phase": "job",
+        "action": "说明歧义样本应如何上报",
+        "deliverable": "以标注集、分歧表与质检说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "electrical-automation",
+    "name": "电气自动化",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "在规程下调试自动控制系统并交接",
+    "requirement": "识读电气原理图并核对信号关系",
+    "evidence": "控制图、仿真测试与复测记录",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "通用设备制造业专用设备制造业电气机械和器材制造业",
+    "aiSupport": "比对设备告警、起草工单",
+    "onsite": "现场核对设备、联调和交接",
+    "standardCode": "460306",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [
+      {
+        "id": "power-distribution",
+        "name": "变配电"
+      },
+      {
+        "id": "datacenter-facilities",
+        "name": "数据中心设施"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "electrical-automation-foundation",
+        "phase": "foundation",
+        "action": "识读电气原理图并核对信号关系",
+        "deliverable": "元器件和信号对应表"
+      },
+      {
+        "id": "electrical-automation-project",
+        "phase": "project",
+        "action": "在仿真台验证控制逻辑并记录异常",
+        "deliverable": "控制图、仿真测试与复测记录"
+      },
+      {
+        "id": "electrical-automation-internship",
+        "phase": "internship",
+        "action": "随带教师傅现场核对告警与设备交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "electrical-automation-job",
+        "phase": "job",
+        "action": "区分本人跟岗与获准独立完成的工作",
+        "deliverable": "以控制图、仿真测试与复测记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "embedded-software",
+    "name": "嵌入式软件工程师",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "完成嵌入式设备程序和板级验证",
+    "requirement": "读懂接口时序与输入输出",
+    "evidence": "固件、串口记录与复现实验",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510210",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "embedded-software-foundation",
+        "phase": "foundation",
+        "action": "读懂接口时序与输入输出",
+        "deliverable": "接口和时序说明"
+      },
+      {
+        "id": "embedded-software-project",
+        "phase": "project",
+        "action": "在教学板调试一个外设驱动",
+        "deliverable": "固件、串口记录与复现实验"
+      },
+      {
+        "id": "embedded-software-internship",
+        "phase": "internship",
+        "action": "观察软硬件联调和故障定位",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "embedded-software-job",
+        "phase": "job",
+        "action": "讲解一次时序异常的定位过程",
+        "deliverable": "以固件、串口记录与复现实验为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "process-engineer",
+    "name": "制造工艺工程师",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "编制并验证制造工序",
+    "requirement": "读懂工序顺序与质量控制点",
+    "evidence": "试制记录和工序改进说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460104",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "process-engineer-foundation",
+        "phase": "foundation",
+        "action": "读懂工序顺序与质量控制点",
+        "deliverable": "工序图和工艺参数表"
+      },
+      {
+        "id": "process-engineer-project",
+        "phase": "project",
+        "action": "比较两种工艺条件下的结果",
+        "deliverable": "试制记录和工序改进说明"
+      },
+      {
+        "id": "process-engineer-internship",
+        "phase": "internship",
+        "action": "观察工艺变更和首件验证",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "process-engineer-job",
+        "phase": "job",
+        "action": "说明改进效果及控制变量",
+        "deliverable": "以试制记录和工序改进说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "quality-engineer",
+    "name": "制造质量工程师",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "分析制造质量异常并验证纠正措施",
+    "requirement": "选择检验特性和判定条件",
+    "evidence": "检验数据、原因分析和验证表",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业质检技术服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460119",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "quality-engineer-foundation",
+        "phase": "foundation",
+        "action": "选择检验特性和判定条件",
+        "deliverable": "检验计划与样本设计"
+      },
+      {
+        "id": "quality-engineer-project",
+        "phase": "project",
+        "action": "用实训批次追溯缺陷原因",
+        "deliverable": "检验数据、原因分析和验证表"
+      },
+      {
+        "id": "quality-engineer-internship",
+        "phase": "internship",
+        "action": "观察不合格品隔离与复验",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "quality-engineer-job",
+        "phase": "job",
+        "action": "解释纠正措施有效性的证据",
+        "deliverable": "以检验数据、原因分析和验证表为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "equipment-repair",
+    "name": "设备维修技术员",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "检查设备并确认维修后的状态",
+    "requirement": "按手册区分部件功能与异常表现",
+    "evidence": "点检记录、处理与复测工单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "通用设备制造业专用设备制造业汽车制造业",
+    "aiSupport": "从同类工单中查找线索",
+    "onsite": "检查实物、复测并说明遗留异常",
+    "standardCode": "460202",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "equipment-repair-foundation",
+        "phase": "foundation",
+        "action": "按手册区分部件功能与异常表现",
+        "deliverable": "设备结构图和巡检单"
+      },
+      {
+        "id": "equipment-repair-project",
+        "phase": "project",
+        "action": "用教学设备完成受带教的故障诊断",
+        "deliverable": "点检记录、处理与复测工单"
+      },
+      {
+        "id": "equipment-repair-internship",
+        "phase": "internship",
+        "action": "随检修人员观察停机交接及复机核验",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "equipment-repair-job",
+        "phase": "job",
+        "action": "区分诊断建议与获准的现场工作",
+        "deliverable": "以点检记录、处理与复测工单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "robot-maintenance",
+    "name": "工业机器人系统运维员",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "维护工业机器人工作站",
+    "requirement": "读取报警信息并核对工作站状态",
+    "evidence": "巡检、调试及复测记录",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "归纳报警并检索记录",
+    "onsite": "工作站现场核查、恢复后复测",
+    "standardCode": "460305",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "robot-maintenance-foundation",
+        "phase": "foundation",
+        "action": "读取报警信息并核对工作站状态",
+        "deliverable": "部件、报警与点检表"
+      },
+      {
+        "id": "robot-maintenance-project",
+        "phase": "project",
+        "action": "在教学工作站检查重复定位或报警",
+        "deliverable": "巡检、调试及复测记录"
+      },
+      {
+        "id": "robot-maintenance-internship",
+        "phase": "internship",
+        "action": "观察维护人员核查现场和交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "robot-maintenance-job",
+        "phase": "job",
+        "action": "说明模拟操作与现场职责边界",
+        "deliverable": "以巡检、调试及复测记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "cnc-operator",
+    "name": "数控机床操作工",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "按图纸完成数控加工并检验尺寸",
+    "requirement": "识读尺寸公差和加工基准",
+    "evidence": "加工程序、试件照片与检验单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460103",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "cnc-operator-foundation",
+        "phase": "foundation",
+        "action": "识读尺寸公差和加工基准",
+        "deliverable": "尺寸标注和工序卡"
+      },
+      {
+        "id": "cnc-operator-project",
+        "phase": "project",
+        "action": "在实训环境按要求加工试件",
+        "deliverable": "加工程序、试件照片与检验单"
+      },
+      {
+        "id": "cnc-operator-internship",
+        "phase": "internship",
+        "action": "观察首件确认和工位交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "cnc-operator-job",
+        "phase": "job",
+        "action": "用测量结果说明一次参数调整",
+        "deliverable": "以加工程序、试件照片与检验单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "fitter",
+    "name": "装配钳工",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "按配合和精度要求完成部件装配",
+    "requirement": "识读装配关系与测量位置",
+    "evidence": "装配记录和精度检验单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460104",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "fitter-foundation",
+        "phase": "foundation",
+        "action": "识读装配关系与测量位置",
+        "deliverable": "装配图和量具清单"
+      },
+      {
+        "id": "fitter-project",
+        "phase": "project",
+        "action": "按实训工序组装并检验配合",
+        "deliverable": "装配记录和精度检验单"
+      },
+      {
+        "id": "fitter-internship",
+        "phase": "internship",
+        "action": "观察装配复检及返修判断",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "fitter-job",
+        "phase": "job",
+        "action": "说明一次偏差怎样复核",
+        "deliverable": "以装配记录和精度检验单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "welder",
+    "name": "焊工",
+    "group": "自动化与制造",
+    "batch": "v3",
+    "duty": "按工艺施焊并检查实训工件",
+    "requirement": "识读焊接符号与质量检查项目",
+    "evidence": "工件记录、工艺参数与质检结果",
+    "qualification": "按具体工艺、作业种类和公告核对持证时间、工作许可与单位授权。",
+    "industry": "金属制品业通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460110",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "welder-foundation",
+        "phase": "foundation",
+        "action": "识读焊接符号与质量检查项目",
+        "deliverable": "接头图和检验要点"
+      },
+      {
+        "id": "welder-project",
+        "phase": "project",
+        "action": "在实训指导下完成工件并记录检验",
+        "deliverable": "工件记录、工艺参数与质检结果"
+      },
+      {
+        "id": "welder-internship",
+        "phase": "internship",
+        "action": "观察现场资质核对与工件交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "welder-job",
+        "phase": "job",
+        "action": "说明具体工艺的本人分工",
+        "deliverable": "以工件记录、工艺参数与质检结果为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "auto-mechanic",
+    "name": "汽车维修技术员",
+    "group": "车辆检修与设施维护",
+    "batch": "v3",
+    "duty": "按车辆故障现象诊断并检修",
+    "requirement": "从故障现象建立检测顺序",
+    "evidence": "维修工单和验证数据",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "汽车修理与维护",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "500211",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "auto-mechanic-foundation",
+        "phase": "foundation",
+        "action": "从故障现象建立检测顺序",
+        "deliverable": "故障树和检测项目"
+      },
+      {
+        "id": "auto-mechanic-project",
+        "phase": "project",
+        "action": "在实训车辆验证故障排查过程",
+        "deliverable": "维修工单和验证数据"
+      },
+      {
+        "id": "auto-mechanic-internship",
+        "phase": "internship",
+        "action": "观察接车、检修复测和交车流程",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "auto-mechanic-job",
+        "phase": "job",
+        "action": "说明如何判断故障已排除",
+        "deliverable": "以维修工单和验证数据为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "rail-maintenance",
+    "name": "铁路车辆检修工",
+    "group": "车辆检修与设施维护",
+    "batch": "v3",
+    "duty": "按检修规程检查车辆部件",
+    "requirement": "识读车辆构造和定检项目",
+    "evidence": "检修记录与复测单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "铁路运输业（G53）",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "500106",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "rail-maintenance-foundation",
+        "phase": "foundation",
+        "action": "识读车辆构造和定检项目",
+        "deliverable": "部件与检修项目清单"
+      },
+      {
+        "id": "rail-maintenance-project",
+        "phase": "project",
+        "action": "在教学车辆完成指定部件检验",
+        "deliverable": "检修记录与复测单"
+      },
+      {
+        "id": "rail-maintenance-internship",
+        "phase": "internship",
+        "action": "观察班组交接和检修授权",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "rail-maintenance-job",
+        "phase": "job",
+        "action": "说明工具、规程和本人工作范围",
+        "deliverable": "以检修记录与复测单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "hvac-service",
+    "name": "制冷空调系统安装维修工",
+    "group": "车辆检修与设施维护",
+    "batch": "v3",
+    "duty": "检查制冷空调设备并复测运行状态",
+    "requirement": "读懂设备回路和温度记录",
+    "evidence": "运行曲线、检修与复测工单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "建筑安装业",
+    "aiSupport": "比较能耗和温度趋势",
+    "onsite": "核对部件、检修并复测，机房液冷以公告为准",
+    "standardCode": "440404",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "hvac-service-foundation",
+        "phase": "foundation",
+        "action": "读懂设备回路和温度记录",
+        "deliverable": "系统图与测点表"
+      },
+      {
+        "id": "hvac-service-project",
+        "phase": "project",
+        "action": "在实训装置按监督要求比较调试前后数据",
+        "deliverable": "运行曲线、检修与复测工单"
+      },
+      {
+        "id": "hvac-service-internship",
+        "phase": "internship",
+        "action": "观察现场设备核查和班组交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "hvac-service-job",
+        "phase": "job",
+        "action": "区分普通暖通、洁净设施与机房场景",
+        "deliverable": "以运行曲线、检修与复测工单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "procurement",
+    "name": "采购专员／采购工程师",
+    "group": "供应链、商业与财会",
+    "batch": "v3",
+    "duty": "比较供应方案并跟进采购交付",
+    "requirement": "统一规格、成本及交期口径",
+    "evidence": "供应商比较及选型理由",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "交通运输、仓储和邮政业（G）",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530810",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "procurement-foundation",
+        "phase": "foundation",
+        "action": "统一规格、成本及交期口径",
+        "deliverable": "可比报价表"
+      },
+      {
+        "id": "procurement-project",
+        "phase": "project",
+        "action": "为一个采购需求评估备选供应方案",
+        "deliverable": "供应商比较及选型理由"
+      },
+      {
+        "id": "procurement-internship",
+        "phase": "internship",
+        "action": "观察验收差异和供应商沟通",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "procurement-job",
+        "phase": "job",
+        "action": "说明价格以外的取舍",
+        "deliverable": "以供应商比较及选型理由为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "logistics-dispatch",
+    "name": "物流调度员",
+    "group": "供应链、商业与财会",
+    "batch": "v3",
+    "duty": "安排运输并处理线路和时段变更",
+    "requirement": "核对货量、运力和交付约束",
+    "evidence": "调度表、异常说明和修订记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "制造业（C）、交通运输、仓储和邮政业（G）、商务服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530802",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "logistics-dispatch-foundation",
+        "phase": "foundation",
+        "action": "核对货量、运力和交付约束",
+        "deliverable": "配送约束表"
+      },
+      {
+        "id": "logistics-dispatch-project",
+        "phase": "project",
+        "action": "为一组订单排班并处理一次延误",
+        "deliverable": "调度表、异常说明和修订记录"
+      },
+      {
+        "id": "logistics-dispatch-internship",
+        "phase": "internship",
+        "action": "观察调度交接与客户通知",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "logistics-dispatch-job",
+        "phase": "job",
+        "action": "说明延误处理对其他订单的影响",
+        "deliverable": "以调度表、异常说明和修订记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ecommerce",
+    "name": "电商运营专员",
+    "group": "供应链、商业与财会",
+    "batch": "v3",
+    "duty": "运营商品和营销活动并跟踪效果",
+    "requirement": "识别曝光、成交与退货口径",
+    "evidence": "活动记录和分析报告",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "互联网和相关服务批发业零售业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530701",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ecommerce-foundation",
+        "phase": "foundation",
+        "action": "识别曝光、成交与退货口径",
+        "deliverable": "商品与指标表"
+      },
+      {
+        "id": "ecommerce-project",
+        "phase": "project",
+        "action": "为一次模拟活动复盘转化与成本",
+        "deliverable": "活动记录和分析报告"
+      },
+      {
+        "id": "ecommerce-internship",
+        "phase": "internship",
+        "action": "观察商品维护与售后协作",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ecommerce-job",
+        "phase": "job",
+        "action": "用数据说明一个运营调整",
+        "deliverable": "以活动记录和分析报告为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "foreign-trade",
+    "name": "外贸业务员",
+    "group": "供应链、商业与财会",
+    "batch": "v3",
+    "duty": "从询盘报价跟进到订单交付",
+    "requirement": "核对贸易术语、价格与单证字段",
+    "evidence": "双语报价、单证和变更记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "道路运输业水上运输业航空运输业多式联运和运输代理业装卸搬运和仓储业邮政业互联网和相关服务商务服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530503",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "foreign-trade-foundation",
+        "phase": "foundation",
+        "action": "核对贸易术语、价格与单证字段",
+        "deliverable": "询盘要素和单证清单"
+      },
+      {
+        "id": "foreign-trade-project",
+        "phase": "project",
+        "action": "完成一笔模拟订单的报价及跟进",
+        "deliverable": "双语报价、单证和变更记录"
+      },
+      {
+        "id": "foreign-trade-internship",
+        "phase": "internship",
+        "action": "观察异常交付和客户沟通",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "foreign-trade-job",
+        "phase": "job",
+        "action": "说明一次条款核对",
+        "deliverable": "以双语报价、单证和变更记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "accountant",
+    "name": "会计",
+    "group": "供应链、商业与财会",
+    "batch": "v3",
+    "duty": "按凭证登记业务并核对账目",
+    "requirement": "区分会计要素和原始凭证",
+    "evidence": "分录、对账单和差异解释",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "会计、审计及税务服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530302",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "accountant-foundation",
+        "phase": "foundation",
+        "action": "区分会计要素和原始凭证",
+        "deliverable": "业务与科目对照表"
+      },
+      {
+        "id": "accountant-project",
+        "phase": "project",
+        "action": "对一组模拟业务记账对账",
+        "deliverable": "分录、对账单和差异解释"
+      },
+      {
+        "id": "accountant-internship",
+        "phase": "internship",
+        "action": "观察凭证审核与岗位分离",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "accountant-job",
+        "phase": "job",
+        "action": "说明一项差错如何追溯",
+        "deliverable": "以分录、对账单和差异解释为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "nurse",
+    "name": "护士",
+    "group": "医疗照护与食品检验",
+    "batch": "v3",
+    "duty": "按护理规范观察并交接患者需求",
+    "requirement": "识别护理观察项目及异常报告时点",
+    "evidence": "脱敏护理计划及交接记录",
+    "qualification": "按本批招聘核对护理专业、护士执业资格及注册时点，实习成果单独登记。",
+    "industry": "卫生",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "当面评估、执行核对并与班组交接",
+    "standardCode": "520201",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "nurse-foundation",
+        "phase": "foundation",
+        "action": "识别护理观察项目及异常报告时点",
+        "deliverable": "模拟护理观察单"
+      },
+      {
+        "id": "nurse-project",
+        "phase": "project",
+        "action": "在仿真实训中完成一例护理评估",
+        "deliverable": "脱敏护理计划及交接记录"
+      },
+      {
+        "id": "nurse-internship",
+        "phase": "internship",
+        "action": "观察带教护理和核对流程",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "nurse-job",
+        "phase": "job",
+        "action": "说明学生实习与持证执业的边界",
+        "deliverable": "以脱敏护理计划及交接记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "eldercare",
+    "name": "养老护理员",
+    "group": "医疗照护与食品检验",
+    "batch": "v3",
+    "duty": "按老人意愿和能力提供生活照护",
+    "requirement": "观察行动、沟通和日常支持需求",
+    "evidence": "照护步骤、本人分工与交班单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "老年人、残疾人养护服务",
+    "aiSupport": "整理交班资料",
+    "onsite": "在场观察需求、协助行动并交接",
+    "standardCode": "590302",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "eldercare-foundation",
+        "phase": "foundation",
+        "action": "观察行动、沟通和日常支持需求",
+        "deliverable": "去标识的需求记录"
+      },
+      {
+        "id": "eldercare-project",
+        "phase": "project",
+        "action": "为虚构照护情境制定支持及交接方案",
+        "deliverable": "照护步骤、本人分工与交班单"
+      },
+      {
+        "id": "eldercare-internship",
+        "phase": "internship",
+        "action": "观察人员当面核实需求并调整照护",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "eldercare-job",
+        "phase": "job",
+        "action": "说明如何取得意愿并回应变化",
+        "deliverable": "以照护步骤、本人分工与交班单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "food-testing",
+    "name": "食品检验员",
+    "group": "医疗照护与食品检验",
+    "batch": "v3",
+    "duty": "进行食品取样、检验和结果复核",
+    "requirement": "识别样品编号及检测方法适用范围",
+    "evidence": "原始记录、计算和结果复核单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "质检技术服务农副食品加工业食品制造业酒、饮料和精制茶制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "490104",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "food-testing-foundation",
+        "phase": "foundation",
+        "action": "识别样品编号及检测方法适用范围",
+        "deliverable": "取样和方法选择表"
+      },
+      {
+        "id": "food-testing-project",
+        "phase": "project",
+        "action": "在教学实验按标准分析样品",
+        "deliverable": "原始记录、计算和结果复核单"
+      },
+      {
+        "id": "food-testing-internship",
+        "phase": "internship",
+        "action": "观察留样、质量控制和签发流程",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "food-testing-job",
+        "phase": "job",
+        "action": "解释一次结果异常如何复核",
+        "deliverable": "以原始记录、计算和结果复核单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "visual-design",
+    "name": "视觉设计师",
+    "group": "设计与传播",
+    "batch": "v3",
+    "duty": "为传播任务组织图形、文字与版式",
+    "requirement": "从受众和用途推导视觉层级",
+    "evidence": "源文件、样稿和反馈修订",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "印刷广告出版文化艺术专业设计服务数字内容服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "550102",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "visual-design-foundation",
+        "phase": "foundation",
+        "action": "从受众和用途推导视觉层级",
+        "deliverable": "设计简报与草图"
+      },
+      {
+        "id": "visual-design-project",
+        "phase": "project",
+        "action": "制作一套适配两种媒介的设计稿",
+        "deliverable": "源文件、样稿和反馈修订"
+      },
+      {
+        "id": "visual-design-internship",
+        "phase": "internship",
+        "action": "观察设计交付和使用测试",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "visual-design-job",
+        "phase": "job",
+        "action": "说明本人在作品中的贡献",
+        "deliverable": "以源文件、样稿和反馈修订为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "data-engineer",
+    "name": "数据工程师",
+    "group": "软件与电子",
+    "batch": "planned",
+    "duty": "整合原始数据并构建可追溯的数据表",
+    "requirement": "定义字段、业务主键及更新周期",
+    "evidence": "流程脚本、质量报告与血缘示意",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "互联网和相关服务软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510205",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "data-engineer-foundation",
+        "phase": "foundation",
+        "action": "定义字段、业务主键及更新周期",
+        "deliverable": "数据字典与来源表"
+      },
+      {
+        "id": "data-engineer-project",
+        "phase": "project",
+        "action": "构建可重跑的转换并检查重复缺失",
+        "deliverable": "流程脚本、质量报告与血缘示意"
+      },
+      {
+        "id": "data-engineer-internship",
+        "phase": "internship",
+        "action": "观察数据交接和故障回补",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "data-engineer-job",
+        "phase": "job",
+        "action": "解释同一批次重复导入如何处理",
+        "deliverable": "以流程脚本、质量报告与血缘示意为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "software-implementation",
+    "name": "软件实施顾问",
+    "group": "软件与电子",
+    "batch": "planned",
+    "duty": "把客户业务流程配置到软件系统",
+    "requirement": "梳理现状与需求差异",
+    "evidence": "配置记录、操作手册与验收用例",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510203",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "software-implementation-foundation",
+        "phase": "foundation",
+        "action": "梳理现状与需求差异",
+        "deliverable": "业务流程和需求差异单"
+      },
+      {
+        "id": "software-implementation-project",
+        "phase": "project",
+        "action": "配置一套演示流程并组织验收",
+        "deliverable": "配置记录、操作手册与验收用例"
+      },
+      {
+        "id": "software-implementation-internship",
+        "phase": "internship",
+        "action": "观察现场培训和问题分级",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "software-implementation-job",
+        "phase": "job",
+        "action": "说明需求变更对上线的影响",
+        "deliverable": "以配置记录、操作手册与验收用例为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "hardware-engineer",
+    "name": "电子硬件工程师",
+    "group": "软件与电子",
+    "batch": "planned",
+    "duty": "设计并验证电子电路原型",
+    "requirement": "读懂原理图并确定测量点",
+    "evidence": "板级测量数据和修订记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "计算机、通信和其他电子设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "510103",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "hardware-engineer-foundation",
+        "phase": "foundation",
+        "action": "读懂原理图并确定测量点",
+        "deliverable": "原理图与测点说明"
+      },
+      {
+        "id": "hardware-engineer-project",
+        "phase": "project",
+        "action": "在教学条件下测量信号并排查异常",
+        "deliverable": "板级测量数据和修订记录"
+      },
+      {
+        "id": "hardware-engineer-internship",
+        "phase": "internship",
+        "action": "观察样板验证和硬件版本控制",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "hardware-engineer-job",
+        "phase": "job",
+        "action": "说明一个电路修改的依据",
+        "deliverable": "以板级测量数据和修订记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "mechanical-design",
+    "name": "机械设计工程师",
+    "group": "工程、能源与环境",
+    "batch": "planned",
+    "duty": "设计机械零部件并验证装配关系",
+    "requirement": "识读机械制图与公差配合",
+    "evidence": "三维模型、工程图与校核记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460101",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "mechanical-design-foundation",
+        "phase": "foundation",
+        "action": "识读机械制图与公差配合",
+        "deliverable": "尺寸链与设计约束表"
+      },
+      {
+        "id": "mechanical-design-project",
+        "phase": "project",
+        "action": "完成部件建模和装配干涉检查",
+        "deliverable": "三维模型、工程图与校核记录"
+      },
+      {
+        "id": "mechanical-design-internship",
+        "phase": "internship",
+        "action": "观察可制造性评审",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "mechanical-design-job",
+        "phase": "job",
+        "action": "说明一个尺寸或材料选择",
+        "deliverable": "以三维模型、工程图与校核记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "power-system-operations",
+    "name": "电力系统运维员",
+    "group": "工程、能源与环境",
+    "batch": "planned",
+    "duty": "检查供配电系统并记录交接",
+    "requirement": "读懂一次接线图和运行指标",
+    "evidence": "运行记录和异常交接单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "电力、热力生产和供应业",
+    "aiSupport": "归纳负荷与设备告警趋势",
+    "onsite": "核对现场设备、工作许可、监护与交班",
+    "standardCode": "430105",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "power-system-operations-foundation",
+        "phase": "foundation",
+        "action": "读懂一次接线图和运行指标",
+        "deliverable": "系统图及巡检点列表"
+      },
+      {
+        "id": "power-system-operations-project",
+        "phase": "project",
+        "action": "在仿真环境分析负荷变化与告警",
+        "deliverable": "运行记录和异常交接单"
+      },
+      {
+        "id": "power-system-operations-internship",
+        "phase": "internship",
+        "action": "随带教核对现场设备与工作许可",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "power-system-operations-job",
+        "phase": "job",
+        "action": "说明监护、许可及本人责任",
+        "deliverable": "以运行记录和异常交接单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "environment-monitoring",
+    "name": "环境监测技术员",
+    "group": "工程、能源与环境",
+    "batch": "planned",
+    "duty": "按规范布点采样和分析环境数据",
+    "requirement": "明确监测对象、指标与采样要求",
+    "evidence": "采样记录、结果与质控说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "环境与生态监测检测服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "420801",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "environment-monitoring-foundation",
+        "phase": "foundation",
+        "action": "明确监测对象、指标与采样要求",
+        "deliverable": "监测点位与样品计划"
+      },
+      {
+        "id": "environment-monitoring-project",
+        "phase": "project",
+        "action": "完成一组教学样品的质量控制",
+        "deliverable": "采样记录、结果与质控说明"
+      },
+      {
+        "id": "environment-monitoring-internship",
+        "phase": "internship",
+        "action": "观察采样交接和异常复测",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "environment-monitoring-job",
+        "phase": "job",
+        "action": "说明样品代表性的限制",
+        "deliverable": "以采样记录、结果与质控说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "construction-cost",
+    "name": "工程造价员",
+    "group": "工程、能源与环境",
+    "batch": "planned",
+    "duty": "计量工程量并编制费用依据",
+    "requirement": "读懂图纸、清单和计价范围",
+    "evidence": "计量书、单价来源和误差说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "工程技术与设计服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "440501",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "construction-cost-foundation",
+        "phase": "foundation",
+        "action": "读懂图纸、清单和计价范围",
+        "deliverable": "图纸工程量对照表"
+      },
+      {
+        "id": "construction-cost-project",
+        "phase": "project",
+        "action": "计算一个分项工程量并交叉复核",
+        "deliverable": "计量书、单价来源和误差说明"
+      },
+      {
+        "id": "construction-cost-internship",
+        "phase": "internship",
+        "action": "观察变更签证与结算资料",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "construction-cost-job",
+        "phase": "job",
+        "action": "解释预算变动的依据",
+        "deliverable": "以计量书、单价来源和误差说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "production-planner",
+    "name": "生产计划员",
+    "group": "经营与企业服务",
+    "batch": "planned",
+    "duty": "协调工序、产能与交货时间",
+    "requirement": "计算工序产能和关键约束",
+    "evidence": "初版排程、冲突记录和修订表",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业专用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460104",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "production-planner-foundation",
+        "phase": "foundation",
+        "action": "计算工序产能和关键约束",
+        "deliverable": "工序负荷表"
+      },
+      {
+        "id": "production-planner-project",
+        "phase": "project",
+        "action": "根据订单和设备情况编制排程",
+        "deliverable": "初版排程、冲突记录和修订表"
+      },
+      {
+        "id": "production-planner-internship",
+        "phase": "internship",
+        "action": "观察生产异常调度",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "production-planner-job",
+        "phase": "job",
+        "action": "说明一个订单调整的连锁影响",
+        "deliverable": "以初版排程、冲突记录和修订表为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "technical-sales",
+    "name": "技术销售工程师",
+    "group": "经营与企业服务",
+    "batch": "planned",
+    "duty": "根据客户应用需求提出技术方案",
+    "requirement": "区分客户任务、规格和采购约束",
+    "evidence": "方案对照和演示记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "批发业（F51）、零售业（F52）、商务服务业（L72）、制造业（C）",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530605",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "technical-sales-foundation",
+        "phase": "foundation",
+        "action": "区分客户任务、规格和采购约束",
+        "deliverable": "需求访谈提纲"
+      },
+      {
+        "id": "technical-sales-project",
+        "phase": "project",
+        "action": "比较候选产品并演示适用范围",
+        "deliverable": "方案对照和演示记录"
+      },
+      {
+        "id": "technical-sales-internship",
+        "phase": "internship",
+        "action": "观察售前与交付团队交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "technical-sales-job",
+        "phase": "job",
+        "action": "解释一个选型取舍",
+        "deliverable": "以方案对照和演示记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "audit-assistant",
+    "name": "审计助理",
+    "group": "经营与企业服务",
+    "batch": "planned",
+    "duty": "整理审计证据并执行核对程序",
+    "requirement": "区分审计目标、抽样和证据来源",
+    "evidence": "底稿、差异与复核说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "会计、审计及税务服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530303",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "audit-assistant-foundation",
+        "phase": "foundation",
+        "action": "区分审计目标、抽样和证据来源",
+        "deliverable": "审计程序和取证清单"
+      },
+      {
+        "id": "audit-assistant-project",
+        "phase": "project",
+        "action": "对模拟交易进行抽样核对",
+        "deliverable": "底稿、差异与复核说明"
+      },
+      {
+        "id": "audit-assistant-internship",
+        "phase": "internship",
+        "action": "观察工作底稿复核和保密边界",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "audit-assistant-job",
+        "phase": "job",
+        "action": "解释一个异常如何追查",
+        "deliverable": "以底稿、差异与复核说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "hr-specialist",
+    "name": "人力资源专员",
+    "group": "经营与企业服务",
+    "batch": "planned",
+    "duty": "整理岗位需求并协助招聘及员工服务",
+    "requirement": "区分任职条件与甄选标准",
+    "evidence": "招聘流程、评分表和复盘",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "人力资源服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "590202",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "hr-specialist-foundation",
+        "phase": "foundation",
+        "action": "区分任职条件与甄选标准",
+        "deliverable": "岗位分析和评估项"
+      },
+      {
+        "id": "hr-specialist-project",
+        "phase": "project",
+        "action": "为模拟招聘设计面试与评分表",
+        "deliverable": "招聘流程、评分表和复盘"
+      },
+      {
+        "id": "hr-specialist-internship",
+        "phase": "internship",
+        "action": "观察候选人信息的授权与处理",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "hr-specialist-job",
+        "phase": "job",
+        "action": "说明如何保持同岗评价一致",
+        "deliverable": "以招聘流程、评分表和复盘为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "rehab-therapist",
+    "name": "康复治疗师",
+    "group": "医疗、教育与社会服务",
+    "batch": "planned",
+    "duty": "在康复方案中进行评估和训练记录",
+    "requirement": "区分功能测评指标与禁忌边界",
+    "evidence": "训练计划、复评与转介要点",
+    "qualification": "按医疗机构该岗位的学历、专业技术资格和取得日期核实。",
+    "industry": "卫生社会工作",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "520601",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "rehab-therapist-foundation",
+        "phase": "foundation",
+        "action": "区分功能测评指标与禁忌边界",
+        "deliverable": "模拟功能评估表"
+      },
+      {
+        "id": "rehab-therapist-project",
+        "phase": "project",
+        "action": "对模拟病例设计训练和复评记录",
+        "deliverable": "训练计划、复评与转介要点"
+      },
+      {
+        "id": "rehab-therapist-internship",
+        "phase": "internship",
+        "action": "观察带教治疗与团队交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "rehab-therapist-job",
+        "phase": "job",
+        "action": "区分治疗师、医师与实习生职责",
+        "deliverable": "以训练计划、复评与转介要点为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "school-teacher",
+    "name": "中小学教师",
+    "group": "医疗、教育与社会服务",
+    "batch": "planned",
+    "duty": "依据课程目标设计语文教学并评价学习",
+    "requirement": "把阅读或表达目标转成可观察的学生表现",
+    "evidence": "教案、试讲记录与修改说明",
+    "qualification": "逐批核对教师资格的学段、学科、普通话等级和应取得日期。教师招考专业按该年度附件。",
+    "industry": "教育",
+    "aiSupport": "整理教案字词与反馈草稿",
+    "onsite": "课堂观察、当面试讲与回应学生实际反馈",
+    "standardCode": "570104K",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [
+      {
+        "id": "junior-chinese",
+        "name": "初中语文"
+      },
+      {
+        "id": "primary-chinese",
+        "name": "小学语文"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "school-teacher-foundation",
+        "phase": "foundation",
+        "action": "把阅读或表达目标转成可观察的学生表现",
+        "deliverable": "课程目标与评价要点"
+      },
+      {
+        "id": "school-teacher-project",
+        "phase": "project",
+        "action": "用虚构学生材料设计并试讲语文课",
+        "deliverable": "教案、试讲记录与修改说明"
+      },
+      {
+        "id": "school-teacher-internship",
+        "phase": "internship",
+        "action": "跟岗观察真实课堂并匿名整理反馈",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "school-teacher-job",
+        "phase": "job",
+        "action": "核对学段学科、教师资格和普通话要求",
+        "deliverable": "以教案、试讲记录与修改说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "kindergarten-teacher",
+    "name": "幼儿园教师",
+    "group": "医疗、教育与社会服务",
+    "batch": "planned",
+    "duty": "设计适龄活动并观察儿童发展",
+    "requirement": "将观察与对儿童行为的推断分开",
+    "evidence": "活动方案、试教与观察记录",
+    "qualification": "核对本批幼儿园教师资格、普通话及取证时点。",
+    "industry": "学前教育",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "570102K",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "kindergarten-teacher-foundation",
+        "phase": "foundation",
+        "action": "将观察与对儿童行为的推断分开",
+        "deliverable": "观察维度与活动目标"
+      },
+      {
+        "id": "kindergarten-teacher-project",
+        "phase": "project",
+        "action": "用虚构幼儿案例设计游戏活动",
+        "deliverable": "活动方案、试教与观察记录"
+      },
+      {
+        "id": "kindergarten-teacher-internship",
+        "phase": "internship",
+        "action": "在带教下观察家园沟通和班级组织",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "kindergarten-teacher-job",
+        "phase": "job",
+        "action": "说明活动如何适配年龄和个体差异",
+        "deliverable": "以活动方案、试教与观察记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "social-worker",
+    "name": "社会工作者",
+    "group": "医疗、教育与社会服务",
+    "batch": "planned",
+    "duty": "评估服务需求并连接社区资源",
+    "requirement": "识别服务对象意愿和支持网络",
+    "evidence": "服务计划、转介说明与跟进表",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "社会工作",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "590101",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "social-worker-foundation",
+        "phase": "foundation",
+        "action": "识别服务对象意愿和支持网络",
+        "deliverable": "匿名需求评估单"
+      },
+      {
+        "id": "social-worker-project",
+        "phase": "project",
+        "action": "为虚构案例制定服务目标并复盘",
+        "deliverable": "服务计划、转介说明与跟进表"
+      },
+      {
+        "id": "social-worker-internship",
+        "phase": "internship",
+        "action": "观察伦理同意和社区资源协作",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "social-worker-job",
+        "phase": "job",
+        "action": "说明个案材料的使用边界",
+        "deliverable": "以服务计划、转介说明与跟进表为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "industrial-design",
+    "name": "工业设计师",
+    "group": "设计、农业与食品",
+    "batch": "planned",
+    "duty": "研究使用场景并设计产品形态与功能",
+    "requirement": "观察用户操作与制造约束",
+    "evidence": "原型、可用性测试和修订说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "工业与专业设计及其他专业技术服务通用制造设备业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460105",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "industrial-design-foundation",
+        "phase": "foundation",
+        "action": "观察用户操作与制造约束",
+        "deliverable": "使用情境图"
+      },
+      {
+        "id": "industrial-design-project",
+        "phase": "project",
+        "action": "制作原型并验证关键操作",
+        "deliverable": "原型、可用性测试和修订说明"
+      },
+      {
+        "id": "industrial-design-internship",
+        "phase": "internship",
+        "action": "观察设计与工艺供应商的交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "industrial-design-job",
+        "phase": "job",
+        "action": "说明设计如何响应用户反馈",
+        "deliverable": "以原型、可用性测试和修订说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "video-producer",
+    "name": "视频编导",
+    "group": "设计、农业与食品",
+    "batch": "planned",
+    "duty": "策划并组织视听内容拍摄制作",
+    "requirement": "把主题分解为叙事结构与镜头",
+    "evidence": "脚本、成片与个人分工",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "广播、电视、电影和录音制作业文化艺术业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "560204",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "video-producer-foundation",
+        "phase": "foundation",
+        "action": "把主题分解为叙事结构与镜头",
+        "deliverable": "策划案和分镜"
+      },
+      {
+        "id": "video-producer-project",
+        "phase": "project",
+        "action": "剪辑成片并检验节奏与信息表达",
+        "deliverable": "脚本、成片与个人分工"
+      },
+      {
+        "id": "video-producer-internship",
+        "phase": "internship",
+        "action": "观察摄制组的现场协调",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "video-producer-job",
+        "phase": "job",
+        "action": "说明取舍素材的依据",
+        "deliverable": "以脚本、成片与个人分工为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "agri-extension",
+    "name": "农业技术推广员",
+    "group": "设计、农业与食品",
+    "batch": "planned",
+    "duty": "向生产者示范并跟踪适宜农业技术",
+    "requirement": "记录地块与生产约束",
+    "evidence": "示范方案、田间记录与反馈",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "农业农、林、牧、渔专业及辅助性活动",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "410103",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "agri-extension-foundation",
+        "phase": "foundation",
+        "action": "记录地块与生产约束",
+        "deliverable": "田间调查及需求单"
+      },
+      {
+        "id": "agri-extension-project",
+        "phase": "project",
+        "action": "设计小规模示范并记录对照结果",
+        "deliverable": "示范方案、田间记录与反馈"
+      },
+      {
+        "id": "agri-extension-internship",
+        "phase": "internship",
+        "action": "观察农户沟通和适用条件核对",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "agri-extension-job",
+        "phase": "job",
+        "action": "解释技术建议的适用边界",
+        "deliverable": "以示范方案、田间记录与反馈为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "food-rd",
+    "name": "食品研发工程师",
+    "group": "设计、农业与食品",
+    "batch": "planned",
+    "duty": "开发食品配方与加工工艺并评估样品",
+    "requirement": "区分原料、工艺和质量评价指标",
+    "evidence": "试制数据、感官记录与修改配方",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "农副食品加工业食品制造业酒、饮料和精制茶制造业专业技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "490101",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "food-rd-foundation",
+        "phase": "foundation",
+        "action": "区分原料、工艺和质量评价指标",
+        "deliverable": "配方变量与评价表"
+      },
+      {
+        "id": "food-rd-project",
+        "phase": "project",
+        "action": "在教学条件下制作并比较样品",
+        "deliverable": "试制数据、感官记录与修改配方"
+      },
+      {
+        "id": "food-rd-internship",
+        "phase": "internship",
+        "action": "观察样品交接和放大验证",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "food-rd-job",
+        "phase": "job",
+        "action": "说明试验设计控制了哪些变量",
+        "deliverable": "以试制数据、感官记录与修改配方为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "rail-station",
+    "name": "轨道交通站务员",
+    "group": "交通与生活服务",
+    "batch": "planned",
+    "duty": "在车站提供客运组织和服务",
+    "requirement": "识别站务流程、换乘与异常报告",
+    "evidence": "站务情景方案与交班单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "城市轨道交通",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "500606",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "rail-station-foundation",
+        "phase": "foundation",
+        "action": "识别站务流程、换乘与异常报告",
+        "deliverable": "站内动线和服务节点图"
+      },
+      {
+        "id": "rail-station-project",
+        "phase": "project",
+        "action": "模拟客流异常时的引导和信息沟通",
+        "deliverable": "站务情景方案与交班单"
+      },
+      {
+        "id": "rail-station-internship",
+        "phase": "internship",
+        "action": "观察车站人员现场组织与交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "rail-station-job",
+        "phase": "job",
+        "action": "复述应急演练中的本人职责",
+        "deliverable": "以站务情景方案与交班单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "hotel-front-desk",
+    "name": "酒店前厅接待",
+    "group": "交通与生活服务",
+    "batch": "planned",
+    "duty": "办理入住、答询和前厅服务交接",
+    "requirement": "核对预订、房态和服务需求",
+    "evidence": "服务记录、房态核对和交班信息",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "住宿业餐饮业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "540106",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "hotel-front-desk-foundation",
+        "phase": "foundation",
+        "action": "核对预订、房态和服务需求",
+        "deliverable": "前台业务流程表"
+      },
+      {
+        "id": "hotel-front-desk-project",
+        "phase": "project",
+        "action": "模拟一次预订变更与客诉处理",
+        "deliverable": "服务记录、房态核对和交班信息"
+      },
+      {
+        "id": "hotel-front-desk-internship",
+        "phase": "internship",
+        "action": "观察前台和客房协作",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "hotel-front-desk-job",
+        "phase": "job",
+        "action": "说明如何保护住客信息",
+        "deliverable": "以服务记录、房态核对和交班信息为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "embodied-robotics",
+    "name": "具身智能机器人应用技术员",
+    "group": "智能制造与数字设施",
+    "batch": "added",
+    "duty": "为机器人适配现场任务并验证执行效果",
+    "requirement": "界定任务场景和人工复核条件",
+    "evidence": "示教样例、任务适配和复验记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业软件和信息技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "在真实场景核实动作结果、人员和设备条件",
+    "standardCode": "460304",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "embodied-robotics-foundation",
+        "phase": "foundation",
+        "action": "界定任务场景和人工复核条件",
+        "deliverable": "场景、任务与动作记录表"
+      },
+      {
+        "id": "embodied-robotics-project",
+        "phase": "project",
+        "action": "在教学场景演示任务并比对失败片段",
+        "deliverable": "示教样例、任务适配和复验记录"
+      },
+      {
+        "id": "embodied-robotics-internship",
+        "phase": "internship",
+        "action": "观察现场布置与带教调试",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "embodied-robotics-job",
+        "phase": "job",
+        "action": "说明真实环境和模拟结果的差异",
+        "deliverable": "以示教样例、任务适配和复验记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "industrial-vision",
+    "name": "工业视觉系统运维员",
+    "group": "智能制造与数字设施",
+    "batch": "added",
+    "duty": "调试工业视觉检测并核对识别误差",
+    "requirement": "区分成像、照明、标定和缺陷标准",
+    "evidence": "检测报告、样件及参数调整记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "通用设备制造业仪器仪表制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "在工位核对照明、样件和最终检测效果",
+    "standardCode": "460115",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "industrial-vision-foundation",
+        "phase": "foundation",
+        "action": "区分成像、照明、标定和缺陷标准",
+        "deliverable": "相机设置与样件清单"
+      },
+      {
+        "id": "industrial-vision-project",
+        "phase": "project",
+        "action": "用已标样件测试误检和漏检",
+        "deliverable": "检测报告、样件及参数调整记录"
+      },
+      {
+        "id": "industrial-vision-internship",
+        "phase": "internship",
+        "action": "观察产线异常复核与交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "industrial-vision-job",
+        "phase": "job",
+        "action": "用误差样本解释一次阈值调整",
+        "deliverable": "以检测报告、样件及参数调整记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "additive-manufacturing",
+    "name": "增材制造设备操作员",
+    "group": "智能制造与数字设施",
+    "batch": "added",
+    "duty": "准备增材制造任务并检测成形质量",
+    "requirement": "识读模型、工艺及质量要求",
+    "evidence": "切片文件、试件和检测记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "塑料制品业金属制品业通用设备制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460112",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "additive-manufacturing-foundation",
+        "phase": "foundation",
+        "action": "识读模型、工艺及质量要求",
+        "deliverable": "切片参数与设计限制表"
+      },
+      {
+        "id": "additive-manufacturing-project",
+        "phase": "project",
+        "action": "在实训条件下对比试件成形效果",
+        "deliverable": "切片文件、试件和检测记录"
+      },
+      {
+        "id": "additive-manufacturing-internship",
+        "phase": "internship",
+        "action": "观察设备点检及材料批次控制",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "additive-manufacturing-job",
+        "phase": "job",
+        "action": "说明工艺参数对试件的影响",
+        "deliverable": "以切片文件、试件和检测记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "ndt-inspector",
+    "name": "无损检测员",
+    "group": "智能制造与数字设施",
+    "batch": "added",
+    "duty": "按规程进行无损检测并记录结果",
+    "requirement": "区分检测方法和适用材料",
+    "evidence": "检测记录、样件编号与复核意见",
+    "qualification": "按检测方法、对象和报告签发职责逐项核实所需资格、级别与单位授权。",
+    "industry": "通用设备制造业专用设备制造业专业技术服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "检查现场样件和检测条件，按授权签发记录",
+    "standardCode": "460120",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "ndt-inspector-foundation",
+        "phase": "foundation",
+        "action": "区分检测方法和适用材料",
+        "deliverable": "方法选择与验收项目"
+      },
+      {
+        "id": "ndt-inspector-project",
+        "phase": "project",
+        "action": "在带教许可范围内检测教学样件",
+        "deliverable": "检测记录、样件编号与复核意见"
+      },
+      {
+        "id": "ndt-inspector-internship",
+        "phase": "internship",
+        "action": "观察检测人员资格核验和报告签认",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "ndt-inspector-job",
+        "phase": "job",
+        "action": "说明检测结果、签发资格及本人分工",
+        "deliverable": "以检测记录、样件编号与复核意见为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "datacenter-operations",
+    "name": "数据中心运维技术员",
+    "group": "智能制造与数字设施",
+    "batch": "added",
+    "duty": "监控计算设施并现场确认设备状态",
+    "requirement": "区分资源告警、实体机位与基础设施",
+    "evidence": "告警时间线、核验单与工单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "互联网和相关服务软件和信息技术服务业",
+    "aiSupport": "关联告警与资产记录",
+    "onsite": "现场核对机位、设备状态、线路与交接",
+    "standardCode": "510206",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "datacenter-operations-foundation",
+        "phase": "foundation",
+        "action": "区分资源告警、实体机位与基础设施",
+        "deliverable": "资产、告警及机位对应表"
+      },
+      {
+        "id": "datacenter-operations-project",
+        "phase": "project",
+        "action": "用教学环境演练事件定位与交接",
+        "deliverable": "告警时间线、核验单与工单"
+      },
+      {
+        "id": "datacenter-operations-internship",
+        "phase": "internship",
+        "action": "随值班人员现场核对资产与交班",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "datacenter-operations-job",
+        "phase": "job",
+        "action": "说明远程判断仍需现场复核的事项",
+        "deliverable": "以告警时间线、核验单与工单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "storage-station",
+    "name": "储能电站运维管理员",
+    "group": "绿色能源、交通与城市设施",
+    "batch": "added",
+    "duty": "监视储能设备状态并协调检修交班",
+    "requirement": "识读储能系统状态与告警记录",
+    "evidence": "巡检报告和异常交班单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "电力生产电力供应",
+    "aiSupport": "比较电池监测和能量变化趋势",
+    "onsite": "现场核对储能设备状态、复测与交接",
+    "standardCode": "430104",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "storage-station-foundation",
+        "phase": "foundation",
+        "action": "识读储能系统状态与告警记录",
+        "deliverable": "运行状态及测点表"
+      },
+      {
+        "id": "storage-station-project",
+        "phase": "project",
+        "action": "在模拟数据上核查趋势与异常",
+        "deliverable": "巡检报告和异常交班单"
+      },
+      {
+        "id": "storage-station-internship",
+        "phase": "internship",
+        "action": "观察电站带教巡检及许可条件",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "storage-station-job",
+        "phase": "job",
+        "action": "说明储能电站与机房备用电源的区别",
+        "deliverable": "以巡检报告和异常交班单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "charging-maintenance",
+    "name": "充电桩运维技术员",
+    "group": "绿色能源、交通与城市设施",
+    "batch": "added",
+    "duty": "检查充电设施状态并处理报修",
+    "requirement": "识别设备状态、供电与通信信息",
+    "evidence": "工单、检测记录与恢复核验",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "新能源车整车制造",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场核对充电设施和工单复测结果",
+    "standardCode": "460702",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "charging-maintenance-foundation",
+        "phase": "foundation",
+        "action": "识别设备状态、供电与通信信息",
+        "deliverable": "设施结构及工单分类"
+      },
+      {
+        "id": "charging-maintenance-project",
+        "phase": "project",
+        "action": "在带教实训中核对一次设施异常",
+        "deliverable": "工单、检测记录与恢复核验"
+      },
+      {
+        "id": "charging-maintenance-internship",
+        "phase": "internship",
+        "action": "观察现场核查与客户告知",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "charging-maintenance-job",
+        "phase": "job",
+        "action": "区分报修受理和获准现场操作",
+        "deliverable": "以工单、检测记录与恢复核验为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "connected-vehicle-test",
+    "name": "智能网联汽车测试员",
+    "group": "绿色能源、交通与城市设施",
+    "batch": "added",
+    "duty": "准备整车测试场景并记录车端功能结果",
+    "requirement": "把车辆功能要求转成测试工况",
+    "evidence": "测试日志、复现条件与结果",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "汽车制造业智能车载设备制造汽车修理与维护",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "460704",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "connected-vehicle-test-foundation",
+        "phase": "foundation",
+        "action": "把车辆功能要求转成测试工况",
+        "deliverable": "工况、预期与采样项"
+      },
+      {
+        "id": "connected-vehicle-test-project",
+        "phase": "project",
+        "action": "对仿真或封闭实训场景执行用例",
+        "deliverable": "测试日志、复现条件与结果"
+      },
+      {
+        "id": "connected-vehicle-test-internship",
+        "phase": "internship",
+        "action": "观察试验场安全分工和数据交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "connected-vehicle-test-job",
+        "phase": "job",
+        "action": "说明整车场景与软件单元测试的差异",
+        "deliverable": "以测试日志、复现条件与结果为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "smart-building",
+    "name": "智能楼宇管理员",
+    "group": "绿色能源、交通与城市设施",
+    "batch": "added",
+    "duty": "维护楼宇自动控制与联动系统",
+    "requirement": "识读楼宇设备、控制点和联动关系",
+    "evidence": "联动测试、异常与复测单",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "建筑安装业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "440404",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "smart-building-foundation",
+        "phase": "foundation",
+        "action": "识读楼宇设备、控制点和联动关系",
+        "deliverable": "楼控点表与设备示意"
+      },
+      {
+        "id": "smart-building-project",
+        "phase": "project",
+        "action": "在教学系统核对跨设备联动响应",
+        "deliverable": "联动测试、异常与复测单"
+      },
+      {
+        "id": "smart-building-internship",
+        "phase": "internship",
+        "action": "观察现场设备核实和班组交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "smart-building-job",
+        "phase": "job",
+        "action": "说明一个联动问题的排查依据",
+        "deliverable": "以联动测试、异常与复测单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "water-facilities",
+    "name": "水工设施运行维护工",
+    "group": "绿色能源、交通与城市设施",
+    "batch": "added",
+    "duty": "巡查水工设施并记录运行变化",
+    "requirement": "识读设施、监测指标与交接要求",
+    "evidence": "巡查报告和交接记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "水利管理工程技术与设计服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "450204",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "water-facilities-foundation",
+        "phase": "foundation",
+        "action": "识读设施、监测指标与交接要求",
+        "deliverable": "设施位置及检查项目"
+      },
+      {
+        "id": "water-facilities-project",
+        "phase": "project",
+        "action": "用教学记录复核一组运行异常",
+        "deliverable": "巡查报告和交接记录"
+      },
+      {
+        "id": "water-facilities-internship",
+        "phase": "internship",
+        "action": "观察现场巡视及责任分工",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "water-facilities-job",
+        "phase": "job",
+        "action": "说明何种异常需上报专业人员",
+        "deliverable": "以巡查报告和交接记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "legal-assistant",
+    "name": "法务助理",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "整理法律事实、文件与检索材料",
+    "requirement": "区分事实、争议和资料来源",
+    "evidence": "检索摘要、证据目录与版本记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "法律服务国家行政机构",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "580401",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "legal-assistant-foundation",
+        "phase": "foundation",
+        "action": "区分事实、争议和资料来源",
+        "deliverable": "案情时间线与检索提纲"
+      },
+      {
+        "id": "legal-assistant-project",
+        "phase": "project",
+        "action": "为模拟案件整理依据和文件索引",
+        "deliverable": "检索摘要、证据目录与版本记录"
+      },
+      {
+        "id": "legal-assistant-internship",
+        "phase": "internship",
+        "action": "观察材料交接和权限边界",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "legal-assistant-job",
+        "phase": "job",
+        "action": "说明辅助检索与独立法律意见的区别",
+        "deliverable": "以检索摘要、证据目录与版本记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "content-editor",
+    "name": "内容编辑",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "核实和编排面向具体受众的稿件",
+    "requirement": "识别事实、来源与编辑规范",
+    "evidence": "带修订稿、核验记录和编辑说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "新闻和出版广播、电视、电影和录音制作业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "560205",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "content-editor-foundation",
+        "phase": "foundation",
+        "action": "识别事实、来源与编辑规范",
+        "deliverable": "稿件核查清单"
+      },
+      {
+        "id": "content-editor-project",
+        "phase": "project",
+        "action": "校改一份可公开使用的稿件并核实出处",
+        "deliverable": "带修订稿、核验记录和编辑说明"
+      },
+      {
+        "id": "content-editor-internship",
+        "phase": "internship",
+        "action": "观察审稿和更正流程",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "content-editor-job",
+        "phase": "job",
+        "action": "说明一次事实性修改的依据",
+        "deliverable": "以带修订稿、核验记录和编辑说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "museum-guide",
+    "name": "文博讲解员",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "用可信史料组织展品讲解",
+    "requirement": "核对展品名称、出处与参观对象",
+    "evidence": "讲解稿、试讲记录与反馈",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "其他商务服务业旅行社及相关服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "540102",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "museum-guide-foundation",
+        "phase": "foundation",
+        "action": "核对展品名称、出处与参观对象",
+        "deliverable": "展品卡与资料索引"
+      },
+      {
+        "id": "museum-guide-project",
+        "phase": "project",
+        "action": "为两类听众试讲同一展项",
+        "deliverable": "讲解稿、试讲记录与反馈"
+      },
+      {
+        "id": "museum-guide-internship",
+        "phase": "internship",
+        "action": "观察展厅现场问答及秩序维护",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "museum-guide-job",
+        "phase": "job",
+        "action": "说明如何处理无法确认的史实",
+        "deliverable": "以讲解稿、试讲记录与反馈为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "market-research",
+    "name": "市场调查员",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "调查市场需求并解释样本局限",
+    "requirement": "定义总体、抽样方式和问题",
+    "evidence": "匿名数据、分析图表与局限",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "咨询与调查（L72）",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530403",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "market-research-foundation",
+        "phase": "foundation",
+        "action": "定义总体、抽样方式和问题",
+        "deliverable": "抽样方案与问卷"
+      },
+      {
+        "id": "market-research-project",
+        "phase": "project",
+        "action": "收集获准样本并分析回答差异",
+        "deliverable": "匿名数据、分析图表与局限"
+      },
+      {
+        "id": "market-research-internship",
+        "phase": "internship",
+        "action": "观察访问质量复核",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "market-research-job",
+        "phase": "job",
+        "action": "解释一个结论能否推广",
+        "deliverable": "以匿名数据、分析图表与局限为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "bank-service",
+    "name": "银行客户服务人员",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "在授权流程内开展银行客户服务",
+    "requirement": "区分身份核验、咨询和业务受理",
+    "evidence": "模拟服务记录和核验清单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "货币金融服务其他金融业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530201",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "bank-service-foundation",
+        "phase": "foundation",
+        "action": "区分身份核验、咨询和业务受理",
+        "deliverable": "服务流程及资料清单"
+      },
+      {
+        "id": "bank-service-project",
+        "phase": "project",
+        "action": "模拟客户咨询并核查产品信息",
+        "deliverable": "模拟服务记录和核验清单"
+      },
+      {
+        "id": "bank-service-internship",
+        "phase": "internship",
+        "action": "观察合规提示与异常升级",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "bank-service-job",
+        "phase": "job",
+        "action": "说明何种问题必须转交专人",
+        "deliverable": "以模拟服务记录和核验清单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "translator",
+    "name": "翻译",
+    "group": "法律、人文与财经",
+    "batch": "added",
+    "duty": "在语境中准确转译并复核术语",
+    "requirement": "确认受众、术语与语域要求",
+    "evidence": "译稿、术语依据和修订记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "商务服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "570202",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "translator-foundation",
+        "phase": "foundation",
+        "action": "确认受众、术语与语域要求",
+        "deliverable": "术语表及参考资料"
+      },
+      {
+        "id": "translator-project",
+        "phase": "project",
+        "action": "翻译一段许可文本并进行双向审校",
+        "deliverable": "译稿、术语依据和修订记录"
+      },
+      {
+        "id": "translator-internship",
+        "phase": "internship",
+        "action": "观察交付审校与客户沟通",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "translator-job",
+        "phase": "job",
+        "action": "解释一处有歧义表达的译法",
+        "deliverable": "以译稿、术语依据和修订记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "clinical-doctor",
+    "name": "临床医师",
+    "group": "医疗与公共服务",
+    "batch": "added",
+    "duty": "在执业范围内诊疗并记录临床判断",
+    "requirement": "区分症状、体征与待核实信息",
+    "evidence": "模拟病例报告与带教反馈",
+    "qualification": "按实际岗位核实医学专业、执业类别、医师资格和执业注册以及住培要求，分别记录报考与到岗时点。",
+    "industry": "卫生",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "按执业范围查体并承担诊疗责任",
+    "standardCode": "520101K",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "clinical-doctor-foundation",
+        "phase": "foundation",
+        "action": "区分症状、体征与待核实信息",
+        "deliverable": "教学病例信息整理单"
+      },
+      {
+        "id": "clinical-doctor-project",
+        "phase": "project",
+        "action": "用虚构病例撰写临床讨论与转诊依据",
+        "deliverable": "模拟病例报告与带教反馈"
+      },
+      {
+        "id": "clinical-doctor-internship",
+        "phase": "internship",
+        "action": "经批准观察临床交接及岗位授权",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "clinical-doctor-job",
+        "phase": "job",
+        "action": "说明实习、资格考试和注册执业的区别",
+        "deliverable": "以模拟病例报告与带教反馈为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "lab-technologist",
+    "name": "医学检验技师",
+    "group": "医疗与公共服务",
+    "batch": "added",
+    "duty": "实施临床检验并核对分析质量",
+    "requirement": "识别标本、方法与质控条件",
+    "evidence": "匿名样本结果、质控和复核记录",
+    "qualification": "按医院岗位核实医学检验专业、专业技术资格及取得时点，签发权限另查单位规定。",
+    "industry": "卫生",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "520501",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "lab-technologist-foundation",
+        "phase": "foundation",
+        "action": "识别标本、方法与质控条件",
+        "deliverable": "标本处理及质控流程"
+      },
+      {
+        "id": "lab-technologist-project",
+        "phase": "project",
+        "action": "在指定教学条件下验证分析结果",
+        "deliverable": "匿名样本结果、质控和复核记录"
+      },
+      {
+        "id": "lab-technologist-internship",
+        "phase": "internship",
+        "action": "观察样本交接和报告签发权限",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "lab-technologist-job",
+        "phase": "job",
+        "action": "说明异常结果的复检依据",
+        "deliverable": "以匿名样本结果、质控和复核记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "pharmacist",
+    "name": "药师",
+    "group": "医疗与公共服务",
+    "batch": "added",
+    "duty": "审核用药信息并开展药学服务",
+    "requirement": "核对药品名称、规格及适用规定",
+    "evidence": "审核记录及带教意见",
+    "qualification": "按医院或药品经营单位的具体岗位核对药学资格、注册机构和取得时点。",
+    "industry": "卫生",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "520301",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "pharmacist-foundation",
+        "phase": "foundation",
+        "action": "核对药品名称、规格及适用规定",
+        "deliverable": "模拟药品与处方核查表"
+      },
+      {
+        "id": "pharmacist-project",
+        "phase": "project",
+        "action": "基于虚构处方整理审核和咨询要点",
+        "deliverable": "审核记录及带教意见"
+      },
+      {
+        "id": "pharmacist-internship",
+        "phase": "internship",
+        "action": "观察按岗位权限开展的药学服务",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "pharmacist-job",
+        "phase": "job",
+        "action": "区分医院药学岗位与零售执业要求",
+        "deliverable": "以审核记录及带教意见为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "sports-instructor",
+    "name": "社会体育指导员",
+    "group": "医疗与公共服务",
+    "batch": "added",
+    "duty": "指导适龄人群安全参加体育活动",
+    "requirement": "评估运动目标与活动限制",
+    "evidence": "训练方案、过程记录和复盘",
+    "qualification": "按具体项目核对是否属于高危险性体育项目及对应职业资格。",
+    "industry": "商务服务业体育娱乐业体育社会团体",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "570301",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "sports-instructor-foundation",
+        "phase": "foundation",
+        "action": "评估运动目标与活动限制",
+        "deliverable": "活动前评估和场地检查表"
+      },
+      {
+        "id": "sports-instructor-project",
+        "phase": "project",
+        "action": "设计一次分层训练并记录反馈",
+        "deliverable": "训练方案、过程记录和复盘"
+      },
+      {
+        "id": "sports-instructor-internship",
+        "phase": "internship",
+        "action": "观察指导员调整现场活动",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "sports-instructor-job",
+        "phase": "job",
+        "action": "说明何时调整负荷或停止活动",
+        "deliverable": "以训练方案、过程记录和复盘为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "chemical-control",
+    "name": "化工总控工",
+    "group": "农牧、生化、轻工与旅游",
+    "batch": "added",
+    "duty": "监视化工过程并按规程核实异常",
+    "requirement": "读懂流程图、仪表与控制指标",
+    "evidence": "趋势记录、异常说明和交班单",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "化学原料和化学制品制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "470201",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "chemical-control-foundation",
+        "phase": "foundation",
+        "action": "读懂流程图、仪表与控制指标",
+        "deliverable": "流程与主要测点图"
+      },
+      {
+        "id": "chemical-control-project",
+        "phase": "project",
+        "action": "在仿真环境比较工况变化",
+        "deliverable": "趋势记录、异常说明和交班单"
+      },
+      {
+        "id": "chemical-control-internship",
+        "phase": "internship",
+        "action": "观察中控与现场核对机制",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "chemical-control-job",
+        "phase": "job",
+        "action": "说明监控信息的判断边界",
+        "deliverable": "以趋势记录、异常说明和交班单为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "textile-inspector",
+    "name": "纺织品检验员",
+    "group": "农牧、生化、轻工与旅游",
+    "batch": "added",
+    "duty": "按标准检验纺织品特性并记录批次",
+    "requirement": "核对抽样、指标和检测条件",
+    "evidence": "检验记录、样品标识与差异说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "纺织业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "480405",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "textile-inspector-foundation",
+        "phase": "foundation",
+        "action": "核对抽样、指标和检测条件",
+        "deliverable": "样品与检验规程表"
+      },
+      {
+        "id": "textile-inspector-project",
+        "phase": "project",
+        "action": "在实训中比较一批面料的检验结果",
+        "deliverable": "检验记录、样品标识与差异说明"
+      },
+      {
+        "id": "textile-inspector-internship",
+        "phase": "internship",
+        "action": "观察样品留存和异常复检",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "textile-inspector-job",
+        "phase": "job",
+        "action": "说明样品范围与报告限制",
+        "deliverable": "以检验记录、样品标识与差异说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "pharma-production",
+    "name": "药物制剂工",
+    "group": "农牧、生化、轻工与旅游",
+    "batch": "added",
+    "duty": "按规范完成药物制剂工序并记录批次",
+    "requirement": "识读制剂工序和关键质量项目",
+    "evidence": "制剂实训记录和偏差说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "医药制造业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "490203",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "pharma-production-foundation",
+        "phase": "foundation",
+        "action": "识读制剂工序和关键质量项目",
+        "deliverable": "工序与质量控制点表"
+      },
+      {
+        "id": "pharma-production-project",
+        "phase": "project",
+        "action": "在教学条件下完成模拟批记录复核",
+        "deliverable": "制剂实训记录和偏差说明"
+      },
+      {
+        "id": "pharma-production-internship",
+        "phase": "internship",
+        "action": "观察人员授权、清场与批次交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "pharma-production-job",
+        "phase": "job",
+        "action": "解释如何追溯一项工序变动",
+        "deliverable": "以制剂实训记录和偏差说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "animal-health",
+    "name": "动物疫病防治员",
+    "group": "农牧、生化、轻工与旅游",
+    "batch": "added",
+    "duty": "在规定范围内开展动物防疫巡查和记录",
+    "requirement": "识别群体观察、记录和报告分工",
+    "evidence": "模拟防疫记录与跟进记录",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "牲畜饲养家禽饲养畜牧专业及辅助性活动",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "410303",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "animal-health-foundation",
+        "phase": "foundation",
+        "action": "识别群体观察、记录和报告分工",
+        "deliverable": "观察项目与报告流程"
+      },
+      {
+        "id": "animal-health-project",
+        "phase": "project",
+        "action": "用虚构场景整理巡查和异常上报材料",
+        "deliverable": "模拟防疫记录与跟进记录"
+      },
+      {
+        "id": "animal-health-internship",
+        "phase": "internship",
+        "action": "在专业带教下观察现场交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "animal-health-job",
+        "phase": "job",
+        "action": "说明日常巡查与专门诊疗的职责边界",
+        "deliverable": "以模拟防疫记录与跟进记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "tour-planner",
+    "name": "旅游计调员",
+    "group": "农牧、生化、轻工与旅游",
+    "batch": "added",
+    "duty": "协调行程、供应商和出行资源",
+    "requirement": "核对时间、容量、成本与合同约束",
+    "evidence": "行程单、成本与替代安排",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "商务服务业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "540103",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "tour-planner-foundation",
+        "phase": "foundation",
+        "action": "核对时间、容量、成本与合同约束",
+        "deliverable": "行程资源表"
+      },
+      {
+        "id": "tour-planner-project",
+        "phase": "project",
+        "action": "设计一条线路并处理临时变更",
+        "deliverable": "行程单、成本与替代安排"
+      },
+      {
+        "id": "tour-planner-internship",
+        "phase": "internship",
+        "action": "观察出团交接和突发咨询",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "tour-planner-job",
+        "phase": "job",
+        "action": "说明方案调整的服务影响",
+        "deliverable": "以行程单、成本与替代安排为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "research-assistant",
+    "name": "科研助理",
+    "group": "研究、测绘与文化技术",
+    "batch": "added",
+    "duty": "根据课题方向整理文献、材料或研究数据",
+    "requirement": "记录资料来源及可复现的方法",
+    "evidence": "资料索引、处理步骤和局限说明",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "商务服务业互联网数据服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "530401",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "related",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "research-assistant-foundation",
+        "phase": "foundation",
+        "action": "记录资料来源及可复现的方法",
+        "deliverable": "检索式与研究记录规范"
+      },
+      {
+        "id": "research-assistant-project",
+        "phase": "project",
+        "action": "完成一项范围明确的文献或数据整理",
+        "deliverable": "资料索引、处理步骤和局限说明"
+      },
+      {
+        "id": "research-assistant-internship",
+        "phase": "internship",
+        "action": "观察课题材料的授权与交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "research-assistant-job",
+        "phase": "job",
+        "action": "说明本人承担的研究环节",
+        "deliverable": "以资料索引、处理步骤和局限说明为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "survey-technician",
+    "name": "工程测量员",
+    "group": "研究、测绘与文化技术",
+    "batch": "added",
+    "duty": "实施工程测量并复核成果",
+    "requirement": "识读坐标、基准和允许误差",
+    "evidence": "外业手簿、计算和复核报告",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "测绘地理信息服务",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "420301",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "survey-technician-foundation",
+        "phase": "foundation",
+        "action": "识读坐标、基准和允许误差",
+        "deliverable": "测量任务单和控制点资料"
+      },
+      {
+        "id": "survey-technician-project",
+        "phase": "project",
+        "action": "在教学场地完成测量及闭合检查",
+        "deliverable": "外业手簿、计算和复核报告"
+      },
+      {
+        "id": "survey-technician-internship",
+        "phase": "internship",
+        "action": "观察仪器核验与外业交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "survey-technician-job",
+        "phase": "job",
+        "action": "解释一组超限数据的复测处理",
+        "deliverable": "以外业手簿、计算和复核报告为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "stage-lighting",
+    "name": "舞台灯光师",
+    "group": "研究、测绘与文化技术",
+    "batch": "added",
+    "duty": "依据演出要求设计灯位并配合现场执行",
+    "requirement": "读懂舞台分区与灯具控制关系",
+    "evidence": "灯光提示表、预演和修订记录",
+    "qualification": "具体作业的持证时点、许可和独立操作权限按招聘条件及用人单位规定核验。",
+    "industry": "文化艺术业",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "550218",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "stage-lighting-foundation",
+        "phase": "foundation",
+        "action": "读懂舞台分区与灯具控制关系",
+        "deliverable": "灯位图与操作提示表"
+      },
+      {
+        "id": "stage-lighting-project",
+        "phase": "project",
+        "action": "在教学场景制作并验证灯光变化",
+        "deliverable": "灯光提示表、预演和修订记录"
+      },
+      {
+        "id": "stage-lighting-internship",
+        "phase": "internship",
+        "action": "观察彩排走位与现场安全交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "stage-lighting-job",
+        "phase": "job",
+        "action": "说明一次灯光调整如何配合演出",
+        "deliverable": "以灯光提示表、预演和修订记录为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  },
+  {
+    "id": "relic-restorer",
+    "name": "文物修复师",
+    "group": "研究、测绘与文化技术",
+    "batch": "added",
+    "duty": "记录文物状态并在授权下参与保护修复",
+    "requirement": "区分材料、现状与干预记录",
+    "evidence": "模拟件档案、处理记录与复查",
+    "qualification": "该入口只给出学习方向，学历、专业、经验和证书要求请按具体公告核实。",
+    "industry": "文物及非物质文化遗产保护",
+    "aiSupport": "可整理学习材料；本职业专项 AI 应用待核对。",
+    "onsite": "现场责任和授权按具体岗位核实。",
+    "standardCode": "550408",
+    "sourceScope": "专业教学标准中的相关技能与实训。四阶段任务为本站据此编写的练习，任职条件见具体招聘原文。",
+    "mapping": "direct",
+    "directions": [],
+    "tasks": [
+      {
+        "id": "relic-restorer-foundation",
+        "phase": "foundation",
+        "action": "区分材料、现状与干预记录",
+        "deliverable": "模拟文物状态与图像记录"
+      },
+      {
+        "id": "relic-restorer-project",
+        "phase": "project",
+        "action": "在获准的模拟件上比较保护方案",
+        "deliverable": "模拟件档案、处理记录与复查"
+      },
+      {
+        "id": "relic-restorer-internship",
+        "phase": "internship",
+        "action": "观察专业人员的审批和保管交接",
+        "deliverable": "带教观察单，标注本人参与、带教核对和交接事项"
+      },
+      {
+        "id": "relic-restorer-job",
+        "phase": "job",
+        "action": "说明模拟操作与真实文物授权的界限",
+        "deliverable": "以模拟件档案、处理记录与复查为据整理本人分工，并对照一份具体公告列出待核实项"
+      }
+    ]
+  }
+]

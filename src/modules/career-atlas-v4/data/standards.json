@@ -1,0 +1,554 @@
+{
+  "410103": {
+    "title": "410103 现代农业技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_nyl/202502/P020250207513521959802.pdf",
+    "sha256": "1669c72293178a31bd0a154f0a592aa4317397212462392b74ee088754e7b542",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "410303": {
+    "title": "410303 畜牧兽医专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nlmydl/nlmydl_xmyl/202502/P020250207520502285384.pdf",
+    "sha256": "aec3ea10016850ed2cc79b977fba61fc969d1474aea7110443bbad9e1e385334",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "420301": {
+    "title": "420301 工程测量技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hcdlxxl/202502/P020250207505875304431.pdf",
+    "sha256": "b156a88f55fb5a092f4211895711411ba190a96e870609a905d33fddeed3f923",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "420801": {
+    "title": "420801 环境监测技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zyhjyaqdl/zyhjyaqdl_hjbhl/202502/P020250207508723794615.pdf",
+    "sha256": "a3c813c7d826ceb5f52302cfde93a57f8968b86d8a6f81713202e381da3fd3e8",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "430104": {
+    "title": "430104 分布式发电与智能微电网技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nydlycldl/zyhjyaqdl_dljsl/202502/P020250207503024584406.pdf",
+    "sha256": "378b6d6cb5d09871ae21036565f2578f360b8fe5fce5df61dfc1fe3ea0fab52d",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "430105": {
+    "title": "430105 电力系统自动化技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_nydlycldl/zyhjyaqdl_dljsl/202502/P020250207503650930772.pdf",
+    "sha256": "46ea2936afe44d4d5849357bb9cb59af9b4e75653b7bb714e1ae8aa90af76fff",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "440404": {
+    "title": "440404 建筑智能化工程技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_tmjzdl/tmjzdl_jzsbl/202502/P020250207513618372652.pdf",
+    "sha256": "5b5f61ccba9340ae625bb4b4e96a427638b2715f53a7b9456864d5b3fb6909bd",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "440501": {
+    "title": "440501 工程造价专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_tmjzdl/tmjzdl_jsgcgll/202502/P020250207514680118756.pdf",
+    "sha256": "10a54598db390489d02e14cd326e0477cde7aa07b458a06772a31ea5caf74838",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "450204": {
+    "title": "450204 水利水电工程智能管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_sldl/sldl_slgcygll/202502/P020250207516497382379.pdf",
+    "sha256": "287a5c96f3d4049a51368992def34cb2d6ad5c185c5a18c9115e4733c4a1dbd7",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460101": {
+    "title": "460101 机械设计与制造专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207522292941420.pdf",
+    "sha256": "26c955a1817e1c29603bc669bb8c641010215e7a51037b6ab55a937618d49c2d",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460103": {
+    "title": "460103 数控技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207522001246931.pdf",
+    "sha256": "d55ac0d8a10d17fa298d8a017b2f538b9c1a06e7e2538fda222712e7ed727312",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460104": {
+    "title": "460104 机械制造及自动化专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521767506887.pdf",
+    "sha256": "f62c0b14dbfe2f37f5055e87cd6c5c3fc03557ce13eddbd19cd191883fb86991",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460105": {
+    "title": "460105 工业设计专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521569193404.pdf",
+    "sha256": "3536d08b48381ede69af94d05085624750dddeb4763a1f91b001a2ff3803b776",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460110": {
+    "title": "460110 智能焊接技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207521217866718.pdf",
+    "sha256": "7de2c46b26f19b817a3fe49a45a7538452a4b367613430c75b5db95d3c652fad",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460112": {
+    "title": "460112 增材制造技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207520781405987.pdf",
+    "sha256": "3c9735f2da5de875596a2f48237b3fb28cc915b51e677841bf0f56add8bd6411",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460115": {
+    "title": "460115 智能光电制造技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207519990535107.pdf",
+    "sha256": "efca35b268db3c6946de668ac07caf01656f0f6503684e259856c0dea726af44",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460119": {
+    "title": "460119 工业产品质量检测技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207518583988209.pdf",
+    "sha256": "a68be99cdbdcfdea64df51c945c3bb1b06fab4121ec91b6c666e7916e0a76c5f",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460120": {
+    "title": "460120 理化测试与质检技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jxsjzzl/202502/P020250207518345526728.pdf",
+    "sha256": "b55586b7725792494116a3dbecc3d60d244ce50692309f5f2ab919d906b10f96",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460202": {
+    "title": "460202 机电设备技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_jdsbl/202502/P020250207522977570730.pdf",
+    "sha256": "54c4dc966191a5c037ab8d6b74d9891d36a5d03905f45ef3704a6a7b7e0c494f",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460304": {
+    "title": "460304 智能机器人技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524709773761.pdf",
+    "sha256": "e2ff303d4d9ed766af26e6e171dfc7e9bf9088b4d3597c8c5f989b149f5f7280",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460305": {
+    "title": "460305 工业机器人技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524455884017.pdf",
+    "sha256": "04dd105867217d2c346ca918771d7df1ec81f4863847b906d3a0fdac99d5bf3f",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460306": {
+    "title": "460306 电气自动化技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_zdhl/202502/P020250207524248703966.pdf",
+    "sha256": "7405b7dd370cd7d56e8f2fe3da56b5e0107971b6fb6bf036b53f9a2b13efd488",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460702": {
+    "title": "460702 新能源汽车技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_qczzl/202502/P020250207528684826334.pdf",
+    "sha256": "ba9d8a6024ef958de69bed10ece6fed41b73badc08218cd8f36f10586e9aa57d",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "460704": {
+    "title": "460704 智能网联汽车技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_zbzzdl/zbzzdl_qczzl/202502/P020250207528412902948.pdf",
+    "sha256": "e73c006e00d3833097d0627d6ebe2cd236d002dfcd7e64adc4a08edba5cb02ae",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "470201": {
+    "title": "470201 应用化工技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_swyhgdl/zbzzdl_hgjsl/202502/P020250207523467068832.pdf",
+    "sha256": "c2108665f4bc5f41258144eed525e83f0fa52618ab0a9668c6f43a751efbb453",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "480405": {
+    "title": "480405 数字化染整技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_qgfzdl/qgfzdl_fzfzl/202502/P020250207524295140566.pdf",
+    "sha256": "7d5019144a586914afd6229468c432c5d2c9fbb2179893696cb93458a3935fb4",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "490101": {
+    "title": "490101 食品智能加工技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_spl/202502/P020250207526318199733.pdf",
+    "sha256": "6a1c1593bdfa7c6e1b5910fc2a55b32f8f336d6137cbe3aa8e51eeba57999bbc",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "490104": {
+    "title": "490104 食品检验检测技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_spl/202502/P020250207525558989236.pdf",
+    "sha256": "b24caaf3b84d539d4cd9aaa4e2a6797e3e221ba2462cbb04379501c6654a2732",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "490203": {
+    "title": "490203 药物制剂技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_spypylsdl/spypylsdl_ypyylqxl/202502/P020250207529491755456.pdf",
+    "sha256": "d4e4712622dca67f984f002263a7971f746674e5686f4ff90b3686ab0953a8b0",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "500106": {
+    "title": "500106 铁道车辆技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tdysl/202502/P020250207529496672785.pdf",
+    "sha256": "28688a41dfe64a754eef8496f0da33baca36a0c19b3a5b6d1fa2994e14cba17c",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "500211": {
+    "title": "500211 汽车检测与维修技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_tlysl/202502/P020250207534872340549.pdf",
+    "sha256": "516545dde2c4fdd557552c93207a61442f931600d0157f437ce3fc4c3ea82e96",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "500606": {
+    "title": "500606 城市轨道交通运营管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jtysdl/jtysdl_csgdjtl/202502/P020250207552230162085.pdf",
+    "sha256": "95620f33ae3b0d334e16ae8515721ab3d5abf33f8c0587f6cf7682460fd63b5a",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510103": {
+    "title": "510103 应用电子技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_dzxxl/202502/P020250207530574248008.pdf",
+    "sha256": "e0ac7bc02d3408e705d9a3b22e7902f9e233a7a8fdbe2046324d0c2764aa80b8",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510203": {
+    "title": "510203 软件技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207533323690137.pdf",
+    "sha256": "a1d6ad2c0e5bc34671d689aa0f5e17f08b87eaa899f416056eba32d3c96bd4a7",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510205": {
+    "title": "510205 大数据技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532993683513.pdf",
+    "sha256": "f0120863b80a6ff200c5d026da1aeb4d1536b93dbbfdee716077720ed9ee71d3",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510206": {
+    "title": "510206 云计算技术应用专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532853321417.pdf",
+    "sha256": "a4e8696cfa990147b07ace9d75654e9f489c96a9eb8d67add70b6fdfa6c73e1b",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510209": {
+    "title": "510209 人工智能技术应用专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532415004946.pdf",
+    "sha256": "0e617a255d54e8abece0954c48cd1fc33b8213ffba5b0438411a55691a721bec",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "510210": {
+    "title": "510210 嵌入式技术应用专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_dzyxxdl/dzxxdl_jsjl/202502/P020250207532273794538.pdf",
+    "sha256": "5cfd563790197c355e93202d40ec4d08472a067d373c432ee3ed9280cf08d5b5",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "520101K": {
+    "title": "520101K 临床医学专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_lcyxl/202502/P020250207532476574372.pdf",
+    "sha256": "a4cae4465f32ac20cebd75b5632d6ccf6b49f8c6e1422dd7a1ed5721731adc4e",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "520201": {
+    "title": "520201 护理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_hll/202502/P020250207533183854585.pdf",
+    "sha256": "f3044d1789b5ba76d706cf7a0cd3924113d0a0aa1ba103f13e17ec8e8a70c5b4",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "520301": {
+    "title": "520301 药学专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_yxl/202502/P020250207533553493396.pdf",
+    "sha256": "9716f3213d342c9689057dd7a4dec1805ff9a5142cd96c6ba8e3bb0576b28293",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "520501": {
+    "title": "520501 医学检验技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_yxjsl/202502/P020250207539424195317.pdf",
+    "sha256": "243264f7a80c9533ba20c7a2141f661ae8578b06b608758088d2c5bf2c1c8ebb",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "520601": {
+    "title": "520601 康复治疗技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_yywsdl/yywsdl_kfzll/202502/P020250207539797507117.pdf",
+    "sha256": "c40dd721a72925dd8a17211d42682de6cfe159ec532149967505d2f1308f8913",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530201": {
+    "title": "530201 金融服务与管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_jrl/202502/P020250207537478444864.pdf",
+    "sha256": "2b83a2681d6de40a6f9c28fcab48ea0b388e915f53e43dc2a068f9ddf521334d",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530302": {
+    "title": "530302 大数据与会计专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207538044820150.pdf",
+    "sha256": "7e0f9226757a77f28596d24d3590c433d571199c2141b055a1662844f3a71dc4",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530303": {
+    "title": "530303 大数据与审计专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_cwkjl/202502/P020250207537833291309.pdf",
+    "sha256": "53c078fb4d7d43574daf749d669fe4dc944d1fdf8a895473a5070e002ade4e7f",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530401": {
+    "title": "530401 统计与大数据分析专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_tjl/202502/P020250207539162364092.pdf",
+    "sha256": "bf1ad709518c24cd4dc4667b961722e416a697547d5321d60e31fff57486b418",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530403": {
+    "title": "530403 市场调查与统计分析专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_tjl/202502/P020250207539014668581.pdf",
+    "sha256": "81bee6da6b988ffd9afdb0d3888ff15972040829fabe567036c6d0107617b8de",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530503": {
+    "title": "530503 关务与外贸服务专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_jjmyl/202502/P020250207539441891773.pdf",
+    "sha256": "86fa34c9e696b1f635122266b526b078bb29c6ef69b0a341cd0839fea23aa716",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530605": {
+    "title": "530605 市场营销专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_gsggl/202502/P020250207539950943391.pdf",
+    "sha256": "c2ac6554859fa1f7275207c57d4ca2347ccdc64a088c4156f054a535df184907",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530701": {
+    "title": "530701 电子商务专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_dzswl/202502/P020250207542604495307.pdf",
+    "sha256": "571b7da339f9a600855708391fe2d234c1b2dcb3c77c3aa85115ff8718cfa119",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530802": {
+    "title": "530802 现代物流管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_wll/202502/P020250207543564416038.pdf",
+    "sha256": "5ded7cd521704767bed3f1bb5fe8a64485ee35c795a01e3d9cffce70f39e7691",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "530810": {
+    "title": "530810 供应链运营专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_cjsmdl/cjsmdl_wll/202502/P020250207542822991588.pdf",
+    "sha256": "f152e98658aa068534167586f420d4569161c4c077bca6226a38602ebc1ab131",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "540102": {
+    "title": "540102 导游专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546414632408.pdf",
+    "sha256": "dd2db93ff68086644c6ef99a4939f5290e053f80f517c1fec7a7ff5206453452",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "540103": {
+    "title": "540103 旅行社经营与管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207546276489909.pdf",
+    "sha256": "7fe18e3c54e06de687bb10cd1135dfa812ed078731bb98daaa51a30e0f02d730",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "540106": {
+    "title": "540106 酒店管理与数字化运营专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_lydl/lydl_lyl/202502/P020250207545833502724.pdf",
+    "sha256": "14dacf368f37d1e7be2c6ed736b1f45d7b067d45761a1b41eb14b3fa05a47471",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "550102": {
+    "title": "550102 视觉传达设计专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_yssjl/202502/P020250207554444051937.pdf",
+    "sha256": "74c747fa3b570563023f4d25ccc7774ab43c32bd6ffe11cf8b1de28b52d3af86",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "550218": {
+    "title": "550218 舞台艺术设计与制作专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_byysl/202502/P020250207556023479149.pdf",
+    "sha256": "abcbfd3a5b2ed41afe20f1d1b099f5696a2131d3a17b4f991f218722c0f7238c",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "550408": {
+    "title": "550408 石窟寺保护技术专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_whysdl/whysdl_whfwl/202502/P020250207559684959392.pdf",
+    "sha256": "a35c156cfbffa58aa62e2037141a0ca6bd0546d5a5091d065a996c37eed493ab",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "560204": {
+    "title": "560204 影视编导专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_xwcbdl/xwcbdl_gbysl/202502/P020250207549088054966.pdf",
+    "sha256": "c19d69180fb6ae5e0928438af456e4ed5132f52d8355e4c8788fd7625616f0dd",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "560205": {
+    "title": "560205 新闻采编与制作专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_xwcbdl/xwcbdl_gbysl/202502/P020250207548927436229.pdf",
+    "sha256": "ba0af4cb009ee16e3f3694cc15b7f743db6e60f41942b6dcdea97c8dcd8f80fd",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "570102K": {
+    "title": "570102K 学前教育专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207552226994375.pdf",
+    "sha256": "a6d4f110f10a728f67f5cab89fcde50986fd8875f4f4d90456e8a80bdbad1f4a",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "570104K": {
+    "title": "570104K 小学语文教育专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf",
+    "sha256": "2729ba5643b40e962aa8d4028252a54c6b6e14719fb4a88f3dcb9d3a2dd4abc6",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "570202": {
+    "title": "570202 应用英语专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_yyl/202502/P020250207554325602528.pdf",
+    "sha256": "2d472c18bf02a8f6e71d4f3873aa505f799eca91332cc224f6e598c41bb00d41",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "570301": {
+    "title": "570301 社会体育专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_tyl/202502/P020250207556346780340.pdf",
+    "sha256": "9848a4c2bd371ce1c67adda20b8a845eb4e290d0e9e492df0c35e77104193545",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "580401": {
+    "title": "580401 法律事务专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_gaysfdl/gaysfdl_flswl/202502/P020250207554127095580.pdf",
+    "sha256": "4e51b7022544c4bb4fd9f67409a0fe213902df508d00235871599ad904847367",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "590101": {
+    "title": "590101 社会工作专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_ggsyl/202502/P020250207557219470920.pdf",
+    "sha256": "cb75afa677679a4415db45ffa045ff90577a7c77d56f4a2a83ae7e268a057768",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "590202": {
+    "title": "590202 人力资源管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_gggll/202502/P020250207557906950427.pdf",
+    "sha256": "26c86ac3df5ca2404fe7bb11ca3aec6b60c46155ce6db5df28df83296ac275e1",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  },
+  "590302": {
+    "title": "590302 智慧健康养老服务与管理专业教学标准（高等职业教育专科）",
+    "url": "https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_ggglyfwdl/ggglyfwdl_ggfwl/202502/P020250207558594318394.pdf",
+    "sha256": "eaed413ba2d558010d0ec15e055e2d21f950ccdbf7d9fff08a99c032c3f4df56",
+    "publisher": "教育部",
+    "publishedAt": "2025-02",
+    "checkedAt": "2026-12-03"
+  }
+}
