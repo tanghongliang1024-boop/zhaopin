@@ -38,6 +38,7 @@ function validate(group:EntryGroup,d:Data){
     case 'decision':if(!Array.isArray(d.careerIds)||d.careerIds.length===0)reject('Select at least one goal');break;
     case 'plan':required(d,['careerId','taskId','term']);break;
     case 'evidence':required(d,['careerId','title','contribution']);if(d.verification&&!['self','self-reported','unverified','本人填写','本人自述'].includes(String(d.verification)))reject('Evidence cannot be verified by its author');break;
+    case 'assessment':required(d,['planId','evidenceId']);break;
     case 'subscription':required(d,['eventId']);if(!Number.isFinite(d.leadHours)||Number(d.leadHours)<0||Number(d.leadHours)>720)reject('Invalid reminder time');break;
     case 'offer':required(d,['title']);break;
     case 'application':required(d,['careerId','title','stage']);break;
@@ -87,6 +88,7 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     if(!deletable.includes(group)&&group!=='outcome')reject('Removal not supported');
     checkedFields(d,[]);out.records[group]=group==='outcome'?[]:(out.records[group]??[]).filter(r=>r.id!==recordId);
     if(group==='evidence'||group==='plan'){
+      out.records.assessment=(out.records.assessment??[]).filter(e=>(group==='evidence'?e.data.evidenceId:e.data.planId)!==recordId);
       const field=group==='evidence'?'evidenceRefs':'taskRefs';
       for(const profile of out.records.profile??[]){const refs=profile.data[field];if(Array.isArray(refs))profile.data[field]=refs.filter(r=>isObject(r)&&r.id!==recordId);}
     }
@@ -120,6 +122,16 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
       }).map(e=>({id:e.id,version:e.version}));
     };
     entry.data.evidenceRefs=refs('evidence');entry.data.taskRefs=refs('plan');
+  }
+  if(group==='assessment'){
+    const plan=latest(out.records,'plan',String(d.planId)),proof=latest(out.records,'evidence',String(d.evidenceId));
+    if(!plan||!proof||plan.data.status!=='done')reject('A completed task and a saved evidence item are required');
+    const target=plan!.data,item=proof!.data;
+    const same=(r:Data)=>r.careerId===target.careerId&&(r.directionId??'')===(target.directionId??'')&&r.term===target.term;
+    const profile=d.profileId?latest(out.records,'profile',String(d.profileId)):(out.records.profile??[]).find(p=>same(p.data));
+    if(!same(item)||!profile||!same(profile.data)||item.taskId&&item.taskId!==target.taskId||item.requirementId&&target.requirementId&&item.requirementId!==target.requirementId)reject('The plan, profile and evidence must refer to the same target and term');
+    entry.data={planId:d.planId,evidenceId:d.evidenceId,profileId:profile!.id,planVersion:plan!.version,evidenceVersion:proof!.version,profileVersion:profile!.version,
+      careerId:target.careerId,directionId:target.directionId??null,term:target.term,taskId:target.taskId,state:'submitted',qualification:'unknown'};
   }
   if(group==='decision')entry.data.provenance='student-confirmed-preview';
   if(group==='application'){
