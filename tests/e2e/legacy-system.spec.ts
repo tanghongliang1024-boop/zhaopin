@@ -17,6 +17,70 @@ test.beforeEach(async({request})=>{
   }
 });
 
+test('a signed-in default opens and can change while the independent admissions archive is unavailable',async({page,request})=>{
+  const key='gaojiu:portal:1',headers={Authorization:'Bearer '+tokenFor(A)};
+  const lookup=async()=>{
+    const r=await request.get('/rest/v1/gaojiu_choices?select=value,revision&choice_key=eq.'+key,{headers});
+    expect(r.ok()).toBe(true);
+    return (await r.json())[0];
+  };
+  const seed=await request.post('/rest/v1/rpc/save_gaojiu_choice',{headers,data:{
+    p_key:key,p_value:{identity:'careers'},p_expected_revision:(await lookup())?.revision??0}});
+  expect(seed.ok()).toBe(true);
+  await authenticate(page);
+  await page.route('**/api/journey/v4',route=>route.fulfill({status:503,json:{error:'isolated archive unavailable'}}));
+  await page.goto('/#home');
+  await expect(page).toHaveURL(/#positions$/);
+  await page.locator('#identitySwitch').click();
+  await page.locator('#identityDialog [data-choose-identity="admissions"]').click();
+  await expect.poll(async()=>(await lookup())?.value?.identity).toBe('admissions');
+  await page.goto('/#home');await page.reload();await expect(page).toHaveURL(/#admissions$/);
+});
+
+test('an online browser can restore the account component after a failed first script load',async({page})=>{
+  const sdk='**/supabase-2.120.0.js*';
+  await page.route(sdk,route=>route.abort());
+  await page.goto('/#home');
+  const home=page.locator('#portalApp');
+  await expect(home.getByRole('button',{name:'重新读取'})).toBeVisible();
+  expect(await page.evaluate(()=>navigator.onLine)).toBe(true);
+  await expect(home).not.toContainText('请恢复网络');
+  await expect(home.locator('[data-choose-identity]')).toHaveCount(0);
+  await home.getByRole('link',{name:'先看招聘岗位'}).click();
+  await expect(page).toHaveURL(/#positions$/);
+  expect(await page.evaluate(()=>localStorage.getItem('gaojiu:portal:1'))).toBeNull();
+  await page.goto('/#home');
+  await page.unroute(sdk);
+  await home.getByRole('button',{name:'重新读取'}).click();
+  await expect(home.locator('[data-choose-identity="admissions"]')).toBeVisible();
+  await home.locator('[data-choose-identity="admissions"]').click();
+  await expect(page).toHaveURL(/#admissions$/);
+  await page.reload();await expect(page.locator('#identityBrand')).toContainText('高考志愿');
+});
+
+test('an online preference read failure leaves both public entrances usable and cannot replace the saved default',async({page,request})=>{
+  const key='gaojiu:portal:1',headers={Authorization:'Bearer '+tokenFor(A)};
+  const previous=await request.get('/rest/v1/gaojiu_choices?select=revision&choice_key=eq.'+key,{headers});
+  const revision=(await previous.json())[0]?.revision??0;
+  const saved=await request.post('/rest/v1/rpc/save_gaojiu_choice',{headers,data:{p_key:key,p_value:{identity:'careers'},p_expected_revision:revision}});
+  expect(saved.ok()).toBe(true);
+  const writes:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/rpc/save_gaojiu_choice'))writes.push(r.url());});
+  await authenticate(page);
+  const settings='**/rest/v1/gaojiu_choices?*';
+  await page.route(settings,route=>route.fulfill({status:503,json:{message:'isolated preferences unavailable'}}));
+  await page.goto('/#home');
+  const home=page.locator('#portalApp');
+  await expect(home.getByRole('button',{name:'重新读取'})).toBeVisible();
+  await expect(home.getByRole('heading',{level:1})).toHaveText('你现在主要想做什么？');
+  await expect(home.locator('[data-choose-identity]')).toHaveCount(0);
+  await home.getByRole('link',{name:'先看高考志愿'}).click();await expect(page).toHaveURL(/#admissions$/);
+  expect(writes).toEqual([]);
+  await page.goto('/#home');await page.unroute(settings);
+  await home.getByRole('button',{name:'重新读取'}).click();await expect(page).toHaveURL(/#positions$/);
+  expect(writes).toEqual([]);
+});
+
 test('FR-018 admissions query and cloud plan survive refresh and a growth visit',async({page})=>{
   test.setTimeout(60000);await authenticate(page);
   await page.goto('/#admissions/data?province=湖南&type=plan&year=2026');await synced(page);
