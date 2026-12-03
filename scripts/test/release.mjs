@@ -9,6 +9,7 @@ const steps=[
   ['scripts/build/job-snapshot-client.mjs'],
   ['scripts/build/graduation.mjs'],
   ['scripts/build/journey.mjs'],
+  ['scripts/test/journey-workerd-smoke.mjs'],
   ['scripts/test/public-artifact.mjs'],
   ['scripts/build/public-mirror.mjs','--check'],
   ['node_modules/@playwright/test/cli.js','test'],

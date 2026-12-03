@@ -13,6 +13,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm.cmd ci
+      - name: Install pinned local Cloudflare D1 test runtime
+        run: npm.cmd install --prefix .test-artifacts/d1-runtime --no-audit --no-fund miniflare@4.20260730.0
       - run: node scripts/test/install-postgrest.mjs
       - name: Build pinned real Auth test service
         shell: pwsh
