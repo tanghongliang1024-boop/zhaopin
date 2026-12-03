@@ -79,6 +79,16 @@ async function checkPrivate(page,base){
   await page.locator('[data-coverage-report]').waitFor({timeout:2000});
   assert.equal(await page.locator('[data-coverage-report] tbody tr').count(),30);
   assert.match(await page.locator('[data-coverage-report]').innerText(),/1,260|1260/);
+  await page.getByRole('button',{name:'同意参与统计'}).click();
+  await page.locator('#v3-outcome').getByLabel('去向状态').selectOption('seeking');
+  await page.getByRole('button',{name:'保存去向'}).click();
+  await page.getByText('运营月报',{exact:true}).click();
+  await page.getByRole('button',{name:'读取授权月报'}).click();
+  await page.locator('[data-coverage-report]').waitFor();
+  await page.getByRole('button',{name:'撤回去向',exact:true}).click();
+  await page.getByRole('button',{name:'确认撤回去向'}).click();
+  await page.waitForFunction(()=>!document.querySelector('[data-withdraw]'));
+  assert.equal(await page.locator('[data-coverage-report]').count(),0,'撤回成功后仍保留旧汇总');
   await page.evaluate(()=>window.privateFixture.switch('beta'));
   await page.locator('#v3-outcome').waitFor();assert.equal(await app.count(),0);
   assert.ok(!(await page.locator('#v3-personal').innerText()).includes('甲的私人理由'));

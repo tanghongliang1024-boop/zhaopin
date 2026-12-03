@@ -50,7 +50,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
   const host=doc.getElementById('v3-personal')!, status=doc.getElementById('v3-message')!;
   let owner:string|null=null,epoch=0,request=0,pickerRequest=0,loading=false,busy=false,conflict=false;
   let state:Workspace|null=null,retry:Pending|null=null,choices:Choice[]|null=null,metrics:Metrics|null=null,withdrawing=false,legacy:Legacy[]=[];
-  let pickerSelection='',confirmedChoice:Choice|null=null;
+  let pickerSelection='',confirmedChoice:Choice|null=null,reportRequest=0;
   let alive=true;
   const message=(s:string)=>{status.textContent=s;};
   const active=(v:number,id:string|null)=>alive&&epoch===v&&owner===id&&svc.account.user()?.id===id;
@@ -117,7 +117,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
       if(!active(cell,who))return false;
       state=fresh;retry=null;withdrawing=false;
       if(!fresh.growthLink){confirmedChoice=null;displayEvidence(null);}
-      if(!fresh.statsConsent)metrics=null;
+      if(!quiet){metrics=null;reportRequest++;}
       if(!quiet)message('已同步');return true;
     }catch(e){
       if(active(cell,who)){
@@ -179,10 +179,10 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     }
   }
   async function readMetrics(month:string){
-    if(!owner)return;const session=epoch,who=owner;
+    if(!owner)return;const session=epoch,who=owner,ticket=++reportRequest;
     try{const r=await svc.rpc('read_job_metrics_v3',{p_month:month+'-01'}) as Metrics;
-      if(active(session,who)){metrics=r;render();host.querySelector('form[data-metrics]')?.closest('details')?.setAttribute('open','');}}
-    catch{if(active(session,who)){metrics=null;render();message('当前账号未获得该月报，或服务暂不可用。');}}
+      if(active(session,who)&&ticket===reportRequest){metrics=r;render();host.querySelector('form[data-metrics]')?.closest('details')?.setAttribute('open','');}}
+    catch{if(active(session,who)&&ticket===reportRequest){metrics=null;render();message('当前账号未获得该月报，或服务暂不可用。');}}
   }
   function click(event:Event){
     const el=(event.target as HTMLElement).closest<HTMLButtonElement>('button');if(!el)return;
