@@ -67,3 +67,9 @@ describe('actual account-service adapter with injected SDK and fetch; not server
     b.timeoutController.abort(new DOMException('Synthetic 15-second timeout','TimeoutError'));await rejection;
   });
 });
+
+test('V3 distinguishes paused writes from connection failures so withdrawal remains available',async()=>{
+  const b=bridge(async()=>({ok:false,status:503,json:async()=>({code:'PT503',message:'Writes paused'})}));
+  await b.api.ready();
+  await expect(b.api.graduateRpc('mutate_job_workspace_v3',{p_command_id:'synthetic',p_expected_revision:0,p_command:{type:'application.add'}})).rejects.toMatchObject({code:'paused'});
+});
