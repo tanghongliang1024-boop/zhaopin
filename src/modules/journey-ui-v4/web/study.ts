@@ -49,7 +49,15 @@ export function studyScreen():Screen{
         '<h3>我的提醒</h3>'+latest(w,'subscription').map(r=>item(value((w?.opportunities??[]).find(e=>e.id===value(r,'eventId')),'title')||'已订阅活动',note('提前 '+value(r,'leadHours')+' 小时')+btn('取消订阅','remove-subscription',r.id))).join('')+
         (w?.notifications??[]).map(r=>item(value(r,'title')||'到期提醒',note(value(r,'message')||value(r,'startAt')||'查看活动原文核对时间。'))).join(''));
       const today=new Date(c.svc.now().getTime()+8*3600000).toISOString().slice(0,10);
-      const diagnosis=c.features.recommendations&&p?stageResult('study',studyMatch(atlas,w,p,today,c.policy,preference),preference):'';
+      let diagnosis='';
+      if(c.features.recommendations&&p){
+        if(selected!==value(p,'careerId'))diagnosis=note('保存新目标后可查看对应的准备度。');
+        else {
+          const direction=career?.directions.find(d=>d.id===value(p,'directionId'))?.name||value(p,'directionId')||'未分方向';
+          const context=['已保存目标：'+(career?.name??selected),direction,phaseNames[value(p,'phase')]??'阶段待核实',value(p,'term')||'学期待核实','画像版本 '+p.version].join(' · ');
+          diagnosis=stageResult('study',studyMatch(atlas,w,p,today,c.policy,preference),preference,context);
+        }
+      }
       return profile+diagnosis+transfer+tasks+evidence+review+changes+opportunities;
     },
     change(c,k,v){if(k==='study-career')editCareer=v;else if(k==='alternative')alt=v;else if(k==='event-career')eventFilter=v;else if(k==='event-city')eventCity=v;else return;c.render();},

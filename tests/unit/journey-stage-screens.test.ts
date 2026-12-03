@@ -58,3 +58,11 @@ it('changes weights without manufacturing missing evidence and rejects invalid s
   Object.assign(c.work.career!.records.plan![0]!.data,{status:'doing',dueDate:'2026-13-44'});
   expect(screen.render(c)).toContain('<dt>匹配总分</dt><dd>资料不足，暂无总分</dd>');
 });
+it('keeps the saved study score identifiable and never shows it under an unsaved alternative career',()=>{
+  const c=context(),screen=studyScreen();
+  expect(screen.render(c)).toContain('已保存目标：电气自动化');
+  expect(screen.render(c)).toContain('2026秋 · 画像版本 1');
+  screen.change!(c,'study-career','school-teacher');
+  expect(screen.render(c)).not.toContain('<dt>匹配总分</dt><dd>92.5</dd>');
+  expect(screen.render(c)).toContain('保存新目标后可查看对应的准备度');
+});
