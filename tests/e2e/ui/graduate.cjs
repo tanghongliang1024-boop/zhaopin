@@ -21,6 +21,7 @@ async function run() {
   const browser = await chromium.launch({...(process.platform==='win32'?{channel:'chrome'}:{})});
   try {
     const page = await browser.newPage({viewport:{width:320,height:800}});
+    await page.clock.setFixedTime(new Date('2026-12-03T16:00:00+08:00'));
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
@@ -29,6 +30,7 @@ async function run() {
     assert.ok(await entry.count(),'首页缺少毕业选岗入口');
     await entry.click();
     await page.getByRole('heading',{name:'毕业选岗',exact:true}).waitFor();
+    await page.locator('#v3-career option').first().waitFor({state:'attached'});
     assert.equal(await page.locator('#v3-career option').count(),31);
     await page.getByLabel('工作省份').selectOption({label:'湖北'});
     assert.ok(await page.locator('#v3-region option[value="420100"]').count());
@@ -41,6 +43,11 @@ async function run() {
     await page.locator('#v3-career').selectOption('');
     await page.locator('#v3-region').selectOption('');
     await page.locator('#v3-kind').selectOption('');
+    await page.locator('[data-job-id="accelink-2027-app-software"]').getByRole('button',{name:'查看岗位'}).click();
+    assert.equal(await page.locator('#v3-detail select[data-fact="dev-code"]').count(),1,'现场布尔能力须能选择是或否');
+    await page.locator('#v3-detail [data-fact="dev-code"]').selectOption('false');
+    await page.getByRole('button',{name:'重新核对'}).click();
+    await page.locator('#v3-detail').getByText('有明确缺口',{exact:true}).waitFor();
     const first = page.locator('[data-job-id]').first();
     await first.getByRole('button',{name:'加入比较',exact:true}).click();
     assert.ok(await page.locator('#v3-compare').getByRole('button',{name:'移出比较'}).count());

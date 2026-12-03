@@ -1,5 +1,5 @@
 import {careers,nationalRegions,jobs,queryJobs,assessRequirements} from '../../graduation/index';
-import type {Facts,Fact,Job,RecruitmentKind} from '../../graduation/domain/types';
+import type {Condition,Facts,Fact,Job,RecruitmentKind} from '../../graduation';
 import {esc,option,external,statusNames,kindNames,textFor} from './html';
 export interface EvidenceSelection {facts:Facts; evidence:readonly string[]; tasks:readonly {key:string;label:string;requirementId:string}[]; careerId:string}
 export interface PublicActions {
@@ -55,21 +55,24 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     <tr><th>届别</th>${list.map(j=>`<td>${esc(j.cohorts.join('、')||'待核实')}</td>`).join('')}</tr>
     <tr><th>操作</th>${list.map(j=>`<td>${button(j,'detail','查看岗位')} ${button(j,'add','加入待投递')} ${button(j,'pick','移出比较')}</td>`).join('')}</tr></tbody></table></div>`:'<p class="muted">在岗位旁选择“加入比较”，即可逐项核对学历、证书、班次和薪资口径。</p>'}`;
   }
-  function requirementInput(key:string,values:string[],minimum:boolean){
-    const label=({education:'本人学历',major:'本人专业',cohort:'本人毕业届别',experienceMonths:'本人累计相关工作月数',shift:'本人可接受轮班',fullTime:'全日制学习经历',processInternship:'有工艺或组装相关实习','electrical-drawing':'具备二次电气原理图识图能力',travel:'本人可接受出差'} as Record<string,string>)[key]??key.replace(/^experienceMonths:/,'本人累计工作月数 · ').replace(/^cert:/,'本人持证 · ').replace(/^authorization:/,'单位授权 · ');
+  function requirementInput(condition:Condition,quote:string){
+    const {key}=condition;
+    const values=Array.isArray(condition.value)?condition.value:[String(condition.value)];
+    const minimum=condition.operator==='atLeast'&&key!=='education';
+    const label=({education:'本人学历',major:'本人专业',cohort:'本人毕业届别',experienceMonths:'本人累计相关工作月数',shift:'本人可接受轮班',fullTime:'全日制学习经历',processInternship:'有工艺或组装相关实习','electrical-drawing':'具备二次电气原理图识图能力','dev-code':'具备公告要求的软件开发能力',travel:'本人可接受出差'} as Record<string,string>)[key]??key.replace(/^experienceMonths:/,'本人累计工作月数 · ').replace(/^cert:/,'本人持证 · ').replace(/^authorization:/,'单位授权 · ');
     const value=ownFacts[key]?.value??'';
     const choices = key==='education'?edu:
-      (key.startsWith('cert:')||key.startsWith('authorization:')||['shift','travel','fullTime','processInternship','electrical-drawing'].includes(key))?[['true','是'],['false','否']]:[];
+      typeof condition.value==='boolean'?[['true','是'],['false','否']]:[];
     const input=choices.length?`<select data-fact="${esc(key)}">${option('','未填写')}${choices.map(([v,l])=>option(v!,l!,String(value)===v)).join('')}</select>`:
       `<input data-fact="${esc(key)}" type="${minimum||key==='cohort'?'number':'text'}" ${minimum?'min="0"':''} value="${esc(value)}" placeholder="${esc(values.slice(0,3).join(' / '))}">`;
-    return `<label>${esc(label)}${input}</label>`;
+    return `<label>${esc(label===key?quote:label)}${input}</label>`;
   }
   function renderDetail(){
     const j=chosen;detail.hidden=!j;if(!j){detail.replaceChildren();return;}
     const matched=evidence&&j.careerIds.includes(evidence.careerId)?evidence:null;
     const facts={...matched?.facts,...ownFacts};
     const assessment=assessRequirements(j.requirements,facts);
-    const conditions=new Map(j.requirements.flatMap(r=>r.conditions).map(c=>[c.key,c]));
+    const conditions=new Map(j.requirements.flatMap(r=>r.conditions.map(c=>[c.key,{condition:c,quote:r.quote}] as const)));
     const current=queryJobs({at:now().toISOString(),cohort:Number(select('v3-cohort'))}).items.find(e=>unique(e.job)===unique(j));
     const note=current?statusNames[current.status]:'当前版本待核实';
     detail.innerHTML=`<small>${esc(j.company)} · ${esc(j.batch)}</small><h2>${esc(j.title)}</h2><p>${esc(note)} · ${esc(j.timingEvidence)}</p>
@@ -77,12 +80,16 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     <p>${external(j.sourceUrl,'查看招聘原文')} · 核验 ${esc(j.verifiedAt)} · 版本 ${esc(j.version)}</p>
     ${j.training?`<p>培养方式 · ${esc(j.training)}</p>`:''}${j.onsite?`<p>现场职责 · ${esc(j.onsite)}</p>`:''}<h3>个人条件核对</h3><p>${esc(assessment.summary)}</p>
     ${assessment.items.map(i=>`<article><b>${esc(i.label)}</b> · ${i.requirement.priority==='preferred'?'优先项':'硬条件'}<p>${esc(i.requirement.quote)}</p><small>${esc(i.detail)}</small></article>`).join('')}
-    ${conditions.size?`<form data-facts><fieldset><legend>补充此次比较的本人信息</legend><div class="grid">${[...conditions].map(([k,c])=>requirementInput(k,Array.isArray(c.value)?c.value:[String(c.value)],c.operator==='atLeast'&&k!=='education')).join('')}</div><button>重新核对</button></fieldset></form>`:''}
+    ${conditions.size?`<form data-facts><fieldset><legend>补充此次比较的本人信息</legend><div class="grid">${[...conditions.values()].map(c=>requirementInput(c.condition,c.quote)).join('')}</div><button>重新核对</button></fieldset></form>`:''}
     ${matched?`<p>已带入本人选择的成长档案。</p>${matched.evidence.map(e=>`<p>本人材料 · ${esc(e)}</p>`).join('')}`:''}
     <div class="actions"><button data-growth type="button">选择成长档案</button>${button(j,'pick',picks.has(unique(j))?'移出比较':'加入比较')}${button(j,'add','加入待投递')}
     ${j.learningTask&&matched?.tasks.some(t=>t.key===j.learningTask&&assessment.items.some(i=>i.requirement.id===t.requirementId&&i.label==='明确缺口'))?`<button data-task="${esc(j.learningTask)}" type="button">确认加入成长计划</button>`:''}</div>`;
   }
-  function clearPrivate(){ownFacts={};evidence=null;renderDetail();}
+  function clearPrivate(leavingAccount:boolean){
+    ownFacts={};evidence=null;
+    if(leavingAccount){picks.clear();chosen=null;renderCompare();renderResults();}
+    renderDetail();
+  }
   function doClick(event:Event) {
     const el=(event.target as HTMLElement).closest<HTMLElement>('button');if(!el)return;
     if(el.hasAttribute('data-growth')){actions.locateGrowth();return;}
