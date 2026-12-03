@@ -2,7 +2,7 @@ import {admissionRecords,discardOld,hex,ownerKey,purgeAdmissions,stageAdmission,
 import {aggregateReport,type Calendar,type Observation} from './metrics';
 import {applyCommand,checkedFields,isObject,RequestError,uuid,type Grants,type PrivateState} from './rules';
 import type {Command,Data,Domain,Entry,Envelope,Report,Workspace} from './index';
-import {careers} from '../graduation';
+import {careers} from '../career-atlas-v4';
 
 export interface JourneyEnvironment {DB:DecisionsDB;SUPABASE_URL:string;SUPABASE_PUBLISHABLE_KEY:string;JOURNEY_BRIDGE_KEY?:string;}
 interface Control extends PrivateState {legacyMigrated:boolean;legacyVersions:Record<string,number>;stamp:number;revision:number;admissions:AdmissionPointer;pending:boolean;erasing:boolean;receipt:string|null;rules:Entry[];}
@@ -37,7 +37,8 @@ function futureNotices(records:Records,opportunities:Entry[],now:number):Entry[]
   return (records.subscription??[]).flatMap(s=>{
     const e=opportunities.find(o=>o.id===s.data.eventId);if(!e||e.data.status==='cancelled')return [];
     const start=Date.parse(String(e.data.startAt)),end=e.data.endAt?Date.parse(String(e.data.endAt)):start;
-    if(now<start-Number(s.data.leadHours)*3600000||now>end)return [];
+    const due=start-Number(s.data.leadHours)*3600000,updated=Date.parse(String(e.data.publishedAt)),subscribed=Date.parse(String(s.data.subscribedAt));
+    if(!Number.isFinite(updated)||!Number.isFinite(subscribed)||due<Math.max(updated,subscribed)||now<due||now>end)return [];
     return [{id:s.id,version:e.version,data:{eventId:e.id,title:e.data.title,startAt:e.data.startAt,status:e.data.status??'active'}}];
   });
 }
@@ -71,11 +72,12 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     return await resp.json() as T;
   }
   const id=input.op==='mutate'||input.op==='legacy.save'?input.commandId:undefined;
-  const control=()=>rpc<Control>({action:'control',id:id??null});
+  const requestDomain='domain'in input?input.domain:input.op.startsWith('legacy.')?'admissions':'career';
+  const control=()=>rpc<Control>({action:'control',id:id??null,domain:requestDomain});
   async function cleanup(c:Control){
     if(!c.pending)return c;
     await purgeAdmissions(env.DB,owner,c.admissions.generation);
-    return rpc<Control|{erased:true}>({action:'ack',generation:c.admissions.generation});
+    return rpc<Control|{erased:true}>({action:'ack',domain:requestDomain,generation:c.admissions.generation});
   }
   const initial=await cleanup(await control());
   if('erased'in initial)return {erased:true};
@@ -86,7 +88,9 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     const lookup=(key:string)=>Object.hasOwn(raw.families,key)?raw.families[key]:careers.find(x=>x.id===key)?.group;
     const report=aggregateReport(raw.events,input.period,input.audience==='school'?params.scope:undefined,new Date(),raw.calendar,lookup);
     if(report.groups.every(g=>g.status==='observing'))return report;
-    const shown=await rpc<Report|null>({action:'disclose',...params,epoch:raw.epoch,report});
+    const windowKeys={admittedToStudy:input.period,changedAfterWarning:input.period,
+      activePreferenceChange:raw.calendar?.termStart??input.period,sameOccupation:String(raw.calendar?.cohort??input.period),reportedEmployment:String(raw.calendar?.cohort??input.period)};
+    const shown=await rpc<Report|null>({action:'disclose',...params,epoch:raw.epoch,windowKeys,report});
     return shown??{period:input.period,groups:report.groups.map(g=>({metric:g.metric,status:'suppressed'}))};
   }
   if(input.op==='legacy.read'||input.op==='legacy.save'){
@@ -114,7 +118,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   const domain:Domain=input.domain;
   const docs=async(s:Control)=>domain==='admissions'?admissionRecords(env.DB,owner,s.admissions):s.records;
   async function view(s:Control):Promise<Workspace>{
-    const records=await docs(s);
+    const records=await docs(s);if(domain==='admissions')delete records.legacy;
     if(domain==='career'&&s.rules?.length)records.calibration=s.rules;
     return {revision:domain==='admissions'?s.admissions.revision:s.revision,records,consents:s.consents,
       roles:s.roles,opportunities:s.opportunities,notifications:domain==='career'?futureNotices(records,s.opportunities,Date.now()):[]};
@@ -128,7 +132,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   }
   if(input.expectedRevision!==(domain==='admissions'?c.admissions.revision:c.revision))throw new RequestError(409,waitMessage);
   const source=command.type==='transfer.apply'?await admissionRecords(env.DB,owner,c.admissions):undefined;
-  const computed=applyCommand(domain,command,{...c,records:await docs(c)},input.commandId,source);
+  const computed=applyCommand(domain,command,{...c,records:await docs(c)},input.commandId,source,new Date().toISOString());
   const converted=domain==='admissions'&&!['domain.clear','account.erase'].includes(command.type);
   if(converted)await stageAdmission(env.DB,owner,c.admissions,input.commandId,fp,computed.records);
   const write:Data={action:'commit',domain,kind:command.type,id:input.commandId,stamp:c.stamp,fingerprint:fp,events:computed.events};
