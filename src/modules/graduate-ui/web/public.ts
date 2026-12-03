@@ -28,6 +28,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
 <label>毕业届别<select id="v3-cohort">${[2027,2026,2028].map(y=>option(String(y),y+' 届')).join('')}</select></label>
 <label>岗位条件<input id="v3-condition" type="search" placeholder="岗位名称、学历、专业或经验"></label>
 <label><span>报名状态</span><span><input id="v3-open" type="checkbox"> 仅看当届可投</span></label>`;
+  const requested=new URLSearchParams(doc.defaultView?.location.search??'').get('career');
+  if(requested&&careers.some(c=>c.id===requested))(doc.getElementById('v3-career') as HTMLSelectElement).value=requested;
   const select=(id:string)=>(doc.getElementById(id) as HTMLSelectElement).value;
   const clientKey=(job:Job)=>esc(unique(job));
   function button(job:Job,action:string,label:string){return `<button type="button" data-job-key="${clientKey(job)}" data-action="${action}">${label}</button>`;}

@@ -10,13 +10,74 @@ function bridge(fetcher:(url:string,options:RequestInit)=>Promise<unknown> = asy
   const timeout=vi.fn((_ms:number)=>timeoutController.signal);
   const getSession=vi.fn(async()=>({data:{session:current},error:null}));
   const sdk={createClient:vi.fn(()=>({auth:{getSession,onAuthStateChange(fn:typeof listener){listener=fn;}}}))};
-  const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key'},supabase:sdk}) as EventTarget & Record<string,any>;
+  const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key',journeyUrl:'https://synthetic-journey.invalid/api/journey/v4'},supabase:sdk}) as EventTarget & Record<string,any>;
   const fetch=vi.fn(fetcher);
-  loadLegacy('account-service.js',{window,fetch,AbortSignal:{timeout}});
+  loadLegacy('account-service.js',{window,fetch,crypto,AbortSignal:{timeout}});
   return {api:window.GaojiuAccount,fetch,timeout,timeoutController,getSession,switchUser(id:string|null){current=id?session(id):null;listener?.('SIGNED_IN',current);}};
 }
 
 describe('actual account-service adapter with injected SDK and fetch; not server-auth proof',()=>{
+  test('published policy is read anonymously with only the public project key; absence or outage restores baseline',async()=>{
+    const record={id:'released',ruleVersion:'reviewed1',phase:'admissions',weights:{P:10,C:20,S:55,R:15}};
+    const b=bridge(async()=>success({admissions:record,study:null,career:null}));await b.api.ready();b.switchUser(null);
+    expect((await b.api.journeyPolicy()).admissions).toEqual(record);
+    expect(b.fetch.mock.calls[0]?.[0]).toBe('https://synthetic-api.invalid/rest/v1/rpc/read_journey_policy_v4');
+    expect(b.fetch.mock.calls[0]?.[1]?.headers).toEqual({apikey:'synthetic-public-key','Content-Type':'application/json'});
+    expect(await bridge(async()=>{throw Error('offline')}).api.journeyPolicy()).toEqual({admissions:null,study:null,career:null});
+  });
+  test('reads current feature flags without an account and keeps private credentials off that request',async()=>{
+    const enabled={recommendations:true,transfer:false,schoolReports:true,notifications:false};
+    const b=bridge(async()=>success(enabled));await b.api.ready();b.switchUser(null);
+    expect(await b.api.journeyFeatures()).toEqual(enabled);
+    const [url,options]=b.fetch.mock.calls[0]!;
+    expect(url.endsWith('/api/journey/v4/features')).toBe(true);
+    expect(options.credentials).toBe('omit');expect(options.headers).toBeUndefined();
+    const failed=bridge(async()=>{throw Error('offline');});
+    expect(await failed.api.journeyFeatures()).toEqual({recommendations:false,transfer:false,schoolReports:false,notifications:false});
+  });
+  test('reads three isolated admissions keys alongside paginated ordinary choices; saves a draft only to the admissions service',async()=>{
+    const key='gaojiu:admissions-plans:1',draft={choice_key:key,value:['my draft'],revision:3};
+    const ordinary={choice_key:'xiangqi:bookmarks:1',value:[],revision:1};
+    const b=bridge(async(url,options)=>{
+      if(url.startsWith('https://synthetic-journey.invalid/')){
+        const envelope=JSON.parse(String(options.body));
+        return success(envelope.op==='legacy.read'?{choices:[draft]}:{revision:4});
+      }
+      return success([ordinary]);
+    });
+    await b.api.ready();
+    expect(await b.api.readChoices('A')).toEqual(expect.arrayContaining([draft,ordinary]));
+    expect(await b.api.saveChoice(key,['changed'],3,'A')).toBe(4);
+    const request=b.fetch.mock.calls.at(-1)!;
+    expect(request[0]).toContain('synthetic-journey.invalid');
+    expect(JSON.parse(String(request[1].body))).toMatchObject({op:'legacy.save',key,value:['changed'],expectedRevision:3,commandId:expect.stringMatching(/^[0-9a-f-]{36}$/)});
+    const oldQuery=new URL(b.fetch.mock.calls.find(([url])=>url.includes('gaojiu_choices?'))![0]).searchParams;
+    expect(oldQuery.get('choice_key')).toContain('not.in.');
+    await expect(b.api.saveChoice(key,[],3,'B')).rejects.toMatchObject({code:'session'});
+  });
+  test('binds V4 ownership before waiting for account readiness',async()=>{
+    const b=bridge();await b.api.ready();
+    const result=b.api.journeyV4({op:'read',domain:'career'});b.switchUser('B');
+    await expect(result).rejects.toMatchObject({code:'session'});expect(b.fetch).not.toHaveBeenCalled();
+  });
+  test('V4 uses its configured service and rejects a late private response after switching accounts',async()=>{
+    const network=deferred<unknown>(),started=deferred<void>();
+    const b=bridge(async()=>{started.resolve();return network.promise;});await b.api.ready();
+    const operation=b.api.journeyV4({op:'read',domain:'admissions'});
+    await started.promise;
+    const [url,options]=b.fetch.mock.calls[0]!;
+    expect(url).toBe('https://synthetic-journey.invalid/api/journey/v4');
+    expect(options).toMatchObject({method:'POST',cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer synthetic-token-A'}});
+    expect(JSON.parse(String(options.body))).toEqual({op:'read',domain:'admissions'});
+    b.switchUser('B');network.resolve(success({privateValue:'A'}));
+    await expect(operation).rejects.toMatchObject({code:'session'});
+  });
+  test('V4 denies logged-out requests and distinguishes school permission from an expired session',async()=>{
+    const b=bridge(async()=>({ok:false,status:403,json:async()=>({code:'forbidden'})}));
+    await b.api.ready();await expect(b.api.journeyV4({op:'report',audience:'school',period:'2027'})).rejects.toMatchObject({code:'forbidden'});
+    b.switchUser(null);await expect(b.api.journeyV4({op:'read',domain:'career'})).rejects.toMatchObject({code:'session'});
+    expect(b.fetch).toHaveBeenCalledTimes(1);
+  });
   test('FR-005/006 sends only the defined growth RPC arguments and binds the authenticated session',async()=>{
     const b=bridge();await b.api.ready();
     await b.api.readGrowth();await b.api.saveGrowth({stage:'university'},7,true);await b.api.deleteGrowth(8);
