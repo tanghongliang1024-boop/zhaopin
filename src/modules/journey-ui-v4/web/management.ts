@@ -1,7 +1,8 @@
-import {latest,value,type Fields} from '../contracts';
+import {latest,value,type Fields,type Entry} from '../contracts';
 import {careerOptions,regionOptions} from './explore';
 import {btn,esc,facts,field,grid,item,link,note,panel,save,select,str} from './html';
 import type {Screen} from './controller';
+function wantedEvent(rows:readonly Entry[],id:string){const event=rows.find(row=>row.id===id);if(!event)throw Error('未在已读活动中找到这个标识，请刷新活动目录。');return event;}
 const purposes=[['operations','运营统计'],['school','学校汇总'],['calibration','推荐规则校准']] as const;
 const labels:Record<string,string>={admittedToStudy:'录取后进入学业模块',activePreferenceChange:'在校主动更新偏好',sameOccupation:'高三目标与实际求职属同类',changedAfterWarning:'预警后修改志愿或岗位',reportedEmployment:'上报最终职业和城市'};
 export function managementScreen():Screen{
@@ -47,7 +48,8 @@ export function managementScreen():Screen{
       if(k==='correct')await c.write('career',{type:'correction.save',id:c.svc.id(),data:fields(['objectId','sourceUrl','reason'])});
       if(k==='event-edit'){
         const data=fields(['title','careerId','region','startAt','endAt','sourceUrl','status','kind','organizer','venue','term']);if(str(f,'cohort'))data.cohort=Number(str(f,'cohort'));for(const key of ['startAt','endAt'])if(data[key])data[key]=new Date(String(data[key])).toISOString();
-        await c.write('career',{type:'opportunity.save',id:str(f,'id')||c.svc.id(),data});
+        const existing=str(f,'id');if(existing){const event=wantedEvent(c.work.career?.opportunities??[],existing);data.version=event.version;}
+        await c.write('career',{type:'opportunity.save',id:existing||c.svc.id(),data});
       }
       if(k==='calibration'){const weights=Object.fromEntries(['P','C','S','R'].map(key=>[key,Number(str(f,key))]));if(Object.values(weights).some(v=>!Number.isFinite(v)||v<0)||Object.values(weights).reduce((s,v)=>s+v,0)!==100)throw Error('权重须非负，且四项合计 100%。');await c.write('career',{type:'calibration.propose',id:c.svc.id(),data:{...fields(['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','phase']),weights,cohort:Number(str(f,'cohort'))}});}
     }

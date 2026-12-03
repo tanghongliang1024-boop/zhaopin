@@ -1,5 +1,6 @@
 import type {Command,Domain,Features,Page,Services,Workspace} from './contracts';
 import {admissionsScreen} from './web/admissions';
+import {formMemory} from './web/form-memory';
 import {explore} from './web/explore';
 import {btn,esc,panel,str} from './web/html';
 import {jobsScreen} from './web/jobs';
@@ -15,7 +16,7 @@ function workspace(raw:unknown):Workspace{
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:'操作未完成，请检查网络后重试。';
 export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
-  const browser=root.ownerDocument.defaultView!;
+  const browser=root.ownerDocument.defaultView!,drafts=formMemory();
   const account=svc.account,panes:{[K in Exclude<Page,'explore'>]:Screen}={admissions:admissionsScreen(),study:studyScreen(),jobs:jobsScreen(),personal:managementScreen(),staff:managementScreen()};
   let epoch=0,viewTicket=0,disposed=false,writing=false,pending:{domain:Domain;envelope:Record<string,unknown>;owner:string}|undefined;
   let message='',failure=false,initializing=false;
@@ -42,6 +43,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     root.innerHTML='<nav class="workflow" aria-label="规划阶段">'+nav+'</nav><div class="feedback" data-message role="'+(failure?'alert':'status')+'" aria-live="polite">'+esc(message)+'</div>'+
       (pending?'<div class="actions">'+btn('重试原操作','retry')+btn('放弃重试并刷新','reset-retry')+'</div>':'')+
       (c.owner&&c.page!=='explore'?'<div class="actions">'+btn('重新读取云端','refresh')+'</div>':'')+body;
+    drafts.restore(root);
     if(writing)root.querySelectorAll<HTMLButtonElement>('form button,button[data-act]').forEach(x=>x.disabled=true);
   }
   async function read(domain:Domain){
@@ -61,7 +63,9 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
       if((q.envelope.command as Command).type==='account.erase'&&raw&&typeof raw==='object'&&'erased' in raw&&raw.erased===true){pending=undefined;c.work={};Object.values(panes).forEach(p=>p.clear());await account.afterErase?.();say('账号资料已清理。');return true;}
       const result=workspace(raw);
       reads[q.domain]++;loading[q.domain]=false;c.work[q.domain]=result;pending=undefined;
-      const kind=(q.envelope.command as Command).type;if(kind==='domain.clear'){if(q.domain==='admissions'){delete c.work.career;panes.study.clear();panes.admissions.clear();}else{panes.study.clear();panes.jobs.clear();panes.staff.clear();}}say('已同步');return true;
+      const kind=(q.envelope.command as Command).type;
+      const clear:{[kind:string]:string[]}={'admission.confirm':['admission-confirm'],'profile.save':['study-profile','study-evidence'],'plan.save':['study-task'],'evidence.save':['study-evidence'],'offer.save':['offer'],'application.save':['external-apply'],'correction.save':['correct'],'opportunity.save':['event-edit'],'calibration.propose':['calibration']};for(const form of clear[kind]??[])drafts.clear(form);
+      if(kind==='domain.clear')drafts.clear();if(kind==='domain.clear'){if(q.domain==='admissions'){delete c.work.career;panes.study.clear();panes.admissions.clear();}else{panes.study.clear();panes.jobs.clear();panes.staff.clear();}}say('已同步');return true;
     }catch(e){if(!c.active(who)||g!==epoch)return false;
       const error=e as {code?:string;status?:number},known=['conflict','validation','forbidden','session','consent','not_found'].includes(error?.code??'')||[400,401,403,404,409,422].includes(error?.status??0);
       pending=known?undefined:q;say('未同步。'+errorText(e),true);
@@ -83,7 +87,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   }
   function switchOwner(){
     const next=account.user()?.id??'';if(disposed||c.owner===next)return;
-    epoch++;viewTicket++;reads.admissions++;reads.career++;loading.admissions=false;loading.career=false;writing=false;pending=undefined;c.work={};initializing=false;c.owner=next;c.view=defaultView();
+    epoch++;viewTicket++;drafts.clear();reads.admissions++;reads.career++;loading.admissions=false;loading.career=false;writing=false;pending=undefined;c.work={};initializing=false;c.owner=next;c.view=defaultView();
     Object.values(panes).forEach(p=>p.clear());message='';failure=false;render();
     if(next&&c.page!=='explore')void onPage();
   }
@@ -113,8 +117,9 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     if(!root.ownerDocument.hidden)void refreshFeatures();
     if(!root.ownerDocument.hidden&&c.page!=='explore'&&c.owner)void read(c.page==='admissions'?'admissions':'career');
   }
+  root.addEventListener('input',drafts.capture);
   root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);
   browser.addEventListener('hashchange',onPage);root.ownerDocument.addEventListener('visibilitychange',visibility);
   const unsub=account.subscribe(switchOwner);render();void refreshFeatures();void account.ready().then(switchOwner).catch(e=>say(errorText(e),true));switchOwner();
-  return ()=>{disposed=true;epoch++;unsub();browser.removeEventListener('hashchange',onPage);root.ownerDocument.removeEventListener('visibilitychange',visibility);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);Object.values(panes).forEach(p=>p.clear());root.replaceChildren();};
+  return ()=>{disposed=true;epoch++;drafts.clear();root.removeEventListener('input',drafts.capture);unsub();browser.removeEventListener('hashchange',onPage);root.ownerDocument.removeEventListener('visibilitychange',visibility);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);Object.values(panes).forEach(p=>p.clear());root.replaceChildren();};
 }
