@@ -26,7 +26,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
 <label>工作地区<select id="v3-region">${option('','全部地区')}${nationalRegions.map(r=>option(r.code,r.province+' · '+r.name)).join('')}</select></label>
 <label>招聘类型<select id="v3-kind">${option('','全部类型')}${Object.entries(kindNames).map(([v,l])=>option(v,l)).join('')}</select></label>
 <label>毕业届别<select id="v3-cohort">${[2027,2026,2028].map(y=>option(String(y),y+' 届')).join('')}</select></label>
-<label>岗位条件<input id="v3-condition" type="search" placeholder="学历、专业、经验或班次"></label>
+<label>岗位条件<input id="v3-condition" type="search" placeholder="岗位名称、学历、专业或经验"></label>
 <label><span>报名状态</span><span><input id="v3-open" type="checkbox"> 仅看当届可投</span></label>`;
   const select=(id:string)=>(doc.getElementById(id) as HTMLSelectElement).value;
   const clientKey=(job:Job)=>esc(unique(job));
@@ -37,8 +37,12 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const province=select('v3-province');
     const data=queryJobs({at:now().toISOString(),cohort,openOnly,...(careerId?{careerId}:{}),...(province?{province}:{}),...(regionCode?{regionCode}:{}),...(kind?{kind}:{})});
     for(const {job} of data.items) records.set(unique(job),job);
-    const term=select('v3-condition').trim();
-    const all=data.items.filter(({job})=>!term||Object.keys(fields).some(k=>String(job[k as keyof typeof fields]).includes(term))||job.training?.includes(term)||job.onsite?.includes(term));
+    const term = select('v3-condition').trim().toLowerCase();
+    const all = data.items.filter(({job}) => {
+      const searchable = [job.title, job.company, job.training, job.onsite,
+        ...Object.keys(fields).map(key => job[key as keyof typeof fields])];
+      return !term || searchable.some(text => text?.toLowerCase().includes(term));
+    });
     const coverage={complete:'盘点完成',partial:'盘点未完成',unreviewed:'尚未盘点',unavailable:'来源暂不可读'}[data.coverage];
     const matchingOpenCount=all.filter(row=>row.eligible).length;
     const heading=data.coverage==='complete'?`本站已核验可投 ${matchingOpenCount} 条`:
@@ -61,7 +65,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const {key}=condition;
     const values=Array.isArray(condition.value)?condition.value:[String(condition.value)];
     const minimum=condition.operator==='atLeast'&&key!=='education';
-    const label=({education:'本人学历',major:'本人专业',cohort:'本人毕业届别',experienceMonths:'本人累计相关工作月数',shift:'本人可接受轮班',fullTime:'全日制学习经历',processInternship:'有工艺或组装相关实习','electrical-drawing':'具备二次电气原理图识图能力','dev-code':'具备公告要求的软件开发能力',travel:'本人可接受出差'} as Record<string,string>)[key]??key.replace(/^experienceMonths:/,'本人累计工作月数 · ').replace(/^cert:/,'本人持证 · ').replace(/^authorization:/,'单位授权 · ');
+    const label=({education:'本人学历',major:'本人专业',cohort:'本人毕业届别',experienceMonths:'本人累计相关工作月数',shift:'本人可接受轮班',fullTime:'全日制学习经历',processInternship:'有工艺或组装相关实习','electrical-drawing':'具备二次电气原理图识图能力','dev-code':'具备公告要求的软件开发能力',travel:'本人可接受出差'} as Record<string,string>)[key]??key.replace(/^experienceMonths:/,'本人累计工作月数 · ').replace(/^employerWaiver:/,'招聘方已确认放宽要求 · ').replace(/^cert:/,'本人持证 · ').replace(/^authorization:/,'单位授权 · ');
     const value=ownFacts[key]?.value??'';
     const choices = key==='education'?edu:
       typeof condition.value==='boolean'?[['true','是'],['false','否']]:[];

@@ -96,9 +96,9 @@ async function checkPrivate(page,base){
   await page.getByText('运营月报',{exact:true}).click();
   await page.getByRole('button',{name:'读取授权月报'}).click();
   await page.locator('[data-coverage-report]').waitFor({timeout:2000});
-  assert.equal(await page.locator('[data-career-coverage] tbody tr').count(),30);
+  assert.equal(await page.locator('[data-career-coverage] tbody tr').count(),31);
   assert.equal(await page.locator('[data-region-coverage] tbody tr').count(),42);
-  assert.match(await page.locator('[data-coverage-report]').innerText(),/1,260|1260/);
+  assert.match(await page.locator('[data-coverage-report]').innerText(),/1,302|1302/);
   await page.getByText('岗位纠错率 · 1 / 4（25%）').waitFor({timeout:2000});
   await page.getByText('运营月报',{exact:true}).click();
   await page.getByText('运营月报',{exact:true}).click();

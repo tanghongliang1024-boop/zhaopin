@@ -31,7 +31,16 @@ async function run() {
     await entry.click();
     await page.getByRole('heading',{name:'毕业选岗',exact:true}).waitFor();
     await page.locator('#v3-career option').first().waitFor({state:'attached'});
-    await expect(page.locator('#v3-career option')).toHaveCount(31);
+    const jobSearch = page.getByLabel('岗位条件', {exact:true});
+    await jobSearch.fill('fde');
+    await expect(page.locator('[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
+    await expect(page.locator('[data-job-id="01ai-2027-fde"]')).toBeVisible();
+    await jobSearch.fill('');
+    await expect(page.locator('#v3-career option')).toHaveCount(32);
+    await page.locator('#v3-career').selectOption({label:'AI 前线部署工程师（FDE）'});
+    await expect(page.locator('#v3-results aside')).toContainText('与客户梳理业务流程');
+    await expect(page.locator('[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
+    await page.locator('#v3-career').selectOption('');
     await page.getByLabel('工作省份').selectOption({label:'湖北'});
     assert.ok(await page.locator('#v3-region option[value="420100"]').count());
     assert.equal(await page.locator('#v3-region option[value="430100"]').count(),0);
@@ -71,7 +80,7 @@ async function run() {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px viewport overflows');
     await require('./graduate-private.cjs').checkPrivate(page,base);
     assert.deepEqual(errors,[]);
-    console.log('Graduate UI: public entry, 30 careers, unknown coverage, comparison, login gate and 320px viewport passed.');
+    console.log('Graduate UI: public entry, 31 careers, unknown coverage, comparison, login gate and 320px viewport passed.');
   } finally {await browser.close(); await new Promise(resolve=>server.close(resolve));}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

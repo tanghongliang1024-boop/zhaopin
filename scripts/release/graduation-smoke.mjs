@@ -55,8 +55,10 @@ try {
         expect(hashes[file],url.href).toBe(expectedHashes[file]);
       }
       const careers=page.locator('#v3-career'), regions=page.locator('#v3-region');
-      await expect(careers.locator('option')).toHaveCount(31);
+      await expect(careers.locator('option')).toHaveCount(32);
       await expect(regions.locator('option')).toHaveCount(374);
+      await careers.selectOption('ai-forward-deployed-engineer');
+      await expect(page.locator('[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
       await careers.selectOption({label:'铁路车辆检修工'});
       const job = page.locator('article[data-job-id]').filter({hasText:'铁路动客车检修操作技能岗位'});
       await job.getByRole('button',{name:'加入比较'}).click();
@@ -64,7 +66,7 @@ try {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       expect(errors).toEqual([]);
       expect(unexpectedWrites).toEqual([]);
-      console.log(JSON.stringify({url:page.url(),checkedAt:new Date().toISOString(),careers:30,regions:373,
+      console.log(JSON.stringify({url:page.url(),checkedAt:new Date().toISOString(),careers:await careers.locator('option[value]:not([value=""])').count(),regions:373,
         viewport:320,revision,statuses,hashes,applicationWrites:unexpectedWrites,pageErrors:errors}));
     } finally {await context.close();}
   }
