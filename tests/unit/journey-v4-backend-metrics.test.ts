@@ -31,3 +31,13 @@ it('suppresses all exposed fields for a small numerator or an inferable related 
   expect(summary.groups).toHaveLength(5);for(const g of summary.groups)expect(g).toEqual({metric:g.metric,status:'suppressed'});
   expect(aggregateReport(rows,'2025-06',undefined,new Date('2025-06-05'),calendar,family).groups.every(x=>x.status==='observing')).toBe(true);
 });
+it('lists only cohort-scoped, sufficiently large flows through confirmed major, occupation and actual work city, including unknown',()=>{
+  const rows=fixtures();
+  for(const row of rows)if(row.kind==='enrolled')row.facts.major='college|510203';
+  const cohort=aggregateReport(rows,'2025-06','s/d',asAt,calendar,family);
+  expect(cohort.flows).toEqual({scope:'s/d',cohort:2025,status:'ready',total:20,unknown:10,rows:[{major:'college|510203',career:'software',region:'430100',count:10}]});
+  for(const row of rows)if(row.kind==='outcome'&&row.subject==='synthetic-0')row.facts.region='420100';
+  expect(aggregateReport(rows,'2025-06','s/d',asAt,calendar,family).flows).toEqual({scope:'s/d',cohort:2025,status:'suppressed'});
+  expect(aggregateReport(rows,'2025-06',undefined,asAt,null,family).flows).toEqual({scope:'all',cohort:null,status:'observing'});
+});
+

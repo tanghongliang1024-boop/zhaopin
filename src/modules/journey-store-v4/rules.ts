@@ -1,5 +1,5 @@
 import {timestamp,hasSource} from '../graduation';
-import {atlasJobs,careers,nationalRegions} from '../career-atlas-v4';
+import {atlasJobs,careers,nationalRegions,majors} from '../career-atlas-v4';
 import {deletable,entryFields,purposes,transferable,type Command,type Data,type Domain,type Entry,type EntryGroup,type Purpose,type Role} from './index';
 import type {Records} from './admissions';
 import {RequestError} from './error';
@@ -13,6 +13,12 @@ const identity=(value:unknown)=>typeof value==='string'&&value.length>0&&value.l
 const career=(v:unknown)=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v);
 const regionCodes=new Set(nationalRegions.map(r=>r.code));
 export const isOpenOpportunity=(d:Data,now:number)=>['active','published','rescheduled'].includes(String(d.status??'published'))&&timestamp(String(d.endAt??d.startAt))>=now;
+const workCities=new Set(nationalRegions.filter(r=>r.kind!=='province_level').map(r=>r.code));
+function statisticalMajor(data:Data):string|null {
+  if(!data.major||!data.education)return null;
+  const matches=majors.filter(m=>m.level===data.education&&(m.code===data.major||m.name===data.major));
+  return matches.length===1?matches[0]!.level+'|'+matches[0]!.code:null;
+}
 const month=(v:unknown)=>typeof v==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(v);
 export type Grants=Record<Purpose,boolean>;
 export interface PrivateState {records:Records;consents:Grants;roles:{role:Role;scope:string}[];opportunities:Entry[];}
@@ -48,7 +54,7 @@ function validate(group:EntryGroup,d:Data){
     case 'offer':required(d,['title']);break;
     case 'application':required(d,['careerId','title','stage']);break;
     case 'primary':required(d,['applicationId']);break;
-    case 'outcome':if(!['seeking','employed','other'].includes(String(d.status)))reject('Invalid outcome');if(d.status!=='employed'&&(d.region||d.careerId||d.employer))reject('Only confirmed employment can specify a destination');break;
+    case 'outcome':if(d.region&&!workCities.has(String(d.region)))reject('Provide an actual work city');if(!['seeking','employed','other'].includes(String(d.status)))reject('Invalid outcome');if(d.status!=='employed'&&(d.region||d.careerId||d.employer))reject('Only confirmed employment can specify a destination');break;
     case 'opportunity':{
       required(d,['sourceUrl','title','startAt']);
       const start=timestamp(String(d.startAt)),end=timestamp(String(d.endAt??d.startAt));
@@ -170,10 +176,10 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     else out.records[group]=[entry,...versions];
   }
   out.entry=entry;
-  if(group==='admission')out.events.push({kind:'admitted',cohort:d.cohort??null});
+  if(group==='admission')out.events.push({kind:'admitted',cohort:d.cohort??null,major:statisticalMajor(d)});
   if(group==='decision'&&d.primaryCareer)out.events.push({kind:'schoolTarget',career:d.primaryCareer});
   if(group==='profile'){
-    out.events.push({kind:'enrolled',term:d.term??null,cohort:d.cohort??null});
+    out.events.push({kind:'enrolled',term:d.term??null,cohort:d.cohort??null,major:statisticalMajor(d)});
     if(d.careerIds||d.careerId||d.region){
       const p=previous?.data;
       const signature=(v:Data)=>JSON.stringify([v.primaryCareer??v.careerId??null,Array.isArray(v.careerIds)?[...v.careerIds].sort():[],v.region??null]);
@@ -181,7 +187,7 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     }
   }
   if(group==='primary'){const job=latest(out.records,'application',String(d.applicationId));out.events.push({kind:'primaryJob',career:job?.data.careerId??null,cohort:d.cohort??null});}
-  if(group==='warning')out.events.push({kind:'warning',objectId:d.objectId,context:d.context,category:d.category});
+  if(group==='warning')out.events.push({kind:'warning',objectId:d.objectId,context:d.context,category:d.category,ruleVersion:d.ruleVersion});
   if(group==='choice')out.events.push({kind:'change',objectId:d.objectId,context:d.context});
   if(group==='outcome')out.events.push({kind:'outcome',employed:d.status==='employed',career:d.careerId??null,region:d.region??null,cohort:d.cohort??null});
   return out;
