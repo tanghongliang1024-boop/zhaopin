@@ -28,4 +28,3 @@ export async function confirmAccount(request: APIRequestContext, page: Page, ema
   await page.goto(link!);
   await expect.poll(() => page.evaluate(() => (window as any).GaojiuAccount?.user()?.email)).toBe(email);
 }
-

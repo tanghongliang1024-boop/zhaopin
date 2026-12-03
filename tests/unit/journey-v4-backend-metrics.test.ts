@@ -40,4 +40,3 @@ it('lists only cohort-scoped, sufficiently large flows through confirmed major, 
   expect(aggregateReport(rows,'2025-06','s/d',asAt,calendar,family).flows).toEqual({scope:'s/d',cohort:2025,status:'suppressed'});
   expect(aggregateReport(rows,'2025-06',undefined,asAt,null,family).flows).toEqual({scope:'all',cohort:null,status:'observing'});
 });
-

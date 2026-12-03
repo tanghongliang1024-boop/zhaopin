@@ -33,4 +33,3 @@ it('cannot promote a staged command from an obsolete parent revision after a com
     expect(await admissionRecords(db,'o',winner)).toEqual(a);
   }finally{db.close();}
 });
-

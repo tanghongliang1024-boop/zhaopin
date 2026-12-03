@@ -37,4 +37,3 @@ export function attachGrowth(records:Records,entry:Entry,previous?:Entry){
     d.growthSource=previous.data.growthSource;d.profileId=previous.data.profileId;d.profileVersion=previous.data.profileVersion;
   }
 }
-
