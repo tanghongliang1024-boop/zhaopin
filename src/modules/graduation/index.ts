@@ -7,6 +7,7 @@ import reviewLedger from './data/classification-reviews.json';
 export type * from './domain/types';
 export {careers,coverageCells,jobs,catalogVersion,dataAsOf};
 export {nationalRegions,regions as priorityRegions} from '../regions';
+export {selectJobs} from './domain/query';
 export {assessRequirements} from './domain/eligibility';
 export {currentVersions} from './domain/openings';
 
