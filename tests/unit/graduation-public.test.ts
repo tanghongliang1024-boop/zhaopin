@@ -37,6 +37,8 @@ describe('V3 public selection',()=>{
   const filter={...q,regionCode:'420100',careerId:'software-testing'};
   for(const state of ['complete','partial','unavailable'] as const)expect(queryJobs(filter,[],[{...cell,state}])).toMatchObject({coverage:state,openCount:0});
   expect(queryJobs(filter,[],[]).coverage).toBe('unreviewed');expect(queryJobs({...filter,cohort:2028},[],[cell]).coverage).toBe('unreviewed');
+  const future=queryJobs({...filter,cohort:2028},[base,{...base,id:'undated',kind:'internship',cohorts:[]}],[cell]);
+  expect(future.items.map(r=>r.job.id)).toEqual(['undated']);expect(future.coverage).toBe('unreviewed');
  });
  it('preserves unknown, explicit gaps, preferred criteria and future certificate conditions',()=>{
   const r=defaultRequirement; const noCert={'cert:电工':{value:false,source:'self' as const}};

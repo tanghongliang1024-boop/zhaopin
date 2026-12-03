@@ -24,6 +24,7 @@ export function selectJobs(input:Query, directory:Directory):Result {
   const regionSet = new Set(regions.map(r=>r.code));
   const useRegion = !!input.regionCode || !!input.province;
   const items=currentVersions(directory.jobs,now)
+    .filter(j=>!j.cohorts.length || j.cohorts.includes(input.cohort))
     .filter(j=>(!input.careerId || j.careerIds.includes(input.careerId)) && (!input.kind || input.kind === j.kind))
     .filter(j=> !useRegion || j.regionCodes.some(code=>regionSet.has(code)) ||
       (!input.regionCode && !!input.province && j.provinces?.includes(input.province)))
@@ -38,7 +39,7 @@ export function selectJobs(input:Query, directory:Directory):Result {
     && Date.parse(c.asOf+'T00:00:00+08:00')<=now);
   const career=directory.careers.find(c=>c.id===input.careerId);
   let coverage=coverageFor(cells,input.careerId?1:directory.careers.length,regions.length);
-  if (coverage==='unreviewed' && items.some(i=>i.job.verifiedAt)) coverage='partial';
+  if (coverage==='unreviewed' && items.some(i=>i.job.verifiedAt && i.job.cohorts.includes(input.cohort))) coverage='partial';
   const coverageSources=[...new Set([...cells.flatMap(c=>c.sourceUrls),...items.filter(i=>i.job.verifiedAt).map(i=>i.job.sourceUrl)])];
   const dates=[...cells.filter(c=>c.state!=='unreviewed'&&c.state!=='unavailable').map(c=>c.asOf),...items.map(i=>i.job.verifiedAt).filter(Boolean)].sort();
   const explanations:Record<Coverage,string>={
