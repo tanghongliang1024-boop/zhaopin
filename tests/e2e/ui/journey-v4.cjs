@@ -34,7 +34,12 @@ async function run() {
     await page.getByRole('button',{name:'学期成长',exact:true}).click();
     await expect(page.getByRole('button',{name:'登录后保存个人资料'})).toBeVisible();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'320 像素页面产生水平溢出');
+    await page.evaluate(()=>window.journeyTest.pauseStudy());
     await page.getByRole('button',{name:'登录后保存个人资料'}).click();
+    await page.waitForFunction(()=>window.journeyTest.calls.some(x=>x.command?.type==='study.enter'));
+    assert.equal(await page.locator('input[name="term"]:enabled').count(),0,'学业初始同步未完成前不能显示可编辑学期');
+    await page.evaluate(()=>window.journeyTest.releaseStudy());
+    await expect(page.getByLabel('学期名称')).toBeEnabled();
     await page.getByRole('button',{name:'高考与录取',exact:true}).click();
     await page.getByLabel('生源省份',{exact:true}).fill('湖南');
     await page.getByLabel('科类或首选科目').fill('历史');
@@ -113,6 +118,10 @@ async function run() {
     assert.equal(await page.getByRole('region',{name:'授权汇总'}).locator('dd').count(),0,'抑制组不得显示人数');
     await page.evaluate(()=>window.journeyTest.login('student-B'));
     await expect(page.getByRole('region',{name:'学校与运营',exact:true})).toContainText('没有可用的学校或运营权限');
+    await page.getByRole('button',{name:'高考与录取',exact:true}).click();
+    await page.getByLabel('想查询的招生专业').fill('切换前的私人专业');
+    await page.evaluate(()=>{document.querySelector('[data-form="ad-search"]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));window.journeyTest.login('student-C');});
+    assert.equal(await page.evaluate(()=>window.journeyTest.searches.some(x=>x.major==='切换前的私人专业')),false,'上个账号排队的表单在换号后必须丢弃');
     await page.addInitScript(()=>{window.testJourneyFeatures={recommendations:false,transfer:false,notifications:false,schoolReports:false};});
     await page.goto('https://journey.test/journey.html?revision=paused#admissions');
     await expect(page.getByRole('button',{name:'查询并比较方案'})).toHaveCount(0);
