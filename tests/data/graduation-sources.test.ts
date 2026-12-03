@@ -37,5 +37,5 @@ it('requires explicit reopening after withdrawal, ignores innocuous later metada
  const metadata={...original,version:'revised',versionAt:'2026-12-03T02:00:00Z'};
  expect(queryJobs(query,[original,metadata,withdrawn]).items[0]?.status).toBe('withdrawn');
  expect(queryJobs(query,[original,{...metadata,reopened:true} as typeof original,withdrawn]).openCount).toBe(1);
- expect(coverageCells.length).toBe(1260);
+ expect(coverageCells.length).toBe(1302);
 });

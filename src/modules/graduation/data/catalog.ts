@@ -7,7 +7,7 @@ import archive from './legacy-jobs.json';
 export const careers:Career[]=rawCareers;
 const verifiedJobs:Job[]=rawJobs as Job[];
 export const jobs:Job[]=[...verifiedJobs,...archive as Job[]];
-export const catalogVersion='graduation-2026-12-03.1';
+export const catalogVersion='graduation-2026-12-03.2';
 export const dataAsOf='2026-12-03';
 export const coverageCells:CoverageCell[]=careers.flatMap(career=>regions.map(region=>{
   const samples=verifiedJobs.filter(j=>j.careerIds.includes(career.id) && j.regionCodes.includes(region.code) && (j.cohorts.includes(2027) || !j.cohorts.length));

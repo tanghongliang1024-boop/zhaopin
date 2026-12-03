@@ -28,6 +28,14 @@
     "sourceUrl": "https://www.ncss.cn/student/jobs/index.html"
   },
   {
+    "id": "ai-forward-deployed-engineer",
+    "name": "AI 前线部署工程师（FDE）",
+    "group": "人工智能",
+    "evidence": "针对客户业务问题开发的 AI 原型、系统部署记录和效果评估结果",
+    "sourceUrl": "https://01ai.jobs.feishu.cn/index/position/7704250882510522634/detail",
+    "onsite": "与客户梳理业务流程，联调现有系统，结合用户反馈验证上线效果"
+  },
+  {
     "id": "ai-evaluation",
     "name": "AI 模型评测工程师",
     "group": "人工智能",

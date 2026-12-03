@@ -5,10 +5,20 @@ const base:Job={id:'one',batch:'2027',version:'1',versionAt:'2026-11-01T00:00:00
 const q:Query={at:'2026-12-03T15:59:59Z',cohort:2027};
 const defaultRequirement:Requirement={id:'qualification',quote:'须持证',priority:'hard',when:'application',mode:'all',conditions:[{key:'cert:电工',operator:'equals',value:true}]};
 describe('V3 public selection',()=>{
- it('retains 30 distinct careers, all 42 former codes and 373 national destinations',()=>{
-   expect(careers).toHaveLength(30);expect(new Set(careers.map(c=>c.id)).size).toBe(30);expect(nationalRegions).toHaveLength(373);expect(priorityRegions).toHaveLength(42);
+ it('offers AI FDE as a separate career with evidence of deployment at a customer site',()=>{
+   const career=careers.find(c=>c.id==='ai-forward-deployed-engineer');
+   expect(career).toMatchObject({
+     name:'AI 前线部署工程师（FDE）',
+     group:'人工智能',
+     sourceUrl:'https://01ai.jobs.feishu.cn/index/position/7704250882510522634/detail'
+   });
+   expect(career?.evidence).toMatch(/部署/);
+   expect(career?.onsite).toMatch(/客户/);
+ });
+ it('offers 31 distinct careers, all 42 former codes and 373 national destinations',()=>{
+   expect(careers).toHaveLength(31);expect(new Set(careers.map(c=>c.id)).size).toBe(31);expect(nationalRegions).toHaveLength(373);expect(priorityRegions).toHaveLength(42);
    expect(priorityRegions.every(r=>nationalRegions.some(n=>n.code===r.code))).toBe(true);
-   expect(coverageCells).toHaveLength(1260);expect(new Set(coverageCells.map(c=>c.careerId+':'+c.regionCode)).size).toBe(1260);
+   expect(coverageCells).toHaveLength(1302);expect(new Set(coverageCells.map(c=>c.careerId+':'+c.regionCode)).size).toBe(1302);
    expect(coverageCells.every(c=>c.reason && (c.state==='unreviewed'||c.sourceUrls.length>0))).toBe(true);
    expect(jobs.find(j=>j.title.includes('动客车检修'))?.headcount).toBe(44);
  });
