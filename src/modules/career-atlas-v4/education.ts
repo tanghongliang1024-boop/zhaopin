@@ -3,6 +3,7 @@ import sources from './data/education-sources.json';
 import former from './data/former-codes.json';
 import related from './data/related-majors.json';
 import paths from './data/paths.json';
+import mappedStandards from './data/occupational-mappings.json';
 import standards from './data/standards.json';
 import type {AtlasMajor, EducationLevel, MajorExploration, MajorMatch} from './types';
 
@@ -21,6 +22,7 @@ export const majors:AtlasMajor[]=levels.flatMap(level=>{
 const majorsByKey=new Map(majors.map(m=>[m.level+'|'+m.code,m]));
 const relatedNames:Readonly<Record<string,readonly string[]>>=related;
 const sourceStandards:Readonly<Record<string,{url:string;title:string}>>=standards;
+const occupationalStandards:Readonly<Record<string,{title:string;sourceUrl:string;matches:Readonly<Record<string,string>>;transferOnly?:readonly string[]}>>=mappedStandards;
 const pending=():MajorExploration=>({state:'pending',matches:[]});
 interface ClassifiedMatch extends MajorMatch {kind:'direct'|'related'}
 function classify(m:AtlasMajor):MajorExploration {
@@ -31,13 +33,20 @@ function classify(m:AtlasMajor):MajorExploration {
     // An exact vocational code is the scope of its teaching standard. Other levels are separately researched.
     const sameCode=m.level==='college'&&m.code===career.standardCode;
     const sameName=relatedNames[career.id]?.includes(m.name);
-    if(!sameCode&&!sameName)continue;
+    const cited=m.level==='bachelor'?undefined:occupationalStandards[m.code];
+    const phrase=cited?.matches[career.id];
+    if(!sameCode&&!sameName&&!phrase)continue;
     const direct=sameCode&&career.mapping==='direct';
     let reason=direct
       ? standard.title+'的职业面向与该职业相关。请对照以下入门能力：'+career.requirement+'。'
       : '可迁移技能探索。将本专业课程、实训与“'+career.requirement+'”逐项对照；尚需核实每个单位的专业与学历条件。';
     let sourceUrl=standard.url;
     let kind:ClassifiedMatch['kind']=direct?'direct':'related';
+    if(phrase&&cited) {
+      kind=cited.transferOnly?.includes(career.id)?'related':'direct';
+      reason=cited.title+'专业教学标准第5节“职业面向”列有“'+phrase+'”。'+(kind==='direct'?'可作为职业方向探索；':'所在行业或工作内容有别，可先核对技能迁移；')+'具体学科、学历及持证要求另查招聘公告。';
+      sourceUrl=cited.sourceUrl;
+    }
     if(m.level==='bachelor'&&m.code==='050101'&&career.id==='school-teacher') {
       reason='湖南师范大学汉语言文学有中学教育师范认证实例。仅适用于该校该专业及有效期，报考时仍须核实学段和教师资格。';
       sourceUrl='https://www.moe.gov.cn/srcsite/A10/s7011/202510/W020251020588057895753.pdf#page=13';

@@ -54,3 +54,18 @@ export const cities:AtlasCity[]=priorityRegions.map(r=>{
     competition:period+'缺同批有效报名人数和招聘名额，暂不计算竞争比。',
     flow:period+'缺按届次、毕业专业和实际就业城市披露的可核查流向样本。'};
 });
+
+export function atlasCityCoverage(query:Pick<Query,'careerId'|'cohort'|'at'|'regionCode'>) {
+  const result=queryAtlasJobs(query);
+  return {state:result.coverage,observedOpen:result.openCount,sourceUrls:result.coverageSources,
+    asOf:result.lastCheckedAt,reason:result.coverageReason,searchUrl:result.searchUrl};
+}
+export function atlasMarketPostings(query:Pick<Query,'careerId'|'cohort'|'at'>) {
+  // Only exact dates with an actual source are observations. An archived job with unknown pay basis
+  // can count as a sourced posting but cannot produce a comparable salary or competition statistic.
+  return queryAtlasJobs(query).items.filter(({job})=>job.verifiedAt&&job.sourceUrl).map(({job,eligible})=>({
+    id:job.id,batch:job.batch,employer:job.company,cityCodes:job.regionCodes,careerIds:job.careerIds,
+    observedAt:/^\d{4}-\d{2}-\d{2}$/.test(job.verifiedAt)?job.verifiedAt+'T00:00:00'+(job.dateOffset??'+08:00'):job.verifiedAt,
+    cohort:query.cohort,open:eligible,source:job.sourceUrl,pay:null
+  }));
+}
