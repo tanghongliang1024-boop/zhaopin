@@ -247,6 +247,30 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "admission",
+        "quote": "来源条款摘要 · 公告要求符合招生及铁路专业课程条件，能适应一线岗位安排。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "employer-review",
+        "quote": "来源条款摘要 · 公告列有岗位体检、品行和适岗要求，由招聘方按岗位核验。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "origin-preference",
+        "quote": "来源条款摘要 · 工作所在地生源优先。",
+        "priority": "preferred",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ],
     "onsite": "车辆部件检查及交接，现场分工由单位确定"
@@ -342,6 +366,22 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "manufacturing",
+        "quote": "来源条款摘要 · 须熟悉机械加工、精密组装或半导体封装工艺基础，具备现场协作与执行能力。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "quality-methods",
+        "quote": "来源条款摘要 · 了解 FMEA 等质量工具者优先。",
+        "priority": "preferred",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ]
   },
@@ -486,6 +526,38 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "documentation",
+        "quote": "来源条款摘要 · 能使用 CAD、Office 和 WPS，能整理技术资料和统计数据。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "plant-equipment",
+        "quote": "来源条款摘要 · 须理解暖通、自控、电气和物联网基础，识别电气元件，了解机电设备结构。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "teamwork",
+        "quote": "来源条款摘要 · 须具备学习执行、细致记录和团队沟通能力，能配合岗位培养安排。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "plc",
+        "quote": "来源条款摘要 · 有 PLC 编程基础者优先。",
+        "priority": "preferred",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ],
     "learningTask": "electrical-automation:electrical-drawing:foundation"
@@ -617,6 +689,62 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "documentation",
+        "quote": "来源条款摘要 · 能使用 CAD、Office 和 WPS，能整理技术资料和统计数据。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "plant-equipment",
+        "quote": "来源条款摘要 · 须理解暖通、自控、电气和物联网基础，识别电气元件，了解机电设备结构。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "teamwork",
+        "quote": "来源条款摘要 · 须具备学习执行、细致记录和团队沟通能力，能配合岗位培养安排。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "plc",
+        "quote": "来源条款摘要 · 有 PLC 编程基础者优先。",
+        "priority": "preferred",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "electrical-drawing",
+        "quote": "来源条款摘要 · 运维助理须能识读二次电气原理图。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "field-hours",
+        "quote": "来源条款摘要 · 接受外勤巡检，以及特定运维时期的工作时间安排。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "employer-preferences",
+        "quote": "来源条款摘要 · 院校发布页另列雇主的生源地优先条件，请按原文核对。",
+        "priority": "preferred",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ]
   },
@@ -696,6 +824,38 @@
             "openList": true
           }
         ]
+      },
+      {
+        "id": "systems",
+        "quote": "来源条款摘要 · 须具备算法与数据结构、操作系统和网络基础。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "programming",
+        "quote": "来源条款摘要 · 熟悉 Python 或 C++，并有 Shell 脚本使用经验。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "inference-framework",
+        "quote": "来源条款摘要 · 对推理、GPU 与分布式系统感兴趣，并了解至少一种模型推理框架。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "collaboration",
+        "quote": "来源条款摘要 · 须能分析并动手解决性能问题，主动学习和协作沟通。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ]
   },
@@ -782,6 +942,30 @@
             "operator": "equals"
           }
         ]
+      },
+      {
+        "id": "systems",
+        "quote": "来源条款摘要 · 须有机房供配电、精密空调或相关系统的现场实操经验，具体设备和独立维护要求见岗位表。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "network",
+        "quote": "来源条款摘要 · 须了解网络设备基础管理、数据备份和安全防护。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "admission",
+        "quote": "来源条款摘要 · 本次公告另列学历取得期限、应聘基本条件、限制和优先项，请按原文核对。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ],
     "onsite": "机房供配电、精密空调巡检及现场配合"
@@ -845,6 +1029,22 @@
             "openList": true
           }
         ]
+      },
+      {
+        "id": "track",
+        "quote": "来源条款摘要 · 开发方向要求数据库操作及至少一种编程语言。测试方向要求掌握测试工具和流程，按实际方向分别核对。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
+      },
+      {
+        "id": "collaboration",
+        "quote": "来源条款摘要 · 要求分析问题、细致完成工作并与团队沟通。",
+        "priority": "hard",
+        "when": "application",
+        "mode": "all",
+        "conditions": []
       }
     ]
   },

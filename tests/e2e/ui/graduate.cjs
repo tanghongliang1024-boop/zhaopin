@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {chromium} = require('@playwright/test');
+const {chromium, expect} = require('@playwright/test');
 const {createServer} = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -31,7 +31,7 @@ async function run() {
     await entry.click();
     await page.getByRole('heading',{name:'毕业选岗',exact:true}).waitFor();
     await page.locator('#v3-career option').first().waitFor({state:'attached'});
-    assert.equal(await page.locator('#v3-career option').count(),31);
+    await expect(page.locator('#v3-career option')).toHaveCount(31);
     await page.getByLabel('工作省份').selectOption({label:'湖北'});
     assert.ok(await page.locator('#v3-region option[value="420100"]').count());
     assert.equal(await page.locator('#v3-region option[value="430100"]').count(),0);

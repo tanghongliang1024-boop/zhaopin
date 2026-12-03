@@ -89,13 +89,16 @@ test('a graduate brings an exact electrical goal to a real job, tracks it, and w
     const profile={stage:'university',education:'college',major:'电气自动化技术',phase:'job-search',
       goals:[{careerId:'electrical-automation',regionCodes:['430100']}],travel:'yes',shifts:'unknown',
       admissionDate:'2024-09-01',expectedGraduationDate:'2027-06-30',claims:{}};
-    return api.growthV2Rpc('mutate_growth_v2',{p_command:{type:'upgrade',profile,catalogVersion:state.catalog.version},
+    const upgraded=await api.growthV2Rpc('mutate_growth_v2',{p_command:{type:'upgrade',profile,catalogVersion:state.catalog.version},
       p_expected_revision:state.revision,p_command_id:crypto.randomUUID(),p_privacy_consent:true});
+    return api.growthV2Rpc('mutate_growth_v2',{p_command:{type:'plan.save',id:null,termKey:'2026-秋',title:'毕业求职',
+      status:'active',startsOn:'2026-09-01',endsOn:'2027-01-31'},p_expected_revision:upgraded.workspace.revision,
+      p_command_id:crypto.randomUUID(),p_privacy_consent:true});
   });
   await page.goto(base+'/graduate.html');
   const personal=page.locator('#v3-personal');
   await personal.getByRole('button',{name:'选择档案版本'}).click();
-  await personal.getByLabel('目标与版本').selectOption({label:'版本 1 · 电气自动化'});
+  await personal.getByLabel('目标与版本').selectOption({label:'版本 2 · 电气自动化'});
   await personal.getByRole('button',{name:'确认带入所选档案'}).click();
   await expect(page.locator('#v3-message')).toContainText('已带入');
   await page.locator('#v3-career').selectOption({label:'电气自动化'});
@@ -103,6 +106,15 @@ test('a graduate brings an exact electrical goal to a real job, tracks it, and w
   await hvac.getByRole('button',{name:'加入比较'}).click();
   await hvac.getByRole('button',{name:'查看岗位'}).click();
   await expect(page.locator('#v3-detail')).toContainText('洁净暖通');
+  await page.locator('#v3-detail select[data-fact="electrical-drawing"]').selectOption('false');
+  await page.locator('#v3-detail').getByRole('button',{name:'重新核对'}).click();
+  await page.locator('#v3-detail').getByRole('button',{name:'确认加入成长计划'}).click();
+  await expect(page.locator('#v3-message')).toContainText('已加入成长计划');
+  const taskKeys=await page.evaluate(async()=>{
+    const w=await (window as any).GaojiuAccount.growthV2Rpc('read_growth_v2',{});
+    return w.tasks.map((t:{templateKey:string})=>t.templateKey);
+  });
+  expect(taskKeys).toContain('electrical-automation:electrical-drawing:job-search');
   await page.locator('#v3-compare').getByRole('button',{name:'加入待投递'}).click();
   const application=personal.locator('article[data-app]').filter({hasText:'洁净暖通实施工程师助理'});
   await expect(application).toContainText('待投递');

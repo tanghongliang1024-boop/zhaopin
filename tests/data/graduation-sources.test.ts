@@ -1,5 +1,17 @@
 import {expect,it} from 'vitest';
-import {jobs,queryJobs,coverageCells} from '../../src/modules/graduation';
+import {jobs,queryJobs,coverageCells,assessRequirements} from '../../src/modules/graduation';
+it('does not let degree, cohort and major stand in for computing skills or field-work requirements',()=>{
+  const infra=jobs.find(job=>job.id==='deepexi-campus-c4')!;
+  const facts={education:{value:'bachelor',source:'self' as const},cohort:{value:2027,source:'self' as const},
+    major:{value:'计算机科学',source:'self' as const}};
+  expect(infra.requirements.map(r=>r.quote).join(' ')).toMatch(/Shell/i);
+  expect(assessRequirements(infra.requirements,facts).summary).toBe('需要核实');
+  for(const id of ['zime-10411-1','zime-10411-2']){
+    const requirements=jobs.find(job=>job.id===id)!.requirements;
+    expect(requirements.find(r=>r.quote.includes('CAD'))?.priority).toBe('hard');
+    expect(requirements.find(r=>r.quote.includes('PLC'))?.priority).toBe('preferred');
+  }
+});
 const query={cohort:2027,at:'2026-12-03T04:00:00Z'};
 it('keeps previously saved applicant keys and never grants open status to a historical source candidate',()=>{
  const preserved=jobs.find(j=>j.company.includes('数字工程院') && j.title==='软件开发岗');
