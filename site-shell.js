@@ -74,7 +74,7 @@
     document.getElementById('identityBrand').textContent = active ? '高就 · '+names[active] : '高就';
     document.getElementById('identitySwitch').textContent = active ? '切换身份' : '选择身份';
     const links = active==='admissions' ? [['#home','首页'],['#admissions/schools','院校专业'],['#admissions/plans','志愿方案'],['#my','我的']] : active==='careers' ? [['#home','首页'],['#positions?find=1','找岗位'],['#tracking','我的投递'],['#my','我的']] : [['#home','首页'],['#admissions','高考志愿'],['#positions','招聘就业'],['#my','我的']];
-    links.splice(links.length-1,0,['#growth','成长规划'],['./graduate.html','毕业选岗']);
+    links.splice(links.length-1,0,['./journey.html','生涯规划'],['#growth','成长规划'],['./graduate.html','毕业选岗']);
     function isActive(href) {
       if(href==='#growth') return current==='growth';
       if(href==='#home') return current==='home'||(active==='admissions'&&location.hash==='#admissions')||(active==='careers'&&['#positions','#board'].includes(location.hash));
