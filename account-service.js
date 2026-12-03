@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const settings = window.GAOJIU_CLOUD;
+  let settings = window.GAOJIU_CLOUD;
   const listeners = new Set();
   let client;
   let session;
@@ -27,7 +27,23 @@
     });
     return initializing;
   }
+  // Retry only the missing same-site resources on an explicit user action.
+  async function reloadMissingComponents() {
+    const missing=[];
+    if (!window.supabase?.createClient) missing.push('sdk');
+    if (!window.GAOJIU_CLOUD?.url || !window.GAOJIU_CLOUD.publishableKey) missing.push('config');
+    await Promise.all(missing.map(component=>new Promise((resolve,reject)=>{
+      const original=document.querySelector('script[data-account-component="'+component+'"]');
+      if (!original || new URL(original.src).origin!==location.origin) { reject(fail('账号组件未加载。','unconfigured')); return; }
+      const script=document.createElement('script');
+      script.onload=()=>{script.remove();resolve();};
+      script.onerror=()=>{script.remove();reject(fail('账号组件暂未加载。','unconfigured'));};
+      script.src=original.src;
+      original.after(script);
+    })));
+  }
   async function initialize() {
+    settings=window.GAOJIU_CLOUD;
     if (!settings?.url || !settings?.publishableKey || !window.supabase) {
       throw fail('账号服务尚未配置完成。', 'unconfigured');
     }
@@ -291,6 +307,7 @@
   }
   window.GaojiuAccount = {
     journeyPolicy,
+    reloadMissingComponents,
     journeyFeatures,
     journeyV4,
     graduateRpc,

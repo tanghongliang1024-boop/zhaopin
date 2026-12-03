@@ -4,9 +4,10 @@ import {chromium,expect} from '@playwright/test';
 
 const homes=['https://xiangqi-careers-board.tanghongliang1024.chatgpt.site/','https://tanghongliang1024-boop.github.io/zhaopin/'];
 const files=['journey-v4.js','journey-v4.css','account-config.js','account-service.js'];
+const homeFiles=['choices.js','identity.js','site-shell.js','account-service.js'];
 const cwd=new URL('../../',import.meta.url),sha=execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim();
 const hash=data=>createHash('sha256').update(data).digest('hex');
-const expected=Object.fromEntries(files.map(file=>[file,hash(execFileSync('git',['cat-file','blob',sha+':dist/'+file],{cwd,maxBuffer:25*1024*1024}))]));
+const expected=Object.fromEntries([...new Set([...files,...homeFiles])].map(file=>[file,hash(execFileSync('git',['cat-file','blob',sha+':dist/'+file],{cwd,maxBuffer:25*1024*1024}))]));
 const publicAPI='https://gaojiu-journey-api.tanghongliang1024.chatgpt.site';
 const browser=await chromium.launch({channel:'chrome'});
 try{
@@ -27,6 +28,16 @@ try{
         writes.push(req.method()+' '+url.pathname);return route.abort();
       });
       expect((await page.goto(home))?.status()).toBe(200);
+      const portal=page.locator('#portalApp');
+      await expect(portal.getByRole('heading',{name:'你现在主要想做什么？'})).toBeVisible();
+      for(const role of ['careers','admissions'])await expect(portal.locator('[data-choose-identity="'+role+'"]')).toBeEnabled();
+      const homeHashes={};
+      for(const file of homeFiles){
+        const url=await page.locator('script[src*="'+file+'"]').evaluate(script=>script.src);
+        const res=assets.get(url);
+        expect(res?.status(),file).toBe(200);
+        homeHashes[file]=hash(await res.body());expect(homeHashes[file],file).toBe(expected[file]);
+      }
       await page.locator('a[href*="journey.html"]:visible').first().click();
       await expect(page.getByRole('heading',{name:'学业与职业规划',exact:true})).toBeVisible();
       const select=page.getByLabel('选择职业',{exact:true});await expect(select.locator('option')).toHaveCount(80);
@@ -58,7 +69,7 @@ try{
       expect(services.flags).toEqual({recommendations:true,transfer:true,notifications:true,schoolReports:true});
       expect(services).toMatchObject({status:200,service:{version:4,ready:true},anonymousRead:401,policyStatus:200,policyPhases:['admissions','career','study'],authStatus:200,signupEnabled:true});
       expect(errors).toEqual([]);expect(writes).toEqual([]);
-      console.log(JSON.stringify({url:page.url(),at:new Date().toISOString(),sha,careers:80,mobileWidth:320,services,hashes,writes,errors}));
+      console.log(JSON.stringify({url:page.url(),at:new Date().toISOString(),sha,careers:80,mobileWidth:320,guestIdentityChoices:2,services,homeHashes,hashes,writes,errors}));
     }finally{await context.close();}
   }
 }finally{await browser.close();}
