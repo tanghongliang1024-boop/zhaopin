@@ -94,8 +94,12 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     return shown??{period:input.period,groups:report.groups.map(g=>({metric:g.metric,status:'suppressed'}))};
   }
   if(input.op==='legacy.read'||input.op==='legacy.save'){
-    if(!c.legacyMigrated){
+    for(let attempt=0;!c.legacyMigrated&&attempt<2;attempt++){
+      try{
       const source=await rpc<{choices:{choice_key:string;value:unknown;revision:number}[];sourceHash:string}>({action:'legacySource'});
+      if(!source.choices.length){
+        await rpc<Control>({action:'legacyEmpty',domain:'admissions'});c=await control();break;
+      }
       const docs=await admissionRecords(env.DB,owner,c.admissions);
       docs.legacy=source.choices.map(row=>({id:row.choice_key,version:row.revision,data:{value:row.value}}));
       const cmd=crypto.randomUUID();
@@ -103,6 +107,10 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
       c=await rpc<Control>({action:'commit',kind:'legacy.migrate',domain:'admissions',stamp:c.stamp,id:cmd,fingerprint:source.sourceHash,sourceHash:source.sourceHash});
       await discardOld(env.DB,owner,c.admissions);
       c=await control();
+      }catch(error){
+        if(!(error instanceof RequestError)||error.status!==409||attempt>0)throw error;
+        c=await control();
+      }
     }
     const records=await admissionRecords(env.DB,owner,c.admissions);
     const rows=Object.entries(c.legacyVersions).map(([k,revision])=>({choice_key:k,revision,value:records.legacy?.find(e=>e.id===k)?.data.value??null}));
