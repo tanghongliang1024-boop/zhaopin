@@ -116,10 +116,14 @@ async function run() {
     await page.getByRole('checkbox',{name:'允许带入该版本关联的成果标题和本人分工'}).check();
     await page.getByRole('button',{name:'使用所选成长版本'}).click();
     await expect(page.getByRole('checkbox',{name:'B的跟岗工单'})).toBeVisible();
+    await page.evaluate(()=>{window.testJourneyFeatures={recommendations:true,transfer:false,notifications:true,schoolReports:true};document.dispatchEvent(new Event('visibilitychange'));});
+    await expect(page.getByLabel('本人选择带入的职业档案版本')).toHaveCount(0);
     await page.getByLabel('我的选岗理由').fill('希望有带教轮班');
     await page.getByLabel('当前申请状态').selectOption('已投递');
     await page.getByRole('button',{name:'确认记录这次申请'}).click();
     await expect(page.getByRole('region',{name:'申请进度与主求职岗位'})).toContainText('希望有带教轮班');
+    const disabledApply=await page.evaluate(()=>window.journeyTest.calls.filter(x=>x.command?.type==='application.save').at(-1));
+    assert.equal(Object.hasOwn(disabledApply.command.data,'profileId'),false,'带入停用后新增申请不能重新带入已授权的个人档案');
     page.once('dialog',d=>d.accept());
     await page.getByRole('button',{name:'撤回成长授权'}).click();
     await expect(page.getByRole('checkbox',{name:'B的跟岗工单'})).toHaveCount(0);
