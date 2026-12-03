@@ -22,7 +22,7 @@ export function bootstrapGraduate(browser:Browser){
     evidence:(revision,careerId)=>readGrowthChoice(account,revision,careerId),
     confirmTask:(revision,careerId,key,id)=>confirmGrowthTask(account,revision,careerId,key,id),
     legacy:()=>listLegacy(browser.Tracker,jobs),id:()=>browser.crypto.randomUUID(),now:clock
-  },(data:EvidenceSelection|null)=>publicPane.setEvidence(data),()=>publicPane.clearPrivate(),j=>publicPane.addComparison(j));
+  },(data:EvidenceSelection|null)=>publicPane.setEvidence(data),()=>publicPane.clearPrivate(),j=>publicPane.addComparison(j),j=>publicPane.showJob(j));
   return ()=>{privatePane.dispose();publicPane.dispose();};
 }
 bootstrapGraduate(window as unknown as Browser);

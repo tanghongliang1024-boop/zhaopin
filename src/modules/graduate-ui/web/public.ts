@@ -99,5 +99,5 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     ownFacts[k]={value,source:'self'};
   }renderDetail();});
   renderCompare();renderResults();
-  return {addComparison(j:Job){picks.set(unique(j),j);renderCompare();renderDetail();renderResults();compare.scrollIntoView();},clearPrivate,setEvidence(next:EvidenceSelection|null){evidence=next;renderDetail();},dispose(){for(const fn of disposals)fn();}};
+  return {showJob(j:Job){chosen=j;renderDetail();detail.focus();},addComparison(j:Job){picks.set(unique(j),j);renderCompare();renderDetail();renderResults();compare.scrollIntoView();},clearPrivate,setEvidence(next:EvidenceSelection|null){evidence=next;renderDetail();},dispose(){for(const fn of disposals)fn();}};
 }
