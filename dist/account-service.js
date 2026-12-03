@@ -171,8 +171,11 @@
         const messages = {consent:'请先确认本次云端保存用途。',upgrade_required:'请先确认升级职业成长档案。',limit:'记录数量已达到当前上限。',not_found:'记录不存在或已被删除。',validation:'资料格式或关联不正确，请检查填写内容。',conflict:'云端已有更新，请重新读取后操作。'};
         if (Object.hasOwn(messages,error.hint)) throw fail(messages[error.hint],error.hint);
       }
-      if (error.code === '40001') throw fail('云端已有更新。请先读取最新版本，再合并保存。','conflict');
+      if (path === 'rpc/mutate_job_workspace_v3' && error.code === 'PT503') throw fail('新增记录已暂停，仍可撤回资料。','paused');
+      if (path === 'rpc/mutate_job_workspace_v3' && error.code === 'PT404') throw fail('记录已不存在，请重新读取。','conflict');
+      if ((path === 'rpc/mutate_job_workspace_v3' && response.status === 409) || error.code === '40001') throw fail('云端已有更新。请先读取最新版本，再合并保存。','conflict');
       if (error.code === '22023' || error.code === '22007' || error.code === '22008') throw fail('资料格式或关联不正确，请检查填写内容后再保存。','validation');
+      if (response.status === 403 && path.startsWith('rpc/read_job_metrics_v3')) throw fail('当前账号无权查看运营月报。','forbidden');
       if (response.status === 401 || response.status === 403) throw fail('登录已失效，请重新登录。','session');
       throw fail('云档操作未完成，请检查网络后重试。','cloud');
     }
@@ -213,18 +216,26 @@
     get_growth_snapshot_v2:['p_revision']
   });
   function growthV2Rpc(name,args) {
+    const owner = user()?.id;
+    if (!owner) return Promise.reject(fail('请先登录，再读取或保存成长资料。','session'));
     return timed(async () => {
       const fields = typeof name === 'string' && Object.hasOwn(growthV2Arguments,name) ? growthV2Arguments[name] : null;
       if (!fields || !args || typeof args !== 'object' || Array.isArray(args) || Object.keys(args).length !== fields.length || fields.some(key=>!Object.hasOwn(args,key))) throw fail('职业成长请求字段不正确。','validation');
       try {
-        return await accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},user()?.id);
+        return await accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},owner);
       } catch(error) {
         if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || error?.code === 'cloud' || !error?.code) throw fail('网络连接未完成，请稍后重试。','network');
         throw error;
       }
     }).catch(error => { if (error?.code === 'timeout') throw fail('网络连接未完成，请稍后重试。','network'); throw error; });
   }
+  function graduateRpc(name,args) {
+    const fields = {list_job_growth_choices_v3:[],read_job_workspace_v3:[],mutate_job_workspace_v3:['p_command_id','p_expected_revision','p_command'],read_job_metrics_v3:['p_month']};
+    if (!Object.hasOwn(fields,name) || !args || Object.keys(args).length!==fields[name].length || fields[name].some(key=>!Object.hasOwn(args,key))) return Promise.reject(fail('选岗请求字段不正确。','validation'));
+    return accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},user()?.id);
+  }
   window.GaojiuAccount = {
+    graduateRpc,
     ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,
     resendVerification,requestPasswordReset,updatePassword,recoveryPending,growthV2Rpc,
     authNotice:() => callbackNotice,
