@@ -1,3 +1,6 @@
+import {careerMatch,type StagePreference} from '../application/stage-matching';
+import {ruleVersion} from '../../journey-match-v4';
+import {readStagePreference,stageResult} from './stage-result';
 import type {Facts} from '../../graduation';
 import {evidenceAtVersion,authorizedMaterials,matchingGrant} from '../application/private-snapshot';
 import {factsFromProfile,readFacts,requirementPreview} from './eligibility';
@@ -10,11 +13,12 @@ const stages=['待投递','已投递','笔试','面试','已获录用','已结�
 const stageOptions=stages.map(v=>[v,v] as [string,string]);
 const decisions:[string,string][]=[['pending','待决定'],['accepted','已接受'],['declined','已谢绝']];
 export function jobsScreen():Screen{
+  let preference:StagePreference={mode:'stage'};
   let career='',region='',order='career',cohort=0,selected:JobOption|undefined,resume='',profileKey='';
   let answers:Facts={},pageNumber=1,warningId='',warningJob='',warningText='',activeGrant='';
   const key=(j:JobOption)=>JSON.stringify([j.id,j.batch,j.version]);
   return {
-    clear(){answers={};activeGrant='';pageNumber=1;warningId='';warningJob='';warningText='';career='';region='';cohort=0;selected=undefined;order='career';resume='';profileKey='';},
+    clear(){preference={mode:'stage'};answers={};activeGrant='';pageNumber=1;warningId='';warningJob='';warningText='';career='';region='';cohort=0;selected=undefined;order='career';resume='';profileKey='';},
     render(c){
       const at=c.svc.now(),catalog=c.svc.atlas,w=c.work.career;
       const year=cohort||at.getFullYear()+(at.getMonth()>=6?1:0);
@@ -25,14 +29,14 @@ export function jobsScreen():Screen{
         note(result.reason||result.coverage)+'<div class="cards">'+result.items.slice((pageNumber-1)*48,pageNumber*48).map(j=>item(j.title,facts([['单位',j.company],['公告工作地',j.location],['批次',j.batch],['报名状态',j.status]])+link(j.sourceUrl,'查看招聘原文')+' '+btn('核对岗位及条款','choose-job',key(j)))).join('')+'</div>'+(pages>1?'<div class="actions">'+(pageNumber>1?btn('上一页岗位','jobs-prev'):'')+note('第 '+pageNumber+' / '+pages+' 页')+(pageNumber<pages?btn('下一页岗位','jobs-next'):'')+'</div>':'')+
         '<a href="./graduate.html">查看毕业选岗的完整列表、个人条件逐项核对与既有投递记录</a>');
       const profiles=entries(w,'profile'),chosenProfile=profiles.find(p=>p.id+'@'+p.version===profileKey&&value(p,'careerId')===selected?.careerId);
-      const currentGrant=latest(w,'jobGrowth')[0],grant=matchingGrant(currentGrant,chosenProfile),grantKey=grant?grant.id+'@'+grant.version:'';
+      const currentGrant=latest(w,'jobGrowth')[0],grant=c.features.transfer?matchingGrant(currentGrant,chosenProfile):undefined,grantKey=grant?grant.id+'@'+grant.version:'';
       if(activeGrant&&activeGrant!==grantKey){answers={};resume='';}activeGrant=grantKey;
       const materials=authorizedMaterials(grant);
       const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业原文',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资原文',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+link(selected.sourceUrl,'当前公告原文'))+
         (c.owner&&c.features.transfer?select('job-profile','本人选择带入的职业档案版本',[['','手工核对，不带入'],...profiles.filter(p=>value(p,'careerId')===selected?.careerId).map(p=>[p.id+'@'+p.version,'版本 '+p.version+' · '+value(p,'term')] as [string,string])],profileKey):'')+
         (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别，成果可单独选择。改用其他职业或版本时，以前申请里的授权材料将同时移除。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
         (currentGrant?note('求职已授权的成长版本　'+value(currentGrant,'profileVersion'))+btn('撤回成长授权','revoke-growth'):'')+
-        requirementPreview(selected,answers)+btn('查看岗位风险提醒','job-warning')+(warningJob===selected.id?note(warningText):'')+'<form data-form="resume-preview"><fieldset><legend>选择要使用的公告关键词</legend>'+(selected.keywords??selected.quotes.map(q=>({term:q,quote:q,source:selected!.sourceUrl}))).map((x,i)=>'<div>'+check('quote',x.term,String(i))+note(x.quote)+link(x.source,'关键词原文')+'</div>').join('')+'</fieldset>'+
+        requirementPreview(selected,answers)+(c.features.recommendations?stageResult('career',careerMatch(catalog,selected,region,answers,c.policy,preference),preference):'')+btn('查看岗位风险提醒','job-warning')+(warningJob===selected.id?note(warningText):'')+'<form data-form="resume-preview"><fieldset><legend>选择要使用的公告关键词</legend>'+(selected.keywords??selected.quotes.map(q=>({term:q,quote:q,source:selected!.sourceUrl}))).map((x,i)=>'<div>'+check('quote',x.term,String(i))+note(x.quote)+link(x.source,'关键词原文')+'</div>').join('')+'</fieldset>'+
         (materials.length?'<fieldset><legend>选择本人确认的成果</legend>'+materials.map(m=>check('evidence',value(m,'title'),m.id)).join('')+'</fieldset>':'')+
         save('生成可编辑的简历摘录')+'</form>'+(resume?'<label class="field">简历摘录，可自行复制或编辑<textarea name="resume-text">'+esc(resume)+'</textarea></label><a href="./index.html#resume">打开我的简历</a>':'')+
         (c.owner?'<form data-form="job-apply">'+field('reason','我的选岗理由')+(warningId?check('risk-change','本次申请替换了刚查看风险提示的岗位'):'')+select('stage','当前申请状态',stageOptions)+save('确认记录这次申请')+'</form>':c.askLogin())):'';
@@ -61,14 +65,25 @@ export function jobsScreen():Screen{
       if(k==='withdraw-outcome'&&c.confirm('确认撤回就业去向及其统计贡献？'))await c.write('career',{type:'outcome.withdraw',id});
     },
     async submit(c,k,f){
+      if(k==='stage-weights'&&c.features.recommendations){preference=readStagePreference(f);c.render();return;}
       const w=c.work.career,from=(keys:string[]):Fields=>Object.fromEntries(keys.map(q=>[q,str(f,q)]).filter(x=>x[1]));
-      if(k==='growth-use'&&c.features.transfer&&selected){const p=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);if(!p)throw Error('请重新选择档案版本。');const refs=str(f,'include')?evidenceAtVersion(w,p).map(e=>({id:e.id,version:e.version})):[];if(await c.write('career',{type:'growth.use',data:{profileId:p.id,profileVersion:p.version,careerId:selected.careerId,directionId:value(p,'directionId'),evidenceRefs:refs}})){answers=factsFromProfile(p);c.render();}return;}
+      if(k==='growth-use'&&c.features.transfer&&selected){
+        const job=selected,profile=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===job.careerId);
+        if(!profile)throw Error('请重新选择档案版本。');
+        const refs=str(f,'include')?evidenceAtVersion(w,profile).map(e=>({id:e.id,version:e.version})):[];
+        const saved=await c.write('career',{type:'growth.use',data:{profileId:profile.id,profileVersion:profile.version,careerId:job.careerId,directionId:value(profile,'directionId'),evidenceRefs:refs}});
+        if(saved&&selected===job&&profileKey===profile.id+'@'+profile.version&&c.features.transfer&&matchingGrant(latest(c.work.career,'jobGrowth')[0],profile)){
+          answers=factsFromProfile(profile);c.render();
+        }
+        return;
+      }
       if(k==='job-apply'&&selected){
         const maybe=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);
         const p=c.features.transfer&&matchingGrant(latest(w,'jobGrowth')[0],maybe)?maybe:undefined;
         const old=latest(w,'application').find(r=>r.data.jobId===selected!.id&&r.data.batch===selected!.batch&&r.data.origin==='internal');
         if(old){c.say('已有本批次的申请记录，可在申请进度中继续更新。');return;}
-        const didSave=await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['stage','reason']),careerId:selected.careerId,directionId:value(p,'directionId'),jobId:selected.id,batch:selected.batch,version:selected.version,title:selected.title,sourceUrl:selected.sourceUrl,origin:'internal',region,terms:{quotes:selected.quotes,location:selected.location,company:selected.company,salary:selected.salary,shift:selected.shift},...(p?{profileId:p.id,profileVersion:p.version}:{})}});
+        const scoreInfo=c.features.recommendations?{scoreVersion:c.policy.career?.ruleVersion??ruleVersion}:{};
+        const didSave=await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['stage','reason']),...scoreInfo,careerId:selected.careerId,directionId:value(p,'directionId'),jobId:selected.id,batch:selected.batch,version:selected.version,title:selected.title,sourceUrl:selected.sourceUrl,origin:'internal',region,terms:{quotes:selected.quotes,location:selected.location,company:selected.company,salary:selected.salary,shift:selected.shift},...(p?{profileId:p.id,profileVersion:p.version}:{})}});
         if(didSave&&warningId&&str(f,'risk-change')&&warningJob!==selected.id)await c.write('career',{type:'choice.change',id:c.svc.id(),data:{objectId:warningJob,context:'career',warningId,replacementId:selected.id}});
       }
       if(k==='external-apply')await c.write('career',{type:'application.save',id:c.svc.id(),data:{...from(['title','careerId','region','sourceUrl','batch','stage']),origin:'external'}});
@@ -79,7 +94,7 @@ export function jobsScreen():Screen{
       if(k==='requirements'&&selected){answers=readFacts(selected,f);c.render();}
       if(k==='resume-preview'&&selected){
         const quotes=strings(f,'quote').map(n=>selected!.keywords?.[Number(n)]?.term??selected!.quotes[Number(n)]).filter(Boolean);
-        const p=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);const materials=authorizedMaterials(matchingGrant(latest(w,'jobGrowth')[0],p)).filter(e=>strings(f,'evidence').includes(e.id));
+        const p=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);const materials=authorizedMaterials(c.features.transfer?matchingGrant(latest(w,'jobGrowth')[0],p):undefined).filter(e=>strings(f,'evidence').includes(e.id));
         if(!quotes.length&&!materials.length)throw Error('请先勾选要使用的公告原句或本人成果。');
         resume=[...quotes.map(q=>'岗位原文　'+q),...materials.map(m=>'本人成果　'+value(m,'title')+'　'+value(m,'contribution')),'岗位来源　'+selected.sourceUrl].join('\n');c.render();
       }

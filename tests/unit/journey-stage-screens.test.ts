@@ -29,7 +29,7 @@ it('shows the published study weights, stage evidence and unknowns in the studen
   const c=context(),screen=studyScreen();
   let html=screen.render(c);
   expect(html).toContain('独立教学规则');
-  expect(html).toContain('92.5');
+  expect(html).toContain('<dt>匹配总分</dt><dd>92.5</dd>');
   c.work.career!.records.evidence![0]!.data.directionId='other';
   html=screen.render(c);
   expect(html).toContain('资料不足，暂无总分');expect(html).not.toContain('92.5');
@@ -44,9 +44,17 @@ it('uses current job terms, manual answers, city and career policy without readi
   await screen.submit!(c,'requirements',form({'fact-drawing':'true'}));
   expect(screen.render(c)).toContain('资料不足，暂无总分');
   await screen.submit!(c,'requirements',form({'fact-drawing':'true','fact-school':'湖南机电职业技术学院','fact-major':'电气自动化技术','fact-education':'college'}));
-  expect(screen.render(c)).toContain('97');
+  expect(screen.render(c)).toContain('<dt>匹配总分</dt><dd>97</dd>');
   await screen.submit!(c,'requirements',form({'fact-drawing':'false','fact-school':'湖南机电职业技术学院','fact-major':'电气自动化技术','fact-education':'college'}));
   expect(screen.render(c)).toContain('不满足本批报名条件');
   c.features.recommendations=false;
   expect(screen.render(c)).not.toContain('独立求职规则');
+});
+it('changes weights without manufacturing missing evidence and rejects invalid study deadlines',async()=>{
+  const c=context(),screen=studyScreen();
+  await screen.submit!(c,'stage-weights',form({mode:'custom',P:'0',C:'0',S:'100',R:'0'}));
+  expect(screen.render(c)).toContain('<dt>匹配总分</dt><dd>85</dd>');
+  await screen.submit!(c,'stage-weights',form({mode:'stage'}));
+  Object.assign(c.work.career!.records.plan![0]!.data,{status:'doing',dueDate:'2026-13-44'});
+  expect(screen.render(c)).toContain('<dt>匹配总分</dt><dd>资料不足，暂无总分</dd>');
 });

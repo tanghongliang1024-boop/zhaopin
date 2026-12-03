@@ -1,3 +1,5 @@
+import {studyMatch,type StagePreference} from '../application/stage-matching';
+import {readStagePreference,stageResult} from './stage-result';
 import {changedFields} from '../../journey-match-v4';
 import {entries,latest,value,type Entry,type Fields} from '../contracts';
 import {careerOptions,educationOptions,phaseNames,regionOptions} from './explore';
@@ -8,9 +10,10 @@ const statuses:[string,string][]=[['todo','待办'],['doing','进行中'],['done
 const dateLabel=(input:string)=>input?input.replace('T',' '):'未知';
 const show=(v:unknown)=>Array.isArray(v)?v.join('、'):typeof v==='object'&&v?JSON.stringify(v):String(v??'未填');
 export function studyScreen():Screen{
+  let preference:StagePreference={mode:'stage'};
   let historyBefore='',historyAfter='',editCareer='',phase='',term='',historyResult='',alt='',eventFilter='',eventCity='',transferOpened=false;
   return {
-    clear(){historyBefore='';historyAfter='';editCareer='';phase='';term='';historyResult='';alt='';eventFilter='';eventCity='';transferOpened=false;},
+    clear(){preference={mode:'stage'};historyBefore='';historyAfter='';editCareer='';phase='';term='';historyResult='';alt='';eventFilter='';eventCity='';transferOpened=false;},
     render(c){
       if(!c.owner)return panel('学期成长',c.askLogin()+note('公开职业目录可查看各阶段的行动、交付物及依据。'));
       const w=c.work.career,atlas=c.svc.atlas,profiles=entries(w,'profile'),p=profiles[0];
@@ -45,7 +48,9 @@ export function studyScreen():Screen{
           (c.features.notifications&&!['cancelled','withdrawn'].includes(value(r,'status'))&&Date.parse(value(r,'endAt')||value(r,'startAt'))>=c.svc.now().getTime()?'<form data-form="subscribe"><input type="hidden" name="eventId" value="'+esc(r.id)+'">'+select('leadHours','提前提醒',[['24','提前一天'],['2','提前两小时'],['0','开始时']])+save('订阅站内提醒')+'</form>':note(c.features.notifications?'活动已结束、取消或日期待核实。':'新增站内提醒暂时停用。'))+btn('导出日历','calendar',r.id))).join('')||note('在当前条件下，暂未收录已公开的本地活动。'))+
         '<h3>我的提醒</h3>'+latest(w,'subscription').map(r=>item(value((w?.opportunities??[]).find(e=>e.id===value(r,'eventId')),'title')||'已订阅活动',note('提前 '+value(r,'leadHours')+' 小时')+btn('取消订阅','remove-subscription',r.id))).join('')+
         (w?.notifications??[]).map(r=>item(value(r,'title')||'到期提醒',note(value(r,'message')||value(r,'startAt')||'查看活动原文核对时间。'))).join(''));
-      return profile+transfer+tasks+evidence+review+changes+opportunities;
+      const today=new Date(c.svc.now().getTime()+8*3600000).toISOString().slice(0,10);
+      const diagnosis=c.features.recommendations&&p?stageResult('study',studyMatch(atlas,w,p,today,c.policy,preference),preference):'';
+      return profile+diagnosis+transfer+tasks+evidence+review+changes+opportunities;
     },
     change(c,k,v){if(k==='study-career')editCareer=v;else if(k==='alternative')alt=v;else if(k==='event-career')eventFilter=v;else if(k==='event-city')eventCity=v;else return;c.render();},
     async click(c,k,id){
@@ -61,6 +66,7 @@ export function studyScreen():Screen{
       if(k==='calendar'){const row=c.work.career?.opportunities.find(x=>x.id===id);if(!row)throw Error('活动版本已变化。');downloadCalendar(row);}
     },
     async submit(c,k,f){
+      if(k==='stage-weights'&&c.features.recommendations){preference=readStagePreference(f);c.render();return;}
       const w=c.work.career,p=entries(w,'profile')[0];
       if(k==='study-profile'){
         editCareer=str(f,'study-career');phase=str(f,'phase');term=str(f,'term');
