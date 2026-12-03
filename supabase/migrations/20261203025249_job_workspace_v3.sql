@@ -124,8 +124,9 @@ begin
       raise exception 'Select a growth target and revision' using errcode='22023'; end if;
     perform 1 from growth_private.profiles p where p.user_id=uid and not p.deleted for share;
     if not found then raise exception 'Growth profile unavailable' using errcode='22023'; end if;
-    select v.snapshot into linked from growth_private.versions v where v.user_id=uid and v.revision=(p_command->>'revision')::bigint;
-    if not exists(select 1 from jsonb_array_elements(linked#>'{workspace,profile,goals}') goal where goal->>'careerId'=p_command->>'careerId') then
+    select case v.schema_version when 1 then v.snapshot#>'{profile,goals}' when 2 then v.snapshot#>'{workspace,profile,goals}' end
+      into linked from growth_private.versions v where v.user_id=uid and v.revision=(p_command->>'revision')::bigint;
+    if not exists(select 1 from jsonb_array_elements(linked) goal where goal->>'careerId'=p_command->>'careerId') then
       raise exception 'Unknown growth target or version' using errcode='22023'; end if;
     linked:=jsonb_build_object('revision',(p_command->>'revision')::bigint,'careerId',p_command->>'careerId');
   end if;
@@ -207,7 +208,9 @@ begin
     end if;
     update job_private.owners set outcome=destination where user_id=uid;
     update job_private.events set external=coalesce(destination->>'source'='external',false) where user_id=uid and kind='outcome';
-    if not found then event_kind:='outcome'; end if;
+    -- Different consented saves can fall on opposite sides of an interview.
+    -- Keep their times, deduplicate people within cohorts, and purge together.
+    event_kind:='outcome';
   elsif op='outcome.withdraw' then
     update job_private.owners set outcome=null where user_id=uid;
     delete from job_private.events where user_id=uid and kind='outcome';

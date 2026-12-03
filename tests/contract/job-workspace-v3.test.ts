@@ -53,10 +53,11 @@ test('A07/A08/A09 withdraw independently, reject stale writes and forged owner',
   const s=await value(await write({type:'consent.stats',enabled:true},intent.revision,b));
   const dest={type:'outcome.save',status:'employed',workRegion:'广州',month:'2026-12',source:'external'};
   const saved=await value(await write(dest,s.revision,b));expect(saved.outcome).toMatchObject({status:'employed',workRegion:'广州'});
-  const savedTime=async()=> (await api.db.client.query("select seen_at::text t from job_private.events where user_id=$1 and kind='outcome'",[b])).rows[0].t;
+  const savedTime=async()=> (await api.db.client.query("select min(seen_at)::text t from job_private.events where user_id=$1 and kind='outcome'",[b])).rows[0].t;
   const before=await savedTime();
   const corrected=await value(await write({...dest,workRegion:'长沙'},saved.revision,b));
   expect(await savedTime()).toBe(before);
+  expect((await api.db.client.query("select count(*)::int n from job_private.events where user_id=$1 and kind='outcome'",[b])).rows[0].n).toBe(2);
   const opted=await value(await write({type:'consent.stats',enabled:false},corrected.revision,b));
   expect(opted.outcome).toEqual(corrected.outcome);
   const deleted=await value(await write({type:'outcome.withdraw'},opted.revision,b));expect(deleted.outcome).toBeNull();
@@ -154,4 +155,13 @@ test('A05/A08 a writer blocked on an actual row lock cannot restore a withdrawn 
     await deleting.query('commit');expect(await result).toBe('PT409');
   } finally { await deleting.query('rollback');await stale.query('rollback');await deleting.end();await stale.end(); }
   expect((await value(await rpc('read_job_workspace_v3',{},b))).outcome).toBeNull();
+});
+test('V1 growth target can be selected by exact owner and revision and detached independently',async()=>{
+  const legacy={stage:'university',education:'bachelor',major:'软件工程',term:'2026春',goals:profile().goals,travel:'unknown',shifts:'unknown',evidence:[],taskStates:{},taskNotes:{}};
+  const saved=await value(await rpc('save_growth_profile',{p_profile:legacy,p_expected_revision:0,p_privacy_consent:true},b));
+  const cmd={type:'consent.growth',revision:saved.revision,careerId:'software-development'};
+  expect((await write({...cmd,careerId:'electrical-automation'},0,b)).ok).toBe(false);
+  const selected=await value(await write(cmd,0,b));
+  expect(selected.growthLink).toEqual({revision:saved.revision,careerId:'software-development'});
+  expect((await value(await write({type:'consent.growth',enabled:false},selected.revision,b))).growthLink).toBeNull();
 });
