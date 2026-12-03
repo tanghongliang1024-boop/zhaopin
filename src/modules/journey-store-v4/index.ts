@@ -11,6 +11,8 @@ export interface Command {type:string;id?:string;data?:Data}
 export type Envelope=
   |{op:'read';domain:Domain}
   |{op:'mutate';domain:Domain;commandId:string;expectedRevision:number;command:Command}
+  |{op:'legacy.read'}
+  |{op:'legacy.save';key:string;value:unknown;expectedRevision:number;commandId:string}
   |{op:'report';audience:'operations'|'school'|'calibration';period:string;scope?:string};
 export interface Report {period:string;groups:{metric:string;status:'ready'|'observing'|'empty'|'suppressed';numerator?:number;denominator?:number;unknown?:number}[]}
 
@@ -19,9 +21,9 @@ export interface Report {period:string;groups:{metric:string;status:'ready'|'obs
 export const entryFields={
   decision:['careerIds','primaryCareer','directionId','region','major','province','rank','score','subjects','weights','scheme','reason','catalogVersion','scoreVersion','rulesVersion','sources','preferences','year','school','education','planIds','constraints','scores','evidence','sourceVersion'],
   admission:['school','major','education','entryMonth','graduationMonth','cohort','decisionId','status'],
-  profile:['careerIds','primaryCareer','careerId','directionId','region','term','major','education','phase','stage','cohort','graduationMonth','school','subjects','preferences','reason','previousVersion'],
+  profile:['careerIds','primaryCareer','careerId','directionId','region','term','termCalendar','major','education','phase','stage','cohort','graduationMonth','school','subjects','preferences','reason','previousVersion'],
   plan:['careerId','directionId','term','taskId','title','phase','status','dueDate','note','deliverable','requirementId'],
-  evidence:['careerId','directionId','type','title','contribution','verification','url','occurredOn','term','taskId','requirementId'],
+  evidence:['careerId','directionId','type','title','contribution','verification','verificationMethod','url','occurredOn','term','taskId','requirementId'],
   subscription:['eventId','version','leadHours'],
   offer:['careerId','title','employer','region','salary','benefits','shift','expiresAt','status','applicationId','origin','salaryPeriod'],
   application:['careerId','directionId','jobId','batch','version','title','stage','origin','sourceUrl','region','reason','profileVersion','keywords','intent','terms','scoreVersion','interviewAt'],
@@ -37,4 +39,3 @@ export type EntryGroup=keyof typeof entryFields;
 export const deletable:readonly EntryGroup[]=['profile','plan','evidence','subscription','offer','opportunity'];
 export const purposes:readonly Purpose[]=['transfer','operations','school','calibration'];
 export const transferable=['major','region','careerIds','primaryCareer','directionId','education','province','subjects','school'] as const;
-
