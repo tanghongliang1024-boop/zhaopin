@@ -2,7 +2,7 @@ import {mountJourney} from '../../../src/modules/journey-ui-v4';
 import type {Career,Entry,Fields,Workspace} from '../../../src/modules/journey-ui-v4/contracts';
 const career:Career={id:'school-teacher',name:'中小学教师',group:'教育',duty:'面向学生开展语文教学',requirement:'教学设计',evidence:'测试试讲材料',sourceUrl:'https://example.org/teacher',qualification:'按公告核对',industry:'教育',aiSupport:'资料整理',onsite:'课堂教学',directions:[{id:'junior-chinese',name:'初中语文'},{id:'primary-chinese',name:'小学语文'}],tasks:[{id:'teacher:lesson',phase:'foundation',action:'撰写语文教案',deliverable:'一份带学习目标的教案'}]};
 let owner='',listener=()=>{};const calls:Record<string,unknown>[]=[];
-const domains=new Map<string,Workspace>();const state=(d:string)=>{const key=owner+d;if(!domains.has(key))domains.set(key,{revision:0,records:{},consents:{},roles:[],opportunities:[],notifications:[]});return domains.get(key)!;};
+const domains=new Map<string,Workspace>();const state=(d:string)=>{const key=owner+d;if(!domains.has(key))domains.set(key,{revision:0,records:owner==='student-B'&&d==='career'?{profile:[{id:'profile-B',version:3,data:{careerId:'electrical-automation',careerIds:['electrical-automation'],directionId:'power',major:'电气自动化技术',term:'春季',evidenceRefs:[{id:'ev-B',version:1}]}}],evidence:[{id:'ev-B',version:1,data:{careerId:'electrical-automation',directionId:'power',title:'B的跟岗工单',contribution:'记录监测表'}}]}:{},consents:{},roles:[],opportunities:[],notifications:[]});return domains.get(key)!;};
 const electrical:Career={...career,id:'electrical-automation',name:'电气自动化',sourceUrl:'https://example.org/power',duty:'有带教的供电巡检',evidence:'去标识的随岗工单',directions:[{id:'power',name:'变配电'}],tasks:[{id:'power:draw',phase:'foundation',action:'阅读供电图纸',deliverable:'标注教学图'}]};
 let studyRelease:(()=>void)|undefined;let paused:Promise<void>|undefined;
 const searches:{owner:string;major:string}[]=[];
@@ -18,6 +18,7 @@ mountJourney(document.getElementById('journey')!,{
     if(envelope.expectedRevision!==w.revision)throw Error('版本冲突');const cmd=envelope.command as {type:string;id?:string;data?:Fields};
     const group=cmd.type.split('.')[0]!;w.revision++;
     if(cmd.type==='study.enter'){if(paused)await paused;return structuredClone(w);}
+    if(cmd.type==='growth.use'){w.records.jobGrowth=[{id:'grant',version:1,data:{...cmd.data,evidence:[{id:'ev-B',version:1,title:'B的跟岗工单',contribution:'记录监测表'}]}}];return structuredClone(w);}if(cmd.type==='growth.revoke'){w.records.jobGrowth=[];return structuredClone(w);}
     const row:Entry={id:cmd.id??'fixture-singleton',version:w.revision,data:structuredClone(cmd.data??{})};(w.records[group]??=[]).unshift(row);return structuredClone(w);
   }},
   atlas:{version:'fixture-v1',careers:[career,electrical],cities:[{code:'430100',name:'长沙',province:'湖南',industry:'测试',asOf:'2026-12-01',sourceUrl:'https://example.org/city',supply:'待核实',salary:'待核实',competition:'待核实',flow:'待核实'}],majors:[],sources:[],exploreMajor:()=>({state:'pending',matches:[]})},

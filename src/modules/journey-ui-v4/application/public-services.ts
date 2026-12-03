@@ -1,7 +1,7 @@
 import {queryJobs,assessRequirements,type Query,type Result,type Facts} from '../../graduation';
 import {deriveMatch,loadAdmissionOptions,extractJobKeywords} from '../../journey-match-v4';
 import type {Atlas} from '../contracts';
-import type {JobOption,PublicReads} from '../web/controller';
+import type {JobOption,PublicReads} from '../contracts';
 const opening:Record<string,string>={open:'报名期内',closed:'已截止',withdrawn:'已撤岗',upcoming:'尚未开始',unknown:'报名状态待核实'};
 export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):PublicReads{
   return {
