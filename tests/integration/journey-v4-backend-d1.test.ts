@@ -21,3 +21,16 @@ it('stores large historical choices across bounded SQLite bindings, preserving U
     await expect(stageAdmission(db,'aa',p,'stale','late',record)).rejects.toThrow();
   }finally{db.close();}
 });
+it('cannot promote a staged command from an obsolete parent revision after a competing commit',async()=>{
+  const db=openJourneyD1();
+  try{
+    const parent={generation:0,revision:0,head:null},winner={generation:0,revision:1,head:'a'};
+    const a={decision:[{id:'a',version:1,data:{title:'winner'}}]},b={id:'b',version:1,data:{title:'loser'}};
+    await stageAdmission(db,'o',parent,'a','fpA',a);await discardOld(db,'o',winner);
+    await stageAdmission(db,'o',parent,'b','fpB',{decision:[b]});
+    await expect(stageAdmission(db,'o',winner,'b','fpB',{decision:[b,...a.decision]})).rejects.toMatchObject({status:409});
+    await expect(admissionRecords(db,'o',{generation:0,revision:2,head:'b'})).rejects.toThrow();
+    expect(await admissionRecords(db,'o',winner)).toEqual(a);
+  }finally{db.close();}
+});
+

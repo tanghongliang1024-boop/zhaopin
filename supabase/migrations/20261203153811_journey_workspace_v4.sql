@@ -132,6 +132,8 @@ begin
           update journey_private_v4.workspaces set records='{}',consents='{"transfer":false,"operations":false,"school":false,"calibration":false}',revision=revision+1 where owner=uid;
           delete from journey_private_v4.events where owner=uid;
         else delete from journey_private_v4.events where owner=uid and source_domain='admissions'; end if;
+      elsif kind in ('study.enter','warning.seen','choice.change') then
+        null; -- Event-only observations never alter a private document or its optimistic revision.
       elsif domain_name='admissions' then
         if kind='legacy.migrate' then
           perform pg_advisory_xact_lock(hashtextextended(uid::text,41));
