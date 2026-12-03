@@ -19,7 +19,7 @@ export function studyScreen():Screen{
       const profile=panel('在校档案','<form data-form="study-profile">'+grid(select('study-career','学期职业目标',careerOptions(atlas),selected)+select('directionId','目标方向',[['','未分方向'],...(career?.directions??[]).map(d=>[d.id,d.name] as [string,string])],value(p,'directionId'))+
         select('region','未来就业城市',[['','暂未确定'],...regionOptions(atlas)],value(p,'region')||c.view.region)+field('major','本人实际专业',value(p,'major'))+select('education','在读学历',[['','未填写'],...educationOptions,['master','硕士'],['doctor','博士']],value(p,'education'))+field('school','就读院校',value(p,'school'))+field('term','学期名称',activeTerm,'text',true)+select('phase','学业阶段',Object.entries(phaseNames).filter(([k])=>k!=='job-search'),stage)+field('graduationMonth','预计毕业月份',value(p,'graduationMonth'),'month')+field('reason','本次目标或偏好变更原因',''))+save('保存学期目标')+'</form>');
       const transfer=panel('高考资料带入',note('可空白建档。需要带入时先选择本人已确认的高考版本、一个职业及具体字段。')+
-        btn('查看本人高考版本','load-transfer')+(transferOpened&&c.work.admissions?'<form data-form="transfer">'+select('decision','来源决策版本',entries(c.work.admissions,'decision').filter(r=>!r.hidden).map(r=>[r.id+'@'+r.version,'版本 '+r.version+' · '+value(r,'major')]))+
+        (c.features.transfer?btn('查看本人高考版本','load-transfer'):note('带入新资料暂时停用。已存在的授权仍可撤回。'))+(c.features.transfer&&transferOpened&&c.work.admissions?'<form data-form="transfer">'+select('decision','来源决策版本',entries(c.work.admissions,'decision').filter(r=>!r.hidden).map(r=>[r.id+'@'+r.version,'版本 '+r.version+' · '+value(r,'major')]))+
         select('careerId','带入对应的职业',careerOptions(atlas),selected)+'<fieldset><legend>允许在校模块读取的字段</legend>'+[['major','专业'],['region','意向城市'],['careerIds','目标职业'],['subjects','选科'],['school','院校']].map(([v,l])=>check('fields',l!,v!)).join('')+'</fieldset>'+save('同意带入所选字段')+'</form>':'')+
         (w?.consents?.transfer?btn('撤回高考资料带入','revoke-transfer'):'')+
         latest(w,'transfer').map(r=>item('已授权的来源资料',facts([['来源版本',r.data.sourceVersion],['对应职业',r.data.careerId],...Object.entries(typeof r.data.fields==='object'&&r.data.fields?r.data.fields:{}).map(([k,v])=>[({major:'专业',region:'意向城市',careerIds:'职业',subjects:'选科',school:'院校'} as Record<string,string>)[k]??k,show(v)] as [string,string])]))).join(''));
@@ -37,7 +37,7 @@ export function studyScreen():Screen{
       const events=(w?.opportunities??[]).filter(r=>(!eventFilter||value(r,'careerId')===eventFilter)&&(!eventCity||value(r,'region')===eventCity));
       const opportunities=panel('机会与提醒',grid(select('event-career','机会职业',[['','全部职业'],...careerOptions(atlas)],eventFilter)+select('event-city','机会城市',[['','全部地区'],...regionOptions(atlas)],eventCity))+
         (events.map(r=>item(value(r,'title'),facts([['举办方',value(r,'publisher')||'见来源'],['类别',value(r,'kind')],['工作地或活动地',atlas.cities.find(x=>x.code===value(r,'region'))?.name??'待核实'],['开始',dateLabel(value(r,'startAt'))],['截止',dateLabel(value(r,'endAt'))],['状态',value(r,'status')]])+link(value(r,'sourceUrl'),'活动原文')+
-          '<form data-form="subscribe"><input type="hidden" name="eventId" value="'+esc(r.id)+'">'+select('leadHours','提前提醒',[['24','提前一天'],['2','提前两小时'],['0','开始时']])+save('订阅站内提醒')+'</form>'+btn('导出日历','calendar',r.id))).join('')||note('在当前条件下，暂未收录已公开的本地活动。'))+
+          (c.features.notifications?'<form data-form="subscribe"><input type="hidden" name="eventId" value="'+esc(r.id)+'">'+select('leadHours','提前提醒',[['24','提前一天'],['2','提前两小时'],['0','开始时']])+save('订阅站内提醒')+'</form>':note('新增站内提醒暂时停用。'))+btn('导出日历','calendar',r.id))).join('')||note('在当前条件下，暂未收录已公开的本地活动。'))+
         '<h3>我的提醒</h3>'+latest(w,'subscription').map(r=>item(value((w?.opportunities??[]).find(e=>e.id===value(r,'eventId')),'title')||'已订阅活动',note('提前 '+value(r,'leadHours')+' 小时')+btn('取消订阅','remove-subscription',r.id))).join('')+
         (w?.notifications??[]).map(r=>item(value(r,'title')||'到期提醒',note(value(r,'message')||value(r,'startAt')||'查看活动原文核对时间。'))).join(''));
       return profile+transfer+tasks+evidence+changes+opportunities;
@@ -45,7 +45,7 @@ export function studyScreen():Screen{
     change(c,k,v){if(k==='study-career')editCareer=v;else if(k==='alternative')alt=v;else if(k==='event-career')eventFilter=v;else if(k==='event-city')eventCity=v;else return;c.render();},
     async click(c,k,id){
       const p=entries(c.work.career,'profile')[0];
-      if(k==='load-transfer'){transferOpened=await c.read('admissions');c.render();}
+      if(k==='load-transfer'&&c.features.transfer){transferOpened=await c.read('admissions');c.render();}
       if(k==='revoke-transfer'&&c.confirm('撤回后在校模块会清除这次带入的资料。是否撤回？'))await c.write('career',{type:'consent.set',data:{purpose:'transfer',enabled:false}});
       if(k==='confirm-task'){
         const career=c.svc.atlas.careers.find(x=>x.id===value(p,'careerId')),t=career?.tasks.find(x=>x.id===id);
@@ -70,10 +70,10 @@ export function studyScreen():Screen{
         const data:Fields={careerId:value(p,'careerId'),directionId:value(p,'directionId'),term:value(p,'term')};
         for(const key of ['title','type','contribution','verificationMethod','url','occurredOn'])data[key]=str(f,key);data.verification='self';
         await c.write('career',{type:'evidence.save',id:c.svc.id(),data});
-      }else if(k==='transfer'){
+      }else if(k==='transfer'&&c.features.transfer){
         const key=str(f,'decision'),fields=strings(f,'fields');if(!fields.length||!key)throw Error('请指定来源版本并至少选择一个字段。');
         const [decisionId,version]=key.split('@');const who=c.owner;if(!w?.consents.transfer&&!await c.write('career',{type:'consent.set',data:{purpose:'transfer',enabled:true}}))return;if(!c.active(who))return;await c.write('career',{type:'transfer.apply',data:{decisionId:decisionId!,version:Number(version),careerId:str(f,'careerId'),fields}});
-      }else if(k==='subscribe'){
+      }else if(k==='subscribe'&&c.features.notifications){
         const id=str(f,'eventId'),event=w?.opportunities.find(r=>r.id===id);if(!event)throw Error('活动已变化，请刷新。');
         const sub=latest(w,'subscription').find(r=>value(r,'eventId')===id);
         await c.write('career',{type:'subscription.save',id:sub?.id??c.svc.id(),data:{eventId:id,version:event.version,leadHours:Number(str(f,'leadHours'))}});

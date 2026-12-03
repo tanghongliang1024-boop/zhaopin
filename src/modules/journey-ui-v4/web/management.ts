@@ -16,7 +16,7 @@ export function managementScreen():Screen{
         panel('数据管理',note('清空高考域会移除本人志愿决策和历史。清空求职域会移除本人的在校与求职记录。注销后清理两个域及其派生资料。')+
         btn('清空高考域','clear-admissions')+' '+btn('清空求职域','clear-career')+' '+btn('注销个人账号','erase-account'));
       const roles=w?.roles??[];
-      const reports=roles.filter(x=>['operator','counselor','schoolAdmin'].includes(x.role));
+      const reports=roles.filter(x=>x.role==='operator'||c.features.schoolReports&&['counselor','schoolAdmin'].includes(x.role));
       const canEdit=roles.some(x=>['editor','operator'].includes(x.role)),canReview=roles.some(x=>x.role==='reviewer'),canPublish=roles.some(x=>x.role==='publisher');
       if(!roles.length)return panel('学校与运营',note('当前账号没有可用的学校或运营权限。'));
       const reporting=reports.length?panel('授权汇总','<form data-form="report">'+grid(select('scope','获准报表范围',reports.map(x=>[JSON.stringify([x.role==='operator'?'operations':'school',x.scope]),(x.role==='operator'?'运营':'学校')+' · '+x.scope]))+field('period','统计月份',c.svc.now().toISOString().slice(0,7),'month',true))+save('读取授权汇总')+'</form>'+report):'';
@@ -32,11 +32,12 @@ export function managementScreen():Screen{
         const domain=k==='clear-admissions'?'admissions':'career';if(!c.work[domain]&&!await c.read(domain))return;
         await c.write(domain,{type:k==='erase-account'?'account.erase':'domain.clear',data:{confirm:true}});
       }
-      if(['release-review','release-publish','release-rollback'].includes(k)&&c.confirm('确认执行此次规则操作？'))await c.write('career',{type:'calibration.'+k.slice(8),id,data:{releaseId:id}});
+      if(['release-review','release-publish','release-rollback'].includes(k)&&c.confirm('确认执行此次规则操作？'))await c.write('career',{type:'calibration.'+k.slice(8),id,data:{releaseId:id,...(k==='release-review'?{validation:'passed'}:{})}});
     },
     async submit(c,k,f){
       if(k==='report'){
         const [audience,scope]=JSON.parse(str(f,'scope')) as [string,string],who=c.owner,generation=++ticket,epoch=c.currentTicket();
+        if(audience==='school'&&!c.features.schoolReports)throw Error('学校报表已暂停。');
         report='';c.render();const r=await c.request({op:'report',audience,scope,period:str(f,'period')}) as {period:string;groups:{metric:string;status:string;numerator?:number;denominator?:number;unknown?:number}[]};
         if(!c.active(who)||generation!==ticket||epoch!==c.currentTicket()||c.page!=='staff')return;
         if(!Array.isArray(r?.groups))throw Error('报表格式异常，未显示数据。');
@@ -48,7 +49,7 @@ export function managementScreen():Screen{
         const data=fields(['title','careerId','region','startAt','endAt','sourceUrl','status','kind']);for(const key of ['startAt','endAt'])if(data[key])data[key]=new Date(String(data[key])).toISOString();
         await c.write('career',{type:'opportunity.save',id:str(f,'id')||c.svc.id(),data});
       }
-      if(k==='calibration')await c.write('career',{type:'calibration.propose',id:c.svc.id(),data:fields(['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','cohort'])});
+      if(k==='calibration')await c.write('career',{type:'calibration.propose',id:c.svc.id(),data:{...fields(['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation']),cohort:Number(str(f,'cohort'))}});
     }
   };
 }

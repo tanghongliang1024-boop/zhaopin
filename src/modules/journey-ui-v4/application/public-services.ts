@@ -7,15 +7,18 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):P
   return {
     admissions:input=>loadAdmissionOptions(input),
     match(option,draft){
-      const m=atlas.majors.find(x=>x.name===option.majorName&&x.level===('专科'===option.level?'college':option.level.includes('职业本科')?'vocational-bachelor':'bachelor'));
+      const m=option.educationLevel?atlas.majors.find(x=>x.level===option.educationLevel&&(option.majorCode?x.code===option.majorCode:x.name===option.majorName)):undefined;
       const mapping=m?atlas.exploreMajor(m.level,m.code):null;
       const aligned=mapping?.matches.find(x=>draft.careerIds.includes(x.careerId));
+      const reference=atlas.sources.find(x=>x.kind==='school'&&x.school===option.schoolName&&m?.code===x.majorCode&&draft.careerIds.includes(x.careerId));
+      const entryMonth=draft.input.year+'-09';
+      const cert=atlas.sources.find(x=>x.kind==='certificate'&&x.school===option.schoolName&&m?.code===x.majorCode&&x.validFrom&&x.validThrough&&x.validFrom<=entryMonth&&x.validThrough>=entryMonth);
       const source=atlas.sources.find(x=>x.kind==='city'&&x.regionCode===draft.region&&draft.careerIds.includes(x.careerId));
       const clearSubjects=!draft.constraints&&option.qualification==='eligible';
       const gate=option.qualification==='eligible'?'met':option.qualification==='ineligible'?'unmet':'unknown';
-      const level=aligned&&mapping?.state==='direct'?'direct':aligned?'related':'unknown';
+      const level=aligned?.kind==='direct'?'direct':aligned?.kind==='related'?'related':'unknown';
       return deriveMatch({stage:'admissions',weights:draft.weights,careerSelected:draft.careerIds.length>0,careerAlignment:level,
-        citySelected:!!draft.region,cityEvidence:source?.sourceUrl??'',programAlignment:aligned?'direct':'unknown',programEvidence:aligned?.reason??'',programSource:aligned?.sourceUrl??'',
+        citySelected:!!draft.region,cityEvidence:source?.sourceUrl??'',programAlignment:cert?'certified':reference?'direct':'unknown',programEvidence:cert?.excerpt??reference?.excerpt??'',programSource:cert?.sourceUrl??reference?.sourceUrl??'',
         risk:gate==='unmet'?'conflict':clearSubjects?'clear':'unknown',riskEvidence:gate==='unmet'||clearSubjects?option.sourceUrl:'',careerSource:aligned?.sourceUrl??'',
         gates:[{label:'公告选科要求',state:gate,source:option.sourceUrl}]});
     },
