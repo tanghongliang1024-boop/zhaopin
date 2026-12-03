@@ -6,6 +6,8 @@ const source={id:'p-source',url:'https://example.edu.cn/historical'};
 it('maps three exact historic major lines for the same province, category and batch without borrowing a school/group rank',()=>{
   const history=[2023,2024,2025].map((year,i)=>({...record,year,type:'admission',id:'h'+year,minRank:[900,1100,950][i]}));
   const options=makeAdmissionOptions(input,[record,...history,{...record,province:'湖北',id:'different'}],[source]);
+  expect(options[0]).toMatchObject({educationLevel:'college',level:'major'});
+  expect(makeAdmissionOptions(input,[{...record,batch:'普通批'}],[source])[0]?.educationLevel).toBeNull();
   expect(options).toHaveLength(1);expect(options[0]).toMatchObject({id:'p',qualification:'eligible',sourceUrl:source.url,band:{label:'历史偏稳',hits:2}});
   const mixed=makeAdmissionOptions(input,[record,...history.slice(0,2),{...history[2]!,level:'group'}],[source]);
   expect(mixed[0]!.band.hits).toBeNull();
@@ -15,8 +17,19 @@ it('treats missing, alternative, compound and opaque subject constraints indepen
   expect(parseSubjectRequirement('物理+化学',['物理','历史'])).toBe('ineligible');
   expect(parseSubjectRequirement('物理+化学',[])).toBe('unknown');
   expect(parseSubjectRequirement('化学或生物',['生物'])).toBe('eligible');
+  expect(parseSubjectRequirement('物理、化学任选一门',['化学'])).toBe('eligible');
+  expect(parseSubjectRequirement('物理、化学任选一门',['历史'])).toBe('ineligible');
   expect(parseSubjectRequirement('专业组另有规定',['物理','化学'])).toBe('unknown');
   expect(parseSubjectRequirement('不限',[])).toBe('eligible');
+  expect(parseSubjectRequirement('单列项目不招历史类（物理或历史）',['历史'])).toBe('unknown');
+  expect(parseSubjectRequirement('物理1组；（物理+化学）',['物理','化学'])).toBe('eligible');
+});
+it('withholds historical bands when score-to-rank conversions lack an identifiable source',()=>{
+  const years=[2023,2024,2025];
+  const lines=years.map(year=>({...record,type:'admission',year,minScore:450}));
+  const ranks=years.map(year=>({...record,type:'rank',year,score:450,cumulative:1500,sourceId:'absent'}));
+  expect(makeAdmissionOptions(input,[record,...lines,...ranks],[source])[0]?.band.hits).toBeNull();
+  expect(makeAdmissionOptions(input,[record,...lines,...ranks],[source,{...source,id:'absent'}])[0]?.band.hits).toBe(3);
 });
 it('derives scores from recorded facts and explicit preferences, unknown evidence does not yield a ranking',()=>{
   const o=deriveMatch({stage:'admissions',careerSelected:true,careerAlignment:'direct',citySelected:true,cityEvidence:'产业依据',programEvidence:'认证',programAlignment:'certified',risk:'clear',riskEvidence:'已核对两项声明偏好',programSource:'院校资料',careerSource:'职业目录',gates:[]});

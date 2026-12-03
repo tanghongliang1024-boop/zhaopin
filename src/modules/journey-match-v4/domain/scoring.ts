@@ -35,21 +35,22 @@ export function scoreCandidate({weights,evidence,gates}:MatchInput) {
   return {score,qualification,factors:values,gaps,ruleVersion};
 }
 export interface HistoryLine {year:number;unit:string;kind:'major'|'group'|'school';studentRank:number|null;referenceRank:number|null;scope:string;source:string}
-export function historicBand(rows:readonly HistoryLine[]):{label:string;years:number[];hits:number|null}{
+export function historicBand(rows:readonly HistoryLine[]):{label:string;years:number[];hitYears:number[];hits:number|null}{
   const years=[...new Set(rows.map(row=>row.year))].sort((a,b)=>b-a).slice(0,3).reverse();
   const usable=rows.filter(r=>years.includes(r.year));
-  const unknown={label:'无法分层',years,hits:null};
+  const unknown={label:'无法分层',years,hitYears:[],hits:null};
   if(years.length!==3||years.some(y=>!Number.isInteger(y))||!usable.length)return unknown;
   const first=usable[0]!;
   if(!first.unit.trim()||!first.scope.trim()||usable.some(r=>r.kind!==first.kind||r.scope!==first.scope||r.unit!==first.unit||
     !r.source.trim()||!Number.isInteger(r.studentRank)||!Number.isInteger(r.referenceRank)||(r.studentRank??0)<1||(r.referenceRank??0)<1))return unknown;
-  let hits=0;
+  const hitYears:number[]=[];
   for(const year of years){
     const lines=usable.filter(r=>r.year===year),record=lines[0]!;
     if(lines.some(r=>r.studentRank!==record.studentRank||r.referenceRank!==record.referenceRank))return unknown;
-    if(record.studentRank!<=record.referenceRank!)hits++;
+    if(record.studentRank!<=record.referenceRank!)hitYears.push(year);
   }
-  return {label:hits===3?'历史偏保':hits===2?'历史偏稳':'历史偏冲',years,hits};
+  const hits=hitYears.length;
+  return {label:hits===3?'历史偏保':hits===2?'历史偏稳':'历史偏冲',years,hitYears,hits};
 }
 export function rankCandidates<T extends {id:string;score:number|null;qualification:string}>(rows:readonly T[]){
   const ranked=rows.filter(r=>r.qualification==='eligible'&&r.score!==null)

@@ -40,3 +40,14 @@
 /graduate.html text eol=lf
 /dist/graduate.html text eol=lf
 /dist/workbook.js text eol=lf
+/journey.html text eol=lf
+/dist/journey.html text eol=lf
+/journey-v4.js text eol=lf
+/dist/journey-v4.js text eol=lf
+/journey-v4.css text eol=lf
+/dist/journey-v4.css text eol=lf
+/src/modules/journey-ui-v4/web/journey-v4.css text eol=lf
+/account-config.js text eol=lf
+/dist/account-config.js text eol=lf
+/site-shell.js text eol=lf
+/dist/site-shell.js text eol=lf

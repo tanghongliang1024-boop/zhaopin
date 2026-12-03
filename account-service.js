@@ -194,17 +194,22 @@
     },user()?.id);
     return Array.isArray(result) ? result[0] : result;
   }
+  const admissionKeys=['gaojiu:admissions-profile:1','gaojiu:admissions-plans:1','gaojiu:admissions-favorites:1'];
   async function readChoices(owner) {
+    const legacy=await journeyV4({op:'legacy.read'},owner);
     const rows = [];
     for (;;) {
       const query = new URLSearchParams({select:'choice_key,value,revision',user_id:'eq.'+owner,
-        order:'choice_key.asc',limit:'500',offset:String(rows.length)});
+        choice_key:'not.in.('+admissionKeys.join(',')+')',order:'choice_key.asc',limit:'500',offset:String(rows.length)});
       const page = await accountRequest('gaojiu_choices?' + query, {}, owner);
       rows.push(...page);
-      if (page.length < 500) return rows;
+      if (page.length < 500) return rows.concat(legacy.choices);
     }
   }
   function saveChoice(key, value, revision, owner) {
+    if(admissionKeys.includes(key)){
+      return journeyV4({op:'legacy.save',key,value,expectedRevision:revision,commandId:crypto.randomUUID()},owner).then(result=>result.revision);
+    }
     return accountRequest('rpc/save_gaojiu_choice', {
       method:'POST',body:JSON.stringify({p_key:key,p_value:value,p_expected_revision:revision})
     },owner);
@@ -234,10 +239,9 @@
     if (!Object.hasOwn(fields,name) || !args || Object.keys(args).length!==fields[name].length || fields[name].some(key=>!Object.hasOwn(args,key))) return Promise.reject(fail('选岗请求字段不正确。','validation'));
     return accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},user()?.id);
   }
-  async function journeyV4(envelope) {
-    await ready();
-    const owner=user()?.id;
+  async function journeyV4(envelope,owner=user()?.id) {
     if (!owner) throw fail('请先登录。','session');
+    await ready();
     const {data,error}=await client.auth.getSession();
     if (error || data.session?.user.id!==owner || user()?.id!==owner) throw fail('登录账号已改变。','session');
     if (!settings.journeyUrl) throw fail('全链路档案服务尚未配置。','unconfigured');
@@ -259,7 +263,35 @@
     }
     return body;
   }
+  async function journeyPolicy(){
+    const policies={admissions:null,study:null,career:null};
+    try{
+      const response=await fetch(settings.url+'/rest/v1/rpc/read_journey_policy_v4',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+        headers:{apikey:settings.publishableKey,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(6000)});
+      if(!response.ok)return policies;
+      const data=await response.json();
+      for(const phase of Object.keys(policies)){
+        const row=data?.[phase];
+        if(!row||row.phase!==phase||!row.id||!row.ruleVersion)continue;
+        const weights=['P','C','S','R'].map(k=>row.weights?.[k]);
+        if(weights.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Math.abs(weights.reduce((a,b)=>a+b,0)-100)<0.000001)policies[phase]=row;
+      }
+    }catch{/* Offline students can still use the published baseline bundled with this release. */}
+    return policies;
+  }
+  async function journeyFeatures(){
+    const disabled={recommendations:false,transfer:false,notifications:false,schoolReports:false};
+    try{
+      if(!settings.journeyUrl)return disabled;
+      const r=await fetch(settings.journeyUrl+'/features',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+      if(!r.ok)return disabled;
+      const flags=await r.json();
+      return Object.fromEntries(Object.keys(disabled).map(k=>[k,flags?.[k]===true]));
+    }catch{return disabled;}
+  }
   window.GaojiuAccount = {
+    journeyPolicy,
+    journeyFeatures,
     journeyV4,
     graduateRpc,
     ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,

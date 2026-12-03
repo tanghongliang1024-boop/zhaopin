@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -10,6 +10,17 @@ export function tokenFor(user='00000000-0000-4000-8000-000000000001', extra={}) 
   const head=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url');
   const body=Buffer.from(JSON.stringify({sub:user,role:'authenticated',email:'synthetic@example.test',is_anonymous:false,exp:Math.floor(Date.now()/1000)+3600,...extra})).toString('base64url');
   return `${head}.${body}.${createHmac('sha256',secret).update(head+'.'+body).digest('base64url')}`;
+}
+// The synthetic session fixture uses this local identity endpoint. The real Auth suite runs GoTrue separately.
+export function syntheticIdentity(authorization) {
+  try{
+    const [head,body,signature]=authorization.slice(7).split('.');
+    const expected=createHmac('sha256',secret).update(head+'.'+body).digest();
+    if(!authorization.startsWith('Bearer ')||!timingSafeEqual(expected,Buffer.from(signature,'base64url')))return null;
+    const claims=JSON.parse(Buffer.from(body,'base64url'));
+    if(claims.role!=='authenticated'||claims.exp<=Date.now()/1000||!claims.sub)return null;
+    return {id:claims.sub,email:claims.email,is_anonymous:claims.is_anonymous===true};
+  }catch{return null;}
 }
 export async function startApi({pgPort=55434,apiPort=55440}={}) {
   const db=await startDatabase(pgPort);let child;

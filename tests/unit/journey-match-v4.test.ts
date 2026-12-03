@@ -18,7 +18,7 @@ describe('V4 approved recommendation rules',()=>{
     expect(score([{label:'报名时证书',state:'unknown',source:'公告'}])).toMatchObject({score:null,qualification:'unknown'});
   });
   it('uses the three most recent distinct comparable vintage ranks including equal rank',()=>{
-    expect(historicBand([history(2023,7000),history(2024,9000),history(2025,10000),history(2026,12000)])).toEqual({label:'历史偏稳',years:[2024,2025,2026],hits:2});
+    expect(historicBand([history(2023,7000),history(2024,9000),history(2025,10000),history(2026,12000)])).toEqual({label:'历史偏稳',years:[2024,2025,2026],hitYears:[2025,2026],hits:2});
     expect(historicBand([history(2024,10001),history(2025,10050),history(2026,10100)]).label).toBe('历史偏保');
     expect(historicBand([history(2024,10001),history(2025,9500),history(2026,8000)]).label).toBe('历史偏冲');
     for(const bad of [{kind:'school' as const},{unit:'different'},{source:''},{scope:'文科|提前批'},{studentRank:null}]) {
@@ -34,6 +34,13 @@ describe('V4 approved recommendation rules',()=>{
 });
 const posting=(i:number,change:Partial<MarketPosting>={}):MarketPosting=>({id:'job'+i,batch:'b',employer:'employer'+(i%3),cityCodes:['430100','420100'],careerIds:['electrical-automation'],observedAt:'2026-12-01T00:00:00Z',cohort:2027,open:true,source:'https://example.edu/jobs',pay:{low:1000+i*100,high:1000+i*100,period:'month',currency:'CNY',basis:'before-tax'},...change});
 const request={careerId:'electrical-automation',cohort:2027,at:'2026-12-03T00:00:00Z',cities:['430100','420100'],payBasis:'before-tax' as const};
+it('looks up the latest posting revision before assigning it to a cohort or career',()=>{
+  const previous=posting(1);
+  for(const change of [{careerIds:['different-career']},{cohort:2028},{open:false}]){
+    const newer={...previous,...change,observedAt:'2026-12-02T00:00:00Z'};
+    expect(compareCities([newer,previous],request).uniqueOpen).toBe(0);
+  }
+});
 it('compares observed cities but never uses national averages for missing information',()=>{
   const jobs=Array.from({length:10},(_,i)=>posting(i));
   const stat=compareCities([...jobs,jobs[0]!,posting(20,{observedAt:'2026-01-01T00:00:00Z'}),posting(21,{pay:null}),posting(22,{cityCodes:[]})],request);

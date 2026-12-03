@@ -14,11 +14,11 @@ export function compareCities(postings:readonly MarketPosting[],query:MarketQuer
   const versions=new Map<string,MarketPosting>();
   for(const job of postings){
     const when=Date.parse(job.observedAt);
-    if(!Number.isFinite(when)||when<start||when>end||!job.source.trim()||job.cohort!==query.cohort||!job.careerIds.includes(query.careerId))continue;
+    if(!Number.isFinite(when)||when<start||when>end||!job.source.trim())continue;
     const key=JSON.stringify([job.employer,job.id,job.batch]),previous=versions.get(key);
     if(!previous||when>Date.parse(previous.observedAt))versions.set(key,job);
   }
-  const open=[...versions.values()].filter(j=>j.open);
+  const open=[...versions.values()].filter(j=>j.open&&j.cohort===query.cohort&&j.careerIds.includes(query.careerId));
   const cities=[...new Set(query.cities)].map(cityCode=>{
     const rows=open.filter(j=>j.cityCodes.includes(cityCode));
     const samples=rows.filter(j=>j.pay && j.pay.period===(query.period??'month') && j.pay.currency===(query.currency??'CNY') && j.pay.basis===query.payBasis &&

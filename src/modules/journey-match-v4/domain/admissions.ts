@@ -5,7 +5,7 @@ export interface AdmissionInput {
 }
 export interface AdmissionRecord {
   id:string;type:string;sourceId:string;province:string;year:number;category?:string|null;batch?:string|null;admissionType?:string|null;
-  level?:string|null;schoolName?:string|null;majorName?:string|null;majorCode?:string|null;groupCode?:string|null;
+  level?:string|null;educationLevel?:string|null;schoolName?:string|null;majorName?:string|null;majorCode?:string|null;groupCode?:string|null;
   subjectRequirements?:string|null;minRank?:number|null;minScore?:number|null;round?:string|null;text?:string|null;
   score?:number|null;cumulative?:number|null;
 }
@@ -16,11 +16,17 @@ const subjects=['物理','化学','生物','历史','政治','地理','技术'];
 export function parseSubjectRequirement(value:string|null|undefined,chosen:readonly string[]):Qualification{
   if(!value?.trim())return 'unknown';
   if(/^(?:不限|不提科目要求|不提再选科目要求|无科目要求)$/.test(value.trim()))return 'eligible';
-  const wrapper=value.match(/^[^（）()]*[（(]([^（）()]+)[）)]$/);
+  const wrapper=value.trim().match(/^(?:(?:物理|历史)(?:类)?\d+组[；;：:]?)?[（(]([^（）()]+)[）)]$/);
   const text=(wrapper?.[1]??value).replace(/思想政治/g,'政治').replace(/生物学/g,'生物').replace(/\s+/g,'');
   if(text.includes('除外')||text.includes('另')||text.includes('备注'))return 'unknown';
   if(!chosen.length)return 'unknown';
-  const normalized=text.replace(/(?:必须选考|均须选考|须选考|必选|首选|再选)/g,'').replace(/(?:均可|任选一门|任选一科)/g,'');
+  const anyOne=text.match(/^(.+?)(?:任选一门|任选一科)$/);
+  if(anyOne){
+    const choices=anyOne[1]!.split(/[、，,或/／]/);
+    if(!choices.every(s=>subjects.includes(s)))return 'unknown';
+    return choices.some(s=>chosen.includes(s))?'eligible':'ineligible';
+  }
+  const normalized=text.replace(/(?:必须选考|均须选考|须选考|必选|首选|再选)/g,'');
   const parts=normalized.split(/[+＋、，,与和]/);
   const allowed=new Set(subjects);
   for(const part of parts){
@@ -32,6 +38,13 @@ export function parseSubjectRequirement(value:string|null|undefined,chosen:reado
   return 'eligible';
 }
 function batch(row:AdmissionRecord){return row.batch||row.admissionType||'';}
+function degree(row:AdmissionRecord):'college'|'vocational-bachelor'|'bachelor'|null{
+  const label=[row.educationLevel,row.batch,row.admissionType].filter(Boolean).join(' ');
+  if(/职业本科|本科层次职业教育|vocational-bachelor/.test(label))return 'vocational-bachelor';
+  if(/高职专科|专科批|高职\(专科\)|^college$/.test(label))return 'college';
+  if(/普通本科|^bachelor$/.test(label))return 'bachelor';
+  return null;
+}
 function safeSource(value:string|undefined){try{const url=new URL(value??'');return ['https:','http:'].includes(url.protocol)?url.href:'';}catch{return '';}}
 export function makeAdmissionOptions(input:AdmissionInput,records:readonly AdmissionRecord[],sources:readonly AdmissionSource[]){
   const urls=new Map(sources.map(s=>[s.id,safeSource(s.url)]));
@@ -42,7 +55,7 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
   const ranks=new Map<string,Set<number>>();
   function unit(row:AdmissionRecord){return JSON.stringify([row.schoolName,batch(row),row.level,row.level==='group'?row.groupCode:row.level==='school'?'':row.majorName,row.groupCode??'']);}
   for(const row of scoped){
-    if(row.type==='rank'&&row.score!=null&&row.cumulative!=null&&row.cumulative>0){
+    if(row.type==='rank'&&urls.get(row.sourceId)&&row.score!=null&&row.cumulative!=null&&Number.isSafeInteger(row.cumulative)&&row.cumulative>0){
       const key=row.year+'/'+row.score;const seen=ranks.get(key)??new Set<number>();seen.add(row.cumulative);ranks.set(key,seen);
     }
     if(row.type==='admission'&&row.year<input.year&&urls.get(row.sourceId)){
@@ -61,7 +74,7 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
         referenceRank:h.minRank??(conversions?.size===1?[...conversions][0]!:null),scope:[p.province,p.category,batch(p),h.round??''].join('|'),source:urls.get(h.sourceId)!});
     }
     const band=historicBand(history);
-    return {id:p.id,year:p.year,schoolName:p.schoolName!,majorName:p.majorName??'',category:p.category??'',level:p.level??'',subjectRequirements:p.subjectRequirements??'',
+    return {id:p.id,year:p.year,schoolName:p.schoolName!,majorName:p.majorName??'',majorCode:p.majorCode??'',category:p.category??'',level:p.level??'',educationLevel:degree(p),subjectRequirements:p.subjectRequirements??'',
       sourceUrl,history,band,qualification,reason:qualification==='unknown'?'选科条件或原文需要复核':qualification==='ineligible'?'所选科目不符合公布要求':'已核对公布的选科要求'};
   });
 }
