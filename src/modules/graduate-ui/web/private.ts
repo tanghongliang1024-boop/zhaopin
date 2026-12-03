@@ -3,6 +3,7 @@ import {jobs,nationalRegions,careers} from '../../graduation/index';
 import type {Job} from '../../graduation/domain/types';
 import {esc,external,option,selectValue,stages} from './html';
 import type {EvidenceSelection} from './public';
+import {coverageReport} from './coverage-report';
 
 interface Application {
   id:string;jobId:string;batch:string;attempt:number;stage:string;reason?:string;interviewAt?:string;
@@ -92,7 +93,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     <div><h3>统计授权</h3><p>自愿参加后才记录选岗与回填事件。退出后移除统计贡献，保留个人求职记录。</p><button type="button" data-consent>${w.statsConsent?'退出统计':'同意参与统计'}</button></div>
     <details><summary>关联旧投递记录</summary><p>${legacy.length?'请核对原记录、批次和职位，再选择关联。':'当前账号暂无可显示的旧投递记录。'}</p>${legacy.map((l,i)=>`<article>${esc(l.title)} · ${esc(l.company)} · ${esc(l.stage)}${l.candidates.length?`<label>候选职位<select data-old-select="${i}">${option('','请选择')}${l.candidates.map((c,n)=>option(String(n),(jobs.find(j=>j.id===c.jobId&&j.batch===c.batch)?.title??c.jobId)+' · '+c.batch)).join('')}</select></label><button type="button" data-link-old="${i}">确认关联</button>`:'<p>历史岗位待关联</p>'}</article>`).join('')}<a href="./index.html#tracking">回看旧投递记录</a></details>
     <details><summary>运营月报</summary><form data-metrics><label>统计月份<input type="month" required name="month" value="${esc(metrics?.month.slice(0,7)??svc.now().toISOString().slice(0,7))}"></label><button>读取授权月报</button></form>
-    ${metrics?`<p>${esc(metrics.month)} · ${metrics.state==='observing'?'观察中':'已结束观察'}</p>${metrics.groups.map(g=>`<p>${esc(({viewToAdd:'选岗后加入待投递',interviewToOutcome:'面试后回填',externalOutcome:'独立站外回填'} as Record<string,string>)[g.metric]??g.metric)} · ${esc(g.group)} · ${g.status==='suppressed'?'样本不足':g.status==='empty'?'暂无可计算数据':esc(g.numerator)+(g.denominator===undefined?'':' / '+esc(g.denominator))}</p>`).join('')}`:''}</details>`;
+    ${metrics?`${coverageReport(svc.now().toISOString())}<p>${esc(metrics.month)} · ${metrics.state==='observing'?'观察中':'已结束观察'}</p>${metrics.groups.map(g=>`<p>${esc(({viewToAdd:'选岗后加入待投递',interviewToOutcome:'面试后回填',externalOutcome:'独立站外回填'} as Record<string,string>)[g.metric]??g.metric)} · ${esc(g.group)} · ${g.status==='suppressed'?'样本不足':g.status==='empty'?'暂无可计算数据':esc(g.numerator)+(g.denominator===undefined?'':' / '+esc(g.denominator))}</p>`).join('')}`:''}</details>`;
     host.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{if(!b.hasAttribute('data-reload')&&!b.hasAttribute('data-retry')&&!b.hasAttribute('data-dismiss-retry'))b.disabled=busy||loading||!!retry||conflict; else b.disabled=busy||loading;});
   }
   async function reload(){

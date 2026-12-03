@@ -18,6 +18,7 @@ async function checkPrivate(page,base){
           if(waitForEvidence){waitForEvidence=false;return new Promise(resolve=>{held=()=>resolve(r)});}return r;
         },graduateRpc:async(name,p)=>{
           if(name==='list_job_growth_choices_v3')return [4,5].map(revision=>({revision,careerId:'electrical-automation'}));
+          if(name==='read_job_metrics_v3')return {month:p.p_month,state:'observing',groups:[]};
           if(name==='read_job_workspace_v3')return structuredClone(state());
           const c=p.p_command;
           if(name!=='mutate_job_workspace_v3')throw Error('unsupported fixture call');
@@ -73,6 +74,11 @@ async function checkPrivate(page,base){
   assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本4'));
   await page.getByRole('button',{name:'撤回档案授权'}).click();
   assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本5'));
+  await page.getByText('运营月报',{exact:true}).click();
+  await page.getByRole('button',{name:'读取授权月报'}).click();
+  await page.locator('[data-coverage-report]').waitFor({timeout:2000});
+  assert.equal(await page.locator('[data-coverage-report] tbody tr').count(),30);
+  assert.match(await page.locator('[data-coverage-report]').innerText(),/1,260|1260/);
   await page.evaluate(()=>window.privateFixture.switch('beta'));
   await page.locator('#v3-outcome').waitFor();assert.equal(await app.count(),0);
   assert.ok(!(await page.locator('#v3-personal').innerText()).includes('甲的私人理由'));
