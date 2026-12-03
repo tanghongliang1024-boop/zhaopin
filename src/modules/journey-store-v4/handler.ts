@@ -104,6 +104,8 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
       docs.legacy=source.choices.map(row=>({id:row.choice_key,version:row.revision,data:{value:row.value}}));
       const cmd=crypto.randomUUID();
       await stageAdmission(env.DB,owner,c.admissions,cmd,source.sourceHash,docs);
+      const stored=await admissionRecords(env.DB,owner,{...c.admissions,revision:c.admissions.revision+1,head:cmd});
+      if(await fingerprint(stored)!==await fingerprint(docs))throw Error('Legacy migration readback does not match the source');
       c=await rpc<Control>({action:'commit',kind:'legacy.migrate',domain:'admissions',stamp:c.stamp,id:cmd,fingerprint:source.sourceHash,sourceHash:source.sourceHash});
       await discardOld(env.DB,owner,c.admissions);
       c=await control();
