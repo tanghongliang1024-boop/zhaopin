@@ -4,6 +4,7 @@ import type {Job} from '../../graduation';
 import {esc,external,option,selectValue,stages} from './html';
 import type {EvidenceSelection} from './public';
 import {coverageReport} from './coverage-report';
+import {trackedJob as resolveTrackedJob} from '../application/tracked-job';
 
 interface Application {
   id:string;jobId:string;batch:string;attempt:number;stage:string;reason?:string;interviewAt?:string;
@@ -29,7 +30,7 @@ export interface Services {
 interface Pending {owner:string;id:string;command:Command;revision:number}
 const regionName=(code:string|undefined)=>nationalRegions.find(r=>r.code===code)?.name??code??'未知';
 const regionOptions=(v?:string|null)=>option('','未知或未填写')+nationalRegions.map(r=>option(r.code,r.province+' · '+r.name,r.code===v)).join('');
-const trackedJob=(a:Application)=>jobs.find(j=>j.id===a.jobId&&j.batch===a.batch);
+
 const workspace=(value:unknown):Workspace=>{
   if(!value||typeof value!=='object'||!('revision' in value)||!Number.isSafeInteger(value.revision)||!('applications' in value)||!Array.isArray(value.applications))throw Error('服务器尚未返回有效的求职记录。');
   return value as Workspace;
@@ -57,6 +58,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
   loginDialog?.addEventListener('close',cancelGuestIntent);
   const message=(s:string)=>{status.textContent=s;};
   const active=(v:number,id:string|null)=>alive&&epoch===v&&owner===id&&svc.account.user()?.id===id;
+  const trackedJob=(identity:{jobId:string;batch:string})=>resolveTrackedJob(identity,jobs,svc.now());
   const readJob=(a:Application)=>trackedJob(a)?.title??a.jobId;
   function formApplication(a:Application){
     const j=trackedJob(a);
@@ -66,7 +68,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     <label>申请时意向<select name="intent">${regionOptions(a.applicationIntent)}</select></label>
     <label>面试时间<input name="interviewAt" type="datetime-local" value="${esc(a.interviewAt?.slice(0,16))}"></label></div>
     ${!a.snapshot&&j?`<details><summary>当前公告条件 · ${esc(j.version)}</summary><p>${esc(j.company)} · ${esc(j.location)}</p>${j.requirements.map(r=>`<p>${esc(r.quote)}</p>`).join('')}${external(j.sourceUrl,'查看招聘原文')}</details>`:''}<label>选岗理由<textarea name="reason" maxlength="1000">${esc(a.reason)}</textarea></label>
-    ${!a.snapshot&&j?'<label><input type="checkbox" name="current"> 我确认当前展示的条款是实际提交时的条款</label>':''}
+    ${!a.snapshot&&j?`<label><input type="checkbox" name="current" value="${esc(j.version)}"> 我确认当前展示的条款是实际提交时的条款</label>`:''}
     <div class="actions"><button class="primary">保存进度</button>${j?`<button type="button" data-again="${esc(a.id)}">再次申请</button>`:''}</div></form>
     <details><summary>申请时的依据</summary>${a.snapshot?`${a.snapshot.applicationTermsRetained!==true?'<p>申请时条款未留存</p><p>以下为确认时看到的版本。</p>':'<p>本人已确认申请时条款</p>'}${a.snapshot.growthRevoked===true?'<p>关联材料已撤回</p>':''}<dl>${snapshotFields(a.snapshot)}</dl>`:'<p>申请时条款未留存</p>'}<p>申请时意向 · ${esc(regionName(a.applicationIntent))}</p></details></article>`;
   }
@@ -135,7 +137,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     <div id="v3-applications"><h3>我的投递</h3>${w.applications.map(formApplication).join('')||'<p>从岗位详情或比较页加入第一条待投递记录。</p>'}</div>
     ${outcomeForm(w.outcome,w.applications)}
     <div><h3>统计授权</h3><p>自愿参加后才记录选岗与回填事件。退出后移除统计贡献，保留个人求职记录。</p><button type="button" data-consent>${w.statsConsent?'退出统计':'同意参与统计'}</button></div>
-    <details><summary>关联旧投递记录</summary><p>${legacy.length?'请核对原记录、批次和职位，再选择关联。':'当前账号暂无可显示的旧投递记录。'}</p>${legacy.map((l,i)=>`<article>${esc(l.title)} · ${esc(l.company)} · ${esc(l.stage)}${l.candidates.length?`<label>候选职位<select data-old-select="${i}">${option('','请选择')}${l.candidates.map((c,n)=>option(String(n),(jobs.find(j=>j.id===c.jobId&&j.batch===c.batch)?.title??c.jobId)+' · '+c.batch)).join('')}</select></label><button type="button" data-link-old="${i}">确认关联</button>`:'<p>历史岗位待关联</p>'}</article>`).join('')}<a href="./index.html#tracking">回看旧投递记录</a></details>
+    <details><summary>关联旧投递记录</summary><p>${legacy.length?'请核对原记录、批次和职位，再选择关联。':'当前账号暂无可显示的旧投递记录。'}</p>${legacy.map((l,i)=>`<article>${esc(l.title)} · ${esc(l.company)} · ${esc(l.stage)}${l.candidates.length?`<label>候选职位<select data-old-select="${i}">${option('','请选择')}${l.candidates.map((c,n)=>option(String(n),(trackedJob(c)?.title??c.jobId)+' · '+c.batch)).join('')}</select></label><button type="button" data-link-old="${i}">确认关联</button>`:'<p>历史岗位待关联</p>'}</article>`).join('')}<a href="./index.html#tracking">回看旧投递记录</a></details>
     <details data-operator><summary>运营月报</summary><form data-metrics><label>统计月份<input type="month" required name="month" value="${esc(metrics?.month.slice(0,7)??svc.now().toISOString().slice(0,7))}"></label><button>读取授权月报</button></form>
     ${metrics?report(metrics):''}</details>`;
     host.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{if(!b.hasAttribute('data-reload')&&!b.hasAttribute('data-retry')&&!b.hasAttribute('data-dismiss-retry'))b.disabled=busy||loading||!!retry||conflict; else b.disabled=busy||loading;});
@@ -220,7 +222,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
       const j=trackedJob(app),stage=field('stage');
       const c:Command={type:'application.update',id:app.id,stage,reason:field('reason'),interviewAt:field('interviewAt')};
       if(field('intent'))c.intent=field('intent');
-      if(field('current')&&j&&stage==='已投递'){c.confirmCurrent=true;c.version=j.version;}
+      if(field('current')&&j&&stage==='已投递'){c.confirmCurrent=true;c.version=field('current');}
       void command(c);
     }
   }

@@ -13,7 +13,8 @@ async function checkPrivate(page,base){
           if(name!=='get_growth_snapshot_v2')throw Error('unexpected growth RPC');
           const revision=p.p_revision;
           const r={revision,schemaVersion:2,savedAt:'2026-12-01',eventType:'profile.save',snapshot:{workspace:{
-            profile:{education:'college',goals:[{careerId:'electrical-automation'}]},assessment:{},evidence:[
+            profile:{education:'college',goals:[{careerId:'electrical-automation'}]},assessment:{suggestions:[
+              {careerId:'electrical-automation',requirementId:'electrical-drawing',templateKey:'electrical-automation:electrical-drawing:job-search',title:'说明现场识图职责'}]},evidence:[
               {title:'仅目标版本'+revision,links:[{careerId:'electrical-automation'}]}]}}};
           if(waitForEvidence){waitForEvidence=false;return new Promise(resolve=>{held=()=>resolve(r)});}return r;
         },graduateRpc:async(name,p)=>{
@@ -78,6 +79,10 @@ async function checkPrivate(page,base){
   await page.locator('#v3-choice').selectOption('1');
   await page.getByRole('button',{name:'确认带入所选档案'}).click();
   await page.locator('#v3-detail').getByText('本人材料 · 仅目标版本5').waitFor();
+  assert.equal(await page.locator('#v3-detail [data-task]').count(),0,'只有未知信息时不应建议任务');
+  await page.locator('#v3-detail [data-fact="electrical-drawing"]').selectOption('false');
+  await page.getByRole('button',{name:'重新核对'}).click();
+  assert.equal(await page.locator('#v3-detail [data-task]').getAttribute('data-task',{timeout:2000}),'electrical-automation:electrical-drawing:job-search');
   await page.evaluate(()=>window.privateFixture.release());
   assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本4'));
   await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.privateFixture.revokeElsewhere();window.dispatchEvent(new Event('focus'));});

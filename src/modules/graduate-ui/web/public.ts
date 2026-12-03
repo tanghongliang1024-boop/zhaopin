@@ -7,6 +7,7 @@ export interface PublicActions {
   view(job:Job):void;
   locateGrowth():void;
   confirmTask(key:string):void;
+  taskRequirement(key:string):{careerId:string;requirementId:string}|undefined;
 }
 const fields = {education:'学历',major:'专业',experience:'经验',certificate:'证书与时点',location:'工作地',shift:'班次',salary:'薪资口径'} as const;
 const edu = [['college','专科'],['bachelor','本科'],['master','硕士'],['doctor','博士']];
@@ -39,8 +40,9 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const term=select('v3-condition').trim();
     const all=data.items.filter(({job})=>!term||Object.keys(fields).some(k=>String(job[k as keyof typeof fields]).includes(term))||job.training?.includes(term)||job.onsite?.includes(term));
     const coverage={complete:'盘点完成',partial:'盘点未完成',unreviewed:'尚未盘点',unavailable:'来源暂不可读'}[data.coverage];
-    const heading=data.coverage==='complete'?`本站已核验可投 ${data.openCount} 条`:
-      data.openCount?`已核验可投至少 ${data.openCount} 条 · ${coverage}`:coverage;
+    const matchingOpenCount=all.filter(row=>row.eligible).length;
+    const heading=data.coverage==='complete'?`本站已核验可投 ${matchingOpenCount} 条`:
+      matchingOpenCount?`已核验可投至少 ${matchingOpenCount} 条 · ${coverage}`:coverage;
     const c=careers.find(c=>c.id===careerId);
     result.innerHTML=`${c?`<aside><b>${esc(c.name)}</b> · ${esc(c.evidence)}${c.aiSupport?`<p>AI 可辅助 · ${esc(c.aiSupport)}</p>`:''}${c.onsite?`<p>现场任务 · ${esc(c.onsite)}</p>`:''}</aside>`:''}
     <p><b>${esc(heading)}</b> · ${esc(cohort)} 届</p><p class="muted">${esc(data.coverageReason)} ${external(data.searchUrl,'查找招聘原文')}</p>
@@ -72,6 +74,10 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const matched=evidence&&j.careerIds.includes(evidence.careerId)?evidence:null;
     const facts={...matched?.facts,...ownFacts};
     const assessment=assessRequirements(j.requirements,facts);
+    const mapping=j.learningTask?actions.taskRequirement(j.learningTask):undefined;
+    const gap=mapping&&assessment.items.some(i=>i.requirement.id===mapping.requirementId&&i.label==='明确缺口');
+    const suggestion=mapping&&gap&&matched?.careerId===mapping.careerId
+      ? matched.tasks.find(t=>t.requirementId===mapping.requirementId) : undefined;
     const conditions=new Map(j.requirements.flatMap(r=>r.conditions.map(c=>[c.key,{condition:c,quote:r.quote}] as const)));
     const current=queryJobs({at:now().toISOString(),cohort:Number(select('v3-cohort'))}).items.find(e=>unique(e.job)===unique(j));
     const note=current?statusNames[current.status]:'当前版本待核实';
@@ -83,7 +89,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     ${conditions.size?`<form data-facts><fieldset><legend>补充此次比较的本人信息</legend><div class="grid">${[...conditions.values()].map(c=>requirementInput(c.condition,c.quote)).join('')}</div><button>重新核对</button></fieldset></form>`:''}
     ${matched?`<p>已带入本人选择的成长档案。</p>${matched.evidence.map(e=>`<p>本人材料 · ${esc(e)}</p>`).join('')}`:''}
     <div class="actions"><button data-growth type="button">选择成长档案</button>${button(j,'pick',picks.has(unique(j))?'移出比较':'加入比较')}${button(j,'add','加入待投递')}
-    ${j.learningTask&&matched?.tasks.some(t=>t.key===j.learningTask&&assessment.items.some(i=>i.requirement.id===t.requirementId&&i.label==='明确缺口'))?`<button data-task="${esc(j.learningTask)}" type="button">确认加入成长计划</button>`:''}</div>`;
+    ${suggestion?`<span>${esc(suggestion.label)}</span><button data-task="${esc(suggestion.key)}" type="button">确认加入成长计划</button>`:''}</div>`;
   }
   function clearPrivate(leavingAccount:boolean){
     ownFacts={};evidence=null;
