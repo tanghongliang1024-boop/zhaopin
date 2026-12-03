@@ -1,0 +1,81 @@
+const assert = require('node:assert/strict');
+
+// Intercept the account transport only. Forms, guards, local scope and the public data are production modules.
+async function checkPrivate(page,base){
+  await page.route('**/account-service.js*',r=>r.fulfill({contentType:'text/javascript',body:`
+    (() => {
+      const people=new Set(); let owner='alpha', fail=false, held=null, waitForEvidence=false;
+      const store=new Map(), queued=[];
+      const empty=()=>({revision:0,applications:[],outcome:null,statsConsent:false,firstIntent:null,growthLink:null});
+      const state=()=>store.get(owner)||empty();
+      const account={user:()=>owner?{id:owner,email:owner+'@example.test'}:null,ready:async()=>{},subscribe:fn=>{people.add(fn);return()=>people.delete(fn)},
+        readChoices:async()=>[],growthV2Rpc:async(name,p)=>{
+          if(name!=='get_growth_snapshot_v2')throw Error('unexpected growth RPC');
+          const revision=p.p_revision;
+          const r={revision,schemaVersion:2,savedAt:'2026-12-01',eventType:'profile.save',snapshot:{workspace:{
+            profile:{education:'college',goals:[{careerId:'electrical-automation'}]},assessment:{},evidence:[
+              {title:'仅目标版本'+revision,links:[{careerId:'electrical-automation'}]}]}}};
+          if(waitForEvidence){waitForEvidence=false;return new Promise(resolve=>{held=()=>resolve(r)});}return r;
+        },graduateRpc:async(name,p)=>{
+          if(name==='list_job_growth_choices_v3')return [4,5].map(revision=>({revision,careerId:'electrical-automation'}));
+          if(name==='read_job_workspace_v3')return structuredClone(state());
+          const c=p.p_command;
+          if(name!=='mutate_job_workspace_v3')throw Error('unsupported fixture call');
+          queued.push({id:p.p_command_id,type:c.type});
+          if(fail){fail=false;throw Error('offline');}
+          const next=structuredClone(state()); next.revision++;
+          if(c.type==='application.add')next.applications=[{id:'application1',jobId:c.jobId,batch:c.batch,attempt:1,stage:'待投递'}];
+          if(c.type==='application.update'){Object.assign(next.applications[0],{stage:c.stage,reason:c.reason,interviewAt:c.interviewAt,
+            snapshot:{applicationTermsRetained:false,version:'v1',terms:{location:'历史页保留的地点'}}});}
+          if(c.type==='outcome.save')next.outcome={status:c.status,workRegion:c.workRegion};
+          if(c.type==='outcome.withdraw')next.outcome=null;
+          if(c.type==='consent.stats')next.statsConsent=c.enabled;
+          if(c.type==='consent.growth')next.growthLink=c.enabled===false?null:{revision:c.revision,careerId:c.careerId};
+          store.set(owner,next);return structuredClone(next);
+        }};
+      window.GaojiuAccount=account;
+      window.privateFixture={hold:()=>waitForEvidence=true,held:()=>!!held,release:()=>held(),switch:id=>{owner=id;for(const cb of people)cb(account.user())},fail:()=>fail=true,queued:()=>queued};
+    })();
+    `}));
+  await page.goto(base+'/graduate.html');
+  await page.locator('#v3-outcome').waitFor();
+  await page.locator('[data-job-id]').first().getByRole('button',{name:'查看岗位'}).click();
+  await page.locator('#v3-detail').getByRole('button',{name:'加入待投递'}).click();
+  const app=page.locator('#v3-applications article').first();
+  await app.waitFor();await app.getByLabel('投递阶段').selectOption('面试');
+  await app.getByLabel('选岗理由').fill('甲的私人理由');
+  await app.getByRole('button',{name:'保存进度'}).click();
+  await app.getByText('申请时的依据').click();
+  await app.getByText('申请时条款未留存',{exact:true}).waitFor({timeout:2000});
+  await app.getByText('历史页保留的地点').waitFor();
+  await page.locator('#v3-outcome').getByLabel('去向状态').selectOption('employed');
+  await page.locator('#v3-outcome').getByLabel('实际工作地').selectOption('430100');
+  await page.evaluate(()=>window.privateFixture.fail());
+  await page.getByRole('button',{name:'保存去向'}).click();
+  await page.getByRole('button',{name:'重试未同步操作'}).waitFor();
+  assert.match(await page.locator('#v3-message').innerText(),/未同步/);
+  await page.getByRole('button',{name:'重试未同步操作'}).click();
+  await page.getByRole('button',{name:'撤回去向',exact:true}).click();
+  await page.getByRole('button',{name:'确认撤回去向'}).click();
+  await page.waitForFunction(()=>!document.querySelector('[data-withdraw]'));
+  const ids=await page.evaluate(()=>window.privateFixture.queued().filter(x=>x.type==='outcome.save').map(x=>x.id));
+  assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
+  await page.locator('[data-job-id="zime-10411-1"]').getByRole('button',{name:'查看岗位'}).click();
+  await page.getByRole('button',{name:'选择档案版本'}).click();
+  await page.locator('#v3-choice').selectOption('0');
+  await page.evaluate(()=>window.privateFixture.hold());
+  await page.getByRole('button',{name:'确认带入所选档案'}).click();
+  await page.waitForFunction(()=>window.privateFixture.held());
+  await page.locator('#v3-choice').selectOption('1');
+  await page.getByRole('button',{name:'确认带入所选档案'}).click();
+  await page.locator('#v3-detail').getByText('本人材料 · 仅目标版本5').waitFor();
+  await page.evaluate(()=>window.privateFixture.release());
+  assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本4'));
+  await page.getByRole('button',{name:'撤回档案授权'}).click();
+  assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本5'));
+  await page.evaluate(()=>window.privateFixture.switch('beta'));
+  await page.locator('#v3-outcome').waitFor();assert.equal(await app.count(),0);
+  assert.ok(!(await page.locator('#v3-personal').innerText()).includes('甲的私人理由'));
+  console.log('Graduate UI fixture: application updates, missing historical terms, idempotent offline retry, withdrawal and account switch passed.');
+}
+module.exports={checkPrivate};
