@@ -22,3 +22,12 @@ for(const c of careers) {
 /** Exact accepted names and aliases only. General keywords are for human browsing. */
 export function resolveCareer(term:string) {return lookup.get(normalize(term));}
 
+
+export {atlasCityCoverage,atlasMarketPostings} from './geography';
+/** Find careers by an actual duty, task or student evidence item. Never publishes a job qualification. */
+export function findSkills(term:string):readonly AtlasCareer[] {
+  const key=normalize(term.trim());
+  if(!key)return [];
+  return careers.filter(c=>[c.name,c.duty,c.requirement,c.evidence,...c.tasks.flatMap(t=>[t.action,t.deliverable])]
+    .some(label=>normalize(label).includes(key)));
+}
