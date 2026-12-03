@@ -33,16 +33,26 @@ export function openingStatus(job:Job, now:number):Status {
   if (now >= closes) return 'closed';
   const opens=boundary(job.opensAt, job.dateOffset, false);
   if (now < opens && (!Number.isFinite(closes) || opens<closes)) return 'upcoming';
-  if (!job.timingEvidence || !Number.isFinite(opens) || !Number.isFinite(closes) || opens>=closes) return 'unknown';
+  if (!job.timingEvidence || (job.opensAt && !Number.isFinite(opens)) || (job.closesAt && !Number.isFinite(closes))) return 'unknown';
+  if (job.openEvidenceAt && job.dateOffset && zone.test(job.dateOffset)) {
+    const observed=timestamp(job.openEvidenceAt);
+    const offsetMinutes=(job.dateOffset[0]==='-'?-1:1)*(Number(job.dateOffset.slice(1,3))*60+Number(job.dateOffset.slice(4)));
+    const localDay=(t:number)=>Math.floor((t+offsetMinutes*60000)/86400000);
+    if (observed<=now && localDay(observed)===localDay(now) && !(opens>=closes)) return 'open';
+  }
+  if (!Number.isFinite(opens) || !Number.isFinite(closes) || opens>=closes) return 'unknown';
   return 'open';
 }
 export function currentVersions(records:readonly Job[], now:number):Job[] {
-  const selected=new Map<string,{job:Job; since:number}>();
-  for (const job of records) {
-    const since=timestamp(job.versionAt);
-    if (!job.id || !job.batch || !job.version || !Number.isFinite(since) || since>now) continue;
-    const key=JSON.stringify([job.id,job.batch]), prev=selected.get(key);
-    if (!prev || since>prev.since || (since===prev.since && job.withdrawn)) selected.set(key,{job,since});
+  const selected=new Map<string,Job>();
+  const revisions=records.map(job=>({job,since:timestamp(job.versionAt)}))
+    .filter(r=>Number.isFinite(r.since) && r.since<=now)
+    .sort((a,b)=>a.since-b.since || Number(!!a.job.withdrawn)-Number(!!b.job.withdrawn));
+  for (const {job} of revisions) {
+    if (!job.id || !job.batch || !job.version) continue;
+    const key=JSON.stringify([job.id,job.batch]), previous=selected.get(key);
+    const remainsWithdrawn=previous?.withdrawn && !(job.reopened && job.timingEvidence && hasSource(job.sourceUrl));
+    selected.set(key,remainsWithdrawn?{...job,withdrawn:true}:job);
   }
-  return [...selected.values()].map(r=>r.job);
+  return [...selected.values()];
 }

@@ -20,7 +20,7 @@ describe('V3 public selection',()=>{
  });
  it('preserves source withdrawal across late older versions, until newer explicit reopening',()=>{
   const withdrawal={...base,version:'2',versionAt:'2026-12-02T00:00:00Z',withdrawn:true};
-  const reopened={...base,version:'3',versionAt:'2026-12-03T16:00:00Z',closesAt:'2027-01-30'};
+  const reopened={...base,version:'3',versionAt:'2026-12-03T16:00:00Z',closesAt:'2027-01-30',reopened:true};
   expect(queryJobs(q,[withdrawal,base,reopened]).items[0]?.status).toBe('withdrawn');
   expect(queryJobs({...q,at:'2026-12-03T16:00:00Z'},[withdrawal,base,reopened]).openCount).toBe(1);
  });
