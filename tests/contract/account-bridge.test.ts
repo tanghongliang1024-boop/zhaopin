@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { deferred, loadLegacy } from '../characterization/legacy-harness';
+import { deferred, loadLegacy, MemoryStorage } from '../characterization/legacy-harness';
 
 type Session={user:{id:string;email:string};access_token:string};
 const session=(id:string):Session=>({user:{id,email:`${id}@example.test`},access_token:`synthetic-token-${id}`});
@@ -13,10 +13,45 @@ function bridge(fetcher:(url:string,options:RequestInit)=>Promise<unknown> = asy
   const window=Object.assign(new EventTarget(),{GAOJIU_CLOUD:{url:'https://synthetic-api.invalid',publishableKey:'synthetic-public-key',journeyUrl:'https://synthetic-journey.invalid/api/journey/v4'},supabase:sdk}) as EventTarget & Record<string,any>;
   const fetch=vi.fn(fetcher);
   loadLegacy('account-service.js',{window,fetch,crypto,AbortSignal:{timeout}});
-  return {api:window.GaojiuAccount,fetch,timeout,timeoutController,getSession,switchUser(id:string|null){current=id?session(id):null;listener?.('SIGNED_IN',current);}};
+  return {window,api:window.GaojiuAccount,fetch,timeout,timeoutController,getSession,switchUser(id:string|null){current=id?session(id):null;listener?.('SIGNED_IN',current);}};
 }
 
 describe('actual account-service adapter with injected SDK and fetch; not server-auth proof',()=>{
+  test.each([true,false])('an archive outage keeps ordinary identity usable, including first choice (existing=%s)',async existing=>{
+    const key='gaojiu:portal:1',draft='gaojiu:admissions-plans:1',saves:unknown[]=[];
+    let unavailable=true,archiveWrites=0;
+    let row=existing?{choice_key:key,value:{identity:'careers'},revision:2}:null;
+    const b=bridge(async(url,options)=>{
+      if(url.includes('synthetic-journey.invalid')){
+        const body=JSON.parse(String(options.body));
+        if(body.op==='legacy.save')archiveWrites++;
+        return unavailable?{ok:false,status:503,json:async()=>({})}:success(body.op==='legacy.read'?{choices:[]}:{revision:1});
+      }
+      if(url.includes('rpc/save_gaojiu_choice')){
+        const body=JSON.parse(String(options.body));saves.push(body);
+        row={choice_key:key,value:body.p_value,revision:body.p_expected_revision+1};
+        return success(row.revision);
+      }
+      return success(row?[row]:[]);
+    });
+    const options={window:b.window,document:new EventTarget(),localStorage:new MemoryStorage(),navigator:{onLine:true}};
+    const choices=loadLegacy('choices.js',options).GaojiuChoices;
+    const identity=loadLegacy('identity.js',options).GaojiuIdentity;
+    choices.connect(b.api);
+    try {
+      await choices.refresh();
+      expect(identity.state()).toMatchObject({canChoose:true,identity:existing?'careers':null});
+      expect(choices.status()).toMatchObject({loaded:false,phase:'error'});
+      identity.choose('admissions');choices.setItem(draft,JSON.stringify(['本机草稿']));
+      await choices.refresh();
+      expect(saves).toEqual([{p_key:key,p_value:{identity:'admissions'},p_expected_revision:existing?2:0}]);
+      expect(archiveWrites).toBe(0);
+      unavailable=false;
+      await choices.refresh();
+      expect(archiveWrites).toBe(1);
+      expect(choices.status()).toMatchObject({loaded:true,phase:'synced'});
+    } finally {b.switchUser(null);}
+  });
   test('published policy is read anonymously with only the public project key; absence or outage restores baseline',async()=>{
     const record={id:'released',ruleVersion:'reviewed1',phase:'admissions',weights:{P:10,C:20,S:55,R:15}};
     const b=bridge(async()=>success({admissions:record,study:null,career:null}));await b.api.ready();b.switchUser(null);
