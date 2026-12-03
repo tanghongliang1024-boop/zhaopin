@@ -13,8 +13,8 @@ interface Outcome {status:'seeking'|'employed'|'other';workRegion?:string;month?
 interface Choice {revision:number;careerId:string;label:string}
 interface Legacy {key:string;title:string;company:string;stage:string;candidates:readonly {jobId:string;batch:string}[]}
 interface Workspace {revision:number;applications:Application[];outcome:Outcome|null;statsConsent:boolean;growthLink:Omit<Choice,'label'>|null;firstIntent:string|null}
-interface Metric {metric:string;group:string;status:string;numerator?:number;denominator?:number}
-interface Metrics {month:string;state:string;groups:Metric[]}
+interface Metric {metric:string;group:string;dimension?:'all'|'career'|'region';status:string;numerator?:number;denominator?:number}
+interface Metrics {month:string;state:string;groups:Metric[];correctionRate?:{status:string;numerator:number;denominator:number}}
 type Command=Record<string,unknown>&{type:string};
 export interface Services {
   account:AccountPort;
@@ -46,12 +46,15 @@ function snapshotFields(snapshot:Record<string,unknown>,depth=0):string {
   }).join('');
 }
 
-export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:EvidenceSelection|null)=>void,clearPrivate:()=>void,compareJob:(j:Job)=>void){
+export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:EvidenceSelection|null)=>void,clearPrivate:()=>void,compareJob:(j:Job)=>void,showJob:(j:Job)=>void){
   const host=doc.getElementById('v3-personal')!, status=doc.getElementById('v3-message')!;
   let owner:string|null=null,epoch=0,request=0,pickerRequest=0,loading=false,busy=false,conflict=false;
   let state:Workspace|null=null,retry:Pending|null=null,choices:Choice[]|null=null,metrics:Metrics|null=null,withdrawing=false,legacy:Legacy[]=[];
   let pickerSelection='',confirmedChoice:Choice|null=null,reportRequest=0;
-  let alive=true;
+  let alive=true,guestIntent:Job|null=null;
+  const loginDialog=doc.getElementById('accountDialog') as HTMLDialogElement|null;
+  const cancelGuestIntent=()=>{if(!svc.account.user())guestIntent=null;};
+  loginDialog?.addEventListener('close',cancelGuestIntent);
   const message=(s:string)=>{status.textContent=s;};
   const active=(v:number,id:string|null)=>alive&&epoch===v&&owner===id&&svc.account.user()?.id===id;
   const readJob=(a:Application)=>trackedJob(a)?.title??a.jobId;
@@ -81,6 +84,28 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     <button type="button" data-choices>选择档案版本</button>${choices?choices.length?`<label>目标与版本<select id="v3-choice">${option('','请选择')}${choices.map((c,i)=>option(String(i),c.label,String(i)===pickerSelection)).join('')}</select></label><button type="button" data-apply>确认带入所选档案</button>`:'<p>暂没有可带入的成长目标。</p>':''}
     <a href="./index.html#growth">打开成长规划</a></section>`;
   }
+  function report(m:Metrics){
+    const rate=m.correctionRate;
+    const ratio=rate?.status==='ok'&&rate.denominator>0?`${rate.numerator} / ${rate.denominator}（${Number((100*rate.numerator/rate.denominator).toFixed(1))}%）`:'暂无可计算数据';
+    const labels:Record<string,string>={viewToAdd:'选岗后加入待投递',interviewToOutcome:'面试后回填',externalOutcome:'独立站外回填'};
+    return `<div data-private-report>${coverageReport(svc.now().toISOString())}<p>${esc(m.month)} · ${m.state==='observing'?'观察中':'已结束观察'}</p>
+      <p>岗位纠错率 · ${esc(ratio)}</p>
+      ${m.groups.map(g=>{
+        const group=g.dimension==='career'?(careers.find(c=>c.id===g.group)?.name??g.group):g.dimension==='region'?regionName(g.group):g.group;
+        const value=g.status==='suppressed'?'样本不足':g.status==='empty'?'暂无可计算数据':String(g.numerator)+(g.denominator===undefined?'':' / '+g.denominator);
+        return `<p>${esc(labels[g.metric]??g.metric)} · ${esc(group)} · ${esc(value)}</p>`;
+      }).join('')}</div>`;
+  }
+  function invalidateReport(){
+    reportRequest++;metrics=null;host.querySelector('[data-private-report]')?.remove();
+  }
+  function toggleReport(e:Event){
+    const pane=e.target as HTMLDetailsElement;
+    if(pane.matches('[data-operator]')&&pane.isConnected&&!pane.open)invalidateReport();
+  }
+  function hidePrivateReport(){if(doc.visibilityState==='hidden')invalidateReport();}
+  doc.addEventListener('visibilitychange',hidePrivateReport);
+  host.addEventListener('toggle',toggleReport,true);
   function render(){
     if(!owner){host.innerHTML='<p>登录后可保存申请、回填去向，并管理档案授权。</p><button type="button" data-login>登录 / 注册</button>';return;}
     if(!state){host.innerHTML=loading?'<p>正在读取个人记录…</p>':'<button type="button" data-reload>重新读取个人记录</button>';return;}
@@ -92,8 +117,8 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     ${outcomeForm(w.outcome,w.applications)}
     <div><h3>统计授权</h3><p>自愿参加后才记录选岗与回填事件。退出后移除统计贡献，保留个人求职记录。</p><button type="button" data-consent>${w.statsConsent?'退出统计':'同意参与统计'}</button></div>
     <details><summary>关联旧投递记录</summary><p>${legacy.length?'请核对原记录、批次和职位，再选择关联。':'当前账号暂无可显示的旧投递记录。'}</p>${legacy.map((l,i)=>`<article>${esc(l.title)} · ${esc(l.company)} · ${esc(l.stage)}${l.candidates.length?`<label>候选职位<select data-old-select="${i}">${option('','请选择')}${l.candidates.map((c,n)=>option(String(n),(jobs.find(j=>j.id===c.jobId&&j.batch===c.batch)?.title??c.jobId)+' · '+c.batch)).join('')}</select></label><button type="button" data-link-old="${i}">确认关联</button>`:'<p>历史岗位待关联</p>'}</article>`).join('')}<a href="./index.html#tracking">回看旧投递记录</a></details>
-    <details><summary>运营月报</summary><form data-metrics><label>统计月份<input type="month" required name="month" value="${esc(metrics?.month.slice(0,7)??svc.now().toISOString().slice(0,7))}"></label><button>读取授权月报</button></form>
-    ${metrics?`${coverageReport(svc.now().toISOString())}<p>${esc(metrics.month)} · ${metrics.state==='observing'?'观察中':'已结束观察'}</p>${metrics.groups.map(g=>`<p>${esc(({viewToAdd:'选岗后加入待投递',interviewToOutcome:'面试后回填',externalOutcome:'独立站外回填'} as Record<string,string>)[g.metric]??g.metric)} · ${esc(g.group)} · ${g.status==='suppressed'?'样本不足':g.status==='empty'?'暂无可计算数据':esc(g.numerator)+(g.denominator===undefined?'':' / '+esc(g.denominator))}</p>`).join('')}`:''}</details>`;
+    <details data-operator><summary>运营月报</summary><form data-metrics><label>统计月份<input type="month" required name="month" value="${esc(metrics?.month.slice(0,7)??svc.now().toISOString().slice(0,7))}"></label><button>读取授权月报</button></form>
+    ${metrics?report(metrics):''}</details>`;
     host.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{if(!b.hasAttribute('data-reload')&&!b.hasAttribute('data-retry')&&!b.hasAttribute('data-dismiss-retry'))b.disabled=busy||loading||!!retry||conflict; else b.disabled=busy||loading;});
   }
   async function reload(){
@@ -104,7 +129,8 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
       if(!active(session,who)||ticket!==request)return;
       state=fresh;legacy=svc.legacy();conflict=false;
       if(!fresh.growthLink||confirmedChoice?.revision!==fresh.growthLink.revision||confirmedChoice.careerId!==fresh.growthLink.careerId){confirmedChoice=null;displayEvidence(null);}
-      if(!retry)message('');
+      if(guestIntent){const job=guestIntent;guestIntent=null;loginDialog?.close();showJob(job);message('已登录，请核对原岗位并再次点击“加入待投递”确认保存。');}
+      else if(!retry)message('');
     }catch(e){if(active(session,who)&&ticket===request){state=null;message(errText(e));}}
     finally{if(active(session,who)&&ticket===request){loading=false;render();}}
   }
@@ -204,10 +230,10 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
   }
   host.addEventListener('click',click);host.addEventListener('submit',submit);host.addEventListener('change',change);render();
   const unsub=svc.account.subscribe(sessionChanged);void svc.account.ready().then(()=>{if(alive)sessionChanged();}).catch(()=>{});
-  return {add(j:Job){void command({type:'application.add',jobId:j.id,batch:j.batch});},view(j:Job){if(state?.statsConsent)void command({type:'job.view',jobId:j.id,batch:j.batch},true);},
+  return {add(j:Job){if(!owner)guestIntent=j;void command({type:'application.add',jobId:j.id,batch:j.batch});},view(j:Job){if(state?.statsConsent)void command({type:'job.view',jobId:j.id,batch:j.batch},true);},
     locateGrowth(){host.scrollIntoView();void listChoices();},
     async confirmTask(key:string){const c=confirmedChoice;if(!c||!owner)return;const who=owner,session=epoch;
       try{await svc.confirmTask(c.revision,c.careerId,key,svc.id());if(active(session,who))message('已加入成长计划。');}
       catch(e){if(active(session,who))message(errText(e));}},
-    dispose(){alive=false;epoch++;unsub?.();host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.removeEventListener('change',change);}};
+    dispose(){alive=false;epoch++;unsub?.();doc.removeEventListener('visibilitychange',hidePrivateReport);host.removeEventListener('toggle',toggleReport,true);loginDialog?.removeEventListener('close',cancelGuestIntent);host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.removeEventListener('change',change);}};
 }

@@ -18,7 +18,7 @@ async function checkPrivate(page,base){
           if(waitForEvidence){waitForEvidence=false;return new Promise(resolve=>{held=()=>resolve(r)});}return r;
         },graduateRpc:async(name,p)=>{
           if(name==='list_job_growth_choices_v3')return [4,5].map(revision=>({revision,careerId:'electrical-automation'}));
-          if(name==='read_job_metrics_v3')return {month:p.p_month,state:'observing',groups:[]};
+          if(name==='read_job_metrics_v3')return {month:p.p_month,state:'observing',groups:[],correctionRate:{status:'ok',numerator:1,denominator:4}};
           if(name==='read_job_workspace_v3')return structuredClone(state());
           const c=p.p_command;
           if(name!=='mutate_job_workspace_v3')throw Error('unsupported fixture call');
@@ -40,7 +40,15 @@ async function checkPrivate(page,base){
     `}));
   await page.goto(base+'/graduate.html');
   await page.locator('#v3-outcome').waitFor();
+  await page.evaluate(()=>window.privateFixture.switch(null));
   await page.locator('[data-job-id]').first().getByRole('button',{name:'查看岗位'}).click();
+  await page.locator('#v3-detail').getByRole('button',{name:'加入待投递'}).click();
+  await page.locator('#accountDialog[open]').waitFor();
+  await page.evaluate(()=>window.privateFixture.switch('alpha'));
+  await page.locator('#v3-outcome').waitFor();
+  assert.equal(await page.locator('#accountDialog[open]').count(),0,'登录后应返回原岗位确认');
+  assert.equal(await page.locator('#v3-applications article').count(),0,'登录本身不能创建投递');
+  assert.match(await page.locator('#v3-message').innerText(),/确认/);
   await page.locator('#v3-detail').getByRole('button',{name:'加入待投递'}).click();
   const app=page.locator('#v3-applications article').first();
   await app.waitFor();await app.getByLabel('投递阶段').selectOption('面试');
@@ -79,6 +87,10 @@ async function checkPrivate(page,base){
   await page.locator('[data-coverage-report]').waitFor({timeout:2000});
   assert.equal(await page.locator('[data-coverage-report] tbody tr').count(),30);
   assert.match(await page.locator('[data-coverage-report]').innerText(),/1,260|1260/);
+  await page.getByText('岗位纠错率 · 1 / 4（25%）').waitFor({timeout:2000});
+  await page.getByText('运营月报',{exact:true}).click();
+  await page.getByText('运营月报',{exact:true}).click();
+  assert.equal(await page.locator('[data-coverage-report]').count(),0,'重开月报必须重新读取');
   await page.getByRole('button',{name:'同意参与统计'}).click();
   await page.locator('#v3-outcome').getByLabel('去向状态').selectOption('seeking');
   await page.getByRole('button',{name:'保存去向'}).click();
