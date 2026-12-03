@@ -215,4 +215,37 @@ it('rejects invalid or ambiguous opportunity dates and states and cannot subscri
   staff=await ok(await publish({status:'withdrawn',version:1}));expect((await subscribe(2)).status).toBe(400);
   staff=await ok(await publish({version:2}));expect((await subscribe(2)).status).toBe(400);expect((await subscribe(3)).status).toBe(200);
 });
-
+it('only carries explicitly selected growth revisions into an application, and retracts derived data from every application without removing independent applications',async()=>{
+  const owner=randomUUID(),profile=randomUUID(),proof=randomUUID(),app=randomUUID(),second=randomUUID();
+  await api.db.client.query("insert into auth.users(id,email) values($1,'growthgrant@example.test')",[owner]);
+  let state=await ok(await call({op:'read',domain:'career'},owner));
+  const invoke=(type:string,id:string|undefined,data:Record<string,unknown>)=>call(mutate('career',state.revision,{type,...(id?{id}:{}),data}),owner);
+  const save=async(type:string,id:string|undefined,data:Record<string,unknown>)=>{state=await ok(await invoke(type,id,data));};
+  const target={careerId:'school-teacher',directionId:'primary-chinese'},term='2026秋';
+  await save('evidence.save',proof,{...target,term,title:'试讲教案',contribution:'本人编写的材料'});
+  await save('profile.save',profile,{...target,term});
+  await save('evidence.save',proof,{...target,term,title:'私人新材料',contribution:'未授权的新版本'});
+  const info={...target,title:'外部语文教师岗位',origin:'external',stage:'已投递',reason:'我的独立理由',keywords:['本人手工录入的词']};
+  const version={profileId:profile,profileVersion:1};
+  const grant={...version,...target,evidenceRefs:[{id:proof,version:1}]};
+  expect((await invoke('application.save',app,{...info,...version})).status).toBe(403);
+  expect((await invoke('growth.use',undefined,{...grant,evidenceRefs:[{id:proof,version:2}]})).status).toBe(400);
+  expect((await invoke('growth.use',undefined,{...grant,careerId:'electrical-automation'})).status).toBe(400);
+  await save('growth.use',undefined,grant);
+  expect(state.records.jobGrowth?.[0]?.data.evidence).toEqual([{id:proof,version:1,title:'试讲教案',contribution:'本人编写的材料'}]);
+  expect((await invoke('application.save',app,{...info,...version,directionId:'mathematics'})).status).toBe(403);
+  await save('application.save',app,{...info,...version});await save('application.save',app,{...info,...version,stage:'面试'});
+  await save('application.save',second,{...info,reason:'本人另一条独立申请'});
+  const history=state.records.application!;expect(history.filter(x=>x.id===app)).toHaveLength(2);
+  expect(history.filter(x=>x.id===app).every(x=>JSON.stringify(x.data.growthSource).includes('试讲教案'))).toBe(true);
+  expect(JSON.stringify(history)).not.toContain('未授权的新版本');
+  await save('growth.revoke',undefined,{});
+  expect(state.records.jobGrowth??[]).toEqual([]);
+  const remaining=state.records.application!;expect(new Set(remaining.map(x=>x.id)).size).toBe(2);
+  expect(remaining.filter(x=>x.id===app).every(x=>!('growthSource'in x.data)&&!('profileVersion'in x.data)&&x.data.reason==='我的独立理由')).toBe(true);
+  expect(remaining.find(x=>x.id===app)?.data.keywords).toEqual(['本人手工录入的词']);
+  expect(remaining.find(x=>x.id===app)?.data.applicationSnapshot).toBeTruthy();
+  expect(state.records.evidence).toHaveLength(2);
+  await save('growth.use',undefined,grant);await save('evidence.remove',proof,{});
+  expect(state.records.jobGrowth??[]).toEqual([]);expect(state.records.application).toHaveLength(3);
+});

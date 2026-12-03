@@ -3,6 +3,7 @@ import {atlasJobs,careers,nationalRegions} from '../career-atlas-v4';
 import {deletable,entryFields,purposes,transferable,type Command,type Data,type Domain,type Entry,type EntryGroup,type Purpose,type Role} from './index';
 import type {Records} from './admissions';
 import {RequestError} from './error';
+import {attachGrowth,createGrowthGrant,revokeGrowth} from './growth';
 export {RequestError} from './error';
 const reject=(message:string):never=>{throw new RequestError(400,message);};
 export const isObject=(v:unknown):v is Data=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -79,6 +80,14 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     if(p==='transfer'&&!out.enabled)delete out.records.transfer;
     return out;
   }
+  if(c.type==='growth.use'||c.type==='growth.revoke'){
+    if(domain!=='career')reject('Invalid growth grant domain');
+    checkedFields(d,c.type==='growth.use'?['profileId','profileVersion','careerId','directionId','evidenceRefs']:[]);
+    const grant=c.type==='growth.use'?createGrowthGrant(out.records,d,recordId,now):null;
+    revokeGrowth(out.records);
+    if(grant)out.records.jobGrowth=[grant];
+    return out;
+  }
   if(c.type==='transfer.apply'){
     checkedFields(d,['decisionId','version','careerId','fields']);
     if(domain!=='career'||!out.consents.transfer)throw new RequestError(403,'Grant transfer permission first');
@@ -99,6 +108,8 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   if(action==='remove'||c.type==='outcome.withdraw'){
     if(!deletable.includes(group)&&group!=='outcome')reject('Removal not supported');
     checkedFields(d,[]);out.records[group]=group==='outcome'?[]:(out.records[group]??[]).filter(r=>r.id!==recordId);
+    const jobGrant=out.records.jobGrowth?.[0]?.data;
+    if(jobGrant&&(group==='profile'&&jobGrant.profileId===recordId||group==='evidence'&&Array.isArray(jobGrant.evidenceRefs)&&jobGrant.evidenceRefs.some(r=>isObject(r)&&r.id===recordId)))revokeGrowth(out.records);
     if(group==='evidence'||group==='plan'){
       out.records.assessment=(out.records.assessment??[]).filter(e=>(group==='evidence'?e.data.evidenceId:e.data.planId)!==recordId);
       const field=group==='evidence'?'evidenceRefs':'taskRefs';
@@ -147,6 +158,7 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   }
   if(group==='decision')entry.data.provenance='student-confirmed-preview';
   if(group==='application'){
+    attachGrowth(out.records,entry,previous);
     const trusted=atlasJobs.find(j=>j.id===d.jobId&&j.batch===d.batch&&j.version===d.version&&j.careerIds.includes(String(d.careerId)));
     const frozen=previous?.data.applicationSnapshot;
     entry.data.applicationSnapshot=frozen??(['待投递','planned'].includes(String(d.stage))?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
