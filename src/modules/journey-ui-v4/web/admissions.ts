@@ -1,0 +1,63 @@
+import {stageWeights,type Mode} from '../../journey-match-v4';
+import {entries,latest,value,type Fields} from '../contracts';
+import {careerOptions,regionOptions} from './explore';
+import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
+import type {AcademicDraft,AdmissionOption,Screen} from './controller';
+const modes:[string,string][]=[['stage','高三预设'],['career','职业优先'],['city','城市优先'],['balanced','均衡'],['custom','自定义']];
+const factors=['P','C','S','R'] as const;
+const names={P:'职业',C:'城市',S:'院校专业',R:'风险修正'};
+export function admissionsScreen():Screen{
+  let draft:AcademicDraft|undefined,options:readonly AdmissionOption[]=[],picks:string[]=[],searched=false,ticket=0,mode='stage',reuse:Fields|undefined;
+  return {
+    clear(){draft=undefined;options=[];picks=[];searched=false;ticket++;mode='stage';reuse=undefined;},
+    render(c){
+      const w=c.work.admissions,decisions=entries(w,'decision');
+      const selected=draft?.careerIds??(Array.isArray(reuse?.careerIds)?reuse.careerIds.map(String):[c.view.careerId]);
+      const choiceOpts:[string,string][]=[['','未选择'],...careerOptions(c.svc.atlas)];
+      const weights=draft?.weights??stageWeights('admissions',mode==='custom'?'stage':mode as Mode);
+      const selectedCards=options.filter(o=>picks.includes(o.id));
+      const card=(o:AdmissionOption)=>{
+        const match=draft&&c.svc.match?.(o,draft);
+        return item(o.schoolName+' · '+o.majorName,facts([['招生条件',o.qualification==='eligible'?'可核对报名':o.qualification==='ineligible'?'明确不符':'待核实'],['选科',o.subjectRequirements||'待核实'],['历史分层',o.band.label],['命中年份',o.band.years.join('、')||'资料不足'],['就业适配',match?.score??'资料不足，暂无总分']])+note(o.reason)+(match?'<details><summary>查看分项与权重</summary>'+facts(factors.map(k=>[names[k]+' · '+draft!.weights[k]+'%',match.factors[k]??'待补资料']))+note(match.gaps.join('、'))+note(match.ruleVersion)+'</details>':'')+link(o.sourceUrl,'查看招生原文')+' '+btn(picks.includes(o.id)?'移出方案比较':'加入方案比较','pick-option',o.id));
+      };
+      const query=panel('志愿方案', '<form data-form="ad-search">'+grid(
+        field('province','生源省份',draft?.input.province??reuse?.province??'','text',true)+field('year','招生年份',draft?.input.year??c.svc.now().getFullYear(),'number',true)+field('subjectGroup','科类或首选科目',draft?.input.subjectGroup??'','text',true)+field('subjects','已选科目（用顿号分隔）',draft?.subjectsText??'')+field('rank','当年本人位次',draft?.input.studentRank??'','number')+
+        field('major','想查询的招生专业',draft?.input.majorQuery??reuse?.major??'','text',true)+field('school','院校名称（选填）',draft?.input.school??'')+
+        [0,1,2].map(i=>select('career'+i,'意向职业 '+(i+1),choiceOpts,selected[i]??'',i===0)).join('')+
+        select('primary','本人首选职业（选填）',choiceOpts,draft?.primaryCareer??'')+select('region','意向就业城市',[['','暂未确定'],...regionOptions(c.svc.atlas)],draft?.region??c.view.region)+field('constraints','排除条件与学制学费要求',draft?.constraints??''))+
+        '<details><summary>历年可比位次与偏好权重</summary>'+note('填写本人已核对的同口径历史位次。缺少可比依据时显示无法分层。')+
+        grid([1,2,3].map(n=>field('rankYear'+n,'前 '+n+' 年同口径位次',draft?.input.rankByYear?.[(draft.input.year??0)-n]??'','number')).join('')+select('weight-mode','评分权重模式',modes,mode)+factors.map(k=>field(k,names[k]+'权重（仅自定义时采用）',weights[k],'number')).join(''))+'</details>'+save('查询并比较方案')+'</form>'+
+        (searched?options.length?['eligible','unknown','ineligible'].map((q,i)=>{const rows=options.filter(o=>o.qualification===q);return rows.length?'<h3>'+['可推荐单位','招生条件待核实','条件不符'][i]+'</h3><div class="cards">'+rows.map(card).join('')+'</div>':'';}).join(''):note('当前条件未查到可核对的招生单位。可调整省份、科类或专业，或查看既有志愿草稿。'):'')+
+        '<a href="./index.html#admissions/plans">打开已有志愿草稿、排序和 CSV 导出</a>');
+      const compare=selectedCards.length?panel('已选方案比较','<div class="cards">'+selectedCards.map(o=>item(o.schoolName,facts([['专业',o.majorName],['历史分层',o.band.label],['就业城市',c.svc.atlas.cities.find(x=>x.code===draft?.region)?.name??'待定'],['限制',draft?.constraints||'未填'],['资料出处',o.reason]])+link(o.sourceUrl,'核对方案原文'))).join('')+'</div>'+(c.owner?'<form data-form="ad-freeze">'+select('chosen','确认采用的单位',selectedCards.map(o=>[o.id,o.schoolName+' · '+o.majorName]))+field('reason','本次选择或放弃其他方案的理由','','text',true)+save('确认并保存决策快照')+'</form>':c.askLogin())):'';
+      const records=panel('决策历史',c.owner?(decisions.length?decisions.map(r=>item('版本 '+r.version+' · '+(r.hidden?'已隐藏':value(r,'major')||'志愿决定'),(r.hidden?'':facts([['本人理由',r.data.reason],['当时意向城市',r.data.region],['目录版本',r.data.catalogVersion],['评分规则',r.data.scoreVersion]]))+
+          btn(r.hidden?'恢复显示':'隐藏此快照',r.hidden?'decision-show':'decision-hide',r.id)+' '+btn('复制为新年度草稿','decision-copy',r.id))).join(''):note('尚无已确认的决策快照。')):c.askLogin());
+      const admission=panel('录取登记',c.owner?'<form data-form="admission-confirm">'+grid(field('school','实际录取院校','','text',true)+field('major','实际录取专业','','text',true)+select('education','录取学历',[['college','高职专科'],['bachelor','普通本科'],['vocational-bachelor','职业本科'],['master','硕士'],['doctor','博士']])+field('entryMonth','实际入学年月','','month',true)+field('graduationMonth','预计毕业年月','','month')+select('decisionId','关联本人志愿决定',[['','独立登记'],...latest(w,'decision').filter(e=>!e.hidden).map(e=>[e.id,'版本 '+e.version+' · '+value(e,'major')] as [string,string])]))+save('确认实际录取')+'</form>'+latest(w,'admission').map(r=>note(value(r,'school')+' · '+value(r,'major')+' · '+value(r,'entryMonth'))).join(''):c.askLogin());
+      return query+compare+admission+records;
+    },
+    async submit(c,k,f){
+      if(k==='ad-search'){
+        const primary=str(f,'primary'),careerIds=[0,1,2].map(i=>str(f,'career'+i)).filter(Boolean);
+        if(new Set(careerIds).size!==careerIds.length||primary&&!careerIds.includes(primary))throw Error('请核对职业目标。首选职业须来自已选目标，各目标不能重复。');
+        mode=str(f,'weight-mode');
+        const weights=mode==='custom'?{P:Number(str(f,'P')),C:Number(str(f,'C')),S:Number(str(f,'S')),R:Number(str(f,'R'))}:stageWeights('admissions',mode as Mode);
+        if(Object.values(weights).some(x=>x<0||!Number.isFinite(x))||Object.values(weights).reduce((a,b)=>a+b,0)!==100)throw Error('四项权重须非负且合计 100%。');
+        const year=Number(str(f,'year')),rankByYear:Record<number,number>={};for(const n of [1,2,3])if(str(f,'rankYear'+n))rankByYear[year-n]=Number(str(f,'rankYear'+n));
+        const subjectsText=str(f,'subjects');
+        draft={careerIds,primaryCareer:primary,region:str(f,'region'),mode,weights,subjectsText,constraints:str(f,'constraints'),input:{year,province:str(f,'province'),subjectGroup:str(f,'subjectGroup'),majorQuery:str(f,'major'),studentRank:str(f,'rank')?Number(str(f,'rank')):null,subjects:subjectsText.split(/[、,，\s]+/).filter(Boolean),rankByYear,school:str(f,'school')}};
+        const generation=++ticket; options=[];picks=[];searched=false;c.say('正在查询招生资料…');
+        const results=await c.svc.admissions(draft.input);if(generation!==ticket)return;
+        options=results;searched=true;c.say('招生资料查询完成。');c.render();
+      }else if(k==='ad-freeze'&&draft){
+        const row=options.find(o=>o.id===str(f,'chosen'));if(!row||!picks.includes(row.id))throw Error('请重新选择拟确认的方案。');
+        const snapshot={school:row.schoolName,major:row.majorName,sourceUrl:row.sourceUrl,band:row.band.label,qualification:row.qualification,unit:row.id,year:draft.input.year,costConstraints:draft.constraints,picked:picks};
+        await c.write('admissions',{type:'decision.save',id:c.svc.id(),data:{careerIds:draft.careerIds,primaryCareer:draft.primaryCareer,region:draft.region,major:row.majorName,province:draft.input.province,rank:draft.input.studentRank,subjects:draft.input.subjects??[],weights:draft.weights,scheme:snapshot,reason:str(f,'reason'),catalogVersion:c.svc.atlas.version,scoreVersion:c.svc.match?.(row,draft).ruleVersion??'待核实'}});
+      }else if(k==='admission-confirm'){await c.write('admissions',{type:'admission.confirm',id:c.svc.id(),data:Object.fromEntries(['school','major','education','entryMonth','graduationMonth','decisionId'].map(key=>[key,str(f,key)]).filter(pair=>pair[1]))});}
+    },
+    async click(c,k,id){
+      if(k==='pick-option'){if(picks.includes(id))picks=picks.filter(x=>x!==id);else if(picks.length>=2)throw Error('最多同时比较两份方案。');else picks.push(id);c.render();}
+      if(k==='decision-hide'||k==='decision-show')await c.write('admissions',{type:k==='decision-hide'?'decision.hide':'decision.show',id});
+      if(k==='decision-copy'){reuse=entries(c.work.admissions,'decision').find(e=>e.id===id)?.data;draft=undefined;options=[];picks=[];searched=false;c.say('已复制为草稿，请选择新年度并重新核验。');c.render();}
+    }
+  };
+}
