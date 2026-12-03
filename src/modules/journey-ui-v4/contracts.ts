@@ -1,0 +1,25 @@
+export type Domain='admissions'|'career';
+export type Page='explore'|'admissions'|'study'|'jobs'|'personal'|'staff';
+export type Atom=string|number|boolean|null;
+export type Value=Atom|Value[]|{[key:string]:Value};
+export type Fields=Record<string,Value>;
+export interface Entry {id:string;version:number;data:Fields;hidden?:boolean}
+export interface Workspace {revision:number;records:Record<string,Entry[]>;consents:Record<string,boolean>;roles:{role:string;scope:string}[];opportunities:Entry[];notifications:Entry[]}
+export interface Command {type:string;id?:string;data?:Fields}
+export interface Account {ready():Promise<unknown>;user():{id:string}|null;subscribe(listener:(user:{id:string}|null)=>void):()=>void;login():void;rpc(input:Record<string,unknown>):Promise<unknown>}
+export interface Career {id:string;name:string;group:string;duty:string;requirement:string;evidence:string;sourceUrl:string;qualification:string;industry:string;aiSupport:string;onsite:string;directions:readonly {id:string;name:string}[];tasks:readonly {id:string;phase:string;action:string;deliverable:string}[]}
+export interface City {code:string;name:string;province:string;asOf:string;sourceUrl:string;industry:string;supply:string;salary:string;competition:string;flow:string}
+export interface Major {code:string;name:string;level:'bachelor'|'vocational-bachelor'|'college';group:string;version:string;sourceUrl:string}
+export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string}
+export interface Atlas {version:string;careers:readonly Career[];cities:readonly City[];majors:readonly Major[];sources:readonly Source[];
+  exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string}[]}}
+export interface Services {account:Account;atlas:Atlas;now():Date;id():string}
+export function entries(w:Workspace|undefined,key:string){return w?.records[key]??[];}
+export function latest(w:Workspace|undefined,key:string){
+  const seen=new Set<string>();
+  return entries(w,key).filter(row=>{if(seen.has(row.id))return false;seen.add(row.id);return true;});
+}
+export function value(row:Entry|undefined,key:string):string{
+  const v=row?.data[key];return typeof v==='string'||typeof v==='number'?String(v):'';
+}
+export interface ViewState {careerId:string;region:string;otherRegion:string;majorText:string;majorLevel:Major['level'];majorCode:string}

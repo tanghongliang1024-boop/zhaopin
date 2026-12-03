@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123644">
+  <title>学业与职业规划 · 高就</title>
+  <link rel="stylesheet" href="./journey-v4.css">
+  <link rel="stylesheet" href="./account-ui.css?v=growth-2">
+</head>
+<body>
+  <a class="skip" href="#journey">跳至规划工具</a>
+  <header class="top"><div class="wrap topline">
+    <a class="brand" href="./index.html#home">高就</a>
+    <nav aria-label="站内工具"><a href="./index.html#admissions/plans">我的志愿草稿</a><a href="./graduate.html">毕业选岗</a></nav>
+    <button id="accountEntry" type="button">登录 / 注册</button>
+  </div></header>
+  <div class="mast"><div class="wrap"><h1>学业与职业规划</h1><p>从志愿和录取开始，按学期准备，记录求职去向。</p></div></div>
+  <main class="wrap" id="journey" tabindex="-1"><p role="status">正在加载规划工具…</p></main>
+  <script src="./supabase-2.120.0.js"></script>
+  <script src="./account-config.js?v=1"></script>
+  <script src="./account-service.js?v=journey-4"></script>
+  <script src="./account-ui.js?v=growth-2"></script>
+  <script defer src="./journey-v4.js" onerror="document.querySelector('#journey').textContent='加载失败，请刷新页面后重试。'"></script>
+</body>
+</html>
