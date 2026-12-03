@@ -4,7 +4,7 @@ import {startDatabase} from '../../scripts/test/local-db.mjs';
 import {Client} from 'pg';
 
 let db: Awaited<ReturnType<typeof startDatabase>>;
-const port=55470;
+const port=55573;
 beforeAll(async()=>{db=await startDatabase(port); await db.migrate();});
 afterAll(async()=>{if(db) await db.stop();});
 
