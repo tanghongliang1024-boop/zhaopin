@@ -12,7 +12,7 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):P
       const aligned=mapping?.matches.find(x=>x.careerId===draft.scoreCareer);
       const reference=atlas.sources.find(x=>x.kind==='school'&&x.school===option.schoolName&&m?.code===x.majorCode&&x.careerId===draft.scoreCareer);
       const entryMonth=draft.input.year+'-09';
-      const cert=atlas.sources.find(x=>x.kind==='certificate'&&x.school===option.schoolName&&m?.code===x.majorCode&&x.validFrom&&x.validThrough&&x.validFrom<=entryMonth&&x.validThrough>=entryMonth);
+      const cert=atlas.sources.find(x=>x.kind==='certificate'&&x.careerId===draft.scoreCareer&&x.school===option.schoolName&&m?.code===x.majorCode&&x.validFrom&&x.validThrough&&x.validFrom<=entryMonth&&x.validThrough>=entryMonth);
       const source=atlas.sources.find(x=>x.kind==='city'&&x.regionCode===draft.region&&x.careerId===draft.scoreCareer);
       const clearSubjects=!draft.constraints&&option.qualification==='eligible';
       const gate=option.qualification==='eligible'?'met':option.qualification==='ineligible'?'unmet':'unknown';
