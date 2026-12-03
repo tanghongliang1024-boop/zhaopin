@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 const steps=[
   ['node_modules/typescript/bin/tsc','--noEmit'],
   ['scripts/test/architecture.mjs'],
-  ['scripts/data/job-workspace-seed.mjs','--check','supabase/migrations/20261203031335_job_postings_seed_v3.sql'],
+  ['scripts/data/job-workspace-seed.mjs','--check','--version','2026-12-03.fde.1','supabase/migrations/20261203154540_job_postings_fde.sql'],
   ['node_modules/vitest/vitest.mjs','run','tests/unit','tests/data','tests/characterization','tests/integration','tests/contract'],
   ['scripts/build/growth.mjs'],
   ['scripts/build/school-profile.mjs','dist'],

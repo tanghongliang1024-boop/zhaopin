@@ -3,9 +3,9 @@ import {publicOperations,queryJobs,jobs} from '../../src/modules/graduation';
 const query={cohort:2027,at:'2026-12-03T04:00:00Z'};
 it('accounts for every priority cell once and returns actual public deduped counts and review denominator',()=>{
  const s=publicOperations(query);
- expect(s.plannedCells).toBe(1260);expect(s.completeCells+s.partialCells+s.unavailableCells+s.unreviewedCells).toBe(1260);
- expect(s.byCareer).toHaveLength(30);expect(s.byRegion).toHaveLength(42);expect(s.byCareer.every(c=>c.planned===42)).toBe(true);
- expect(s.openJobs).toBe(4);expect(s.closedJobs).toBeGreaterThan(0);expect(s.unknownWorkplaceJobs).toBeGreaterThan(0);
+ expect(s.plannedCells).toBe(1302);expect(s.completeCells+s.partialCells+s.unavailableCells+s.unreviewedCells).toBe(1302);
+ expect(s.byCareer).toHaveLength(31);expect(s.byRegion).toHaveLength(42);expect(s.byCareer.every(c=>c.planned===42)).toBe(true);
+ expect(s.openJobs).toBe(5);expect(s.closedJobs).toBeGreaterThan(0);expect(s.unknownWorkplaceJobs).toBeGreaterThan(0);
  expect(s.corrections).toMatchObject({month:'2026-12',reviewed:1,confirmed:1,rate:1});
  expect(publicOperations({...query,month:'2026-11'}).corrections).toMatchObject({reviewed:0,rate:null});
  expect(publicOperations({...query,careerId:'software-testing',regionCode:'430100'}).corrections.rate).toBeNull();
