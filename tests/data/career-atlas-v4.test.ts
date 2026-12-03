@@ -35,7 +35,7 @@ describe('V4 published career atlas', () => {
   it('carries forward dated review states and never declares a newly listed occupation locally open', () => {
     expect(cities).toHaveLength(42);
     expect(coverageCells).toHaveLength(3360);
-    for (const prior of oldCoverage) expect(coverageCells.find(c=>c.careerId===prior.careerId&&c.regionCode===prior.regionCode)).toMatchObject(prior);
+    for (const prior of oldCoverage) expect(coverageCells.find(c=>c.careerId===prior.careerId&&c.regionCode===prior.regionCode)?.previousReview).toEqual(prior);
     const unknown=coverageCells.find(c=>c.careerId==='school-teacher'&&c.regionCode==='429021');
     expect(unknown?.state).toBe('unreviewed');
     expect(pilotSources.some(s=>s.careerId==='school-teacher'&&s.kind==='public-recruitment'&&s.regionCode==='430100'&&s.status==='historical')).toBe(true);
