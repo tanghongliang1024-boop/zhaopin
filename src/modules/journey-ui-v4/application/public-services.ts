@@ -7,7 +7,12 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):P
   return {
     admissions:input=>loadAdmissionOptions(input),
     match(option,draft){
-      const m=option.educationLevel?atlas.majors.find(x=>x.level===option.educationLevel&&(option.majorCode?x.code===option.majorCode:x.name===option.majorName)):undefined;
+      const programs=option.educationLevel&&option.level==='major'&&option.sourceUrl?atlas.majors.filter(x=>{
+        if(x.level!==option.educationLevel)return false;
+        if(option.catalogMajorCode&&option.catalogSourceUrl&&option.nationalSourceUrl)return x.code===option.catalogMajorCode;
+        return x.name===option.majorName&&(!option.majorCode||x.code===option.majorCode);
+      }):[];
+      const m=programs.length===1?programs[0]:undefined;
       const mapping=m?atlas.exploreMajor(m.level,m.code):null;
       const aligned=mapping?.matches.find(x=>x.careerId===draft.scoreCareer);
       const reference=atlas.sources.find(x=>x.kind==='school'&&x.school===option.schoolName&&m?.code===x.majorCode&&x.careerId===draft.scoreCareer);

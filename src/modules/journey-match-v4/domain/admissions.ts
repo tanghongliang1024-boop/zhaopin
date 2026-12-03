@@ -1,3 +1,4 @@
+import {verifiedPrograms, type UniversityProgram} from './university-programs';
 import {historicBand,type HistoryLine} from './scoring';
 export interface AdmissionInput {
   province:string;year:number;subjectGroup:string;majorQuery:string;studentRank:number|null;
@@ -46,7 +47,21 @@ function degree(row:AdmissionRecord):'college'|'vocational-bachelor'|'bachelor'|
   return null;
 }
 function safeSource(value:string|undefined){try{const url=new URL(value??'');return ['https:','http:'].includes(url.protocol)?url.href:'';}catch{return '';}}
-export function makeAdmissionOptions(input:AdmissionInput,records:readonly AdmissionRecord[],sources:readonly AdmissionSource[]){
+function identifyProgram(row:AdmissionRecord, programs:readonly UniversityProgram[], planSource:string){
+  if(!planSource||row.level!=='major'||!row.majorName)return null;
+  const declared=degree(row), rawLevel=row.educationLevel?.trim();
+  const candidates=programs.filter(program=>
+    program.school===row.schoolName&&program.year===row.year&&program.names.includes(row.majorName!)&&
+    (declared?program.level===declared:rawLevel==='本科'&&program.level!=='college')&&
+    (!program.trackNote||row.majorName!==program.trackNote.name||program.trackNote.pattern.test(row.text??''))&&
+    safeSource(program.schoolUrl)&&safeSource(program.nationalUrl));
+  const identities=new Set(candidates.map(p=>p.level+'/'+p.code));
+  const program=candidates[0];
+  if(identities.size!==1||!program)return null;
+  if(row.majorCode&&/^\d{6}[A-Z]*$/.test(row.majorCode)&&row.majorCode!==program.code)return null;
+  return program;
+}
+export function makeAdmissionOptions(input:AdmissionInput,records:readonly AdmissionRecord[],sources:readonly AdmissionSource[],programs:readonly UniversityProgram[]=verifiedPrograms){
   const urls=new Map(sources.map(s=>[s.id,safeSource(s.url)]));
   const scoped=records.filter(r=>r.province===input.province&&r.category===input.subjectGroup);
   const plans=scoped.filter(r=>r.type==='plan'&&r.year===input.year&&r.schoolName&&(!input.school||r.schoolName===input.school)
@@ -64,6 +79,7 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
   }
   return plans.map(p=>{
     const sourceUrl=urls.get(p.sourceId)??'';
+    const program=identifyProgram(p,programs,sourceUrl);
     const qualification=sourceUrl?parseSubjectRequirement(p.subjectRequirements,input.subjects??[]):('unknown' as const);
     const key=unit(p);const history:HistoryLine[]=[];
     for(const h of linesByUnit.get(key)??[]){
@@ -74,7 +90,9 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
         referenceRank:h.minRank??(conversions?.size===1?[...conversions][0]!:null),scope:[p.province,p.category,batch(p),h.round??''].join('|'),source:urls.get(h.sourceId)!});
     }
     const band=historicBand(history);
-    return {id:p.id,year:p.year,schoolName:p.schoolName!,majorName:p.majorName??'',majorCode:p.majorCode??'',category:p.category??'',level:p.level??'',educationLevel:degree(p),subjectRequirements:p.subjectRequirements??'',
+    return {id:p.id,year:p.year,schoolName:p.schoolName!,majorName:p.majorName??'',majorCode:p.majorCode??'',catalogMajorCode:program?.code??null,
+      catalogSourceUrl:program?.schoolUrl??null,nationalSourceUrl:program?.nationalUrl??null,
+      category:p.category??'',level:p.level??'',educationLevel:program?.level??degree(p),subjectRequirements:p.subjectRequirements??'',
       sourceUrl,history,band,qualification,reason:qualification==='unknown'?'选科条件或原文需要复核':qualification==='ineligible'?'所选科目不符合公布要求':'已核对公布的选科要求'};
   });
 }
