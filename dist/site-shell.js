@@ -172,7 +172,9 @@
   document.addEventListener('gaojiu:identity-changed',()=>{
     const state=identity.state();
     if(state.owner!==previous.owner) {
-      landingAfterAccount=['','#home','#my','#positions','#admissions'].includes(location.hash);
+      // Restoring a session can finish after the visitor has opened a public entrance.
+      const restoringFirstAccount=!previous.owner&&!previous.canChoose;
+      landingAfterAccount=!restoringFirstAccount&&['','#home','#my','#positions','#admissions'].includes(location.hash);
       chooser.close();
     }
     previous=state;

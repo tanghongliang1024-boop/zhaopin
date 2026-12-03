@@ -81,6 +81,28 @@ test('an online preference read failure leaves both public entrances usable and 
   expect(writes).toEqual([]);
 });
 
+test('a public entrance chosen while an account is being restored stays open after its other default arrives',async({page,request})=>{
+  const key='gaojiu:portal:1',headers={Authorization:'Bearer '+tokenFor(A)};
+  const existing=await request.get('/rest/v1/gaojiu_choices?select=revision&choice_key=eq.'+key,{headers});
+  const seeded=await request.post('/rest/v1/rpc/save_gaojiu_choice',{headers,data:{p_key:key,p_value:{identity:'careers'},p_expected_revision:(await existing.json())[0]?.revision??0}});
+  expect(seeded.ok()).toBe(true);
+  const session=signed();
+  await page.addInitScript(s=>localStorage.setItem('gaojiu-account-v1',JSON.stringify({...s,expires_at:1})),session);
+  let release!:()=>void;
+  const wait=new Promise<void>(r=>{release=r;});
+  await page.route('**/auth/v1/token?grant_type=refresh_token',async route=>{
+    await wait;await route.fulfill({json:session});
+  });
+  try{
+    await page.goto('/#home');
+    await page.locator('#portalApp').getByRole('link',{name:'先看高考志愿'}).click();
+    await expect(page).toHaveURL(/#admissions$/);
+  }finally{release();}
+  await synced(page);
+  await expect(page.locator('#identityBrand')).toContainText('招聘就业');
+  await expect(page).toHaveURL(/#admissions$/);
+});
+
 test('FR-018 admissions query and cloud plan survive refresh and a growth visit',async({page})=>{
   test.setTimeout(60000);await authenticate(page);
   await page.goto('/#admissions/data?province=湖南&type=plan&year=2026');await synced(page);
