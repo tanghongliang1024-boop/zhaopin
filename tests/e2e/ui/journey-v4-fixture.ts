@@ -13,7 +13,7 @@ mountJourney(document.getElementById('journey')!,{
   account:{ready:async()=>{},user:()=>owner?{id:owner}:null,subscribe(fn){listener=()=>fn(owner?{id:owner}:null);return ()=>{listener=()=>{};};},login:()=>harness.login('student-A'),rpc:async envelope=>{
     calls.push(structuredClone(envelope));const d=String(envelope.domain);const w=state(d);
     if(envelope.op==='read'){w.roles=owner==='counselor'?[{role:'counselor',scope:'合成学校/一班'}]:[];return structuredClone(w);}
-    if(envelope.op==='report')return {period:'2026-10',groups:[{metric:'reportedEmployment',status:'suppressed',numerator:2,denominator:4}]};
+    if(envelope.op==='report')return {period:'2026-10',groups:[{metric:'reportedEmployment',status:'suppressed',numerator:2,denominator:4}],flows:{cohort:2030,scope:'合成学校/一班',status:'suppressed',total:7,unknown:3,rows:[{major:'不可见',career:'不应披露的职业',region:'长沙',count:2}]}};
     if(envelope.op!=='mutate')throw Error('unexpected test operation');
     if(envelope.expectedRevision!==w.revision)throw Error('版本冲突');const cmd=envelope.command as {type:string;id?:string;data?:Fields};
     const group=cmd.type.split('.')[0]!;w.revision++;
