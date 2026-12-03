@@ -1,0 +1,12 @@
+{
+  "checkedAt": "2026-12-02",
+  "treeUrl": "https://dmfw.mca.gov.cn/xzqh/getList?code=0&trimCode=true&maxLevel=3",
+  "publicationPage": "https://dmfw.mca.gov.cn/XzqhVersionPublish.html",
+  "snapshot": "tests/fixtures/sources/national-regions/mca-live-20261202.json",
+  "sha256": "f920742bcd81edfec298577065f6f87d5ce9488fe1f046206bec98948760ccde",
+  "scope": "Live official hierarchy fetched on checkedAt; not the separate fixed 2025-12-31 publication. Includes 2026 grass-lake city.",
+  "taiwanCodeSource": "https://www.samr.gov.cn/cms_files/filemanager/samr/www/samrnew/samrgkml/nsjg/bgt/202106/W020211123556931855182.pdf",
+  "taiwanCodeNote": "The current MCA live tree leaves Taiwan code unspecified; 710000 is retained from the cited official code table, not attributed to that live tree.",
+  "destinations": 373,
+  "localities": 3214
+}
