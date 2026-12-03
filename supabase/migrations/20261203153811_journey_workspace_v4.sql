@@ -100,7 +100,14 @@ begin
   insert into journey_private_v4.workspaces(owner) values(uid) on conflict do nothing;
   select * into strict w from journey_private_v4.workspaces where owner=uid for update;
   select coalesce(jsonb_agg(jsonb_build_object('role',role,'scope',scope)),'[]') into current_roles from journey_private_v4.roles where owner=uid;
-  if a='legacySource' then
+  if a='legacyEmpty' then
+    if w.pending or w.erasing then raise exception 'Retired workspace' using errcode='40001';end if;
+    perform pg_advisory_xact_lock(hashtextextended(uid::text,41));
+    if not w.legacy_migrated then
+      if journey_private_v4.legacy_source(uid)<>'[]' then raise exception 'Legacy drafts changed' using errcode='40001';end if;
+      update journey_private_v4.workspaces set legacy_migrated=true where owner=uid;
+    end if;
+  elsif a='legacySource' then
     if w.erasing or w.pending then raise exception 'Retired workspace' using errcode='40001';end if;
     result:=case when w.legacy_migrated then '[]'::jsonb else journey_private_v4.legacy_source(uid) end;
     return jsonb_build_object('choices',result,'sourceHash',encode(sha256(convert_to(result::text,'UTF8')),'hex'));

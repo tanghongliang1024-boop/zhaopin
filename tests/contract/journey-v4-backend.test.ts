@@ -11,8 +11,9 @@ let api: Awaited<ReturnType<typeof startApi>>;
 let db:ReturnType<typeof openJourneyD1>;
 const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002';
 const key='ac'.repeat(32);
+const pgPort=Number(process.env.V4_CONTRACT_PG_PORT??55861),apiPort=Number(process.env.V4_CONTRACT_REST_PORT??55862);
 beforeAll(async()=>{
-  db=openJourneyD1();api=await startApi({pgPort:55861,apiPort:55862});
+  db=openJourneyD1();api=await startApi({pgPort,apiPort});
   await api.db.client.query('insert into journey_private_v4.bridge_secret(secret_hex) values($1)',[key]);
 });
 afterAll(async()=>{if(api)await api.stop();db?.close();});
@@ -21,7 +22,7 @@ async function call(body:Envelope,owner=a,origin='https://tanghongliang1024-boop
   const token=tokenFor(owner);
   return handleJourneyRequest(new Request('https://gaojiu-journey-api.tanghongliang1024.chatgpt.site/api/journey/v4',{
     method:'POST',headers:{authorization:'Bearer '+token,origin},body:JSON.stringify(body)
-  }),{DB:db,SUPABASE_URL:'http://127.0.0.1:'+55862,SUPABASE_PUBLISHABLE_KEY:'synthetic',JOURNEY_BRIDGE_KEY:key},async(input,init)=>{
+  }),{DB:db,SUPABASE_URL:'http://127.0.0.1:'+apiPort,SUPABASE_PUBLISHABLE_KEY:'synthetic',JOURNEY_BRIDGE_KEY:key},async(input,init)=>{
     const u=new URL(String(input));
     if(u.pathname==='/auth/v1/user')return Response.json({id:owner,email:'synthetic@example.test',is_anonymous:false});
     u.pathname=u.pathname.replace('/rest/v1','');return fetch(u,init);
@@ -137,4 +138,15 @@ it('deduplicates published opportunity revisions and does not deliver a reschedu
   sw=await ok(await call(mutate('career',sw.revision,{type:'opportunity.save',id:eventId,data:{...data,startAt:when(3600000),endAt:when(86400000),version:1}}),editor));
   const checked=await ok(await call({op:'read',domain:'career'},u));
   expect(checked.notifications).toEqual([]);expect(sw.opportunities.find(x=>x.id===eventId)?.version).toBe(2);
+});
+
+it('empty legacy migration is concurrent with first decision and cannot change the visible revision or physical D1 head',async()=>{
+  const fresh='00000000-0000-4000-8000-000000000011';await api.db.client.query("insert into auth.users(id,email) values($1,'fresh@example.test')",[fresh]);
+  const prior=await ok(await call({op:'read',domain:'admissions'},fresh));expect(prior.revision).toBe(0);
+  const [left,right]=await Promise.all([call({op:'legacy.read'},fresh),call({op:'legacy.read'},fresh)]);
+  expect(left.status,await left.clone().text()).toBe(200);expect(right.status,await right.clone().text()).toBe(200);
+  const [state]= (await api.db.client.query('select legacy_migrated,head,admission_revision::int,stamp::int from journey_private_v4.workspaces where owner=$1',[fresh])).rows;
+  expect(state).toEqual({legacy_migrated:true,head:null,admission_revision:0,stamp:0});
+  const confirm=mutate('admissions',prior.revision,{type:'decision.save',data:{careerIds:['software-development']}});
+  const saved=await ok(await call(confirm,fresh));expect(saved.revision).toBe(1);
 });
