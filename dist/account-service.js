@@ -216,11 +216,13 @@
     get_growth_snapshot_v2:['p_revision']
   });
   function growthV2Rpc(name,args) {
+    const owner = user()?.id;
+    if (!owner) return Promise.reject(fail('请先登录，再读取或保存成长资料。','session'));
     return timed(async () => {
       const fields = typeof name === 'string' && Object.hasOwn(growthV2Arguments,name) ? growthV2Arguments[name] : null;
       if (!fields || !args || typeof args !== 'object' || Array.isArray(args) || Object.keys(args).length !== fields.length || fields.some(key=>!Object.hasOwn(args,key))) throw fail('职业成长请求字段不正确。','validation');
       try {
-        return await accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},user()?.id);
+        return await accountRequest('rpc/'+name,{method:'POST',body:JSON.stringify(args),signal:AbortSignal.timeout(15000)},owner);
       } catch(error) {
         if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || error?.code === 'cloud' || !error?.code) throw fail('网络连接未完成，请稍后重试。','network');
         throw error;

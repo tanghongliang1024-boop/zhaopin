@@ -1,6 +1,6 @@
 import type {AccountPort} from '../../../contracts/growth';
 import {jobs,nationalRegions,careers} from '../../graduation/index';
-import type {Job} from '../../graduation/domain/types';
+import type {Job} from '../../graduation';
 import {esc,external,option,selectValue,stages} from './html';
 import type {EvidenceSelection} from './public';
 import {coverageReport} from './coverage-report';
@@ -46,12 +46,12 @@ function snapshotFields(snapshot:Record<string,unknown>,depth=0):string {
   }).join('');
 }
 
-export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:EvidenceSelection|null)=>void,clearPrivate:()=>void,compareJob:(j:Job)=>void,showJob:(j:Job)=>void){
+export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:EvidenceSelection|null)=>void,clearPrivate:(leavingAccount:boolean)=>void,compareJob:(j:Job)=>void,showJob:(j:Job)=>void){
   const host=doc.getElementById('v3-personal')!, status=doc.getElementById('v3-message')!;
   let owner:string|null=null,epoch=0,request=0,pickerRequest=0,loading=false,busy=false,conflict=false;
   let state:Workspace|null=null,retry:Pending|null=null,choices:Choice[]|null=null,metrics:Metrics|null=null,withdrawing=false,legacy:Legacy[]=[];
   let pickerSelection='',confirmedChoice:Choice|null=null,reportRequest=0;
-  let alive=true,guestIntent:Job|null=null;
+  let alive=true,guestIntent:Job|null=null,needsRecheck=false,resumeChoice:Choice|null=null;
   const loginDialog=doc.getElementById('accountDialog') as HTMLDialogElement|null;
   const cancelGuestIntent=()=>{if(!svc.account.user())guestIntent=null;};
   loginDialog?.addEventListener('close',cancelGuestIntent);
@@ -103,8 +103,27 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     const pane=e.target as HTMLDetailsElement;
     if(pane.matches('[data-operator]')&&pane.isConnected&&!pane.open)invalidateReport();
   }
-  function hidePrivateReport(){if(doc.visibilityState==='hidden')invalidateReport();}
-  doc.addEventListener('visibilitychange',hidePrivateReport);
+  function suspendPrivate(){
+    invalidateReport();
+    if(owner&&(confirmedChoice||state?.growthLink)){
+      needsRecheck=true;resumeChoice=confirmedChoice??resumeChoice;confirmedChoice=null;
+      pickerRequest++;displayEvidence(null);
+    }
+  }
+  async function resumePrivate(){
+    if(!needsRecheck||!owner||busy||loading||doc.visibilityState==='hidden')return;
+    needsRecheck=false;
+    const restore=resumeChoice,who=owner,session=epoch,ticket=++pickerRequest;resumeChoice=null;
+    await reload();
+    if(!restore||!active(session,who)||ticket!==pickerRequest||state?.growthLink?.revision!==restore.revision||state.growthLink.careerId!==restore.careerId)return;
+    try{
+      const data=await svc.evidence(restore.revision,restore.careerId);
+      if(active(session,who)&&ticket===pickerRequest){confirmedChoice=restore;displayEvidence({...data,careerId:restore.careerId});}
+    }catch(e){if(active(session,who)&&ticket===pickerRequest)message(errText(e));}
+  }
+  function visibilityChanged(){if(doc.visibilityState==='hidden')suspendPrivate();else void resumePrivate();}
+  doc.addEventListener('visibilitychange',visibilityChanged);
+  doc.defaultView?.addEventListener('blur',suspendPrivate);doc.defaultView?.addEventListener('focus',resumePrivate);
   host.addEventListener('toggle',toggleReport,true);
   function render(){
     if(!owner){host.innerHTML='<p>登录后可保存申请、回填去向，并管理档案授权。</p><button type="button" data-login>登录 / 注册</button>';return;}
@@ -163,7 +182,8 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
   function sessionChanged(){
     const next=svc.account.user()?.id??null;
     if(next===owner)return;
-    owner=next;epoch++;request++;pickerRequest++;state=null;retry=null;choices=null;metrics=null;legacy=[];busy=false;loading=false;conflict=false;withdrawing=false;confirmedChoice=null;pickerSelection='';clearPrivate();message('');render();
+    const leavingAccount=owner!==null;
+    owner=next;epoch++;request++;pickerRequest++;state=null;retry=null;choices=null;metrics=null;legacy=[];busy=false;loading=false;conflict=false;withdrawing=false;confirmedChoice=null;resumeChoice=null;needsRecheck=false;pickerSelection='';clearPrivate(leavingAccount);message('');render();
     if(owner)void reload();
   }
   async function listChoices(){
@@ -235,5 +255,5 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     async confirmTask(key:string){const c=confirmedChoice;if(!c||!owner)return;const who=owner,session=epoch;
       try{await svc.confirmTask(c.revision,c.careerId,key,svc.id());if(active(session,who))message('已加入成长计划。');}
       catch(e){if(active(session,who))message(errText(e));}},
-    dispose(){alive=false;epoch++;unsub?.();doc.removeEventListener('visibilitychange',hidePrivateReport);host.removeEventListener('toggle',toggleReport,true);loginDialog?.removeEventListener('close',cancelGuestIntent);host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.removeEventListener('change',change);}};
+    dispose(){alive=false;epoch++;unsub?.();doc.removeEventListener('visibilitychange',visibilityChanged);doc.defaultView?.removeEventListener('blur',suspendPrivate);doc.defaultView?.removeEventListener('focus',resumePrivate);host.removeEventListener('toggle',toggleReport,true);loginDialog?.removeEventListener('close',cancelGuestIntent);host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.removeEventListener('change',change);}};
 }

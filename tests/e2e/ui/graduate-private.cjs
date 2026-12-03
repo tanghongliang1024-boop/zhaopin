@@ -35,7 +35,7 @@ async function checkPrivate(page,base){
           store.set(owner,next);return structuredClone(next);
         }};
       window.GaojiuAccount=account;
-      window.privateFixture={hold:()=>waitForEvidence=true,held:()=>!!held,release:()=>held(),switch:id=>{owner=id;for(const cb of people)cb(account.user())},fail:()=>fail=true,queued:()=>queued};
+      window.privateFixture={revokeElsewhere:()=>{const next=structuredClone(state());next.growthLink=null;next.revision++;store.set(owner,next);},hold:()=>waitForEvidence=true,held:()=>!!held,release:()=>held(),switch:id=>{owner=id;for(const cb of people)cb(account.user())},fail:()=>fail=true,queued:()=>queued};
     })();
     `}));
   await page.goto(base+'/graduate.html');
@@ -80,6 +80,12 @@ async function checkPrivate(page,base){
   await page.locator('#v3-detail').getByText('本人材料 · 仅目标版本5').waitFor();
   await page.evaluate(()=>window.privateFixture.release());
   assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本4'));
+  await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.privateFixture.revokeElsewhere();window.dispatchEvent(new Event('focus'));});
+  await page.waitForFunction(()=>!document.querySelector('#v3-revoke, [data-revoke]')&&!document.querySelector('#v3-detail').textContent.includes('仅目标版本5'),{},{timeout:2000});
+  await page.getByRole('button',{name:'选择档案版本'}).click();
+  await page.locator('#v3-choice').selectOption('1');
+  await page.getByRole('button',{name:'确认带入所选档案'}).click();
+  await page.locator('#v3-detail').getByText('本人材料 · 仅目标版本5').waitFor();
   await page.getByRole('button',{name:'撤回档案授权'}).click();
   assert.ok(!(await page.locator('#v3-detail').innerText()).includes('仅目标版本5'));
   await page.getByText('运营月报',{exact:true}).click();
@@ -102,7 +108,10 @@ async function checkPrivate(page,base){
   await page.getByRole('button',{name:'确认撤回去向'}).click();
   await page.waitForFunction(()=>!document.querySelector('[data-withdraw]'));
   assert.equal(await page.locator('[data-coverage-report]').count(),0,'撤回成功后仍保留旧汇总');
+  await app.getByRole('button',{name:'在比较表查看'}).click();
+  assert.ok(await page.locator('#v3-compare tbody').count());
   await page.evaluate(()=>window.privateFixture.switch('beta'));
+  assert.equal(await page.locator('#v3-compare tbody').count(),0,'旧账号的投递选择残留在比较列表');
   await page.locator('#v3-outcome').waitFor();assert.equal(await app.count(),0);
   assert.ok(!(await page.locator('#v3-personal').innerText()).includes('甲的私人理由'));
   console.log('Graduate UI fixture: application updates, missing historical terms, idempotent offline retry, withdrawal and account switch passed.');
