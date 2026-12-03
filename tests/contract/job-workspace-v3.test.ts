@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, test } from 'vitest';
+import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 // @ts-expect-error Local, disposable PostgreSQL/PostgREST fixture.
@@ -8,6 +8,9 @@ import { profile, release } from '../integration/v2-fixtures';
 
 let api: Awaited<ReturnType<typeof startApi>>;
 beforeAll(async () => { api = await startApi({pgPort:55721,apiPort:55722}); });
+beforeEach(async () => {
+  await api.db.client.query('truncate job_private.owners,job_private.postings,job_private.report_history,job_private.operators cascade');
+});
 afterAll(async () => { if (api) await api.stop(); });
 async function rpc(name:string, args:object={}, user:string|null=a) {
   return fetch(api.url+'/rpc/'+name, {method:'POST',headers:{'Content-Type':'application/json',...(user?{Authorization:'Bearer '+tokenFor(user)}:{})},body:JSON.stringify(args)});
@@ -16,6 +19,9 @@ const write=(command:object, rev:number, user=a, id=randomUUID()) => rpc('mutate
 async function value(r:Response) { const data=await r.json(); expect(r.status,JSON.stringify(data)).toBe(200); return data; }
 async function seed() {
   await api.db.client.query("insert into job_private.postings(job_id,batch,version,published_at,terms) values ('one','2027','v1','2026-01-01','{\"title\":\"original\",\"careerIds\":[\"software-development\"],\"regionCodes\":[\"430100\"]}') on conflict do nothing");
+}
+async function seedUpdate() {
+  await api.db.client.query("insert into job_private.postings values ('one','2027','v2','2026-02-01','{\"title\":\"amended\",\"careerIds\":[\"software-development\"],\"legacyKeys\":[\"historical\"]}') on conflict do nothing");
 }
 test('a permanent account reads an empty workspace; anonymous requests cannot read',async()=>{
   expect(await value(await rpc('read_job_workspace_v3'))).toMatchObject({revision:0,applications:[],statsConsent:false,outcome:null,growthLink:null});
@@ -34,7 +40,7 @@ test('A05/A06 concurrent adds and first confirmation preserve one authoritative 
   const confirmed=await value(await write(cmd,first.revision,a,key));
   expect(confirmed.applications[0].snapshot).toMatchObject({terms:{title:'original'},applicationTermsRetained:true,version:'v1',reason:'可轮班',intent:'深圳'});
   expect((await value(await write(cmd,first.revision,a,key))).revision).toBe(confirmed.revision);
-  await api.db.client.query("insert into job_private.postings values ('one','2027','v2','2026-02-01','{\"title\":\"amended\",\"careerIds\":[\"software-development\"]}') on conflict do nothing");
+  await seedUpdate();
   const edited=await value(await write({type:'application.update',id,stage:'面试',interviewAt:'2026-12-08T10:00'},confirmed.revision));
   expect(edited.applications[0].snapshot).toEqual(confirmed.applications[0].snapshot);
   expect((await write({type:'application.update',id,stage:'已结束'},0,b)).ok).toBe(false);
@@ -47,8 +53,13 @@ test('A07/A08/A09 withdraw independently, reject stale writes and forged owner',
   const s=await value(await write({type:'consent.stats',enabled:true},intent.revision,b));
   const dest={type:'outcome.save',status:'employed',workRegion:'广州',month:'2026-12',source:'external'};
   const saved=await value(await write(dest,s.revision,b));expect(saved.outcome).toMatchObject({status:'employed',workRegion:'广州'});
-  const opted=await value(await write({type:'consent.stats',enabled:false},saved.revision,b));
-  expect(opted.outcome).toEqual(saved.outcome);
+  const savedTime=async()=> (await api.db.client.query("select min(seen_at)::text t from job_private.events where user_id=$1 and kind='outcome'",[b])).rows[0].t;
+  const before=await savedTime();
+  const corrected=await value(await write({...dest,workRegion:'长沙'},saved.revision,b));
+  expect(await savedTime()).toBe(before);
+  expect((await api.db.client.query("select count(*)::int n from job_private.events where user_id=$1 and kind='outcome'",[b])).rows[0].n).toBe(2);
+  const opted=await value(await write({type:'consent.stats',enabled:false},corrected.revision,b));
+  expect(opted.outcome).toEqual(corrected.outcome);
   const deleted=await value(await write({type:'outcome.withdraw'},opted.revision,b));expect(deleted.outcome).toBeNull();
   expect((await write(dest,s.revision,b)).status).toBe(409);
   expect((await write({...dest,user_id:a},deleted.revision,b)).ok).toBe(false);
@@ -68,7 +79,13 @@ test('A13/A14 operator monthly cohorts distinguish suppression, exactly 30 days 
     }
     const data=await value(await rpc('read_job_metrics_v3',{p_month:month+'-01'}));
     const cell=data.groups.find((c:{metric:string;group:string})=>c.metric==='interviewToOutcome' && c.group==='全部');
-    if(size===20) expect(cell).toMatchObject({status:'ok',numerator:10,denominator:20}); else {
+    if(size===20) {
+      expect(cell).toMatchObject({status:'ok',numerator:10,denominator:20});
+      expect(data.groups).toEqual(expect.arrayContaining([
+        expect.objectContaining({metric:'interviewToOutcome',dimension:'career',group:'a',denominator:20}),
+        expect.objectContaining({metric:'interviewToOutcome',dimension:'region',group:'430100',numerator:10})
+      ]));
+    } else {
       expect(cell.status).toBe('suppressed');expect(cell).not.toHaveProperty('denominator');
     }
   }
@@ -77,14 +94,23 @@ test('A13/A14 operator monthly cohorts distinguish suppression, exactly 30 days 
   const revised=await value(await rpc('read_job_metrics_v3',{p_month:'2025-05-01'}));
   expect(revised.groups.find((c:{metric:string})=>c.metric==='interviewToOutcome')).toMatchObject({status:'suppressed'});
 });
+test('R10 editorial correction rate deduplicates repeated reviews of the same public posting version',async()=>{
+  await seed();await seedUpdate();
+  await api.db.client.query('insert into job_private.operators values ($1)',[a]);
+  await api.db.client.query("insert into job_private.posting_reviews(job_id,batch,version,reviewed_at,incorrect) values('one','2027','v1','2025-05-04',false),('one','2027','v1','2025-05-05',true),('one','2027','v2','2025-05-05',false)");
+  expect((await value(await rpc('read_job_metrics_v3',{p_month:'2025-05-01'}))).correctionRate).toEqual({status:'ok',numerator:1,denominator:2});
+  expect((await value(await rpc('read_job_metrics_v3',{p_month:'2025-02-01'}))).correctionRate).toEqual({status:'empty',numerator:0,denominator:0});
+});
 test('A08/A16 V2 deletion and explicit revocation purge revision links while legacy progress is isolated',async()=>{
+  await seedUpdate();
   await api.db.client.query('insert into growth_private.catalog(version,content) values($1,$2)',[release().version,JSON.stringify(release())]);
   const growth=await value(await rpc('mutate_growth_v2',{p_command:{type:'upgrade',profile:profile(),catalogVersion:release().version},p_expected_revision:0,p_command_id:randomUUID(),p_privacy_consent:true}));
   let w=await value(await rpc('read_job_workspace_v3'));
   const link={type:'consent.growth',revision:growth.appliedRevision,careerId:'software-development'};
   expect((await write({...link,careerId:'other'},w.revision)).ok).toBe(false);
   w=await value(await write(link,w.revision));
-  const app=w.applications.find((row:{attempt:number})=>row.attempt===2);
+  w=await value(await write({type:'application.add',jobId:'one',batch:'2027'},w.revision));
+  const app=w.applications[0];
   w=await value(await write({type:'application.update',id:app.id,stage:'笔试'},w.revision));
   expect(w.applications.find((r:{id:string})=>r.id===app.id).snapshot).toMatchObject({applicationTermsRetained:false,growthLink:{revision:growth.appliedRevision}});
   await value(await rpc('mutate_growth_v2',{p_command:{type:'delete'},p_expected_revision:growth.appliedRevision,p_command_id:randomUUID(),p_privacy_consent:false}));
@@ -92,9 +118,11 @@ test('A08/A16 V2 deletion and explicit revocation purge revision links while leg
   expect(w.growthLink).toBeNull();
   expect(w.applications.find((r:{id:string})=>r.id===app.id).snapshot).not.toHaveProperty('growthLink');
   expect((await write(link,w.revision)).ok).toBe(false);
-  const legacy={p_key:'xiangqi:application:1:historical',p_expected_revision:0,p_value:{stage:'面试',job:{title:'历史记录'}}};
+  const legacy={p_key:'xiangqi:application:1:historical',p_expected_revision:0,p_value:{stage:'面试',job:{title:'历史记录',batch:'2027'}}};
   await value(await rpc('save_gaojiu_choice',legacy,b));
   const base=await value(await rpc('read_job_workspace_v3',{},b));
+  await value(await rpc('save_gaojiu_choice',{...legacy,p_key:'xiangqi:application:1:different'},b));
+  expect((await write({type:'legacy.link',legacyKey:'different',jobId:'one',batch:'2027'},base.revision,b)).ok).toBe(false);
   const imported=await value(await write({type:'legacy.link',legacyKey:'historical',jobId:'one',batch:'2027'},base.revision,b));
   expect(imported.applications[0]).toMatchObject({stage:'面试',snapshot:{applicationTermsRetained:false}});
   const oldWrite=await rpc('save_gaojiu_choice',{...legacy,p_expected_revision:1,p_value:{stage:'面试',snapshot:{growthLink:link},outcome:{status:'employed'}}},b);
@@ -127,4 +155,13 @@ test('A05/A08 a writer blocked on an actual row lock cannot restore a withdrawn 
     await deleting.query('commit');expect(await result).toBe('PT409');
   } finally { await deleting.query('rollback');await stale.query('rollback');await deleting.end();await stale.end(); }
   expect((await value(await rpc('read_job_workspace_v3',{},b))).outcome).toBeNull();
+});
+test('V1 growth target can be selected by exact owner and revision and detached independently',async()=>{
+  const legacy={stage:'university',education:'bachelor',major:'软件工程',term:'2026春',goals:profile().goals,travel:'unknown',shifts:'unknown',evidence:[],taskStates:{},taskNotes:{}};
+  const saved=await value(await rpc('save_growth_profile',{p_profile:legacy,p_expected_revision:0,p_privacy_consent:true},b));
+  const cmd={type:'consent.growth',revision:saved.revision,careerId:'software-development'};
+  expect((await write({...cmd,careerId:'electrical-automation'},0,b)).ok).toBe(false);
+  const selected=await value(await write(cmd,0,b));
+  expect(selected.growthLink).toEqual({revision:saved.revision,careerId:'software-development'});
+  expect((await value(await write({type:'consent.growth',enabled:false},selected.revision,b))).growthLink).toBeNull();
 });
