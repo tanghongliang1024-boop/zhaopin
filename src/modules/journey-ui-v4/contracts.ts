@@ -3,7 +3,7 @@ export type Page='explore'|'admissions'|'study'|'jobs'|'personal'|'staff';
 export type Atom=string|number|boolean|null;
 export type Value=Atom|Value[]|{[key:string]:Value};
 export type Fields=Record<string,Value>;
-export interface Entry {id:string;version:number;data:Fields;hidden?:boolean}
+export interface Entry {id:string;version:number;data:Fields;hidden?:boolean;state?:string}
 export interface Workspace {revision:number;records:Record<string,Entry[]>;consents:Record<string,boolean>;roles:{role:string;scope:string}[];opportunities:Entry[];notifications:Entry[]}
 export interface Command {type:string;id?:string;data?:Fields}
 export interface Account {ready():Promise<unknown>;user():{id:string}|null;subscribe(listener:(user:{id:string}|null)=>void):()=>void;login():void;afterErase?():Promise<unknown>;rpc(input:Record<string,unknown>):Promise<unknown>}
@@ -12,7 +12,7 @@ export interface City {code:string;name:string;province:string;asOf:string;sourc
 export interface Major {code:string;name:string;level:'bachelor'|'vocational-bachelor'|'college';group:string;version:string;sourceUrl:string}
 export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string;opensAt?:string;closesAt?:string;validFrom?:string;validThrough?:string;education?:string;cohort?:number;cohorts?:readonly number[];schoolName?:string;majorName?:string;positionCode?:string;school?:string;majorCode?:string;fieldLocator?:string}
 export interface Atlas {version:string;regions?:readonly {code:string;name:string;province:string}[];careers:readonly Career[];cities:readonly City[];majors:readonly Major[];sources:readonly Source[];
-  exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string;kind?:string}[]};coverage?(level:Major['level']):{version:string;total:number;direct:readonly string[];related:readonly string[];pending:readonly string[]}}
+  exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string;kind?:string}[]};skills?(term:string):readonly Career[];coverage?(level:Major['level']):{version:string;total:number;direct:readonly string[];related:readonly string[];pending:readonly string[]}}
 export interface Features {recommendations:boolean;transfer:boolean;notifications:boolean;schoolReports:boolean}
 export type Policy=Record<'admissions'|'study'|'career',{id:string;ruleVersion:string;phase:string;weights:{P:number;C:number;S:number;R:number}}|null>;
 export interface MarketCity {code:string;coverage:string;observedOpen:number;sourceUrls:readonly string[];asOf:string|null;reason:string;searchUrl:string;salaryN:number;excludedSalary:number;quartiles:readonly number[]|null;employers:number;competition:{period:string;applications:number;seats:number;ratio:number}|null}
@@ -25,4 +25,4 @@ export function latest(w:Workspace|undefined,key:string){
 export function value(row:Entry|undefined,key:string):string{
   const v=row?.data[key];return typeof v==='string'||typeof v==='number'?String(v):'';
 }
-export interface ViewState {cohort:number;careerId:string;region:string;otherRegion:string;majorText:string;majorLevel:Major['level'];majorCode:string}
+export interface ViewState {cohort:number;skillTerm:string;careerId:string;region:string;otherRegion:string;majorText:string;majorLevel:Major['level'];majorCode:string}

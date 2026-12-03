@@ -17,13 +17,13 @@ export function managementScreen():Screen{
         btn('清空高考域','clear-admissions')+' '+btn('清空求职域','clear-career')+' '+btn('注销个人账号','erase-account'));
       const roles=w?.roles??[];
       const reports=roles.filter(x=>x.role==='operator'||c.features.schoolReports&&['counselor','schoolAdmin'].includes(x.role));
-      const canEdit=roles.some(x=>['editor','operator'].includes(x.role)),canReview=roles.some(x=>x.role==='reviewer'),canPublish=roles.some(x=>x.role==='publisher');
+      const canEdit=roles.some(x=>x.role==='editor'),canReview=roles.some(x=>x.role==='reviewer'),canPublish=roles.some(x=>x.role==='publisher');
       if(!roles.length)return panel('学校与运营',note('当前账号没有可用的学校或运营权限。'));
       const reporting=reports.length?panel('授权汇总','<form data-form="report">'+grid(select('scope','获准报表范围',reports.map(x=>[JSON.stringify([x.role==='operator'?'operations':'school',x.scope]),(x.role==='operator'?'运营':'学校')+' · '+x.scope]))+field('period','统计月份',c.svc.now().toISOString().slice(0,7),'month',true))+save('读取授权汇总')+'</form>'+report):'';
-      const ops=canEdit?panel('维护公开机会','<form data-form="event-edit">'+grid(field('title','活动或考试标题','','text',true)+field('id','已有活动标识（改期或取消时填写）')+select('careerId','活动面向职业',careerOptions(c.svc.atlas))+select('region','活动地区',regionOptions(c.svc.atlas))+select('kind','机会类型',[['internship','实习'],['talk','宣讲'],['training','实训'],['exam','证书考试'],['renewal','证书到期']])+field('startAt','当地开始时间','','datetime-local',true)+field('endAt','当地截止时间','','datetime-local')+field('sourceUrl','发布方原文','','url',true)+select('status','发布状态',[['published','已发布'],['rescheduled','已改期'],['cancelled','已取消']]))+save('保存活动修订')+'</form>'+note('时间以操作设备的本地时区解释，保存时转换为带时区的时间。')):'';
-      const releases=latest(w,'calibration').map(r=>item(value(r,'title'),facts([['版本',r.data.ruleVersion],['届别',r.data.cohort],['状态',r.data.status],['评估',r.data.validation]])+link(value(r,'sourceUrl'),'依据')+' '+
+      const ops=canEdit?panel('维护公开机会','<form data-form="event-edit">'+grid(field('title','活动或考试标题','','text',true)+field('organizer','发布单位或举办方')+field('venue','活动地点或线上平台')+field('cohort','面向届别','','number')+field('term','适用学期')+field('id','已有活动标识（改期或取消时填写）')+select('careerId','活动面向职业',careerOptions(c.svc.atlas))+select('region','活动地区',regionOptions(c.svc.atlas))+select('kind','机会类型',[['internship','实习'],['talk','宣讲'],['training','实训'],['exam','证书考试'],['renewal','证书到期']])+field('startAt','当地开始时间','','datetime-local',true)+field('endAt','当地截止时间','','datetime-local')+field('sourceUrl','发布方原文','','url',true)+select('status','发布状态',[['published','已发布'],['rescheduled','已改期'],['cancelled','已取消']]))+save('保存活动修订')+'</form>'+note('时间以操作设备的本地时区解释，保存时转换为带时区的时间。')):'';
+      const releases=latest(w,'calibration').map(r=>item(value(r,'title'),facts([['版本',r.data.ruleVersion],['届别',r.data.cohort],['状态',r.state??'待复核'],['修改依据',r.data.reason],['对照基线',r.data.baseline],['验证数据',r.data.holdout],['评估',r.data.validation]])+link(value(r,'sourceUrl'),'依据')+' '+
         (canReview?btn('复核候选规则','release-review',r.id):'')+' '+(canPublish?btn('发布此版本','release-publish',r.id)+' '+btn('回退此版本','release-rollback',r.id):''))).join('');
-      return reporting+ops+panel('候选规则与审核',releases+(canEdit?'<form data-form="calibration">'+grid(field('title','候选规则标题','','text',true)+field('ruleVersion','新规则版本','','text',true)+field('reason','修改依据','','text',true)+field('sourceUrl','规则依据链接','','url',true)+field('baseline','对照基线与结果','','text',true)+field('holdout','独立验证数据与届次','','text',true)+field('validation','验证结果及评估限制','','text',true)+field('cohort','适用届别','','number',true))+save('提交规则供复核')+'</form>':''));
+      return (!c.features.schoolReports&&roles.some(r=>r.role==='counselor'||r.role==='schoolAdmin')?panel('学校报表',note('学校汇总当前暂停。')):'')+reporting+ops+(canEdit||canReview||canPublish?panel('候选规则与审核',releases+(canEdit?'<form data-form="calibration">'+grid(field('title','候选规则标题','','text',true)+field('ruleVersion','新规则版本','','text',true)+field('reason','修改依据','','text',true)+field('sourceUrl','规则依据链接','','url',true)+field('baseline','对照基线与结果','','text',true)+field('holdout','独立验证数据与届次','','text',true)+field('validation','验证结果及评估限制','','text',true)+field('cohort','适用届别','','number',true)+select('phase','调整预设的阶段',[['admissions','高考志愿'],['study','在校'],['career','毕业求职']])+['P','C','S','R'].map(k=>field(k,'候选 '+k+' 权重',25,'number',true)).join(''))+save('提交规则供复核')+'</form>':'')):'');
     },
     async click(c,k,id){
       if(k==='consent'&&purposes.some(([p])=>p===id))await c.write('career',{type:'consent.set',data:{purpose:id,enabled:!c.work.career?.consents[id]}});
@@ -32,7 +32,7 @@ export function managementScreen():Screen{
         const domain=k==='clear-admissions'?'admissions':'career';if(!c.work[domain]&&!await c.read(domain))return;
         await c.write(domain,{type:k==='erase-account'?'account.erase':'domain.clear',data:{confirm:true}});
       }
-      if(['release-review','release-publish','release-rollback'].includes(k)&&c.confirm('确认执行此次规则操作？'))await c.write('career',{type:'calibration.'+k.slice(8),id,data:{releaseId:id,...(k==='release-review'?{validation:'passed'}:{})}});
+      if(['release-review','release-publish','release-rollback'].includes(k)&&c.confirm('确认执行此次规则操作？'))await c.write('career',{type:'calibration.'+k.slice(8),id,data:{releaseId:id}});
     },
     async submit(c,k,f){
       if(k==='report'){
@@ -46,10 +46,10 @@ export function managementScreen():Screen{
       const fields=(keys:string[]):Fields=>Object.fromEntries(keys.map(key=>[key,str(f,key)]).filter(x=>x[1]));
       if(k==='correct')await c.write('career',{type:'correction.save',id:c.svc.id(),data:fields(['objectId','sourceUrl','reason'])});
       if(k==='event-edit'){
-        const data=fields(['title','careerId','region','startAt','endAt','sourceUrl','status','kind']);for(const key of ['startAt','endAt'])if(data[key])data[key]=new Date(String(data[key])).toISOString();
+        const data=fields(['title','careerId','region','startAt','endAt','sourceUrl','status','kind','organizer','venue','term']);if(str(f,'cohort'))data.cohort=Number(str(f,'cohort'));for(const key of ['startAt','endAt'])if(data[key])data[key]=new Date(String(data[key])).toISOString();
         await c.write('career',{type:'opportunity.save',id:str(f,'id')||c.svc.id(),data});
       }
-      if(k==='calibration')await c.write('career',{type:'calibration.propose',id:c.svc.id(),data:{...fields(['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation']),cohort:Number(str(f,'cohort'))}});
+      if(k==='calibration'){const weights=Object.fromEntries(['P','C','S','R'].map(key=>[key,Number(str(f,key))]));if(Object.values(weights).some(v=>!Number.isFinite(v)||v<0)||Object.values(weights).reduce((s,v)=>s+v,0)!==100)throw Error('权重须非负，且四项合计 100%。');await c.write('career',{type:'calibration.propose',id:c.svc.id(),data:{...fields(['title','reason','sourceUrl','ruleVersion','baseline','holdout','validation','phase']),weights,cohort:Number(str(f,'cohort'))}});}
     }
   };
 }

@@ -21,7 +21,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
   let message='',failure=false;
   const reads={admissions:0,career:0},loading={admissions:false,career:false};
   const route=():Page=>{const key=browser.location.hash.slice(1);return Object.hasOwn(pages,key)?key as Page:'explore';};
-  const defaultView=()=>({cohort:svc.now().getFullYear()+(svc.now().getMonth()>=6?1:0),careerId:svc.atlas.careers[0]?.id??'',region:'',otherRegion:'',majorText:'',majorCode:'',majorLevel:'bachelor' as const});
+  const defaultView=()=>({skillTerm:'',cohort:svc.now().getFullYear()+(svc.now().getMonth()>=6?1:0),careerId:svc.atlas.careers[0]?.id??'',region:'',otherRegion:'',majorText:'',majorCode:'',majorLevel:'bachelor' as const});
   const disabled=():Features=>({recommendations:false,transfer:false,notifications:false,schoolReports:false});
   let featureTicket=0;
   async function refreshFeatures(){const seq=++featureTicket;let next=disabled();const policy=await svc.policy().catch(()=>({admissions:null,study:null,career:null}));try{const r=await svc.features();for(const k of Object.keys(next) as (keyof Features)[])next[k]=r[k]===true;}catch{/* Public reads and revocation remain available during an outage. */}if(disposed||seq!==featureTicket)return;const changed=JSON.stringify(next)!==JSON.stringify(c.features)||JSON.stringify(policy)!==JSON.stringify(c.policy);c.features=next;c.policy=policy;if(changed){if(!next.schoolReports)panes.staff.clear();render();}}
@@ -94,7 +94,7 @@ export function mountJourney(root:HTMLElement,svc:Services & PublicReads){
     if(c.page!=='explore'){const screen=panes[c.page];run(()=>screen.click?.(c,k,id));}
   }
   function submit(ev:Event){const form=ev.target as HTMLFormElement,k=form.dataset.form;if(!k)return;ev.preventDefault();
-    const data=new FormData(form);if(c.page==='explore'&&k==='find-major'){c.view.majorText=str(data,'major-text');c.view.majorLevel=str(data,'major-level') as typeof c.view.majorLevel;c.view.majorCode='';render();return;}
+    const data=new FormData(form);if(c.page==='explore'&&k==='find-skill'){c.view.skillTerm=str(data,'skill-term');render();return;}if(c.page==='explore'&&k==='find-major'){c.view.majorText=str(data,'major-text');c.view.majorLevel=str(data,'major-level') as typeof c.view.majorLevel;c.view.majorCode='';render();return;}
     if(c.page!=='explore'){const screen=panes[c.page];run(()=>screen.submit?.(c,k,data));}
   }
   function change(ev:Event){const field=ev.target as HTMLInputElement,k=field.name,v=field.value;
