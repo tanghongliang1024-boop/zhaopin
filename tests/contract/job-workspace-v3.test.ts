@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
 import { Client } from 'pg';
 // @ts-expect-error Local, disposable PostgreSQL/PostgREST fixture.
 import { startApi, tokenFor } from '../../scripts/test/api-server.mjs';
@@ -9,7 +10,7 @@ import { profile, release } from '../integration/v2-fixtures';
 let api: Awaited<ReturnType<typeof startApi>>;
 beforeAll(async () => { api = await startApi({pgPort:55721,apiPort:55722}); });
 beforeEach(async () => {
-  await api.db.client.query('truncate job_private.owners,job_private.postings,job_private.report_history,job_private.operators cascade');
+  await api.db.client.query('truncate job_private.owners,job_private.postings,job_private.posting_reviews,job_private.report_history,job_private.operators cascade');
 });
 afterAll(async () => { if (api) await api.stop(); });
 async function rpc(name:string, args:object={}, user:string|null=a) {
@@ -43,9 +44,12 @@ test('A05/A06 concurrent adds and first confirmation preserve one authoritative 
   await seedUpdate();
   const edited=await value(await write({type:'application.update',id,stage:'面试',interviewAt:'2026-12-08T10:00'},confirmed.revision));
   expect(edited.applications[0].snapshot).toEqual(confirmed.applications[0].snapshot);
+  const erased=await value(await write({type:'application.update',id,stage:'面试',reason:''},edited.revision));
+  expect(erased.applications[0].snapshot).not.toHaveProperty('reason');
+  expect(erased.applications[0].snapshot.terms).toEqual(confirmed.applications[0].snapshot.terms);
   expect((await write({type:'application.update',id,stage:'已结束'},0,b)).ok).toBe(false);
   expect((await value(await rpc('read_job_workspace_v3',{},b))).applications).toEqual([]);
-  const again=await value(await write({...add,again:true},edited.revision));expect(again.applications).toHaveLength(2);
+  const again=await value(await write({...add,again:true},erased.revision));expect(again.applications).toHaveLength(2);
 });
 test('A07/A08/A09 withdraw independently, reject stale writes and forged owner',async()=>{
   const start=await value(await rpc('read_job_workspace_v3',{},b));
@@ -100,6 +104,13 @@ test('R10 editorial correction rate deduplicates repeated reviews of the same pu
   await api.db.client.query("insert into job_private.posting_reviews(job_id,batch,version,reviewed_at,incorrect) values('one','2027','v1','2025-05-04',false),('one','2027','v1','2025-05-05',true),('one','2027','v2','2025-05-05',false)");
   expect((await value(await rpc('read_job_metrics_v3',{p_month:'2025-05-01'}))).correctionRate).toEqual({status:'ok',numerator:1,denominator:2});
   expect((await value(await rpc('read_job_metrics_v3',{p_month:'2025-02-01'}))).correctionRate).toEqual({status:'empty',numerator:0,denominator:0});
+});
+test('R10 released December ledger includes the removed battery posting once while it remains untrackable',async()=>{
+  const file=(await readdir('supabase/migrations')).find(n=>n.endsWith('_job_postings_seed_v3.sql'))!;
+  await api.db.client.query(await readFile('supabase/migrations/'+file,'utf8'));
+  await api.db.client.query('insert into job_private.operators values ($1)',[a]);
+  expect((await value(await rpc('read_job_metrics_v3',{p_month:'2026-12-01'}))).correctionRate).toEqual({status:'ok',numerator:1,denominator:1});
+  expect((await api.db.client.query("select count(*)::int n from job_private.postings where job_id='gp-222257123029943954'")).rows[0].n).toBe(0);
 });
 test('A08/A16 V2 deletion and explicit revocation purge revision links while legacy progress is isolated',async()=>{
   await seedUpdate();
