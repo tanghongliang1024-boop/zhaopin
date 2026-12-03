@@ -4,7 +4,7 @@ export type Page='explore'|'admissions'|'study'|'jobs'|'personal'|'staff';
 export type Atom=string|number|boolean|null;
 export type Value=Atom|Value[]|{[key:string]:Value};
 export type Fields=Record<string,Value>;
-export interface Entry {id:string;version:number;data:Fields;hidden?:boolean;state?:string}
+export interface Entry {id:string;version:number;createdAt?:string;data:Fields;hidden?:boolean;state?:string}
 export interface Workspace {revision:number;records:Record<string,Entry[]>;consents:Record<string,boolean>;roles:{role:string;scope:string}[];opportunities:Entry[];notifications:Entry[]}
 export interface Command {type:string;id?:string;data?:Fields}
 export interface Account {ready():Promise<unknown>;user():{id:string}|null;subscribe(listener:(user:{id:string}|null)=>void):()=>void;login():void;afterErase?():Promise<unknown>;rpc(input:Record<string,unknown>):Promise<unknown>}

@@ -156,6 +156,18 @@ async function run() {
     await page.getByLabel('想查询的招生专业').fill('切换前的私人专业');
     await page.evaluate(()=>{document.querySelector('[data-form="ad-search"]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));window.journeyTest.login('student-C');});
     assert.equal(await page.evaluate(()=>window.journeyTest.searches.some(x=>x.major==='切换前的私人专业')),false,'上个账号排队的表单在换号后必须丢弃');
+    await page.evaluate(()=>window.journeyTest.seedPrimary(false));
+    await page.getByRole('button',{name:'求职与录用',exact:true}).click();
+    const frozenPrimary=page.getByRole('region',{name:'本人确认的主求职岗位'});
+    await expect(frozenPrimary).toContainText('确认时语文教师');
+    await expect(frozenPrimary).toContainText('初中语文');
+    await expect(frozenPrimary).toContainText('条款原版');
+    await expect(frozenPrimary).not.toContainText('现行条款标题');
+    const choices=page.getByLabel('本人指定的主求职岗位').locator('option');
+    assert.deepEqual(await choices.evaluateAll(items=>items.map(o=>o.value)),['','app']);
+    await page.evaluate(()=>window.journeyTest.seedPrimary(true));
+    await expect(frozenPrimary).toContainText('历史申请版本未知');
+    await expect(frozenPrimary).not.toContainText('现行条款标题');
     await page.addInitScript(()=>{window.testJourneyFeatures={recommendations:false,transfer:false,notifications:false,schoolReports:false};});
     await page.goto('https://journey.test/journey.html?revision=paused#admissions');
     await expect(page.getByRole('button',{name:'查询并比较方案'})).toHaveCount(0);

@@ -2,6 +2,7 @@ import type {Facts} from '../../graduation';
 import {evidenceAtVersion,authorizedMaterials,matchingGrant} from '../application/private-snapshot';
 import {factsFromProfile,readFacts,requirementPreview} from './eligibility';
 import {entries,latest,value,type Fields} from '../contracts';
+import {primaryJobSummary} from './primary-job';
 import {careerOptions,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
 import type {JobOption,Screen} from './controller';
@@ -37,16 +38,18 @@ export function jobsScreen():Screen{
         (c.owner?'<form data-form="job-apply">'+field('reason','我的选岗理由')+(warningId?check('risk-change','本次申请替换了刚查看风险提示的岗位'):'')+select('stage','当前申请状态',stageOptions)+save('确认记录这次申请')+'</form>':c.askLogin())):'';
       if(!c.owner)return browse+job+panel('我的求职记录',c.askLogin());
       const applications=latest(w,'application'),options:[string,string][]=[['','站外机会或未关联'],...applications.map(r=>[r.id,value(r,'title')+' · '+value(r,'stage')] as [string,string])];
+      const primary=latest(w,'primary')[0];
+      const submittedOptions=applications.filter(r=>stages.slice(1).includes(value(r,'stage'))).map(r=>[r.id,value(r,'title')+' · '+value(r,'stage')] as [string,string]);
       const external=panel('站外申请','<form data-form="external-apply">'+grid(field('title','本人实际申请的岗位','','text',true)+select('careerId','站外申请职业',careerOptions(catalog),career||c.view.careerId)+select('region','申请时意向城市',[['','未知'],...regionOptions(catalog)])+field('sourceUrl','站外公告链接','','url')+field('batch','公告批次（若已知）')+select('stage','站外申请进度',stageOptions,'已投递'))+save('确认本人站外申请')+'</form>');
       const tracking=panel('申请进度与主求职岗位',applications.map(r=>item(value(r,'title'),facts([['申请时公告',value(r,'version')||'历史条款未留存'],['申请意向地',value(r,'region')],['确认理由',value(r,'reason')],['本人采用的成长版本',r.data.profileVersion??'未带入']])+link(value(r,'sourceUrl'),'当时公告来源')+
         '<form data-form="update-application"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('stage','调整此申请进度',stageOptions,value(r,'stage'))+save('保存申请进度')+'</form>')).join('')+
-        '<form data-form="primary">'+select('applicationId','本人指定的主求职岗位',[['','暂不指定'],...options.slice(1)],value(latest(w,'primary')[0],'applicationId'))+save('保存主求职岗位')+'</form>');
+        '<form data-form="primary">'+select('applicationId','本人指定的主求职岗位',[['','暂不指定'],...submittedOptions],value(primary,'applicationId'))+save('保存主求职岗位')+'</form>');
       const offers=latest(w,'offer');
       const offer=panel('录用比较','<div class="cards">'+offers.map(r=>item(value(r,'title'),facts([['单位',r.data.employer],['工作地',r.data.region],['薪资及口径',value(r,'salary')+' '+value(r,'salaryPeriod')],['福利',r.data.benefits],['班次',r.data.shift],['有效期',r.data.expiresAt],['我的决定',decisions.find(d=>d[0]===r.data.status)?.[1]]])+'<form data-form="offer-status"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('status','录用决定',decisions,value(r,'status'))+save('更新本人决定')+'</form>'+btn('移除录用意向','remove-offer',r.id))).join('')+'</div><form data-form="offer">'+
         grid(field('title','录用岗位名称','','text',true)+field('employer','录用单位（仅本人可见）')+select('applicationId','关联申请',options)+select('region','录用工作地',[['','未明确'],...regionOptions(catalog)])+field('salary','录用薪资原文')+select('salaryPeriod','薪资周期',[['','未明确'],['month','月薪'],['year','年包']])+field('benefits','福利条款')+field('shift','班次条款')+field('expiresAt','接受录用的截止日期','','date'))+save('保存录用意向')+'</form>');
       const o=latest(w,'outcome')[0];
       const outcome=panel('毕业去向','<form data-form="outcome">'+grid(select('status','本人当前去向',[['seeking','继续求职'],['employed','已入职'],['other','其他去向']],value(o,'status')||'seeking')+select('careerId','实际职业',[['','未知'],...careerOptions(catalog)],value(o,'careerId'))+select('region','最终实际工作城市',[['','未知'],...regionOptions(catalog)],value(o,'region'))+field('month','入职月份',value(o,'month'),'month')+select('origin','机会来源',[['external','站外机会'],['internal','站内申请']],value(o,'origin'))+select('applicationId','去向关联申请',options,value(o,'applicationId')))+save('本人确认去向')+'</form>'+(o?btn('撤回本人去向','withdraw-outcome',o.id):''));
-      return browse+job+external+tracking+offer+outcome;
+      return browse+job+external+tracking+primaryJobSummary(primary,catalog.careers)+offer+outcome;
     },
     change(c,k,v){if(k==='job-order')order=v;else if(k==='job-career')career=v;else if(k==='job-city')region=v;else if(k==='job-year')cohort=Number(v);else if(k==='job-profile'){profileKey=v;answers={};resume='';c.render();return;}else return;selected=undefined;pageNumber=1;answers={};profileKey='';resume='';c.render();},
     async click(c,k,id){

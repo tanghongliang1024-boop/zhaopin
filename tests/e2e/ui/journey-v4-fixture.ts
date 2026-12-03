@@ -7,7 +7,14 @@ const electrical:Career={...career,id:'electrical-automation',name:'电气自动
 let studyRelease:(()=>void)|undefined;let paused:Promise<void>|undefined;
 const searches:{owner:string;major:string}[]=[];
 const harness={searches,pauseStudy(){paused=new Promise(resolve=>{studyRelease=resolve;});},releaseStudy(){studyRelease?.();paused=undefined;},login(id:string){owner=id;listener();},calls};
-Object.assign(window,{journeyTest:harness});
+function seedPrimary(legacy:boolean){
+  owner=legacy?'legacy-primary':'frozen-primary';
+  state('career').records={
+    primary:[{id:'primary',version:1,data:legacy?{applicationId:'app'}:{applicationId:'app',applicationVersion:2,careerId:'school-teacher',directionId:'junior-chinese',jobId:'t-2026',jobVersion:'条款原版',batch:'2026届',title:'确认时语文教师'}}],
+    application:[{id:'app',version:9,data:{stage:'面试',title:'现行条款标题'}},{id:'waiting',version:3,data:{stage:'待投递',title:'尚未投递'}},{id:'waiting',version:1,data:{stage:'已投递',title:'已退回的旧版'}},{id:'bad',version:1,data:{stage:'不明进度',title:'不明进度'}}]
+  };listener();
+}
+Object.assign(window,{journeyTest:{...harness,seedPrimary}});
 mountJourney(document.getElementById('journey')!,{
   policy:async()=>({admissions:null,study:null,career:null}),features:async()=>(window as unknown as {testJourneyFeatures?:{recommendations:boolean;transfer:boolean;notifications:boolean;schoolReports:boolean}}).testJourneyFeatures??{recommendations:true,transfer:true,notifications:true,schoolReports:true},
   account:{ready:async()=>{},user:()=>owner?{id:owner}:null,subscribe(fn){listener=()=>fn(owner?{id:owner}:null);return ()=>{listener=()=>{};};},login:()=>harness.login('student-A'),rpc:async envelope=>{
