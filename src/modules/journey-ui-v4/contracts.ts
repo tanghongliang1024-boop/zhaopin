@@ -10,8 +10,8 @@ export interface Account {ready():Promise<unknown>;user():{id:string}|null;subsc
 export interface Career {id:string;name:string;group:string;duty:string;requirement:string;evidence:string;sourceUrl:string;qualification:string;industry:string;aiSupport:string;onsite:string;directions:readonly {id:string;name:string}[];tasks:readonly {id:string;phase:string;action:string;deliverable:string}[]}
 export interface City {code:string;name:string;province:string;asOf:string;sourceUrl:string;industry:string;supply:string;salary:string;competition:string;flow:string}
 export interface Major {code:string;name:string;level:'bachelor'|'vocational-bachelor'|'college';group:string;version:string;sourceUrl:string}
-export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string}
-export interface Atlas {version:string;careers:readonly Career[];cities:readonly City[];majors:readonly Major[];sources:readonly Source[];
+export interface Source {id:string;careerId:string;regionCode:string;kind:string;title:string;publisher:string;sourceUrl:string;publishedAt:string;scope:string;excerpt:string;status?:string;opensAt?:string;closesAt?:string;validFrom?:string;validThrough?:string;education?:string;cohort?:number;cohorts?:readonly number[];schoolName?:string;majorName?:string;positionCode?:string}
+export interface Atlas {version:string;regions?:readonly {code:string;name:string;province:string}[];careers:readonly Career[];cities:readonly City[];majors:readonly Major[];sources:readonly Source[];
   exploreMajor(level:Major['level'],code:string):{state:string;matches:readonly {careerId:string;reason:string;sourceUrl:string}[]}}
 export interface Services {account:Account;atlas:Atlas;now():Date;id():string}
 export function entries(w:Workspace|undefined,key:string){return w?.records[key]??[];}
