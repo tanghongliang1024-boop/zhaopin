@@ -1,11 +1,11 @@
 import {admissionRecords,discardOld,hex,ownerKey,purgeAdmissions,stageAdmission,type AdmissionPointer,type DecisionsDB,type Records} from './admissions';
 import {aggregateReport,type Calendar,type Observation} from './metrics';
 import {applyCommand,checkedFields,isObject,isOpenOpportunity,RequestError,uuid,type Grants,type PrivateState} from './rules';
-import type {Command,Data,Domain,Entry,Envelope,Report,Workspace} from './index';
+import type {Command,ConsentChange,Data,Domain,Entry,Envelope,Report,Workspace} from './index';
 import {careers} from '../career-atlas-v4';
 
 export interface JourneyEnvironment {DB:DecisionsDB;SUPABASE_URL:string;SUPABASE_PUBLISHABLE_KEY:string;JOURNEY_BRIDGE_KEY?:string;}
-interface Control extends PrivateState {legacyMigrated:boolean;legacyVersions:Record<string,number>;stamp:number;revision:number;admissions:AdmissionPointer;pending:boolean;erasing:boolean;receipt:string|null;rules:Entry[];}
+interface Control extends PrivateState {consentHistory:ConsentChange[];legacyMigrated:boolean;legacyVersions:Record<string,number>;stamp:number;revision:number;admissions:AdmissionPointer;pending:boolean;erasing:boolean;receipt:string|null;rules:Entry[];}
 const allowedOrigins=new Set(['https://xiangqi-careers-board.tanghongliang1024.chatgpt.site','https://tanghongliang1024-boop.github.io','https://gaojiu-journey-api.tanghongliang1024.chatgpt.site']);
 const local=(url:URL)=>['127.0.0.1','localhost','[::1]'].includes(url.hostname);
 const canonical=(x:unknown):string=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':isObject(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x)??'null';
@@ -131,7 +131,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
   async function view(s:Control):Promise<Workspace>{
     const records=await docs(s);if(domain==='admissions')delete records.legacy;
     if(domain==='career'&&s.rules?.length)records.calibration=s.rules;
-    return {revision:domain==='admissions'?s.admissions.revision:s.revision,records,consents:s.consents,
+    return {revision:domain==='admissions'?s.admissions.revision:s.revision,records,consents:s.consents,...(domain==='career'?{consentHistory:s.consentHistory}:{}),
       roles:s.roles,opportunities:s.opportunities,notifications:domain==='career'?futureNotices(records,s.opportunities,Date.now()):[]};
   }
   if(input.op==='read')return view(c);

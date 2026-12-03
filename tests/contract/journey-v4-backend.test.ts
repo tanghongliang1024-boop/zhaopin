@@ -271,4 +271,29 @@ it('computes a protected major-to-occupation-to-actual-city cohort through signe
   await ok(await call(mutate('career',state.revision,{type:'consent.set',data:{purpose:'school',enabled:false}}),departing));
   expect((await report()).flows).toEqual({status:'suppressed',cohort:2025,scope});
 });
-
+it('audits explicit changes of purpose with server times and preserves only the school ledger’s class membership',async()=>{
+  const owner=randomUUID();await api.db.client.query("insert into auth.users(id,email) values($1,'audit@example.test')",[owner]);
+  await api.db.client.query("insert into journey_private_v4.memberships values($1,'secret-school','dept','grade','class')",[owner]);
+  let state=await ok(await call({op:'read',domain:'career'},owner));
+  expect(state.consentHistory??[]).toEqual([]);
+  for(const purpose of ['school','operations']){
+    const action=mutate('career',state.revision,{type:'consent.set',data:{purpose,enabled:true}});
+    state=await ok(await call(action,owner));await ok(await call(action,owner));
+  }
+  state=await ok(await call(mutate('career',state.revision,{type:'study.enter'}),owner));
+  state=await ok(await call(mutate('career',state.revision,{type:'consent.set',data:{purpose:'school',enabled:false}}),owner));
+  expect(state.consentHistory?.map(row=>[row.purpose,row.enabled])).toEqual([['school',true],['operations',true],['school',false]]);
+  expect(state.consentHistory?.every(row=>row.policyVersion&&Number.isFinite(Date.parse(row.at)))).toBe(true);
+  expect((await api.db.client.query('select purpose,school from journey_private_v4.events where owner=$1',[owner])).rows).toEqual([{purpose:'operations',school:null}]);
+  const app=randomUUID(),primary=randomUUID();
+  state=await ok(await call(mutate('career',state.revision,{type:'application.save',id:app,data:{title:'本人申请',careerId:'school-teacher',stage:'已投递',origin:'external'}}),owner));
+  state=await ok(await call(mutate('career',state.revision,{type:'primary.save',id:primary,data:{applicationId:app}}),owner));
+  state=await ok(await call(mutate('career',state.revision,{type:'primary.remove',id:primary,data:{}}),owner));
+  expect(state.records.primary??[]).toEqual([]);expect(state.records.application?.[0]?.id).toBe(app);
+  state=await ok(await call(mutate('career',state.revision,{type:'outcome.save',data:{status:'seeking'}}),owner));
+  state=await ok(await call(mutate('career',state.revision,{type:'outcome.withdraw',data:{}}),owner));
+  expect((await api.db.client.query("select count(*)::int n from journey_private_v4.events where owner=$1 and kind='outcome'",[owner])).rows[0].n).toBe(0);
+  expect((await api.db.client.query("select count(*)::int n from journey_private_v4.events where owner=$1 and kind='primaryJob'",[owner])).rows[0].n).toBe(0);
+  state=await ok(await call(mutate('career',state.revision,{type:'domain.clear',data:{confirm:true}}),owner));
+  expect(state.consentHistory??[]).toEqual([]);
+});

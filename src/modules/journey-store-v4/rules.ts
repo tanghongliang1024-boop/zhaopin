@@ -113,6 +113,7 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   }
   if(action==='remove'||c.type==='outcome.withdraw'){
     if(!deletable.includes(group)&&group!=='outcome')reject('Removal not supported');
+    if(group==='primary'&&!previous)reject('Primary selection does not exist');
     checkedFields(d,[]);out.records[group]=group==='outcome'?[]:(out.records[group]??[]).filter(r=>r.id!==recordId);
     const jobGrant=out.records.jobGrowth?.[0]?.data;
     if(jobGrant&&(group==='profile'&&jobGrant.profileId===recordId||group==='evidence'&&Array.isArray(jobGrant.evidenceRefs)&&jobGrant.evidenceRefs.some(r=>isObject(r)&&r.id===recordId)))revokeGrowth(out.records);
@@ -137,7 +138,7 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
       if(d.baseline===d.holdout)reject('Independent evaluation is required');
     }
   }
-  const entry:Entry={id:recordId,version:(previous?.version??0)+1,data:{...d}};
+  const entry:Entry={id:recordId,createdAt:now,version:(previous?.version??0)+1,data:{...d}};
   if(group==='subscription'){
     const existing=(out.records.subscription??[]).find(r=>r.data.eventId===d.eventId);
     if(existing){entry.id=existing.id;entry.version=existing.version+1;}
@@ -171,8 +172,8 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
   }
   const versions=out.records[group]??[];
   if(!observation){
-    if(group==='outcome')out.records[group]=[entry];
-    else if(['subscription','offer','opportunity','primary'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==entry.id)];
+    if(group==='outcome'||group==='primary')out.records[group]=[entry];
+    else if(['subscription','offer','opportunity'].includes(group))out.records[group]=[entry,...versions.filter(x=>x.id!==entry.id)];
     else out.records[group]=[entry,...versions];
   }
   out.entry=entry;
