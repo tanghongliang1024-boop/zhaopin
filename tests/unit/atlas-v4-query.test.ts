@@ -1,8 +1,20 @@
 import {describe,expect,it} from 'vitest';
 import {assessRequirements} from '../../src/modules/graduation';
-import {queryAtlasJobs,coverageCells,exploreMajor,resolveFormerMajor,educationCoverage} from '../../src/modules/career-atlas-v4';
+import {queryAtlasJobs,coverageCells,exploreMajor,resolveFormerMajor,educationCoverage,findSkills,resolveCareer} from '../../src/modules/career-atlas-v4';
 const now='2026-12-03T12:00:00+08:00';
 describe('atlas dated evidence and school levels',()=>{
+  it('discovers the later FDE release as a named application direction and keeps job identities and deadlines',()=>{
+    const fde='ai-forward-deployed-engineer';
+    const direction=resolveCareer('ai-application')?.directions.find(d=>d.id===fde);
+    expect(direction).toMatchObject({name:'AI 前线部署工程师（FDE）',href:'./graduate.html?career='+fde});
+    expect(findSkills('FDE').map(c=>c.id)).toContain('ai-application');
+    const lookup=(id:string)=>queryAtlasJobs({careerId:id,cohort:2027,at:now}).items.map(i=>i.job.id);
+    for(const id of ['ztccloud-2027-fde','01ai-2027-fde','tencent-wuhan-fde']){
+      expect(lookup(fde)).toContain(id);
+      expect(lookup('ai-application')).toContain(id);
+      expect(lookup('').filter(x=>x===id)).toHaveLength(1);
+    }
+  });
   it('limits the current Changsha engineering job to the sourced cohort, location and date',()=>{
     const count=(region:string,at:string,cohort:number)=>queryAtlasJobs({careerId:'electrical-automation',regionCode:region,cohort,at,openOnly:true}).items.filter(r=>r.job.id==='cmie-cs-automation-2027');
     expect(count('430100',now,2027)).toHaveLength(1);

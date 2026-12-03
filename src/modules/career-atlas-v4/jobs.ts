@@ -2,6 +2,7 @@ import {jobs as previousJobs} from '../graduation';
 import type {Job,Requirement} from '../graduation';
 import type {PilotSource} from './types';
 import raw from './data/pilots.json';
+import {fieldDeployment} from './linked-direction';
 
 const sources:readonly PilotSource[]=raw as PilotSource[];
 function source(id:string) {
@@ -33,4 +34,5 @@ const teacher:Job={...source('cs-yali-chinese-62024'),cohorts:[2023,2024,2025,20
     condition('subject','毕业专业、教师资格学科、职称学科按本批岗位适配',{key:'subject-62024',operator:'equals',value:true})
   ]};
 export const pilotJobs:readonly Job[]=[engineering,teacher];
-export const atlasJobs:Job[]=[...previousJobs,...pilotJobs];
+export const atlasJobs:Job[]=[...previousJobs.map(job=>job.careerIds.includes(fieldDeployment.id)?
+  {...job,careerIds:[...new Set([...job.careerIds,fieldDeployment.parent])]}:job),...pilotJobs];

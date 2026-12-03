@@ -22,7 +22,7 @@ export interface AtlasCareer {
   sourceUrl:string;
   sourceTitle:string;
   sourceScope:string;
-  directions:readonly {id:string;name:string}[];
+  directions:readonly {id:string;name:string;href?:string}[];
   tasks:readonly LearningTask[];
 }
 export interface AtlasMajor {

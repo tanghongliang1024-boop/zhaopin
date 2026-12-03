@@ -5,6 +5,7 @@ import paths from './data/paths.json';
 import rawSamples from './data/city-samples.json';
 import rawPilots from './data/pilots.json';
 import type {AtlasCity, PilotSource} from './types';
+import {fieldDeployment} from './linked-direction';
 
 export const atlasVersion='career-atlas-2026-12-03.1';
 export const pilotSources:readonly PilotSource[]=rawPilots as PilotSource[];
@@ -18,6 +19,7 @@ export interface AtlasCoverageCell extends CoverageCell {
 }
 const govSearch='https://www.ncss.cn/student/jobs/index.html';
 const oldCells=new Map(previous.map(x=>[x.careerId+'|'+x.regionCode,x]));
+export const directionCoverage=previous.filter(c=>c.careerId===fieldDeployment.id);
 const localPilots=pilotSources.filter(s=>s.kind==='enterprise'||s.kind==='public-recruitment');
 export const coverageCells:AtlasCoverageCell[]=paths.flatMap(c=>priorityRegions.map(r=>{
   const old=oldCells.get(c.id+'|'+r.code);
@@ -26,13 +28,14 @@ export const coverageCells:AtlasCoverageCell[]=paths.flatMap(c=>priorityRegions.
   const status=old??{careerId:c.id,regionCode:r.code,cohort:2027,asOf,state:'unreviewed' as const,
     reason:'待核对当届实际工作地、届别和报名期。',sourceUrls:[]};
   const relevant=pilotJobs.filter(j=>j.careerIds.includes(c.id)&&j.regionCodes.includes(r.code)&&j.cohorts.includes(2027));
-  const sourceUrls=[...new Set([...status.sourceUrls,...relevant.map(j=>j.sourceUrl)])];
-  return {...status,...(relevant.length?{state:'partial' as const,reason:'已核对试点单位当届公告，其他来源仍待盘点。',asOf}:{}),
+  const linked=c.id===fieldDeployment.parent?directionCoverage.find(cell=>cell.regionCode===r.code):undefined;
+  const sourceUrls=[...new Set([...status.sourceUrls,...(linked?.sourceUrls??[]),...relevant.map(j=>j.sourceUrl)])];
+  return {...status,...(relevant.length||linked?.sourceUrls.length?{state:'partial' as const,reason:'已核对部分单位或方向，其他来源仍待盘点。',asOf}:{}),
     sourceUrls,plannedSources,lastSuccessfulReview:sourceUrls.length?status.asOf:null,nextReview:'2026-12-10',
     previousReview:old??null,observedOpenCount:0};
 }));
 const directory={jobs:atlasJobs,cells:coverageCells,careers:paths.map(c=>({...c,sourceUrl:govSearch})),regions:nationalRegions,version:atlasVersion,asOf};
-export function queryAtlasJobs(input:Query) {return selectJobs(input,directory);}
+export function queryAtlasJobs(input:Query) {return selectJobs(input,input.careerId===fieldDeployment.id?{...directory,cells:directionCoverage}:directory);}
 const openAtRelease=queryAtlasJobs({cohort:2027,at:'2026-12-03T12:00:00+08:00',openOnly:true}).items;
 for(const row of openAtRelease) {
   for(const id of new Set(row.job.careerIds))for(const code of new Set(row.job.regionCodes)) {
