@@ -4,8 +4,9 @@ import type {AtlasCareer,Batch,LearningTask} from './types';
 
 export type * from './types';
 export {majors,exploreMajor,educationCoverage,educationVersions,resolveFormerMajor} from './education';
-export {cities,coverageCells,pilotSources,atlasVersion} from './geography';
-export {nationalRegions,priorityRegions} from '../graduation';
+export {cities,coverageCells,pilotSources,pilotSources as sources,atlasVersion,queryAtlasJobs} from './geography';
+export {atlasJobs,pilotJobs} from './jobs';
+export {nationalRegions,priorityRegions,priorityRegions as regions} from '../graduation';
 
 const published:Readonly<Record<string,{url:string;title:string}>>=standards;
 export const careers:readonly AtlasCareer[]=rawPaths.map(p=>{
@@ -20,4 +21,4 @@ for(const c of careers) {
 }
 /** Exact accepted names and aliases only. General keywords are for human browsing. */
 export function resolveCareer(term:string) {return lookup.get(normalize(term));}
-export {queryJobs as queryAtlasJobs} from '../graduation';
+
