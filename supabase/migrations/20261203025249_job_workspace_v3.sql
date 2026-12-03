@@ -36,11 +36,17 @@ create table job_private.events (
 );
 create index job_events_window on job_private.events(kind,seen_at,user_id);
 create table job_private.operators (user_id uuid primary key references auth.users on delete cascade);
+create table job_private.posting_reviews (
+  review_id bigint generated always as identity primary key, job_id text not null, batch text not null,
+  version text not null, reviewed_at timestamptz not null, incorrect boolean not null,
+  foreign key(job_id,batch,version) references job_private.postings
+);
+create index job_reviews_month on job_private.posting_reviews(reviewed_at);
 create table job_private.release_flags(singleton boolean primary key check(singleton),writes_enabled boolean not null);
 insert into job_private.release_flags values(true,true);
 create table job_private.report_history(month date primary key, published jsonb not null);
 do $tables$ declare t text; begin
-  foreach t in array array['postings','owners','applications','receipts','legacy_links','events','operators','release_flags','report_history'] loop
+  foreach t in array array['postings','owners','applications','receipts','legacy_links','events','operators','posting_reviews','release_flags','report_history'] loop
     execute format('alter table job_private.%I enable row level security',t);
     execute format('revoke all on job_private.%I from public,anon,authenticated',t);
   end loop;
@@ -142,8 +148,11 @@ begin
     if op='legacy.link' then
       select value into legacy from public.gaojiu_choices where user_id=uid and choice_key='xiangqi:application:1:'||(p_command->>'legacyKey');
       if legacy->>'stage' is null or legacy->>'stage' not in ('待投递','已投递','笔试','面试','已获录用','已结束') then raise exception 'Unknown legacy application' using errcode='22023'; end if;
+      if not coalesce(job.terms->'legacyKeys' ? (p_command->>'legacyKey'),false)
+        or nullif(legacy#>>'{job,batch}','') is not null and legacy#>>'{job,batch}' <> job.batch then
+        raise exception 'Legacy job requires identity review' using errcode='22023'; end if;
       select app_id into old_id from job_private.legacy_links where user_id=uid and legacy_key=p_command->>'legacyKey';
-      if old_id is not null and old_id is distinct from app.id then raise exception 'Already linked' using errcode='PT409'; end if;
+      if old_id is not null and not exists(select 1 from job_private.applications where user_id=uid and id=old_id and job_id=jobid and batch=batch_id) then raise exception 'Already linked' using errcode='PT409'; end if;
     end if;
     if app.id is null or p_command->'again'='true' then
       insert into job_private.applications(user_id,job_id,batch,attempt,stage,interview_at,snapshot)
@@ -197,8 +206,8 @@ begin
       if destination->>'source'='external' or not exists(select 1 from job_private.applications where id=growth_private.v2_uuid(destination->'applicationId') and user_id=uid) then raise exception 'Unknown application' using errcode='22023'; end if;
     end if;
     update job_private.owners set outcome=destination where user_id=uid;
-    delete from job_private.events where user_id=uid and kind='outcome';
-    event_kind:='outcome';
+    update job_private.events set external=coalesce(destination->>'source'='external',false) where user_id=uid and kind='outcome';
+    if not found then event_kind:='outcome'; end if;
   elsif op='outcome.withdraw' then
     update job_private.owners set outcome=null where user_id=uid;
     delete from job_private.events where user_id=uid and kind='outcome';
@@ -258,14 +267,17 @@ declare
   uid uuid:=growth_private.require_user();
   starts timestamptz:=p_month::timestamp at time zone 'Asia/Shanghai';
   ends timestamptz:=(p_month+interval '1 month') at time zone 'Asia/Shanghai';
-  cells jsonb; prior jsonb;
+  cells jsonb; prior jsonb; correction jsonb;
 begin
   if not exists(select 1 from job_private.operators where user_id=uid) then raise exception 'Operator required' using errcode='42501'; end if;
   if p_month is null or extract(day from p_month)<>1 or not isfinite(p_month) then raise exception 'Expected first day of month' using errcode='22023'; end if;
-  if ends+interval '30 days'>clock_timestamp() then return jsonb_build_object('month',p_month,'state','observing','groups','[]'::jsonb); end if;
+  select jsonb_build_object('status',case when count(*)=0 then 'empty' else 'ok' end,
+    'numerator',count(*) filter(where had_error),'denominator',count(*)) into correction from
+    (select bool_or(incorrect) had_error from job_private.posting_reviews where reviewed_at>=starts and reviewed_at<ends
+     group by job_id,batch,version) reviewed;
+  if ends+interval '30 days'>clock_timestamp() then return jsonb_build_object('month',p_month,'state','observing','groups','[]'::jsonb,'correctionRate',correction); end if;
 
-  -- Fixed, disjoint first-event buckets. One grouping per metric avoids
-  -- crossing overlapping geographical and occupation partitions.
+  -- Check every joint cell before returning two overlapping partitions.
   with first_event as (
     select distinct on (e.user_id,e.kind) e.* from job_private.events e
       where e.seen_at>=starts and e.seen_at<ends and e.kind in ('view','interview')
@@ -273,7 +285,7 @@ begin
   ), observed as (
     select f.user_id,
       case f.kind when 'view' then 'viewToAdd' else 'interviewToOutcome' end metric,
-      coalesce(case f.kind when 'view' then f.career else f.region end,'未知') bucket,
+      coalesce(f.career,'未知') career,coalesce(f.region,'未知') region,
       case when f.kind='interview' then exists(
         select 1 from job_private.events r where r.user_id=f.user_id and r.kind='outcome'
         and r.seen_at>=f.seen_at and r.seen_at<f.seen_at+interval '30 days')
@@ -282,25 +294,30 @@ begin
         where v.user_id=f.user_id and v.kind='view' and added.kind='add' and v.seen_at>=f.seen_at
         and added.seen_at<f.seen_at+interval '30 days') end filled from first_event f
     union all
-    select distinct e.user_id,'externalOutcome','站外',true from job_private.events e
+    select distinct e.user_id,'externalOutcome','未知','未知',true from job_private.events e
     where e.kind='outcome' and e.external and e.seen_at>=starts and e.seen_at<ends
-      and not exists(select 1 from job_private.events i where i.user_id=e.user_id and i.kind='interview'
-        and i.seen_at<=e.seen_at and i.seen_at>e.seen_at-interval '30 days')
+      and not exists(select 1 from (
+        select min(i.seen_at) entered from job_private.events i where i.user_id=e.user_id and i.kind='interview'
+          and i.seen_at>=date_trunc('month',(e.seen_at-interval '30 days') at time zone 'Asia/Shanghai') at time zone 'Asia/Shanghai'
+          and i.seen_at<=e.seen_at group by date_trunc('month',i.seen_at at time zone 'Asia/Shanghai')
+      ) monthly where entered>e.seen_at-interval '30 days')
   ), counts as (
-    select m.metric,'全部' bucket,count(o.user_id) d,count(o.user_id) filter(where filled) n
+    select m.metric,'all' dimension,'全部' bucket,count(o.user_id) d,count(o.user_id) filter(where filled) n
       from (values('viewToAdd'),('interviewToOutcome'),('externalOutcome')) m(metric)
       left join observed o using(metric) group by m.metric
-    union all select metric,bucket,count(*),count(*) filter(where filled) from observed where metric<>'externalOutcome' group by metric,bucket
+    union all select metric,'career',career,count(*),count(*) filter(where filled) from observed where metric<>'externalOutcome' group by metric,career
+    union all select metric,'region',region,count(*),count(*) filter(where filled) from observed where metric<>'externalOutcome' group by metric,region
+    union all select metric,'joint',null,count(*),count(*) filter(where filled) from observed where metric<>'externalOutcome' group by metric,career,region
   ), safe as (
     select *,bool_and(d=0 or (d>=10 and n not between 1 and 9 and d-n not between 1 and 9))
       over(partition by metric) all_safe from counts
   ), display as (
-    select metric,bucket,case when not all_safe then 'suppressed' when d=0 then 'empty' else 'ok' end status,n,d
-      from safe where bucket='全部' or all_safe
+    select metric,dimension,bucket,case when not all_safe then 'suppressed' when d=0 then 'empty' else 'ok' end status,n,d
+      from safe where dimension='all' or (dimension<>'joint' and all_safe)
   )
-  select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('metric',metric,'group',bucket,'status',status,
+  select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('metric',metric,'dimension',dimension,'group',bucket,'status',status,
     'numerator',case when status='ok' then n end,'denominator',case when status='ok' then d end))
-    order by metric,(bucket='全部') desc,bucket collate "C") into cells from display;
+    order by metric,dimension,bucket collate "C") into cells from display;
 
   -- A changed historical report can disclose an individual by subtraction.
   -- Serve newly hidden results immediately and suppress revisions that would
@@ -308,11 +325,11 @@ begin
   insert into job_private.report_history values(p_month,cells) on conflict do nothing;
   select published into prior from job_private.report_history where month=p_month for update;
   if prior is distinct from cells then
-    select jsonb_agg(jsonb_build_object('metric',m,'group','全部','status','suppressed') order by m)
+    select jsonb_agg(jsonb_build_object('metric',m,'dimension','all','group','全部','status','suppressed') order by m)
       into cells from unnest(array['viewToAdd','interviewToOutcome','externalOutcome']) m;
     update job_private.report_history set published='null'::jsonb where month=p_month and published<>'null';
   end if;
-  return jsonb_build_object('month',p_month,'state','ready','groups',cells);
+  return jsonb_build_object('month',p_month,'state','ready','groups',cells,'correctionRate',correction);
 end $$;
 create function public.read_job_metrics_v3(p_month date) returns jsonb language sql security invoker set search_path='' as $$
   select job_private.report(p_month);
