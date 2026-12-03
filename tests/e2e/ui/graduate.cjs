@@ -30,6 +30,10 @@ async function run() {
     await entry.click();
     await page.getByRole('heading',{name:'毕业选岗',exact:true}).waitFor();
     assert.equal(await page.locator('#v3-career option').count(),31);
+    await page.getByLabel('工作省份').selectOption({label:'湖北'});
+    assert.ok(await page.locator('#v3-region option[value="420100"]').count());
+    assert.equal(await page.locator('#v3-region option[value="430100"]').count(),0);
+    await page.getByLabel('工作省份').selectOption('');
     await page.locator('#v3-career').selectOption({label:'AI 产品经理'});
     await page.locator('#v3-region').selectOption('430100');
     assert.match(await page.locator('#v3-results').innerText(),/未盘点|尚未|未完成|未核实/);

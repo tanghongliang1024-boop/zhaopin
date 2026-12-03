@@ -21,7 +21,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
   const picks = new Map<string,Job>();
   const records = new Map(jobs.map(j=>[unique(j),j]));
   filters.innerHTML=`<label>职业<select id="v3-career">${option('','全部职业')}${careers.map(c=>option(c.id,c.name)).join('')}</select></label>
-<label>工作地区<select id="v3-region">${option('','全国')}${nationalRegions.map(r=>option(r.code,r.province+' · '+r.name)).join('')}</select></label>
+<label>工作省份<select id="v3-province">${option('','全国')}${[...new Set(nationalRegions.map(r=>r.province))].map(p=>option(p,p)).join('')}</select></label>
+<label>工作地区<select id="v3-region">${option('','全部地区')}${nationalRegions.map(r=>option(r.code,r.province+' · '+r.name)).join('')}</select></label>
 <label>招聘类型<select id="v3-kind">${option('','全部类型')}${Object.entries(kindNames).map(([v,l])=>option(v,l)).join('')}</select></label>
 <label>毕业届别<select id="v3-cohort">${[2027,2026,2028].map(y=>option(String(y),y+' 届')).join('')}</select></label>
 <label>岗位条件<input id="v3-condition" type="search" placeholder="学历、专业、经验或班次"></label>
@@ -32,7 +33,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
   function renderResults(){
     const careerId=select('v3-career'),regionCode=select('v3-region'),kind=select('v3-kind') as RecruitmentKind|'';
     const cohort=Number(select('v3-cohort')),openOnly=(doc.getElementById('v3-open') as HTMLInputElement).checked;
-    const data=queryJobs({at:now().toISOString(),cohort,openOnly,...(careerId?{careerId}:{}),...(regionCode?{regionCode}:{}),...(kind?{kind}:{})});
+    const province=select('v3-province');
+    const data=queryJobs({at:now().toISOString(),cohort,openOnly,...(careerId?{careerId}:{}),...(province?{province}:{}),...(regionCode?{regionCode}:{}),...(kind?{kind}:{})});
     for(const {job} of data.items) records.set(unique(job),job);
     const term=select('v3-condition').trim();
     const all=data.items.filter(({job})=>!term||Object.keys(fields).some(k=>String(job[k as keyof typeof fields]).includes(term))||job.training?.includes(term)||job.onsite?.includes(term));
@@ -92,7 +94,15 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     if(el.dataset.action==='pick'){const k=unique(j);if(picks.has(k))picks.delete(k);else picks.set(k,j);renderCompare();renderDetail();renderResults();}
   }
   for(const el of [root,detail,compare])listen(el,'click',doClick);
-  listen(filters,'change',()=>{pageSize=18;chosen=null;renderDetail();renderResults();});listen(filters,'input',e=>{if((e.target as HTMLElement).id==='v3-condition')renderResults();});
+  listen(filters,'change',e=>{
+    if((e.target as HTMLElement).id==='v3-province'){
+      const province=select('v3-province'),previous=select('v3-region');
+      const region=doc.getElementById('v3-region') as HTMLSelectElement;
+      region.innerHTML=option('','全部地区')+nationalRegions.filter(r=>!province||r.province===province).map(r=>option(r.code,r.province+' · '+r.name,r.code===previous)).join('');
+    }
+    pageSize=18;chosen=null;renderDetail();renderResults();
+  });
+  listen(filters,'input',e=>{if((e.target as HTMLElement).id==='v3-condition')renderResults();});
   listen(detail,'submit',e=>{e.preventDefault();const form=e.target as HTMLFormElement;for(const input of form.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-fact]')){
     const k=input.dataset.fact!,str=input.value.trim();if(!str){delete ownFacts[k];continue;}
     const value=input.type==='number'?Number(str):(str==='true'?true:(str==='false'?false:str));
