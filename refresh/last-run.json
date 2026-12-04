@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "b32384da4d1c46d798a8a4239838d984",
-  "startedAt": "2026-12-05T07:16:40.183044+08:00",
-  "finishedAt": "2026-12-05T07:19:51.713683+08:00",
+  "runId": "6928d414928a4d52b3c831dae7b4aeb4",
+  "startedAt": "2026-12-05T07:33:40.314082+08:00",
+  "finishedAt": "2026-12-05T07:36:51.605700+08:00",
   "status": "failed",
   "staticDirectory": "dist",
   "requests": 60,
