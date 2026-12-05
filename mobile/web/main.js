@@ -1,7 +1,9 @@
+import { mountDownloads } from './documents.js';
 import { handleBack } from './navigation.js';
 
 const app = window.Capacitor?.Plugins.App;
 if (app && window.Capacitor.getPlatform() === 'android') {
+  mountDownloads(document, window.Capacitor.Plugins.GaojiuDocuments);
   app.addListener('backButton', ({ canGoBack }) => {
     handleBack({
       dialog: Array.from(document.querySelectorAll('dialog[open]')).at(-1),
@@ -24,3 +26,4 @@ if (login) {
   help.textContent = '在浏览器注册、验证邮箱或找回密码';
   login.append(help);
 }
+

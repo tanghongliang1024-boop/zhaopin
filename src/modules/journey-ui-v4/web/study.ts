@@ -118,5 +118,5 @@ function downloadCalendar(row:Entry){
   const stamp=(v:Date)=>v.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
   const clean=(v:string)=>v.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&');
   const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Gaojiu//Journey//ZH','BEGIN:VEVENT','UID:'+clean(row.id)+'@gaojiu','DTSTAMP:'+stamp(start),'DTSTART:'+stamp(start),'DTEND:'+stamp(end),'SUMMARY:'+clean(value(row,'title')),'URL:'+clean(value(row,'sourceUrl')),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
-  const url=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='学期活动.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='学期活动.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

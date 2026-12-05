@@ -1,0 +1,25 @@
+# 高就移动端
+
+Android 安装 [公网下载页](https://tanghongliang1024-boop.github.io/zhaopin/android.html)。应用 ID 为 `com.gaojiu.career`，首个外测包版本为 4.0.0（versionCode 1）。个人档案仍由 V4 服务鉴权和保存。网页和 App 各有自己的会话与访客草稿。邮件注册、验证、找回密码在同一浏览器完成，然后回 App 用邮箱密码登录。
+
+## 构建与验收
+
+在 Git checkout 的 `mobile` 目录使用 Node 24、JDK 21、Android SDK 36。运行以下命令。Windows 使用 `gradlew.bat`。
+
+```sh
+npm ci
+npm run sync:android
+npm test
+cd android
+./gradlew assembleDebug
+```
+
+调试包位于 `android/app/build/outputs/apk/debug/app-debug.apk`。打包读取当前 checkout 中 Git 跟踪的 `dist` 文件，在生成的 `www` 中加入移动端入口。每次修改 V4 或移动适配代码后重新同步。仓库根目录的 Android V4 acceptance 工作流还会构建 release APK，并在断网模拟器上执行设备测试。
+
+对外分发时，对通过设备测试的 unsigned APK 使用既有发布密钥签名，并运行 Android build-tools 的 `apksigner verify --verbose --print-certs`。升级包应提高 versionCode，并沿用包名和签名证书。只将已签名 APK 和 SHA-256 发布到 GitHub Releases。私钥保存在发布机的用户账户下，需要单独安全备份。
+
+## 后续 iOS
+
+`prepare:web`、网页资源、业务规则和账号服务可同时供 iOS 使用。安卓系统返回由 `web/main.js` 通过 Capacitor App 接入。安卓以主站自有 HTTPS 域名提供包内资源，可沿用档案服务已有的跨域白名单。未配置远程启动页。
+
+在 macOS 上添加与 core 同版本的 `@capacitor/ios`，再执行 `npm run prepare:web`、`npx cap add ios` 和 `npx cap open ios`。发布 iOS 前应单独配置 WKWebView 自定义 scheme 对应的精确 API 来源，验证登录、邮件回调、文件导出、安全区与返回手势，再完成 Apple 签名和设备验收。

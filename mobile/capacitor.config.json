@@ -4,9 +4,11 @@
   "webDir": "www",
   "server": {
     "hostname": "xiangqi-careers-board.tanghongliang1024.chatgpt.site",
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "errorPath": "mobile/unavailable.html"
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "minWebViewVersion": 110
   }
 }

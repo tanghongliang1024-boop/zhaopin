@@ -1,4 +1,4 @@
 <resources>
     <color name="brand_blue">#2557D0</color>
-    <item type="mipmap" name="ic_launcher">@drawable/gaojiu</item>
+    <item type="mipmap" name="ic_launcher">@mipmap/gaojiu</item>
 </resources>
