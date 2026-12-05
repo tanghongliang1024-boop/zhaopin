@@ -1,6 +1,5 @@
 package com.gaojiu.career;
 
-
 import android.os.SystemClock;
 import android.content.Intent;
 import android.view.KeyEvent;
@@ -38,6 +37,7 @@ public class OfflineJourneyTest {
             probe.run();
         });
         if (!result.get(35, TimeUnit.SECONDS)) {
+            CompletableFuture<String> state = new CompletableFuture<>();
             screen.onActivity(activity -> {
                 WebView web = activity.getBridge().getWebView();
                 android.webkit.WebBackForwardList history = web.copyBackForwardList();
@@ -45,8 +45,12 @@ public class OfflineJourneyTest {
                 for (int i = 0; i < history.getSize(); i++) {
                     paths.append(android.net.Uri.parse(history.getItemAtIndex(i).getUrl()).getPath()).append(" ");
                 }
-                throw new AssertionError(expression + " at " + web.getUrl() + " history[" + history.getCurrentIndex() + "] " + paths);
+                String frame = web.getUrl() + " history[" + history.getCurrentIndex() + "] " + paths;
+                web.evaluateJavascript("JSON.stringify({ready:document.readyState,focus:document.activeElement?.id,"
+                    + "dialog:document.querySelector('dialog[open]')?.id,heading:document.querySelector('h1')?.textContent})",
+                    dom -> state.complete(frame + " DOM " + dom));
             });
+            throw new AssertionError(expression + " at " + state.get(5, TimeUnit.SECONDS));
         }
     }
 
@@ -89,7 +93,10 @@ public class OfflineJourneyTest {
             awaitPage(screen, "Array.from(document.querySelectorAll('select')).some(s => s.options.length === 80 && Array.from(s.options).some(o => o.text === '电气自动化'))");
             click(screen, "#accountEntry");
             awaitPage(screen, "document.querySelector('#accountDialog[open] a')?.textContent.includes('在浏览器注册')");
-            back();
+            // Opening this dialog focuses the email field. Dismiss the IME first so
+            // this Back event tests dialog dismissal independently of keyboard state.
+            androidx.test.espresso.Espresso.closeSoftKeyboard();
+            screen.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
             awaitPage(screen, "location.pathname.endsWith('journey.html') && !document.querySelector('dialog[open]')");
             click(screen, "a[href*=graduate]");
             awaitPage(screen, "document.querySelector('h1')?.textContent.includes('毕业选岗') && document.querySelector('select option')");
