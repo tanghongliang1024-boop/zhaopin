@@ -37,12 +37,14 @@ public class DocumentsPlugin extends Plugin {
         }
         Intent pick = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, filename);
-        try {
-            startActivityForResult(call, pick, "documentSelected");
-        } catch (RuntimeException error) {
-            choosing.set(false);
-            call.reject("无法打开系统文件选择器。", error);
-        }
+        bridge.executeOnMainThread(() -> {
+            try {
+                startActivityForResult(call, pick, "documentSelected");
+            } catch (RuntimeException error) {
+                choosing.set(false);
+                call.reject("无法打开系统文件选择器。", error);
+            }
+        });
     }
 
     // A process restart cancels the export. Private documents never enter saved instance state.

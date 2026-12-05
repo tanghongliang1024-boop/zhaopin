@@ -23,3 +23,10 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
     }
   }
 });
+
+test('the minimum WebView fallback is present offline and uses no scripts', async () => {
+  const config = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
+  const html = await readFile(new URL(config.server.errorPath, bundle), 'utf8');
+  assert.match(html, new RegExp('WebView 或 Chrome 更新到 ' + config.android.minWebViewVersion));
+  assert.doesNotMatch(html, /<script\b/i);
+});

@@ -1,6 +1,8 @@
 import { mountDownloads } from './documents.js';
 import { handleBack } from './navigation.js';
 
+document.querySelector('[data-android-download]')?.remove();
+
 const app = window.Capacitor?.Plugins.App;
 if (app && window.Capacitor.getPlatform() === 'android') {
   mountDownloads(document, window.Capacitor.Plugins.GaojiuDocuments);
@@ -26,4 +28,3 @@ if (login) {
   help.textContent = '在浏览器注册、验证邮箱或找回密码';
   login.append(help);
 }
-
