@@ -1,9 +1,12 @@
 package com.gaojiu.career;
 
-import static org.junit.Assert.assertEquals;
 
 import android.os.SystemClock;
 import android.content.Intent;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.json.JSONArray;
 import androidx.test.espresso.intent.Intents;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static org.junit.Assert.assertTrue;
@@ -34,17 +37,49 @@ public class OfflineJourneyTest {
             };
             probe.run();
         });
-        assertEquals(expression, Boolean.TRUE, result.get(35, TimeUnit.SECONDS));
+        if (!result.get(35, TimeUnit.SECONDS)) {
+            screen.onActivity(activity -> {
+                WebView web = activity.getBridge().getWebView();
+                android.webkit.WebBackForwardList history = web.copyBackForwardList();
+                StringBuilder paths = new StringBuilder();
+                for (int i = 0; i < history.getSize(); i++) {
+                    paths.append(android.net.Uri.parse(history.getItemAtIndex(i).getUrl()).getPath()).append(" ");
+                }
+                throw new AssertionError(expression + " at " + web.getUrl() + " history[" + history.getCurrentIndex() + "] " + paths);
+            });
+        }
     }
 
     private void click(ActivityScenario<MainActivity> screen, String selector) throws Exception {
-        awaitPage(screen, "document.querySelector('" + selector + "')");
-        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "document.querySelector('" + selector + "').click()", null));
+        String visible = "Array.from(document.querySelectorAll('" + selector + "')).find(e => e.getClientRects().length)";
+        awaitPage(screen, visible);
+        CompletableFuture<float[]> point = new CompletableFuture<>();
+        screen.onActivity(activity -> {
+            WebView web = activity.getBridge().getWebView();
+            String center = "(() => {const e=" + visible + "; e.scrollIntoView({block:'center'});"
+                + "const r=e.getBoundingClientRect();return [(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerWidth]})()";
+            web.evaluateJavascript(center, value -> {
+                try {
+                    JSONArray coordinates = new JSONArray(value);
+                    int[] offset = new int[2];
+                    web.getLocationOnScreen(offset);
+                    point.complete(new float[]{offset[0]+(float)coordinates.getDouble(0)*web.getWidth(),
+                                               offset[1]+(float)coordinates.getDouble(1)*web.getWidth()});
+                } catch (Exception error) { point.completeExceptionally(error); }
+            });
+        });
+        float[] xy = point.get(5, TimeUnit.SECONDS);
+        long start = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
+            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
+            finally { event.recycle(); }
+        }
     }
 
-    private void back(ActivityScenario<MainActivity> screen) {
-        screen.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
+    private void back() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
     }
 
     @Test public void coldLaunchAndNavigateWithNetworkDisabled() throws Exception {
@@ -54,11 +89,11 @@ public class OfflineJourneyTest {
             awaitPage(screen, "Array.from(document.querySelectorAll('select')).some(s => s.options.length === 80 && Array.from(s.options).some(o => o.text === '电气自动化'))");
             click(screen, "#accountEntry");
             awaitPage(screen, "document.querySelector('#accountDialog[open] a')?.textContent.includes('在浏览器注册')");
-            back(screen);
+            back();
             awaitPage(screen, "location.pathname.endsWith('journey.html') && !document.querySelector('dialog[open]')");
             click(screen, "a[href*=graduate]");
             awaitPage(screen, "document.querySelector('h1')?.textContent.includes('毕业选岗') && document.querySelector('select option')");
-            back(screen);
+            back();
             awaitPage(screen, "location.pathname.endsWith('journey.html') && document.querySelector('select')");
         }
     }

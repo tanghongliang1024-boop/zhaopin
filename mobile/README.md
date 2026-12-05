@@ -20,6 +20,6 @@ cd android
 
 ## 后续 iOS
 
-`prepare:web`、网页资源、业务规则和账号服务可同时供 iOS 使用。安卓系统返回由 `web/main.js` 通过 Capacitor App 接入。安卓以主站自有 HTTPS 域名提供包内资源，可沿用档案服务已有的跨域白名单。未配置远程启动页。
+`prepare:web`、网页资源、业务规则和账号服务可同时供 iOS 使用。安卓 Activity 处理系统返回和 WebView 历史记录，页面可先关闭当前弹窗。安卓以主站自有 HTTPS 域名提供包内资源，可沿用档案服务已有的跨域白名单。未配置远程启动页。
 
 在 macOS 上添加与 core 同版本的 `@capacitor/ios`，再执行 `npm run prepare:web`、`npx cap add ios` 和 `npx cap open ios`。发布 iOS 前应单独配置 WKWebView 自定义 scheme 对应的精确 API 来源，验证登录、邮件回调、文件导出、安全区与返回手势，再完成 Apple 签名和设备验收。

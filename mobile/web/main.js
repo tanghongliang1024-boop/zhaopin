@@ -1,18 +1,13 @@
 import { mountDownloads } from './documents.js';
-import { handleBack } from './navigation.js';
+import { consumeDialogBack } from './navigation.js';
 
 document.querySelector('[data-android-download]')?.remove();
 
-const app = window.Capacitor?.Plugins.App;
-if (app && window.Capacitor.getPlatform() === 'android') {
+if (window.Capacitor?.getPlatform() === 'android') {
   mountDownloads(document, window.Capacitor.Plugins.GaojiuDocuments);
-  app.addListener('backButton', ({ canGoBack }) => {
-    handleBack({
-      dialog: Array.from(document.querySelectorAll('dialog[open]')).at(-1),
-      canGoBack,
-      back: () => history.back(),
-      minimize: () => app.minimizeApp(),
-    });
+  document.addEventListener('gaojiu:back', event => {
+    const dialog = document.activeElement?.closest('dialog[open]') ?? Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+    consumeDialogBack(dialog, event);
   });
 }
 
