@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+
+const root = new URL('../../', import.meta.url);
+const bundle = new URL('mobile/android/app/src/main/assets/public/', root);
+const tracked = execFileSync('git', ['ls-files', '-z', '--', 'dist'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+
+test('Android contains all tracked V4 assets and the three enhanced entry points', async () => {
+  for (const entry of ['index.html', 'journey.html', 'graduate.html', 'admissions-db/manifest.json']) {
+    assert.ok(tracked.includes('dist/' + entry), entry);
+  }
+  for (const path of tracked) {
+    const src = await readFile(new URL(path, root));
+    const dest = await readFile(new URL(path.slice(5), bundle));
+    if (path.endsWith('.html')) {
+      const tag = '<script type="module" src="./mobile/main.js"></script>';
+      assert.ok(dest.toString().includes(tag), path);
+      assert.equal(dest.toString().replace(tag, ''), src.toString(), path);
+    } else {
+      assert.ok(dest.equals(src), path);
+    }
+  }
+});

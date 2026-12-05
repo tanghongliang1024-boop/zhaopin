@@ -1,0 +1,12 @@
+{
+  "appId": "com.gaojiu.career",
+  "appName": "高就",
+  "webDir": "www",
+  "server": {
+    "hostname": "xiangqi-careers-board.tanghongliang1024.chatgpt.site",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "gaojiu-mobile",
+  "version": "4.0.0",
+  "private": true,
+  "scripts": {
+    "sync:android": "npm run prepare:web && cap sync android",
+    "test": "node --test tests/*.test.mjs",
+    "prepare:web": "node prepare.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  },
+  "type": "module"
+}
