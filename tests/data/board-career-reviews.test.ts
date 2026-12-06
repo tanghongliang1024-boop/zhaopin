@@ -68,3 +68,10 @@ it('用人单位正文列明专业和经验时取正文，避免把平台宽泛�
     expect(job(id).major).not.toContain('专业不限');
   }
 });
+
+it('焊接技能、会计资格证及设计软件不能冒充毕业专业',()=>{
+  const job=(id:string)=>verifiedBoardJobs.find(j=>j.id==='gp-'+id)!;
+  expect(job('218492691921502388').major).not.toContain('知识');
+  expect(job('218408141329531061').major).toContain('金融学类');
+  expect(job('214935322193036632').major).toContain('机械设计制造及其自动化');
+});
