@@ -1,10 +1,10 @@
-import {careers,dataAsOf,priorityRegions,publicOperations,queryJobs} from '../../graduation/index';
+import {careers,priorityRegions,atlasPublicOperations,queryAtlasJobs} from '../../career-atlas-v4';
 import {esc} from './html';
 
 export function coverageReport(at:string):string {
   const query={at,cohort:2027};
-  const summary=publicOperations(query);
-  const records=queryJobs(query).items;
+  const summary=atlasPublicOperations(query);
+  const {items:records,asOf:dataAsOf}=queryAtlasJobs(query);
   const coverageHeaders='<th>完成 / 计划</th><th>部分盘点</th><th>暂不可读</th><th>尚未盘点</th>';
   const coverageCounts=(row:typeof summary.byCareer[number]|typeof summary.byRegion[number])=>
     `<td>${row.complete}/${row.planned}</td><td>${row.partial}</td><td>${row.unavailable}</td><td>${row.unreviewed}</td>`;

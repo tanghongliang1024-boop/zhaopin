@@ -4,9 +4,10 @@ import standards from './data/standards.json';
 import {fieldDeployment} from './linked-direction';
 import type {AtlasCareer,Batch,LearningTask} from './types';
 
+export {fieldDeployment};
 export type * from './types';
 export {majors,exploreMajor,educationCoverage,educationVersions,resolveFormerMajor} from './education';
-export {cities,coverageCells,directionCoverage,pilotSources,pilotSources as sources,atlasVersion,queryAtlasJobs} from './geography';
+export {cities,coverageCells,directionCoverage,pilotSources,pilotSources as sources,atlasVersion,queryAtlasJobs,atlasPublicOperations} from './geography';
 export {atlasJobs,pilotJobs} from './jobs';
 export {nationalRegions,priorityRegions,priorityRegions as regions} from '../graduation';
 

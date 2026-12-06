@@ -36,10 +36,30 @@ async function run() {
     await expect(page.locator('[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
     await expect(page.locator('[data-job-id="01ai-2027-fde"]')).toBeVisible();
     await jobSearch.fill('');
-    await expect(page.locator('#v3-career option')).toHaveCount(32);
-    await page.locator('#v3-career').selectOption({label:'AI 前线部署工程师（FDE）'});
+    await expect(page.locator('#v3-career option')).toHaveCount(81);
+    await page.goto(base+'/graduate.html?career=ai-forward-deployed-engineer');
+    await expect(page.locator('#v3-career')).toHaveValue('ai-application');
+    await expect(page.getByLabel('职业方向')).toHaveValue('ai-forward-deployed-engineer');
+    await expect(page.getByRole('link',{name:'查看招聘端 AI 应用方向所属职业的岗位'})).toHaveAttribute('href','./index.html#positions?career=ai-application');
     await expect(page.locator('#v3-results aside')).toContainText('与客户梳理业务流程');
     await expect(page.locator('[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
+    await page.locator('#v3-career').selectOption('datacenter-operations');
+    await expect(page.getByLabel('职业方向')).toBeHidden();
+    await expect(page.locator('#v3-results aside')).toContainText('数据中心运维技术员');
+    await expect(page.getByRole('link',{name:'查看招聘端同职业岗位'})).toHaveAttribute('href','./index.html#positions?career=datacenter-operations');
+    await page.goto(base+'/journey.html');
+    await page.getByLabel('选择职业',{exact:true}).selectOption('school-teacher');
+    await page.getByLabel('目标城市',{exact:true}).selectOption('430100');
+    await page.getByLabel('对照毕业届别').fill('2026');
+    await page.getByLabel('对照毕业届别').press('Tab');
+    await page.getByRole('link',{name:'带入毕业选岗'}).click();
+    await expect(page.locator('#v3-career')).toHaveValue('school-teacher');
+    await expect(page.locator('#v3-region')).toHaveValue('430100');
+    await expect(page.locator('#v3-cohort')).toHaveValue('2026');
+    await expect(page.locator('[data-job-id="cs-yali-chinese-62024"]')).toContainText('已截止');
+    await page.locator('[data-job-id="cs-yali-chinese-62024"]').getByRole('button',{name:'查看岗位'}).click();
+    await expect(page.locator('#v3-detail')).toContainText('教师资格');
+    await page.locator('#v3-cohort').selectOption('2027');
     await page.locator('#v3-career').selectOption('');
     await page.getByLabel('工作省份').selectOption({label:'湖北'});
     assert.ok(await page.locator('#v3-region option[value="420100"]').count());
@@ -80,7 +100,7 @@ async function run() {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px viewport overflows');
     await require('./graduate-private.cjs').checkPrivate(page,base);
     assert.deepEqual(errors,[]);
-    console.log('Graduate UI: public entry, 31 careers, unknown coverage, comparison, login gate and 320px viewport passed.');
+    console.log('Graduate UI: public entry, 80 canonical careers, FDE direction, planning handoff, unknown coverage, comparison, login gate and 320px viewport passed.');
   } finally {await browser.close(); await new Promise(resolve=>server.close(resolve));}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

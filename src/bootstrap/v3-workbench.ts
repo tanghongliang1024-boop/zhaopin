@@ -1,4 +1,4 @@
-import {jobs} from '../modules/graduation/index';
+import {atlasJobs} from '../modules/career-atlas-v4';
 import {GROWTH_CATALOG_RELEASES_V2} from '../modules/careers/domain/catalog-v2';
 import {listLegacy} from '../modules/graduation-history/index';
 import {listGrowthChoices,readGrowthChoice,confirmGrowthTask} from '../modules/graduation-history/growth';
@@ -24,7 +24,7 @@ export function bootstrapGraduate(browser:Browser){
     choices:()=>listGrowthChoices(account),
     evidence:(revision,careerId)=>readGrowthChoice(account,revision,careerId),
     confirmTask:(revision,careerId,key,id)=>confirmGrowthTask(account,revision,careerId,key,id),
-    legacy:()=>listLegacy(browser.Tracker,jobs),id:()=>browser.crypto.randomUUID(),now:clock
+    legacy:()=>listLegacy(browser.Tracker,atlasJobs),id:()=>browser.crypto.randomUUID(),now:clock
   },(data:EvidenceSelection|null)=>publicPane.setEvidence(data),leaving=>publicPane.clearPrivate(leaving),j=>publicPane.addComparison(j),j=>publicPane.showJob(j));
   return ()=>{privatePane.dispose();publicPane.dispose();};
 }

@@ -14,7 +14,8 @@ test('A01/A08: visitor enters V4 at 320 pixels and can select retained and new c
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await career.selectOption('ai-application');
   const direction=page.getByRole('link',{name:/前线部署.*岗位|查看此方向岗位/});await direction.click();
-  await expect(page.locator('#v3-career')).toHaveValue('ai-forward-deployed-engineer');
+  await expect(page.locator('#v3-career')).toHaveValue('ai-application');
+  await expect(page.getByLabel('职业方向')).toHaveValue('ai-forward-deployed-engineer');
   await expect(page.locator('article[data-job-id="ztccloud-2027-fde"]')).toBeVisible();
 });
 test('A03: signed-up users reach two distinct domains with their real session and revoke a selected transfer',async({page,request})=>{

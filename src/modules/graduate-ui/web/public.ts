@@ -1,4 +1,5 @@
-import {careers,nationalRegions,jobs,queryJobs,assessRequirements} from '../../graduation/index';
+import {careers,nationalRegions,atlasJobs,queryAtlasJobs,fieldDeployment} from '../../career-atlas-v4';
+import {assessRequirements,careers as archivedCareers} from '../../graduation';
 import type {Condition,Facts,Fact,Job,RecruitmentKind} from '../../graduation';
 import {esc,option,external,statusNames,kindNames,textFor} from './html';
 export interface EvidenceSelection {facts:Facts; evidence:readonly string[]; tasks:readonly {key:string;label:string;requirementId:string}[]; careerId:string}
@@ -20,24 +21,38 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
   let chosen:Job|null=null, evidence:EvidenceSelection|null=null, pageSize=18;
   let ownFacts:Record<string,Fact>={};
   const picks = new Map<string,Job>();
-  const records = new Map(jobs.map(j=>[unique(j),j]));
+  const params=new URLSearchParams(doc.defaultView?.location.search??'');
+  const requested=params.get('career');
+  const requestedCohort=params.get('cohort')??'';
+  const cohorts=new Set(['2027','2026','2028']);
+  if(/^20\d{2}$/.test(requestedCohort))cohorts.add(requestedCohort);
+  const records = new Map(atlasJobs.map(j=>[unique(j),j]));
   filters.innerHTML=`<label>职业<select id="v3-career">${option('','全部职业')}${careers.map(c=>option(c.id,c.name)).join('')}</select></label>
+<label id="v3-direction-label" hidden>职业方向<select id="v3-direction">${option('','全部方向')}${option(fieldDeployment.id,fieldDeployment.name)}</select></label>
 <label>工作省份<select id="v3-province">${option('','全国')}${[...new Set(nationalRegions.map(r=>r.province))].map(p=>option(p,p)).join('')}</select></label>
 <label>工作地区<select id="v3-region">${option('','全部地区')}${nationalRegions.map(r=>option(r.code,r.province+' · '+r.name)).join('')}</select></label>
 <label>招聘类型<select id="v3-kind">${option('','全部类型')}${Object.entries(kindNames).map(([v,l])=>option(v,l)).join('')}</select></label>
-<label>毕业届别<select id="v3-cohort">${[2027,2026,2028].map(y=>option(String(y),y+' 届')).join('')}</select></label>
+<label>毕业届别<select id="v3-cohort">${[...cohorts].map(y=>option(y,y+' 届',y===requestedCohort)).join('')}</select></label>
 <label>岗位条件<input id="v3-condition" type="search" placeholder="岗位名称、学历、专业或经验"></label>
 <label><span>报名状态</span><span><input id="v3-open" type="checkbox"> 仅看当届可投</span></label>`;
-  const requested=new URLSearchParams(doc.defaultView?.location.search??'').get('career');
-  if(requested&&careers.some(c=>c.id===requested))(doc.getElementById('v3-career') as HTMLSelectElement).value=requested;
-  const select=(id:string)=>(doc.getElementById(id) as HTMLSelectElement).value;
+  const field=(id:string)=>doc.getElementById(id) as HTMLSelectElement;
+  const select=(id:string)=>field(id).value;
+  if(requested===fieldDeployment.id){
+    field('v3-career').value=fieldDeployment.parent;
+    field('v3-direction').value=fieldDeployment.id;
+  }else if(requested&&careers.some(c=>c.id===requested))field('v3-career').value=requested;
+  const requestedRegion=nationalRegions.find(region=>region.code===params.get('region'));
+  if(requestedRegion)field('v3-region').value=requestedRegion.code;
   const clientKey=(job:Job)=>esc(unique(job));
   function button(job:Job,action:string,label:string){return `<button type="button" data-job-key="${clientKey(job)}" data-action="${action}">${label}</button>`;}
   function renderResults(){
-    const careerId=select('v3-career'),regionCode=select('v3-region'),kind=select('v3-kind') as RecruitmentKind|'';
+    const parent=select('v3-career');
+    const direction=parent===fieldDeployment.parent?select('v3-direction'):'';
+    doc.getElementById('v3-direction-label')!.hidden=parent!==fieldDeployment.parent;
+    const careerId=direction||parent,regionCode=select('v3-region'),kind=select('v3-kind') as RecruitmentKind|'';
     const cohort=Number(select('v3-cohort')),openOnly=(doc.getElementById('v3-open') as HTMLInputElement).checked;
     const province=select('v3-province');
-    const data=queryJobs({at:now().toISOString(),cohort,openOnly,...(careerId?{careerId}:{}),...(province?{province}:{}),...(regionCode?{regionCode}:{}),...(kind?{kind}:{})});
+    const data=queryAtlasJobs({at:now().toISOString(),cohort,openOnly,...(careerId?{careerId}:{}),...(province?{province}:{}),...(regionCode?{regionCode}:{}),...(kind?{kind}:{})});
     for(const {job} of data.items) records.set(unique(job),job);
     const term = select('v3-condition').trim().toLowerCase();
     const all = data.items.filter(({job}) => {
@@ -49,8 +64,9 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const matchingOpenCount=all.filter(row=>row.eligible).length;
     const heading=data.coverage==='complete'?`本站已核验可投 ${matchingOpenCount} 条`:
       matchingOpenCount?`已核验可投至少 ${matchingOpenCount} 条 · ${coverage}`:coverage;
-    const c=careers.find(c=>c.id===careerId);
-    result.innerHTML=`${c?`<aside><b>${esc(c.name)}</b> · ${esc(c.evidence)}${c.aiSupport?`<p>AI 可辅助 · ${esc(c.aiSupport)}</p>`:''}${c.onsite?`<p>现场任务 · ${esc(c.onsite)}</p>`:''}</aside>`:''}
+    const c=direction?archivedCareers.find(c=>c.id===direction):careers.find(c=>c.id===parent);
+    const boardLink=parent?`<p><a href="./index.html#positions?career=${esc(encodeURIComponent(parent))}">${direction?'查看招聘端 AI 应用方向所属职业的岗位':'查看招聘端同职业岗位'}</a></p>`:'';
+    result.innerHTML=`${c?`<aside><b>${esc(c.name)}</b> · ${esc(c.evidence)}${c.aiSupport?`<p>AI 可辅助 · ${esc(c.aiSupport)}</p>`:''}${c.onsite?`<p>现场任务 · ${esc(c.onsite)}</p>`:''}</aside>`:''}${boardLink}
     <p><b>${esc(heading)}</b> · ${esc(cohort)} 届</p><p class="muted">${esc(data.coverageReason)} ${external(data.searchUrl,'查找招聘原文')}</p>
     <small>盘点版本 ${esc(data.catalogVersion)} · 数据截至 ${esc(data.asOf)}${data.lastCheckedAt?' · 最近核验 '+esc(data.lastCheckedAt):''}</small>
     <div class="job-grid">${all.slice(0,pageSize).map(({job,status,eligible})=>`<article data-job-id="${esc(job.id)}"><small>${esc(kindNames[job.kind])} · ${esc(eligible?'本届可投':statusNames[status])} · ${esc(job.cohorts.join('、')||'届别待核实')}</small><h3>${esc(job.title)}</h3><p>${esc(job.company)}<br>${esc(textFor(job.location))}</p><small>${esc(job.batch)} · ${external(job.sourceUrl,'招聘原文',job.title+'的招聘原文')}</small><div class="actions">${button(job,'detail','查看岗位')}${button(job,'pick',picks.has(unique(job))?'移出比较':'加入比较')}</div></article>`).join('')}</div>
@@ -85,7 +101,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const suggestion=mapping&&gap&&matched?.careerId===mapping.careerId
       ? matched.tasks.find(t=>t.requirementId===mapping.requirementId) : undefined;
     const conditions=new Map(j.requirements.flatMap(r=>r.conditions.map(c=>[c.key,{condition:c,quote:r.quote}] as const)));
-    const current=queryJobs({at:now().toISOString(),cohort:Number(select('v3-cohort'))}).items.find(e=>unique(e.job)===unique(j));
+    const current=queryAtlasJobs({at:now().toISOString(),cohort:Number(select('v3-cohort'))}).items.find(e=>unique(e.job)===unique(j));
     const note=current?statusNames[current.status]:'当前版本待核实';
     detail.innerHTML=`<small>${esc(j.company)} · ${esc(j.batch)}</small><h2>${esc(j.title)}</h2><p>${esc(note)} · ${esc(j.timingEvidence)}</p>
     <dl>${(Object.entries(fields) as [keyof typeof fields,string][]).map(([k,label])=>`<dt>${label}</dt><dd>${esc(textFor(j[k]))}</dd>`).join('')}<dt>招聘人数</dt><dd>${esc(j.headcount??'未列明')}</dd><dt>报名期间</dt><dd>${esc(j.opensAt||'未列明')} 至 ${esc(j.closesAt||'未列明')}</dd></dl>
@@ -114,6 +130,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
   }
   for(const el of [root,detail,compare])listen(el,'click',doClick);
   listen(filters,'change',e=>{
+    if((e.target as HTMLElement).id==='v3-career')field('v3-direction').value='';
     if((e.target as HTMLElement).id==='v3-province'){
       const province=select('v3-province'),previous=select('v3-region');
       const region=doc.getElementById('v3-region') as HTMLSelectElement;

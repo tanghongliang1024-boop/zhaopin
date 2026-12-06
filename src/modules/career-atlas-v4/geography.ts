@@ -1,4 +1,4 @@
-import {coverageCells as previous, priorityRegions, nationalRegions, selectJobs} from '../graduation';
+import {coverageCells as previous, priorityRegions, nationalRegions, publicOperations, selectJobs} from '../graduation';
 import {atlasJobs,pilotJobs} from './jobs';
 import type {CoverageCell,Query} from '../graduation';
 import paths from './data/paths.json';
@@ -36,6 +36,9 @@ export const coverageCells:AtlasCoverageCell[]=paths.flatMap(c=>priorityRegions.
 }));
 const directory={jobs:atlasJobs,cells:coverageCells,careers:paths.map(c=>({...c,sourceUrl:govSearch})),regions:nationalRegions,version:atlasVersion,asOf};
 export function queryAtlasJobs(input:Query) {return selectJobs(input,input.careerId===fieldDeployment.id?{...directory,cells:directionCoverage}:directory);}
+export function atlasPublicOperations(input:Parameters<typeof publicOperations>[0]) {
+  return publicOperations(input,directory);
+}
 const openAtRelease=queryAtlasJobs({cohort:2027,at:'2026-12-03T12:00:00+08:00',openOnly:true}).items;
 for(const row of openAtRelease) {
   for(const id of new Set(row.job.careerIds))for(const code of new Set(row.job.regionCodes)) {

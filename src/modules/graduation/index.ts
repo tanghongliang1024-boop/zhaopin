@@ -14,6 +14,7 @@ export {currentVersions,timestamp,hasSource} from './domain/openings';
 export function queryJobs(input:Query, records=jobs, cells=coverageCells):Result {
   return selectJobs(input,{jobs:records,cells,careers,regions:nationalRegions,version:catalogVersion,asOf:dataAsOf});
 }
-export function publicOperations(input:Parameters<typeof summarizePublic>[0]) {
-  return summarizePublic(input,{jobs,cells:coverageCells,careers,regions:nationalRegions,version:catalogVersion,asOf:dataAsOf},reviewLedger);
+export function publicOperations(input:Parameters<typeof summarizePublic>[0],
+  directory:Parameters<typeof summarizePublic>[1]={jobs,cells:coverageCells,careers,regions:nationalRegions,version:catalogVersion,asOf:dataAsOf}) {
+  return summarizePublic(input,directory,reviewLedger);
 }
