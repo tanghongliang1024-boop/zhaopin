@@ -37,3 +37,23 @@ describe('从主库岗位原文核实职业和选岗状态',()=>{
  });
 });
 
+
+it('保留现场岗位的班次、证书与学历核验口径',()=>{
+  const byId=(code:string)=>verifiedBoardJobs.find(j=>j.id==='gp-'+code)!;
+  expect(byId('219653644818055911').shift).toContain('倒班');
+  expect(byId('225712348587885944').certificate).toContain('焊接与热切割作业');
+  const welder=byId('217493866691953940');
+  expect(welder.requirements.find(x=>x.id==='minimum-education')?.conditions)
+    .toEqual([{key:'education',operator:'atLeast',value:'college'}]);
+});
+import {boardClassification} from '../../src/modules/career-atlas-v4/board-index';
+
+it('相同公告与原始岗位身份才能沿用历史归类，当前否决有优先权',()=>{
+  const previous={company:'国家数据集团有限公司',unit:'国家数据集团有限公司',title:'后端开发工程师',batch:'2027届秋季校园招聘',location:'河北雄安新区',major:'计算机、软件工程、数据科学等',kind:'校园招聘',source:'https://www.iguopin.com/job/detail?id=225031724650725987'};
+  expect(boardClassification(previous)).toEqual({basis:'historical',careerIds:['software-development']});
+  expect(careerIdsForPosition({...previous,title:'销售'})).toEqual([]);
+  expect(careerIdsForPosition({...previous,location:'上海'})).toEqual([]);
+  expect(careerIdsForPosition({...previous,source:'https://example.org/'})).toEqual([]);
+  expect(boardClassification({company:'南方水泥有限公司',unit:'南方水泥有限公司',title:'电气自动化',batch:'国聘 · 校园招聘',code:'221723855394178549',source:'https://www.iguopin.com/job/detail?id=221723855394178549'})).toEqual({basis:'pending',careerIds:[]});
+  expect(boardClassification({company:'国药集团新疆新特药业有限公司',unit:'国药集团新疆新特药业有限公司',title:'基础架构运维工程师（社招、计算机或软件开发专业）',batch:'国聘 · 社会招聘',code:'228315847871958174',source:'https://www.iguopin.com/job/detail?id=228315847871958174'})).toEqual({basis:'pending',careerIds:[]});
+});
