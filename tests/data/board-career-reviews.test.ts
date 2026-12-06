@@ -4,6 +4,7 @@ import {queryAtlasJobs} from '../../src/modules/career-atlas-v4/geography';
 import {careerIdsForPosition,verifiedBoardJobs} from '../../src/modules/career-atlas-v4/board-mapping';
 import {openingStatus} from '../../src/modules/graduation/domain/openings';
 
+import {boardClassification} from '../../src/modules/career-atlas-v4/board-index';
 const at='2026-12-06T23:00:00+08:00';
 const software={company:'内蒙古航天红峡化工有限公司',unit:'内蒙古航天红峡化工有限公司',title:'软件开发',batch:'国聘 · 校园招聘',code:'215714948901240941',source:'https://www.iguopin.com/job/detail?id=215714948901240941'};
 describe('从主库岗位原文核实职业和选岗状态',()=>{
@@ -31,7 +32,7 @@ describe('从主库岗位原文核实职业和选岗状态',()=>{
    const q={careerId:'welder',regionCode:'510600',cohort:2027,at,openOnly:true};
    const rows=queryAtlasJobs(q).items;
    const job=rows.find(r=>r.job.id==='gp-217493866691953940')?.job;
-   expect(job).toMatchObject({education:'大专',cohorts:[2027]});
+   expect(job).toMatchObject({education:'大专及以上',cohorts:[2027]});
    expect(openingStatus(job!,Date.parse('2026-12-08T00:00:00+08:00'))).toBe('closed');
    expect(queryAtlasJobs({...q,cohort:2026}).items.some(r=>r.job.id===job!.id)).toBe(false);
  });
@@ -46,7 +47,6 @@ it('保留现场岗位的班次、证书与学历核验口径',()=>{
   expect(welder.requirements.find(x=>x.id==='minimum-education')?.conditions)
     .toEqual([{key:'education',operator:'atLeast',value:'college'}]);
 });
-import {boardClassification} from '../../src/modules/career-atlas-v4/board-index';
 
 it('相同公告与原始岗位身份才能沿用历史归类，当前否决有优先权',()=>{
   const previous={company:'国家数据集团有限公司',unit:'国家数据集团有限公司',title:'后端开发工程师',batch:'2027届秋季校园招聘',location:'河北雄安新区',major:'计算机、软件工程、数据科学等',kind:'校园招聘',source:'https://www.iguopin.com/job/detail?id=225031724650725987'};
@@ -56,4 +56,15 @@ it('相同公告与原始岗位身份才能沿用历史归类，当前否决有�
   expect(careerIdsForPosition({...previous,source:'https://example.org/'})).toEqual([]);
   expect(boardClassification({company:'南方水泥有限公司',unit:'南方水泥有限公司',title:'电气自动化',batch:'国聘 · 校园招聘',code:'221723855394178549',source:'https://www.iguopin.com/job/detail?id=221723855394178549'})).toEqual({basis:'pending',careerIds:[]});
   expect(boardClassification({company:'国药集团新疆新特药业有限公司',unit:'国药集团新疆新特药业有限公司',title:'基础架构运维工程师（社招、计算机或软件开发专业）',batch:'国聘 · 社会招聘',code:'228315847871958174',source:'https://www.iguopin.com/job/detail?id=228315847871958174'})).toEqual({basis:'pending',careerIds:[]});
+});
+
+it('用人单位正文列明专业和经验时取正文，避免把平台宽泛标签当成报名资格',()=>{
+  const job=(id:string)=>verifiedBoardJobs.find(j=>j.id==='gp-'+id)!;
+  expect(job('223273106653842098').major).toContain('财务管理');
+  expect(job('223273106653842098').experience).toContain('1年内');
+  expect(job('217217539065775270').major).toContain('化工过程装备');
+  expect(job('217323100939748513').major).toContain('机械工程');
+  for (const id of ['223273106653842098','217217539065775270','217323100939748513']) {
+    expect(job(id).major).not.toContain('专业不限');
+  }
 });
