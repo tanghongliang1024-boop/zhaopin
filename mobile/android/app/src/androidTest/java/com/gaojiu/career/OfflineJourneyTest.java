@@ -113,7 +113,10 @@ public class OfflineJourneyTest {
     @Test public void coldLaunchAndNavigateWithNetworkDisabled() throws Exception {
         try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
             restoreFixtureAccount(screen);
-            awaitPage(screen, "document.querySelector('#portalApp [data-choose-identity]')");
+            // This account has no cached cloud preferences. Offline browsing is
+            // available while writing a default identity awaits synchronization.
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent === '我的账号'"
+                + " && document.querySelector('#portalApp a[data-close-identity][href=\"#positions\"]')");
             click(screen, "a[href*=journey]");
             awaitPage(screen, "Array.from(document.querySelectorAll('select')).some(s => s.options.length === 80 && Array.from(s.options).some(o => o.text === '电气自动化'))");
             click(screen, "#accountEntry");
