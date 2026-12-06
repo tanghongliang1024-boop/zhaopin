@@ -50,6 +50,7 @@
         <fieldset><legend><label for="editionFilter">收录批次</label></legend><select id="editionFilter"><option value="">全部企业</option><option value="20261130-workbook">全国统计表补录企业</option><option value="20261130-national">上次新增的153家</option></select></fieldset>
         <fieldset><legend>企业性质</legend><div id="ownFilters"></div></fieldset>
         <fieldset><legend>招聘类型</legend><div id="kindFilters"></div></fieldset>
+        <fieldset id="careerField"><legend><label for="careerFilter">标准职业</label></legend><select id="careerFilter"><option value="">全部岗位</option><option value="unclassified">待归类岗位</option></select></fieldset>
         <fieldset><legend><label for="companyFilter">招聘企业</label></legend><select id="companyFilter"><option value="">全部企业</option></select></fieldset>
         <fieldset id="placeField"><legend><label for="placeFilter">岗位工作地</label></legend><select id="placeFilter"><option value="">全部工作地</option></select></fieldset>
         <fieldset><legend><label for="industry">所属行业</label></legend><select id="industry"><option value="">全部行业</option></select></fieldset>
@@ -70,12 +71,12 @@
     <section id="guideView" hidden></section>
     </section>
   </main>
-  <footer class="shell"><span>高就 · 从专业选择到职业发展</span><span id="siteFooterNote">招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。</span><a data-android-download href="https://tanghongliang1024-boop.github.io/zhaopin/android.html">下载安卓版</a></footer>
+  <footer class="shell"><span>高就 · 从专业选择到职业发展</span><span id="siteFooterNote">招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。</span><a data-android-download href="./android.html">下载安卓版</a></footer>
   <nav class="gj-bottom-nav" aria-label="手机主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">志愿</a><a href="#positions" data-module="careers">就业</a><a href="./journey.html">生涯规划</a><a href="./graduate.html">毕业选岗</a><a href="#my" data-module="my">我的</a></nav>
   <dialog id="detail"><div id="detailBody"></div></dialog>
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
-  <script src="./choices.js?v=identity-2"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./job-snapshot-client.js?v=2"></script><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=refresh-1"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./start.js?v=1" data-app="./app.js?v=admissions-1"></script>
+  <script src="./choices.js?v=identity-2"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./job-snapshot-client.js?v=career-1"></script><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=refresh-1"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./start.js?v=1" data-app="./app.js?v=career-1"></script>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
   <script data-account-component="sdk" src="./supabase-2.120.0.js"></script><script data-account-component="config" src="./account-config.js?v=journey-4"></script><script src="./account-service.js?v=identity-2"></script><script src="./resume-cloud.js?v=1"></script><script src="./account-ui.js?v=growth-2"></script>
   <script src="./tool-profile.js?v=choices-1"></script><script src="./paper-catalog.js?v=20261201"></script><script src="./tool-papers.js?v=prep-1"></script><script src="./exam-guides.js?v=1"></script><script src="./exam-prep.js?v=1"></script><script src="./tool-guide.js?v=choices-1"></script><script src="./career-tools.js?v=prep-1"></script>
