@@ -6,11 +6,11 @@ export const password = 'Local-only-graduate-27!';
 
 // The local GoTrue service sends to the fixture SMTP inbox. No production
 // address or real inbox is involved, including when verification fails.
-export async function confirmAccount(request: APIRequestContext, page: Page, email: string) {
-  await page.goto(base + '/#positions');
-  await page.locator('#accountEntry').click();
+export async function confirmAccount(request: APIRequestContext, page: Page, email: string, appRegistration = false) {
+  await page.goto(base + (appRegistration ? '/index.html?app_signup=1#my' : '/#positions'));
+  if (!appRegistration) await page.locator('#accountEntry').click();
   const dialog = page.locator('#accountDialog');
-  await dialog.getByRole('button',{name:'注册',exact:true}).click();
+  if (!appRegistration) await dialog.getByRole('button',{name:'注册',exact:true}).click();
   await dialog.getByLabel('邮箱',{exact:true}).fill(email);
   await dialog.getByLabel('密码',{exact:true}).fill(password);
   await dialog.getByLabel('确认密码',{exact:true}).fill(password);

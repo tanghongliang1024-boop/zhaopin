@@ -26,7 +26,7 @@ export async function startAuthStack() {
     GOTRUE_DB_DRIVER:'postgres',DB_NAMESPACE:'auth',DATABASE_URL:`postgres://postgres:${localPassword}@127.0.0.1:${authPorts.database}/postgres?sslmode=disable`,
     GOTRUE_API_HOST:'127.0.0.1',PORT:String(authPorts.auth),API_EXTERNAL_URL:`http://127.0.0.1:${authPorts.site}/auth/v1`,
     GOTRUE_SITE_URL:`http://127.0.0.1:${authPorts.site}/`,GOTRUE_URI_ALLOW_LIST:`http://127.0.0.1:${authPorts.site}/`,
-    GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_EXP:'3600',
+    GOTRUE_JWT_ISSUER:`http://127.0.0.1:${authPorts.site}/auth/v1`,GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_EXP:'3600',
     GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_EXTERNAL_PHONE_ENABLED:'false',GOTRUE_DISABLE_SIGNUP:'false',GOTRUE_MAILER_AUTOCONFIRM:'false',
     GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:String(authPorts.smtp),GOTRUE_SMTP_ADMIN_EMAIL:'no-reply@example.test',GOTRUE_SMTP_SENDER_NAME:'Gaojiu isolated tests',GOTRUE_SMTP_MAX_FREQUENCY:'1ms',
     GOTRUE_RATE_LIMIT_EMAIL_SENT:'1000',GOTRUE_RATE_LIMIT_TOKEN_VERIFICATIONS:'1000',GOTRUE_RATE_LIMIT_SIGNUPS:'1000',GOTRUE_PASSWORD_MIN_LENGTH:'8',

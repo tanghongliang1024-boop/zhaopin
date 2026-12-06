@@ -317,6 +317,17 @@
     journeyFeatures,
     journeyV4,
     graduateRpc,
+    async verifiedClaims(jwks) {
+      const token = session?.access_token;
+      if (!token) return null;
+      const {data,error} = await client.auth.getClaims(token, {jwks});
+      return !error && session?.access_token === token ? data?.claims || null : null;
+    },
+    sessionDetails() {
+      const u = session?.user;
+      return u ? {id:u.id, email:u.email, confirmedAt:u.email_confirmed_at,
+        anonymous:u.is_anonymous, expiresAt:session.expires_at} : null;
+    },
     ready,user,signUp,signIn,signOut,readResume,saveResume,readChoices,saveChoice,
     resendVerification,requestPasswordReset,updatePassword,recoveryPending,growthV2Rpc,
     authNotice:() => callbackNotice,

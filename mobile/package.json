@@ -12,7 +12,8 @@
     "@capacitor/core": "8.6.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.3"
+    "@capacitor/cli": "8.6.3",
+    "esbuild": "0.28.2"
   },
   "type": "module"
 }
