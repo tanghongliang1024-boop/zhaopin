@@ -14,7 +14,7 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
   for (const path of tracked) {
     const src = await readFile(new URL(path, root));
     const dest = await readFile(new URL(path.slice(5), bundle));
-    if (path.endsWith('.html')) {
+    if (['dist/index.html','dist/journey.html','dist/graduate.html'].includes(path)) {
       const tag = '<script type="module" src="./mobile/main.js"></script>';
       assert.ok(dest.toString().includes(tag), path);
       assert.equal(dest.toString().replace(tag, ''), src.toString(), path);
