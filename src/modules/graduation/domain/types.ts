@@ -9,7 +9,7 @@ export interface Job {
   id:string; batch:string; version:string; versionAt:string; verifiedAt:string; careerIds:string[]; title:string; company:string; location:string; regionCodes:string[]; provinces?:string[];
   kind:RecruitmentKind; cohorts:number[]; sourceUrl:string; opensAt?:string; closesAt?:string; dateOffset?:string; withdrawn?:boolean; reopened?:boolean; openEvidenceAt?:string; headcount?:number;
   timingEvidence:string; requirements:Requirement[]; education:string; major:string; experience:string; certificate:string; shift:string; salary:string; learningTask?:string; legacyKeys?:string[];
-  training?:string; onsite?:string;
+  training?:string; onsite?:string; classificationEvidence?:string;
 }
 export interface Career {id:string;name:string;group:string;evidence:string;sourceUrl:string;onsite?:string;aiSupport?:string}
 export interface CoverageCell {careerId:string;regionCode:string;cohort:number;state:Coverage;asOf:string;reason:string;sourceUrls:string[]}

@@ -99,9 +99,18 @@ public class OfflineJourneyTest {
             screen.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
             awaitPage(screen, "location.pathname.endsWith('journey.html') && !document.querySelector('dialog[open]')");
             click(screen, "a[href*=graduate]");
-            awaitPage(screen, "document.querySelector('h1')?.textContent.includes('毕业选岗') && document.querySelector('select option')");
+            awaitPage(screen, "document.querySelector('h1')?.textContent.includes('毕业选岗') && "
+                + "Array.from(document.querySelectorAll('#v3-career option')).filter(o => o.value).length === 80");
             back();
             awaitPage(screen, "location.pathname.endsWith('journey.html') && document.querySelector('select')");
+
+            click(screen, "a[href*=graduate]");
+            awaitPage(screen, "document.querySelector('#v3-career option[value=datacenter-operations]')");
+            screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "(() => {const career = document.querySelector('#v3-career'); career.value = 'datacenter-operations';"
+                    + "career.dispatchEvent(new Event('change', {bubbles:true}));})()", null));
+            click(screen, "a[href*=positions][href*=datacenter-operations]");
+            awaitPage(screen, "document.querySelector('#careerFilter')?.value === 'datacenter-operations'");
         }
     }
     @Test public void exportsV4CalendarToChosenDocument() throws Exception {

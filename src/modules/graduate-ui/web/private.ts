@@ -1,5 +1,5 @@
 import type {AccountPort} from '../../../contracts/growth';
-import {jobs,nationalRegions,careers} from '../../graduation/index';
+import {atlasJobs as jobs,nationalRegions,careers,fieldDeployment} from '../../career-atlas-v4';
 import type {Job} from '../../graduation';
 import {esc,external,option,selectValue,stages} from './html';
 import type {EvidenceSelection} from './public';
@@ -37,6 +37,9 @@ const workspace=(value:unknown):Workspace=>{
 };
 const errText=(e:unknown)=>e instanceof Error&&/[\u4e00-\u9fff]/.test(e.message)?e.message:'请求未完成，请重试。';
 const summaryFields:Readonly<Record<string,string>>={title:'职位',company:'单位',location:'公告工作地',education:'学历',major:'专业',experience:'经验',certificate:'证书',salary:'薪资',shift:'班次',version:'职位版本',sourceUrl:'来源',reason:'确认时选岗理由',intent:'确认时意向',confirmedAt:'确认时间',timingEvidence:'报名依据',termsAt:'条款时点',revision:'档案版本',careerId:'职业目标',ruleVersion:'规则版本'};
+function careerName(id:string) {
+  return id===fieldDeployment.id?fieldDeployment.name:careers.find(c=>c.id===id)?.name??id;
+}
 function snapshotFields(snapshot:Record<string,unknown>,depth=0):string {
   if(depth>2)return '';
   return Object.entries(snapshot).map(([key,value])=>{
@@ -82,7 +85,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     ${withdrawing?'<button type="button" data-confirm-withdraw>确认撤回去向</button><button type="button" data-cancel-withdraw>取消</button>':''}</div></form>`;
   }
   function growth(w:Workspace){
-    return `<section aria-label="成长档案授权"><h3>成长档案</h3>${w.growthLink?`<p>已授权 · ${esc(careers.find(c=>c.id===w.growthLink?.careerId)?.name??w.growthLink.careerId)} · 版本 ${w.growthLink.revision}</p><button type="button" data-revoke>撤回档案授权</button>`:'<p>可以直接跟踪岗位，也可以选择一版档案对照条件。</p>'}
+    return `<section aria-label="成长档案授权"><h3>成长档案</h3>${w.growthLink?`<p>已授权 · ${esc(careerName(w.growthLink.careerId))} · 版本 ${w.growthLink.revision}</p><button type="button" data-revoke>撤回档案授权</button>`:'<p>可以直接跟踪岗位，也可以选择一版档案对照条件。</p>'}
     <button type="button" data-choices>选择档案版本</button>${choices?choices.length?`<label>目标与版本<select id="v3-choice">${option('','请选择')}${choices.map((c,i)=>option(String(i),c.label,String(i)===pickerSelection)).join('')}</select></label><button type="button" data-apply>确认带入所选档案</button>`:'<p>暂没有可带入的成长目标。</p>':''}
     <a href="./index.html#growth">打开成长规划</a></section>`;
   }
@@ -93,7 +96,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     return `<div data-private-report>${coverageReport(svc.now().toISOString())}<p>${esc(m.month)} · ${m.state==='observing'?'观察中':'已结束观察'}</p>
       <p>岗位纠错率 · ${esc(ratio)}</p>
       ${m.groups.map(g=>{
-        const group=g.dimension==='career'?(careers.find(c=>c.id===g.group)?.name??g.group):g.dimension==='region'?regionName(g.group):g.group;
+        const group=g.dimension==='career'?careerName(g.group):g.dimension==='region'?regionName(g.group):g.group;
         const value=g.status==='suppressed'?'样本不足':g.status==='empty'?'暂无可计算数据':String(g.numerator)+(g.denominator===undefined?'':' / '+g.denominator);
         return `<p>${esc(labels[g.metric]??g.metric)} · ${esc(group)} · ${esc(value)}</p>`;
       }).join('')}</div>`;

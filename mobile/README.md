@@ -1,6 +1,6 @@
 # 高就移动端
 
-Android 安装 [公网下载页](https://tanghongliang1024-boop.github.io/zhaopin/android.html)。应用 ID 为 `com.gaojiu.career`，首个外测包版本为 4.0.0（versionCode 1）。个人档案仍由 V4 服务鉴权和保存。网页和 App 各有自己的会话与访客草稿。邮件注册、验证、找回密码在同一浏览器完成，然后回 App 用邮箱密码登录。
+Android 安装 [公网下载页](https://tanghongliang1024-boop.github.io/zhaopin/android.html)。应用 ID 为 `com.gaojiu.career`，4.1.0 外测包（versionCode 2）支持从 4.0.0 原位升级。包内生涯规划和毕业选岗共用 80 个职业，毕业选岗可按所选职业跳转到招聘列表。个人档案仍由 V4 服务鉴权和保存。网页和 App 各有自己的会话与访客草稿。邮件注册、验证、找回密码在同一浏览器完成，然后回 App 用邮箱密码登录。
 
 ## 构建与验收
 

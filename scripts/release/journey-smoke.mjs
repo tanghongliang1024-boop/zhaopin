@@ -4,7 +4,7 @@ import {chromium,expect} from '@playwright/test';
 
 const homes=['https://xiangqi-careers-board.tanghongliang1024.chatgpt.site/','https://tanghongliang1024-boop.github.io/zhaopin/'];
 const files=['journey-v4.js','journey-v4.css','account-config.js','account-service.js'];
-const homeFiles=['choices.js','identity.js','site-shell.js','account-service.js'];
+const homeFiles=['choices.js','identity.js','site-shell.js','account-service.js','app.js','job-snapshot-client.js'];
 const cwd=new URL('../../',import.meta.url),sha=execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim();
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const expected=Object.fromEntries([...new Set([...files,...homeFiles])].map(file=>[file,hash(execFileSync('git',['cat-file','blob',sha+':dist/'+file],{cwd,maxBuffer:25*1024*1024}))]));
@@ -32,6 +32,14 @@ try{
       await expect(portal.getByRole('heading',{name:'你现在主要想做什么？'})).toBeVisible();
       for(const role of ['careers','admissions'])await expect(portal.locator('[data-choose-identity="'+role+'"]')).toBeEnabled();
       const homeHashes={};
+      await page.goto(new URL('#positions?career=datacenter-operations',home).href);
+      const boardCareer=page.getByLabel('标准职业',{exact:true});
+      if(await page.locator('#expandFilters').isVisible())await page.locator('#expandFilters').click();
+      await expect(boardCareer).toHaveValue('datacenter-operations');
+      await expect(boardCareer.locator('option')).toHaveCount(82);
+      await boardCareer.selectOption('unclassified');
+      await expect(page.locator('#resultCount')).toHaveText(/^[1-9]\d*$/);
+      await expect(page).toHaveURL(/career=unclassified/);
       for(const file of homeFiles){
         const url=await page.locator('script[src*="'+file+'"]').evaluate(script=>script.src);
         const res=assets.get(url);

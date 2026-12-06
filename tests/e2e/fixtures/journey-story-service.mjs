@@ -42,6 +42,6 @@ export async function storyService(){
     // Only bootstrap configuration and public-source bundles are routed. All private HTTP is unmodified.
     await page.route('**/account-config.js*',r=>r.fulfill({contentType:'application/javascript',body:
       'window.GAOJIU_CLOUD=Object.freeze('+JSON.stringify({url:origin,journeyUrl:url,publishableKey:'isolated-local-public-key'})+');'}));
-    await page.route('**/journey-v4.js',r=>r.fulfill({contentType:'application/javascript',body:revision()===2?v2:v1}));
+    await page.route(url=>url.origin===origin&&url.pathname==='/journey-v4.js',r=>r.fulfill({contentType:'application/javascript',body:revision()===2?v2:v1}));
   },async close(){await new Promise((ok,no)=>server.close(e=>e?no(e):ok()));sqlite.close();await db.end();}};
 }

@@ -6,6 +6,6 @@ export default defineConfig({
   globalSetup:'./scripts/test/system-server.mjs',
   projects:[
     {name:'ui',testMatch:'growth-ui.spec.ts'},
-    {name:'system',testMatch:['v2-system.spec.ts','legacy-system.spec.ts','legacy-resume-system.spec.ts'],use:{baseURL:'http://127.0.0.1:8877'}},
+    {name:'system',testMatch:['v2-system.spec.ts','legacy-system.spec.ts','legacy-resume-system.spec.ts','board-reviewed-timing.spec.ts'],use:{baseURL:'http://127.0.0.1:8877'}},
   ],
 });

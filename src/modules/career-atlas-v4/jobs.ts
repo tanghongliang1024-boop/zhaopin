@@ -1,3 +1,4 @@
+import {verifiedBoardJobs} from './board-mapping';
 import {jobs as previousJobs} from '../graduation';
 import type {Job,Requirement} from '../graduation';
 import type {PilotSource} from './types';
@@ -35,4 +36,4 @@ const teacher:Job={...source('cs-yali-chinese-62024'),cohorts:[2023,2024,2025,20
   ]};
 export const pilotJobs:readonly Job[]=[engineering,teacher];
 export const atlasJobs:Job[]=[...previousJobs.map(job=>job.careerIds.includes(fieldDeployment.id)?
-  {...job,careerIds:[...new Set([...job.careerIds,fieldDeployment.parent])]}:job),...pilotJobs];
+  {...job,careerIds:[...new Set([...job.careerIds,fieldDeployment.parent])]}:job),...pilotJobs,...verifiedBoardJobs];

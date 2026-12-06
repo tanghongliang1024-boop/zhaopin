@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { atlasJobs, pilotJobs } from '../../src/modules/career-atlas-v4';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { Job } from '../../src/modules/graduation/domain/types';
@@ -18,8 +19,11 @@ test('every published revision and review is present in the migrated private cat
   for (const filename of ['jobs.json', 'legacy-jobs.json']) {
     postings.push(...JSON.parse(await readFile(directory + filename, 'utf8')));
   }
-  const { rows } = await db.client.query('select job_id, batch, version, published_at, terms from job_private.postings');
   const key = (id: string, batch: string, version: string) => JSON.stringify([id, batch, version]);
+  // Legacy revisions keep the exact original terms even when browse-only aliases are added.
+  const existing = new Set(postings.map(job => key(job.id,job.batch,job.version)));
+  postings.push(...atlasJobs.filter(job => !existing.has(key(job.id,job.batch,job.version))));
+  const { rows } = await db.client.query('select job_id, batch, version, published_at, terms from job_private.postings');
   const byRevision = new Map(postings.map(job => [key(job.id, job.batch, job.version), job]));
   expect(rows).toHaveLength(postings.length);
   expect(byRevision.size).toBe(postings.length);
@@ -41,8 +45,8 @@ test('every published revision and review is present in the migrated private cat
   }
 });
 
-test('a signed-in graduate can save each published FDE opening through the database RPC', async () => {
-  const ids = ['ztccloud-2027-fde', '01ai-2027-fde', 'tencent-wuhan-fde'];
+test('a signed-in graduate can save FDE and pilot openings and freeze their original terms through the database RPC', async () => {
+  const ids = ['ztccloud-2027-fde', '01ai-2027-fde', 'tencent-wuhan-fde','cmie-cs-automation-2027','cs-yali-chinese-62024'];
   const { rows } = await db.client.query('select job_id, batch from job_private.postings where job_id = any($1::text[])', [ids]);
   expect(rows.map((row: {job_id: string}) => row.job_id).sort()).toEqual([...ids].sort());
   await db.client.query('begin');
@@ -58,7 +62,16 @@ test('a signed-in graduate can save each published FDE opening through the datab
       ]);
       const workspace = result.rows[0].workspace;
       expect(workspace.applications).toContainEqual(expect.objectContaining({jobId: row.job_id, batch: row.batch}));
-      revision = workspace.revision;
+      const application = workspace.applications.find((app:{jobId:string}) => app.jobId === row.job_id);
+      const expected = pilotJobs.find(job => job.id===row.job_id);
+      const frozen = await db.client.query('select public.mutate_job_workspace_v3($1,$2,$3) as workspace', [
+        randomUUID(), workspace.revision, {type:'application.update',id:application.id,stage:'已投递',confirmCurrent:true,
+          version:expected?.version??'2026-12-03.fde.1'}
+      ]);
+      const saved = frozen.rows[0].workspace.applications.find((app:{jobId:string})=>app.jobId===row.job_id);
+      if(expected) expect(saved.snapshot.terms).toEqual(expected);
+      else expect(saved.snapshot.terms.careerIds).toEqual(['ai-forward-deployed-engineer']);
+      revision = frozen.rows[0].workspace.revision;
     }
   } finally {
     await db.client.query('rollback');
