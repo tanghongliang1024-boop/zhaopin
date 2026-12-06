@@ -59,4 +59,3 @@ export function boardClassification(row: BoardPosition): BoardClassification {
 export function careerIdsForPosition(row: BoardPosition): readonly string[] {
   return boardClassification(row).careerIds;
 }
-

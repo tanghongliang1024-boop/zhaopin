@@ -24,4 +24,3 @@ const sql=[
 if(mode==='--write') await writeFile(migration,sql);
 else if((await readFile(migration,'utf8')).replaceAll('\r\n','\n')!==sql) throw new Error('Board seed differs from the published revisions');
 console.log(verifiedBoardJobs.length+' reviewed posting revisions '+(mode==='--write'?'written':'verified'));
-

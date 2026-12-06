@@ -72,4 +72,3 @@ function reviewedJob(row: ReviewedPosition): Job {
 
 /** Includes corrective revisions with empty careerIds for old assignments lacking duty evidence. */
 export const verifiedBoardJobs: readonly Job[]=reviewed.map(reviewedJob);
-
