@@ -86,15 +86,42 @@ public class OfflineJourneyTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
     }
 
+    // Isolate native navigation/export from the network using a synthetic, already
+    // registered SDK session. The real authentication flow runs against local GoTrue.
+    private void restoreFixtureAccount(ActivityScenario<MainActivity> screen) throws Exception {
+        awaitPage(screen, "window.GaojiuAccount");
+        VerifiedFixture fixture = new VerifiedFixture();
+        screen.onActivity(activity -> {
+            fixture.useTestIssuer(activity.getBridge());
+            activity.getBridge().getWebView().evaluateJavascript(
+                "localStorage.setItem('gaojiu-account-v1'," + org.json.JSONObject.quote(fixture.session)
+                + "); location.replace('./index.html?deviceFixture=1')", null);
+        });
+        awaitPage(screen, "location.search === '?deviceFixture=1' && document.querySelector('#portalApp')");
+    }
+
+    @Test public void signedOutOfflineVisitorCannotOpenBusinessRoutes() throws Exception {
+        try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            awaitPage(screen, "window.GaojiuAccount");
+            screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "localStorage.removeItem('gaojiu-account-v1'); location.replace('./graduate.html')", null));
+            awaitPage(screen, "location.pathname.endsWith('graduate.html') && document.querySelector('#gate-login button:enabled')"
+                + " && document.querySelector('.gate-register') && !document.querySelector('#v3-results') && !window.Deadlines");
+        }
+    }
+
     @Test public void coldLaunchAndNavigateWithNetworkDisabled() throws Exception {
         try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
-            awaitPage(screen, "document.querySelector('#portalApp [data-choose-identity]')");
+            restoreFixtureAccount(screen);
+            // This account has no cached cloud preferences. Offline browsing is
+            // available while writing a default identity awaits synchronization.
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent === '我的账号'"
+                + " && document.querySelector('#portalApp a[data-close-identity][href=\"#positions\"]')");
             click(screen, "a[href*=journey]");
             awaitPage(screen, "Array.from(document.querySelectorAll('select')).some(s => s.options.length === 80 && Array.from(s.options).some(o => o.text === '电气自动化'))");
             click(screen, "#accountEntry");
-            awaitPage(screen, "document.querySelector('#accountDialog[open] a')?.textContent.includes('在浏览器注册')");
-            // Opening this dialog focuses the email field. Dismiss the IME first so
-            // this Back event tests dialog dismissal independently of keyboard state.
+            awaitPage(screen, "document.querySelector('#accountDialog[open] [data-member]:not([hidden])')");
+            // Exercise dialog dismissal independently of keyboard state.
             androidx.test.espresso.Espresso.closeSoftKeyboard();
             screen.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
             awaitPage(screen, "location.pathname.endsWith('journey.html') && !document.querySelector('dialog[open]')");
@@ -123,6 +150,7 @@ public class OfflineJourneyTest {
         observer.startWatching();
         Intents.init();
         try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            restoreFixtureAccount(screen);
             Intent selection = new Intent().setData(androidx.core.content.FileProvider.getUriForFile(context,
                 context.getPackageName() + ".fileprovider", file));
             Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(

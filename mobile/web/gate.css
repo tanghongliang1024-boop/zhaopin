@@ -1,0 +1,14 @@
+#app-account-gate { min-height:100vh; background:#f3f6fb; color:#172947; font:16px/1.6 system-ui,sans-serif; padding:clamp(24px,7vh,72px) 20px; box-sizing:border-box; }
+#app-account-gate .gate-card { margin:auto; max-width:360px; }
+#app-account-gate .gate-brand { display:flex; align-items:center; gap:8px; font-weight:700; }
+#app-account-gate i { background:#2557d0; color:white; border-radius:8px; width:32px; text-align:center; font:700 20px/32px system-ui; }
+#app-account-gate h1 { margin:28px 0 4px; font-size:28px; }
+#app-account-gate h2 { font-size:18px; margin:28px 0 12px; }
+#app-account-gate p { margin:8px 0 16px; }
+#app-account-gate label { display:block; margin-top:10px; }
+#app-account-gate input { box-sizing:border-box; width:100%; min-height:44px; padding:8px 10px; font:inherit; border:1px solid #8192a9; border-radius:6px; background:white; color:#172947; }
+#app-account-gate a { color:#204fae; }
+#app-account-gate .gate-register, #app-account-gate button { display:inline-block; border-radius:7px; padding:10px 22px; font:600 16px/1.5 system-ui,sans-serif; }
+#app-account-gate .gate-register { color:white; background:#204fae; text-decoration:none; }
+#app-account-gate button { margin-top:16px; border:1px solid #204fae; background:white; color:#204fae; }
+#app-account-gate [role=status] { min-height:1.6em; }

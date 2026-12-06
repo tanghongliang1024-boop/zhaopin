@@ -291,5 +291,10 @@
   find('[data-logout]').onclick = () => authenticate('logout');
   find('[data-recover]').onclick = () => { if (email.reportValidity()) authenticate('recoverMail'); };
   find('[data-resend]').onclick = () => { if (email.reportValidity()) authenticate('resend'); };
-  connect();
+  void connect().then(() => {
+    if (!current && !account.recoveryPending?.() && new URLSearchParams(location.search).get('app_signup') === '1') {
+      open();
+      setMode('signup');
+    }
+  });
 })();

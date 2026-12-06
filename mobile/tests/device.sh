@@ -18,4 +18,4 @@ adb shell svc data disable
 adb install "$candidate"
 adb install "$test_apk"
 adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/gaojiu-android-test.txt"
-grep -Fq 'OK (2 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"
+grep -Fq 'OK (3 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"

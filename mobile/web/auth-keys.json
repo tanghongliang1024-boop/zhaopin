@@ -1,0 +1,10 @@
+{
+  "issuer": "https://xaklxubzlqzxnaropcnt.supabase.co/auth/v1",
+  "jwks": {
+    "keys": [{
+      "alg": "ES256", "crv": "P-256", "ext": true, "key_ops": ["verify"],
+      "kid": "43e1bc14-4b5b-407c-8bc3-e3202b4d914a", "kty": "EC", "use": "sig",
+      "x": "zffCbzCgR4nwQQ3oGKklejCluy2YhOKS1wm4F7WYrxM", "y": "0NlIZfjtsYE0jxNzW6ed-q9aSlKnYImjH_oe2YBapLk"
+    }]
+  }
+}
