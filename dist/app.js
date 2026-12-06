@@ -29,7 +29,9 @@ const jobs=window.RECRUITMENT.map((row,i)=>({...row,index:i,name:row.name||alias
 const companies=new Map(jobs.map(j=>[j.company,j]));
 const careerOptions=window.GaojiuJobSnapshots.careerOptions;
 const careerValues=new Set(['unclassified',...careerOptions.map(career=>career.id)]);
-const positions=window.POSITIONS.map((row,i)=>{
+const boardReadAt=Date.now();
+const positions=window.POSITIONS.map((rawRow,i)=>{
+  const row=window.GaojiuJobSnapshots.applyBoardTimingReview(rawRow,boardReadAt);
   const publisher=companies.get(row.company);
   // Group notices can name a subsidiary and then its department. Only an
   // exact legal name in the employer directory establishes its location.
@@ -37,9 +39,10 @@ const positions=window.POSITIONS.map((row,i)=>{
   const employer=companies.get(unitName)||publisher;
   const listedBy=employer!==publisher?row.company:'';
   const alsoCompanies=listedBy?[...new Set([listedBy,...(row.alsoCompanies||[])])].filter(name=>name!==employer.company):row.alsoCompanies;
+  const classification=window.GaojiuJobSnapshots.boardClassification(row);
   const identity=[row.company,row.unit,row.title,row.batch,row.code||'',row.location||'',row.major||''];
   if(publisher.regional)identity.push(row.kind);
-  return {...row,careerIds:window.GaojiuJobSnapshots.careerIdsForPosition(row),index:jobs.length+i,isPosition:true,company:employer.company,listedBy,alsoCompanies,name:employer.name,industry:employer.industry,
+  return {...row,careerIds:classification.careerIds,careerBasis:classification.basis,index:jobs.length+i,isPosition:true,company:employer.company,listedBy,alsoCompanies,name:employer.name,industry:employer.industry,
     ownership:employer.ownership,ownershipDetail:employer.ownershipDetail,province:employer.province,companyCity:employer.companyCity,companyLocationSource:employer.companyLocationSource,
     parent:employer.parent,edition:employer.edition,url:row.source,deadlineTime:row.deadlineTime||row.time,
     bookmarkKey:row.legacyBookmarkKey||JSON.stringify(identity)};
@@ -371,6 +374,7 @@ function relatedRoles(j){
 function detailContent(j){
   const period=Deadlines.info(j),deadline=j.archived?'请在原文核对最新状态':period.display;
   const fields=j.isPosition?[
+    ['职业归类',({reviewed:'本次已核对岗位职责',historical:'历史职业归类',pending:'职责待核实',unreviewed:'待归类'})[j.careerBasis]],
     ['用人单位或部门',j.unit||j.company],['招聘企业',j.unit&&j.unit!==j.company?j.company:null],['公告收录企业',j.listedBy&&j.listedBy!==j.parent?j.listedBy:null],['所属集团',j.parent],['企业所在地',[j.province,j.companyCity].filter(Boolean).join(' · ')],['招聘批次',j.batch],['来源标识',j.code],
     ['工作地点',j.location||'请查看招聘原文'],['学历要求',j.education],['专业要求',j.major],
     ['招聘人数',j.count?j.count+'人':null],['发布日期',j.published],['报名开始',j.opens],['报名截止',deadline],

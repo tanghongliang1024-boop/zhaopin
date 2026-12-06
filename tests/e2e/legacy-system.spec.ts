@@ -53,8 +53,24 @@ test('standard career scope shares a selection, keeps unclassified positions vis
   await expect(count).toHaveText(String(total));
   await page.goto('/#positions?career=unknown-old-value');
   await expect(selector).toHaveValue('');
+  await page.goto('/#positions?career=software-development&search='+encodeURIComponent('浙江省机电设计研究院有限公司 软件开发工程师'));
+  await page.locator('#cards [data-detail]').first().click();
+  await expect(page.locator('#detail')).toContainText('历史职业归类');
+  await page.getByRole('button',{name:'关闭详情'}).click();
   await page.goto('/#board');
   await expect(selector).toBeHidden();
+});
+
+test('offline board stops listing positions after a newer source review confirms an earlier closing date',async({page})=>{
+  const route='/#positions?search='+encodeURIComponent('中国联合水泥集团有限公司 电气自动化');
+  await page.clock.setFixedTime(new Date('2026-12-06T19:00:00+08:00'));
+  await page.goto(route);
+  const title=page.locator('#cards').getByRole('button',{name:'电气自动化',exact:true});
+  await expect(title.first()).toBeVisible();
+  await page.clock.setFixedTime(new Date('2026-12-06T21:00:00+08:00'));
+  await page.reload();
+  await expect(page.locator('#viewTitle')).toHaveText('招聘岗位');
+  await expect(title).toHaveCount(0);
 });
 
 test('a signed-in default opens and can change while the independent admissions archive is unavailable',async({page,request})=>{
