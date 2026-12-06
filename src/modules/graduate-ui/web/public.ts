@@ -105,6 +105,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const note=current?statusNames[current.status]:'当前版本待核实';
     detail.innerHTML=`<small>${esc(j.company)} · ${esc(j.batch)}</small><h2>${esc(j.title)}</h2><p>${esc(note)} · ${esc(j.timingEvidence)}</p>
     <dl>${(Object.entries(fields) as [keyof typeof fields,string][]).map(([k,label])=>`<dt>${label}</dt><dd>${esc(textFor(j[k]))}</dd>`).join('')}<dt>招聘人数</dt><dd>${esc(j.headcount??'未列明')}</dd><dt>报名期间</dt><dd>${esc(j.opensAt||'未列明')} 至 ${esc(j.closesAt||'未列明')}</dd></dl>
+    ${j.classificationEvidence?`<p><b>职业归类依据</b> · ${esc(j.classificationEvidence)}</p>`:''}
     <p>${external(j.sourceUrl,'查看招聘原文')} · 核验 ${esc(j.verifiedAt)} · 版本 ${esc(j.version)}</p>
     ${j.training?`<p>培养方式 · ${esc(j.training)}</p>`:''}${j.onsite?`<p>现场职责 · ${esc(j.onsite)}</p>`:''}<h3>个人条件核对</h3><p>${esc(assessment.summary)}</p>
     ${assessment.items.map(i=>`<article><b>${esc(i.label)}</b> · ${i.requirement.priority==='preferred'?'优先项':'硬条件'}<p>${esc(i.requirement.quote)}</p><small>${esc(i.detail)}</small></article>`).join('')}
@@ -130,6 +131,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
   }
   for(const el of [root,detail,compare])listen(el,'click',doClick);
   listen(filters,'change',e=>{
+    // Text filtering already ran on input. Replacing cards on blur would discard the first click.
+    if((e.target as HTMLElement).id==='v3-condition')return;
     if((e.target as HTMLElement).id==='v3-career')field('v3-direction').value='';
     if((e.target as HTMLElement).id==='v3-province'){
       const province=select('v3-province'),previous=select('v3-region');

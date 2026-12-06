@@ -37,8 +37,17 @@ test('standard career scope shares a selection, keeps unclassified positions vis
   await page.reload();
   await expect(selector).toHaveValue('software-development');
   await page.locator('#cards [data-detail]').first().click();
-  await expect(page.getByRole('link',{name:'毕业选岗 · 软件开发'})).toHaveAttribute('href','./graduate.html?career=software-development');
-  await page.getByRole('button',{name:'关闭详情'}).click();
+  const graduateLink=page.getByRole('link',{name:'毕业选岗 · 软件开发'});
+  await expect(graduateLink).toHaveAttribute('href','./graduate.html?career=software-development');
+  // Record the prompt after the board's click handler and before the browser follows the link.
+  await page.evaluate(()=>window.addEventListener('click',()=>{
+    sessionStorage.setItem('test:career-navigation-prompt',String(document.getElementById('submissionPrompt')?.hidden));
+  },{once:true}));
+  await graduateLink.click();
+  await expect(page).toHaveURL(/graduate\.html\?career=software-development/);
+  expect(await page.evaluate(()=>sessionStorage.getItem('test:career-navigation-prompt'))).toBe('true');
+  await page.goBack();
+  if(await page.getByRole('button',{name:'关闭详情'}).isVisible())await page.getByRole('button',{name:'关闭详情'}).click();
   await page.locator('#reset').click();
   await expect(selector).toHaveValue('');
   await expect(count).toHaveText(String(total));

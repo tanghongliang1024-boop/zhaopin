@@ -524,7 +524,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('#detail [data-apply]')&&activeJob&&!Deadlines.info(activeJob).listed){e.preventDefault();refreshTime();return}
-  if(activeJob?.isPosition&&Deadlines.info(activeJob).listed&&e.target.closest('#detail .source-link,#detail a.modalbtn[href]')&&!e.target.closest('a')?.textContent.includes('岗位表')){
+  if(activeJob?.isPosition&&Deadlines.info(activeJob).listed&&e.target.closest('#detail .source-link,#detail [data-apply]')){
     visitedSource=activeJob.bookmarkKey;submissionPrompt();
   }
   const el=e.target.closest('button');if(!el)return;

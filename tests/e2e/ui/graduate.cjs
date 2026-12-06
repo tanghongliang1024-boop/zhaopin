@@ -98,6 +98,12 @@ async function run() {
     await page.locator('#accountDialog[open]').waitFor();
     await page.getByRole('button',{name:'关闭账号窗口'}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px viewport overflows');
+    await page.clock.setFixedTime(new Date('2026-12-06T21:00:00+08:00'));
+    await page.goto(base+'/graduate.html?career=software-development');
+    await page.getByLabel('岗位条件',{exact:true}).fill('内蒙古航天红峡化工');
+    await page.locator('[data-job-id="gp-215714948901240941"]').getByRole('button',{name:'查看岗位'}).click();
+    await expect(page.locator('#v3-detail')).toContainText('完成接口开发、数据对接、程序优化及性能调试');
+    await page.clock.setFixedTime(new Date('2026-12-03T16:00:00+08:00'));
     await require('./graduate-private.cjs').checkPrivate(page,base);
     assert.deepEqual(errors,[]);
     console.log('Graduate UI: public entry, 80 canonical careers, FDE direction, planning handoff, unknown coverage, comparison, login gate and 320px viewport passed.');
