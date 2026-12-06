@@ -17,6 +17,37 @@ test.beforeEach(async({request})=>{
   }
 });
 
+test('standard career scope shares a selection, keeps unclassified positions visible and resets',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-06T04:00:00Z'));
+  await page.goto('/#positions');
+  const selector=page.getByLabel('标准职业',{exact:true});
+  await expect(selector).toBeVisible();
+  await expect(selector.locator('option')).toHaveCount(82);
+  const count=page.locator('#resultCount');
+  const total=Number(await count.innerText());
+  await selector.selectOption('unclassified');
+  const unclassified=Number(await count.innerText());
+  expect(unclassified).toBeGreaterThan(0);
+  expect(unclassified).toBeLessThan(total);
+  await expect(page).toHaveURL(/career=unclassified/);
+  await page.goto('/#positions?career=software-development');
+  await expect(selector).toHaveValue('software-development');
+  expect(Number(await count.innerText())).toBeGreaterThan(0);
+  expect(Number(await count.innerText())).toBeLessThan(total);
+  await page.reload();
+  await expect(selector).toHaveValue('software-development');
+  await page.locator('#cards [data-detail]').first().click();
+  await expect(page.getByRole('link',{name:'毕业选岗 · 软件开发'})).toHaveAttribute('href','./graduate.html?career=software-development');
+  await page.getByRole('button',{name:'关闭详情'}).click();
+  await page.locator('#reset').click();
+  await expect(selector).toHaveValue('');
+  await expect(count).toHaveText(String(total));
+  await page.goto('/#positions?career=unknown-old-value');
+  await expect(selector).toHaveValue('');
+  await page.goto('/#board');
+  await expect(selector).toBeHidden();
+});
+
 test('a signed-in default opens and can change while the independent admissions archive is unavailable',async({page,request})=>{
   const key='gaojiu:portal:1',headers={Authorization:'Bearer '+tokenFor(A)};
   const lookup=async()=>{
