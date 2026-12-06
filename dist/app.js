@@ -27,6 +27,8 @@ const featuredRegions=['湖南','湖北','江西'];
 const jobs=window.RECRUITMENT.map((row,i)=>({...row,index:i,name:row.name||aliases[row.company]||row.company,
   bookmarkKey:row.regional?'notice:'+row.company+'|'+row.url:row.url}));
 const companies=new Map(jobs.map(j=>[j.company,j]));
+const careerOptions=window.GaojiuJobSnapshots.careerOptions;
+const careerValues=new Set(['unclassified',...careerOptions.map(career=>career.id)]);
 const positions=window.POSITIONS.map((row,i)=>{
   const publisher=companies.get(row.company);
   // Group notices can name a subsidiary and then its department. Only an
@@ -37,7 +39,7 @@ const positions=window.POSITIONS.map((row,i)=>{
   const alsoCompanies=listedBy?[...new Set([listedBy,...(row.alsoCompanies||[])])].filter(name=>name!==employer.company):row.alsoCompanies;
   const identity=[row.company,row.unit,row.title,row.batch,row.code||'',row.location||'',row.major||''];
   if(publisher.regional)identity.push(row.kind);
-  return {...row,index:jobs.length+i,isPosition:true,company:employer.company,listedBy,alsoCompanies,name:employer.name,industry:employer.industry,
+  return {...row,careerIds:window.GaojiuJobSnapshots.careerIdsForPosition(row),index:jobs.length+i,isPosition:true,company:employer.company,listedBy,alsoCompanies,name:employer.name,industry:employer.industry,
     ownership:employer.ownership,ownershipDetail:employer.ownershipDetail,province:employer.province,companyCity:employer.companyCity,companyLocationSource:employer.companyLocationSource,
     parent:employer.parent,edition:employer.edition,url:row.source,deadlineTime:row.deadlineTime||row.time,
     bookmarkKey:row.legacyBookmarkKey||JSON.stringify(identity)};
@@ -99,7 +101,7 @@ function writeStore(key,set){try{window.GaojiuChoices.setItem(key,JSON.stringify
 let saved=getStore('xiangqi:bookmarks:1'), checks=getStore('xiangqi:checklist:1');
 const state={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',q:'',majorExplore:'',sort:'priority',page:1,view:'board'};
 const filterKey='xiangqi:filters:1';
-const filterDefaults={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',sort:'priority'};
+const filterDefaults={own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',career:'',sort:'priority'};
 function readFilterViews(){
   try {
     const stored=JSON.parse(window.GaojiuChoices.getItem(filterKey));
@@ -123,6 +125,7 @@ function restoreFilters(){
   if(!optionExists('sort',state.sort))state.sort='priority';
   if(!optionExists('deadlineFilter',state.deadline))state.deadline='';
   if(!optionExists('industry',state.industry))state.industry='';
+  if(state.view!=='positions'||!careerValues.has(state.career))state.career='';
   if(!regions.includes(state.province))state.province='';
   if(!workplaces.includes(state.place))state.place='';
   if(!editions.includes(state.edition))state.edition='';
@@ -204,6 +207,9 @@ function recruitmentMatches(j){
   return Deadlines.matches(j,state.deadline,renderTime);
 }
 function matches(j){
+  if(state.view==='positions'&&state.career){
+    if(state.career==='unclassified'?j.careerIds.length>0:!j.careerIds.includes(state.career))return false;
+  }
   if(!inRegion(j)||(state.own&&j.ownership!==state.own)||(state.industry&&j.industry!==state.industry))return false;
   if(state.view==='tracking'&&state.stage&&Tracker.get(j)?.stage!==state.stage)return false;
   if(state.view==='positions'&&!state.majorExplore&&Eligibility.active()&&!Eligibility.matches(j))return false;
@@ -236,6 +242,7 @@ function filters(){
     select.replaceChildren(options);select.dataset.scope=scope;
   }
   $('editionFilter').value=state.edition;
+  $('careerFilter').value=state.career;
   select.value=state.company;$('placeFilter').value=state.place;$('industry').value=state.industry;$('deadlineFilter').value=state.deadline;$('search').value=state.q;$('sort').value=state.sort;
 }
 function listHash(view,province='',company='',place=''){
@@ -244,6 +251,7 @@ function listHash(view,province='',company='',place=''){
   if(province)params.set('province',province);
   if(company)params.set('company',company);
   if(place)params.set('place',place);
+  if(view==='positions'&&state.career)params.set('career',state.career);
   if(view==='positions'&&state.majorExplore)params.set('major',state.majorExplore);
   else if(view==='positions'&&state.q)params.set('search',state.q);
   const query=params.toString();
@@ -266,6 +274,7 @@ function render(){
   for(const btn of $('deadlineQuick').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.period===state.deadline));
   $('sort').closest('label').hidden=tracking;
   const jobView=state.view==='positions';
+  $('careerField').hidden=!jobView;
   for(const option of $('sort').options){
     if(fitSortFields[option.value])option.hidden=option.disabled=!jobView;
   }
@@ -373,7 +382,9 @@ function detailContent(j){
   const back=parentDetail&&j.isPosition?'<button class="textbtn" id="backDetail">返回企业公告</button>':'';
   const basis=!j.isPosition&&j.ownershipSource&&j.ownershipSource!==j.url?'<a class="modalbtn" href="'+esc(j.ownershipSource)+'" target="_blank" rel="noopener noreferrer">企业归属来源</a>':'';
   const locationSource=j.companyLocationSource?'<a class="modalbtn" href="'+esc(j.companyLocationSource)+'" target="_blank" rel="noopener noreferrer">企业所在地依据</a>':'';
-  const attachments=(j.attachment?'<a class="modalbtn" href="'+esc(j.attachment)+'" target="_blank" rel="noopener noreferrer">原始岗位表</a>':'')+basis+locationSource;
+  const careerLinks=careerOptions.filter(career=>j.careerIds?.includes(career.id)).map(career=>
+    '<a class="modalbtn" href="./graduate.html?career='+encodeURIComponent(career.id)+'">毕业选岗 · '+esc(career.name)+'</a>').join('');
+  const attachments=(j.attachment?'<a class="modalbtn" href="'+esc(j.attachment)+'" target="_blank" rel="noopener noreferrer">原始岗位表</a>':'')+basis+locationSource+careerLinks;
   const apply=j.applyUrl?'<a class="modalbtn" data-apply '+(period.listed?'':'hidden ')+'href="'+esc(j.applyUrl)+'" target="_blank" rel="noopener noreferrer">前往报名平台</a>':'';
   const source=j.url?'<a class="source-link" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+icon('external')+(j.isPosition?'查看岗位原文':j.sourceIsDirectory?'查看企业招聘主页':'查看招聘原文')+'</a>':'';
   const save=j.archived?'':'<button class="modalbtn" data-save="'+j.index+'">'+icon('bookmark')+(saved.has(savedKey(j))?'取消收藏':j.isPosition?'收藏岗位':'收藏公告')+'</button>';
@@ -397,7 +408,7 @@ function openDetail(j){
   if(!dlg.open)dlg.showModal();
   dlg.scrollTop=0;$('closeDialog').focus({preventScroll:true});
 }
-function clearFilters(){Object.assign(state,{q:'',majorExplore:'',own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',page:1})}
+function clearFilters(){Object.assign(state,{q:'',majorExplore:'',own:'',kind:'',industry:'',company:'',province:'',place:'',edition:'',deadline:'',stage:'',career:'',page:1})}
 function reset(){
   clearFilters();rememberFilters();
   history.replaceState({gaojiuFilters:true},'',listHash(state.view));
@@ -413,8 +424,9 @@ function applyLinkedScope(params){
     if(major){state.majorExplore=major;state.q=major;if(!history.state?.gaojiuFilters)state.sort='priority';}
     else if(search)state.q=search;
   };
-  if(history.state?.gaojiuFilters)Object.assign(state,{province:'',company:'',place:'',edition:'',q:'',majorExplore:''});
+  if(history.state?.gaojiuFilters)Object.assign(state,{province:'',company:'',place:'',edition:'',q:'',majorExplore:'',career:''});
   else clearFilters();
+  if(state.view==='positions'&&careerValues.has(query.get('career')))state.career=query.get('career');
   if(editions.includes(query.get('edition'))&&!['guide','tracking','saved'].includes(state.view))state.edition=query.get('edition');
   if(regions.includes(province))state.province=province;
   if(['positions','saved'].includes(state.view)&&workplaces.includes(place))state.place=place;
@@ -446,6 +458,7 @@ function showGuide(){
 }
 for(const name of [...new Set(jobs.map(j=>j.industry))].sort((a,b)=>a.localeCompare(b,'zh-CN')))$('industry').add(new Option(name,name));
 const orderedCompanies=[...jobs].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+for(const career of careerOptions)$('careerFilter').add(new Option(career.name,career.id));
 for(const place of workplaces)$('placeFilter').add(new Option(place,place));
 function chooseRegion(province){
   state.province=province;state.company='';state.place='';state.page=1;
@@ -454,6 +467,11 @@ function chooseRegion(province){
   filters();render();
 }
 $('provinceFilter').addEventListener('change',e=>chooseRegion(e.target.value));
+$('careerFilter').addEventListener('change',e=>{
+  state.career=e.target.value;state.page=1;rememberFilters();
+  history.replaceState({gaojiuFilters:true},'',listHash(state.view,state.province,state.company,state.place));
+  render();
+});
 $('regionLinks').addEventListener('click',e=>{
   const link=e.target.closest('a');
   if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
