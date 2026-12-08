@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "runId": "76654e297596485dada1bf34cce1abf5",
-  "startedAt": "2026-12-08T13:02:12.047420+08:00",
-  "finishedAt": "2026-12-08T13:05:23.792781+08:00",
+  "runId": "59423e89b40240fdb817cfc6265846ee",
+  "startedAt": "2026-12-08T13:28:06.637383+08:00",
+  "finishedAt": "2026-12-08T13:31:18.863990+08:00",
   "status": "failed",
   "staticDirectory": "dist",
   "requests": 60,
   "beforeVersion": "618a70b0e6c926d8",
-  "afterVersion": "ce9780ad2f280f4f",
+  "afterVersion": "92cde208459da53f",
   "snapshotSaved": true,
   "stateSaved": true,
   "changes": {
