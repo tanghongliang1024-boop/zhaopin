@@ -15,6 +15,7 @@ export interface DesignationList { complete: boolean; sourceIds: readonly string
 export interface ProvincialDesignation { labels: readonly string[]; sourceIds: readonly string[]; }
 export interface SchoolRegistry {
   verifiedAt: string;
+  provincialVerifiedAt?: string;
   lists: Partial<Record<DesignationKey, DesignationList>>;
   sources: readonly ProfileSource[];
   provincial?: Readonly<Record<string, ProvincialDesignation>>;
@@ -40,6 +41,7 @@ export interface SchoolProfile {
   priorityStatus: 'yes' | 'unknown';
   provincialStatus: 'yes' | 'unknown';
   provincialLabels: readonly string[];
+  provincialVerifiedAt: string;
   sources: readonly ProfileSource[];
   verifiedAt: string;
 }
@@ -113,6 +115,7 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
     name,summary,facts,designations,confirmedTypes,basicTags,featureTags,
     priorityStatus:confirmedTypes.length?'yes':'unknown',
     provincialStatus:provincialLabels.length||priorityLabels.includes('省重点')?'yes':'unknown',provincialLabels,sources,
+    provincialVerifiedAt:provincialLabels.length && registry?.provincialVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(registry.provincialVerifiedAt)?registry.provincialVerifiedAt:'',
     verifiedAt:registry?.verifiedAt&&/^\d{4}-\d{2}-\d{2}$/.test(registry.verifiedAt)?registry.verifiedAt:''
   };
 }
