@@ -17,7 +17,7 @@ const root=path.resolve(process.env.SITE_ROOT||'.');
   assert.ok((await panel.innerText()).includes('教育部直属'));
   assert.equal(await panel.locator('details').getAttribute('open'),null);
   assert.ok(!/历史建设项目|年来源|未列入该名单|待核实/.test(await panel.innerText()));
-  assert.deepEqual(await panel.locator('.ad-school-badge').allTextContents(),['双一流','985','211','强基计划','全国重点','教育部直属']);
+  assert.deepEqual(await panel.locator('.ad-school-badge').allTextContents(),['双一流','985','211','强基计划','全国重点','教育部直属','湖南省世界一流大学建设高校（2018年）']);
   assert.deepEqual(await panel.locator('.ad-school-basic').allTextContents(),['湖南','综合类','公办','本科']);
   await page.locator('[data-ad-favorite="schools"]').first().click();await page.reload();await panel.waitFor();assert.equal(await page.locator('[data-ad-favorite="schools"]').first().getAttribute('aria-pressed'),'true');
   const fixtures=[['南昌大学',['no','yes','yes']],['湘潭大学',['no','no','yes']],['长沙学院',['no','no','no']],['南昌大学科学技术学院',['no','no','no']]];
@@ -25,6 +25,12 @@ const root=path.resolve(process.env.SITE_ROOT||'.');
   const school=schools.find(s=>s.name==='中南大学');await page.goto(base+'#admissions/school?id='+school.id);await panel.waitFor();assert.ok(await panel.locator('a[href^="http"]').count()>0);
   for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:960});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`overflow ${width}`);if(width===390){await panel.evaluate(el=>el.scrollIntoView({block:'center'}));await fs.mkdir('test-results',{recursive:true});await panel.screenshot({path:'test-results/school-profile-mobile.png'});}}
   const localKey=schools.find(s=>s.name==='湖北大学');assert.ok(localKey);await page.goto(base+'#admissions/school?id='+localKey.id);await panel.waitFor();assert.ok((await panel.locator('.ad-school-badge').allTextContents()).includes('省重点'));
+  const shenzhen=schools.find(s=>s.name==='深圳大学');
+  await page.goto(base+'#admissions/school?id='+shenzhen.id);
+  await panel.getByText('广东省高水平大学重点建设高校（2021—2025年）',{exact:true}).waitFor();
+  assert.equal(await panel.locator('[data-designation=doubleFirstClass]').count(),0);
+  await panel.locator('summary').click();
+  assert.ok(await panel.locator('a[href*="sz.gov.cn"]').first().isVisible());
   await page.goto(base+'#admissions/school?id=missing');await page.getByRole('heading',{name:'这条资料暂未收录'}).waitFor();assert.equal(await panel.count(),0);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,scope:'UI mock flow on local static files; external network blocked; no auth/database E2E',scenarios:['list-to-detail','direct links','985/211/double-first-class combinations','independent college','sources','favorite reload regression','unknown school','responsive 320/390/768/1280'],errors}));
  }finally{await browser.close();await new Promise(r=>server.close(r))}
