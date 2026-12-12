@@ -498,7 +498,7 @@
     },
     {
       "id": "regional-shidz-edcdbee3",
-      "title": "河北省科学技术厅：2026年度河北省重大科技支撑计划数字产业创新发展专项项目申报指南，试点直报单位表",
+      "title": "河北省发展和改革委员会（冀发改高技〔2026〕254号）2026年度河北省重大科技支撑计划数字产业创新发展专项项目申报指南，试点直报单位表",
       "url": "https://www.shidz.gov.cn/attachments/1/202603/19/%E9%99%84%E4%BB%B62%EF%BC%9A%E5%85%B3%E4%BA%8E%E5%8D%B0%E5%8F%912026%E5%B9%B4%E5%BA%A6%E6%B2%B3%E5%8C%97%E7%9C%81%E9%87%8D%E5%A4%A7%E7%A7%91%E6%8A%80%E6%94%AF%E6%92%91%E8%AE%A1%E5%88%92%E6%95%B0%E5%AD%97%E4%BA%A7%E4%B8%9A%E5%88%9B%E6%96%B0%E5%8F%91%E5%B1%95%E4%B8%93%E9%A1%B9%E9%A1%B9%E7%9B%AE%E7%94%B3%E6%8A%A5%E6%8C%87%E5%8D%97%E7%9A%84%E9%80%9A%E7%9F%A520260319125331032.pdf#page=11",
       "year": 2026
     },
@@ -641,10 +641,16 @@
       "year": 2021
     },
     {
+      "id": "zhejiang-zjgb-2015-34",
+      "title": "浙江省人民政府办公厅公布第一批省重点建设高校名单（浙政办发〔2015〕34号）",
+      "url": "https://gfb.hznu.edu.cn/upload/resources/file/7657438.pdf#page=1",
+      "year": 2015
+    },
+    {
       "id": "regional-zjjcmspublic-f5dfd634",
-      "title": "浙江省重点建设高校名单（附件3，第一批）",
+      "title": "浙江省重点建设高校名单（附件3，第二批及省市共建）",
       "url": "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3187/site/attach/0/25a3cd4a7d5049ed9514f030ffe6a431.pdf",
-      "year": 2014
+      "year": 2019
     },
     {
       "id": "regional-zjjcmspublic-ad2aec1f",
@@ -2298,18 +2304,18 @@
     },
     "4133010336": {
       "labels": [
-        "浙江省重点建设高校（2014年第一批）"
+        "浙江省重点建设高校（2015年第一批）"
       ],
       "sourceIds": [
-        "regional-zjjcmspublic-f5dfd634"
+        "zhejiang-zjgb-2015-34"
       ]
     },
     "4133010337": {
       "labels": [
-        "浙江省重点建设高校（2014年第一批）"
+        "浙江省重点建设高校（2015年第一批）"
       ],
       "sourceIds": [
-        "regional-zjjcmspublic-f5dfd634"
+        "zhejiang-zjgb-2015-34"
       ]
     },
     "4133010338": {
@@ -2354,10 +2360,10 @@
     },
     "4133010345": {
       "labels": [
-        "浙江省重点建设高校（2014年第一批）"
+        "浙江省重点建设高校（2015年第一批）"
       ],
       "sourceIds": [
-        "regional-zjjcmspublic-f5dfd634"
+        "zhejiang-zjgb-2015-34"
       ]
     },
     "4133010346": {
@@ -2386,10 +2392,10 @@
     },
     "4133010355": {
       "labels": [
-        "浙江省重点建设高校（2014年第一批）"
+        "浙江省重点建设高校（2015年第一批）"
       ],
       "sourceIds": [
-        "regional-zjjcmspublic-f5dfd634"
+        "zhejiang-zjgb-2015-34"
       ]
     },
     "4133010356": {
@@ -2410,10 +2416,10 @@
     },
     "4133011646": {
       "labels": [
-        "浙江省重点建设高校（2014年第一批）"
+        "浙江省重点建设高校（2015年第一批）"
       ],
       "sourceIds": [
-        "regional-zjjcmspublic-f5dfd634"
+        "zhejiang-zjgb-2015-34"
       ]
     },
     "4133014626": {

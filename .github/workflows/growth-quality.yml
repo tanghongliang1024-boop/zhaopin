@@ -2,6 +2,11 @@ name: Growth beta quality
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Require all V4 milestones and end-to-end evidence
+        type: boolean
+        default: false
 jobs:
   release-checks:
     runs-on: windows-latest
@@ -39,7 +44,17 @@ jobs:
             Set-Acl -LiteralPath $testDirectory -AclObject $testAcl
             Write-Output "Prepared isolated test directory: $relativeTestPath"
           }
-      - run: npm.cmd run check:release
+      - if: ${{ !inputs.full }}
+        run: npm.cmd run check:release
+      - if: ${{ inputs.full }}
+        run: npm.cmd run check:release:full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: business-acceptance
+          path: .test-artifacts/business/report.json
+          if-no-files-found: error
+          include-hidden-files: true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

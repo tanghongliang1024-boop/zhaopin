@@ -25,6 +25,7 @@
     "src/**/*.ts",
     "mobile/src/**/*.ts",
     "tests/**/*.ts",
+    "scripts/test/business-acceptance.ts",
     "*.config.ts",
     "*.config.mts"
   ]
