@@ -15,6 +15,45 @@ function original(code:string) {
 const now=Date.parse('2026-12-06T20:15:00+08:00');
 const {Deadlines}=loadLegacy('deadlines.js');
 
+describe('job page validity is not the employer application deadline',()=>{
+  const at=Date.parse('2026-12-12T20:27:00+08:00');
+  // Original public wording explicitly identifies the university page's expiration.
+  const notices=rows.filter(row=>(row as {requirements?:string}).requirements?.includes('截止日期为四川大学职位页有效期。'));
+  it('keeps all three original notices but removes their platform cutoffs from job status and reminders',()=>{
+    expect(notices.map(r=>r.title).sort()).toEqual(['软件研发（C/C++/JAVA/H5/Python等）','硬件工程师','嵌入式软件工程师'].sort());
+    for(const raw of notices){
+      const input=Object.freeze({...raw});
+      const reviewed=applyBoardTimingReview(input,at);
+      expect(reviewed.source).toBe(input.source);
+      expect(input.deadline).toBe('2026-12-30');
+      expect(Deadlines.info(reviewed,at)).toMatchObject({state:'unknown',listed:true,canCalendar:false,cutoff:null});
+      expect(Deadlines.info(reviewed,at).display).toContain('职位页有效期');
+      expect(Deadlines.calendar(reviewed,at)).toBe('');
+      expect(Deadlines.info(reviewed,Date.parse('2027-01-01T00:00:00+08:00')).state).toBe('unknown');
+    }
+  });
+  it('does not turn a metadata refresh into a deadline or lose the platform date on a second pass',()=>{
+    for(const raw of notices){
+      const refreshed=applyBoardTimingReview({...raw,verifiedAt:'2026-12-09'},at);
+      expect(Deadlines.info(refreshed,at).state).toBe('unknown');
+      expect(applyBoardTimingReview(refreshed,at).timingNote).toContain('2026-12-30');
+    }
+  });
+  it('preserves newer employer corrections, unrelated notices and explicit closures',()=>{
+    const row=notices.find(r=>r.title==='嵌入式软件工程师')!;
+    expect(row).toBeDefined();
+    const later={...row,deadline:'2027-01-08',deadlineAt:'2027-01-08T12:00:00+08:00',verifiedAt:'2026-12-09'};
+    expect(applyBoardTimingReview(later,at)).toBe(later);
+    expect(Deadlines.info(later,at)).toMatchObject({state:'open',canCalendar:true});
+    for(const extra of [{archived:true},{closed:true},{sourceStatus:'已截止'}]){
+      const current=applyBoardTimingReview({...row,...extra},at);
+      expect(Deadlines.info(current,at)).toMatchObject({state:'closed',canCalendar:false});
+    }
+    const other={...row,source:'https://example.test/corrected',batch:'另一批次'};
+    expect(applyBoardTimingReview(other,at)).toBe(other);
+  });
+});
+
 describe('reviewed dates and the recruiting board',()=>{
   it.each([
     ['221723853682902517','2026-12-01T12:39:12+08:00'],

@@ -8,6 +8,8 @@ export interface BoardTimingRow extends BoardPosition {
   deadlineTime?:string|null;
   opens?:string|null;
   sourceStatus?:string|null;
+  requirements?:string|null;
+  timingNote?:string|null;
   archived?:boolean;
   closed?:boolean;
 }
@@ -30,10 +32,23 @@ function oldCutoff(row:BoardTimingRow) {
 
 /** Apply a published source observation to its exact board row before employer aliases. */
 export function applyBoardTimingReview<T extends BoardTimingRow>(row:T,now:number):BoardTimingRow&T {
+  if(!Number.isFinite(now)||now<reviewTime)return row;
+  const newer=beijingTime(row.verifiedAt??'')>reviewTime;
   const review=reviewedPositionFor(row);
-  if(!Number.isFinite(now)||now<reviewTime||!review)return row;
-  if(!review.closesAt&&!review.sourceClosed)return row;
-  if(beijingTime(row.verifiedAt??'')>reviewTime)return row;
+  // The three original notices in positions.js date the university posting, not the application.
+  // Retain the source wording and platform time, but do not feed them to the deadline parser.
+  if(!review?.closesAt&&!review?.sourceClosed){
+    const platformOnly=review?.id==='board-wtd-2027-embedded' ||
+      (row.source?.startsWith('https://jy.scu.edu.cn/index/index/employjobdetail.html?') &&
+       row.requirements?.includes('截止日期为四川大学职位页有效期。'));
+    if(!platformOnly||(!row.deadlineAt&&!row.deadline))return row;
+    // A refresh of verifiedAt alone leaves the original university expiration unchanged.
+    if(newer&&(row.deadlineAt||row.deadline!=='2026-12-30'||(row.deadlineTime||row.time)!=='23:59'))return row;
+    const original=row.deadlineAt||[row.deadline,row.deadlineTime||row.time].filter(Boolean).join(' ');
+    return {...row,deadlineAt:'',deadline:'',deadlineTime:'',time:'',
+      timingNote:'报名期限待核实。四川大学职位页有效期'+(original?'为 '+original:'')+'，用人单位未明确报名截止时间。'};
+  }
+  if(newer)return row;
   const closesAt=review.sourceClosed&&(!review.closesAt||beijingTime(review.closesAt,true)>reviewTime)
     ?boardReviewInstant:review.closesAt!;
   const closedByReview=beijingTime(closesAt,true)<=now;
