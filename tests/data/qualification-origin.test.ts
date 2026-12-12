@@ -3,8 +3,9 @@ import * as atlas from '../../src/modules/career-atlas-v4';
 import {verifiedBoardJobs} from '../../src/modules/career-atlas-v4/board-mapping';
 import {publicReads} from '../../src/modules/journey-ui-v4/application/public-services';
 import {jobsScreen} from '../../src/modules/journey-ui-v4/web/jobs';
+import {applyCommand,type PrivateState} from '../../src/modules/journey-store-v4/rules';
 import type {FormContext} from '../../src/modules/journey-ui-v4/web/controller';
-import type {Job} from '../../src/modules/graduation';
+import {assessRequirements,type Job,type Facts} from '../../src/modules/graduation';
 import {auditJobs} from '../../scripts/test/business/jobs';
 
 const date='2026-12-12T20:27:00+08:00';
@@ -15,6 +16,36 @@ const welder=verifiedBoardJobs.find(j=>j.id==='gp-217493866691953940')!;
 const reads=(job:Job)=>publicReads(catalog,()=>({items:[{job,status:'open',eligible:true}],openCount:1,
   coverage:'partial',asOf:'2026-12-12',catalogVersion:'fixture',coverageReason:'未查全',searchUrl:job.sourceUrl,coverageSources:[],lastCheckedAt:null}));
 const option=(job:Job)=>reads(job).jobs('','',2027,date).items[0]!;
+
+const fact=(value:string|number|boolean)=>({value,source:'self' as const});
+const college=fact('college'),bachelor=fact('bachelor');
+const phrases:[string,string,Facts,string][]=[
+  [welder.id,'2027届大学专科及以上学历毕业生',{education:college},'待核实'],
+  [welder.id,'2027届大学专科及以上学历毕业生',{cohort:fact(2027)},'待核实'],
+  [welder.id,'2027届大学专科及以上学历毕业生',{education:college,cohort:fact(2026)},'明确缺口'],
+  [welder.id,'2027届大学专科及以上学历毕业生',{education:college,cohort:fact(2027)},'有材料支持'],
+  ['gp-218613458583683283','全日制大学本科及以上学历',{education:bachelor},'待核实'],
+  ['gp-218613458583683283','全日制大学本科及以上学历',{fullTime:fact(true)},'待核实'],
+  ['gp-218613458583683283','全日制大学本科及以上学历',{education:bachelor,fullTime:fact(false)},'明确缺口'],
+  ['gp-218613458583683283','全日制大学本科及以上学历',{education:college,fullTime:fact(true)},'明确缺口'],
+  ['gp-218613458583683283','全日制大学本科及以上学历',{education:bachelor,fullTime:fact(true)},'有材料支持'],
+  ['gp-215279473778492954','本科及以上',{education:bachelor},'有材料支持'],
+  ['gp-215279473778492954','本科及以上',{education:college},'明确缺口'],
+  ['gp-219653644818055911','大学本科及以上学历',{education:bachelor},'有材料支持'],
+  ['gp-219653644818055911','大学本科及以上学历',{education:college},'明确缺口']
+];
+it.each(phrases)('逐句对照 V3、V4 和原始版本 %s %s %j → %s',(id,quote,facts,status)=>{
+  const original=verifiedBoardJobs.find(j=>j.id===id)!;
+  const before=structuredClone(original);
+  const v3=atlas.queryAtlasJobs({cohort:2027,at:date}).items.find(i=>i.job.id===id)!.job;
+  const v4=publicReads(catalog,atlas.queryAtlasJobs).jobs('','',2027,date).items.find(j=>j.id===id)!;
+  expect.soft(assessRequirements(v3.requirements,facts).items).toMatchObject([{label:status,requirement:{quote,mode:'all'}}]);
+  for(const item of [v4,option(original)]) {
+    expect.soft(item.checks?.(facts)).toMatchObject([{label:quote,status,priority:'hard'}]);
+    expect(item.quotes).toEqual([quote]);
+  }
+  expect(original).toEqual(before);
+});
 
 it('从公开目录逐项剔除已知编辑提示，保留四条公告学历条件与其出处',()=>{
   expect(verifiedBoardJobs).toHaveLength(175);
@@ -39,6 +70,28 @@ it('旧版本有提示和真实硬条件时只引用原文，缺口仍可判，�
   ]);
   expect(welder).toEqual(copy);
   expect(welder.requirements.some(r=>r.quote===note)).toBe(true);
+});
+
+it('V4 服务端按版本冻结完整条件，既有申请再次更新时仍保留旧条款',()=>{
+  const state:PrivateState={records:{},consents:{transfer:false,operations:false,school:false,calibration:false},roles:[],opportunities:[]};
+  const data={jobId:welder.id,version:welder.version,batch:welder.batch,careerId:'welder',title:'焊工',stage:'已投递',origin:'internal',terms:{quotes:[note]}};
+  const first=applyCommand('career',{type:'application.save',data},state,'record',undefined,date);
+  expect(first.entry?.data.applicationSnapshot).toMatchObject({provenance:'published-job-revision',terms:{
+    reviewNote:note,requirements:[{quote:'2027届大学专科及以上学历毕业生',conditions:[
+      {key:'education',operator:'atLeast',value:'college'},{key:'cohort',operator:'equals',value:2027}
+    ]}]
+  }});
+  const previous=structuredClone(first.records);
+  const frozen={provenance:'published-job-revision',terms:structuredClone(welder)};
+  previous.application![0]!.data.applicationSnapshot=structuredClone(frozen);
+  const update=applyCommand('career',{type:'application.save',data:{...data,stage:'面试'}},{...state,records:previous},'record',undefined,date);
+  expect(update.entry?.data.applicationSnapshot).toEqual(frozen);
+});
+
+it('岗位、批次或版本不同的记录不继承这次逐岗复核的额外条件',()=>{
+  for(const change of [{id:'another-job'},{batch:'另一批次'},{version:'另一版本'}]){
+    expect(option({...welder,...change}).inputs?.map(i=>i.key)).toEqual(['education']);
+  }
 });
 
 it('无机器条件的确切原句仍保留，来源摘要仍可核对但不能冒充原句',()=>{

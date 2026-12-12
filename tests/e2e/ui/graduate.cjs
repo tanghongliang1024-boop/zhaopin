@@ -112,6 +112,14 @@ async function run() {
     await expect(detail.locator('article')).toContainText('2027届大学专科及以上学历毕业生');
     await detail.locator('[data-fact="education"]').selectOption('college');
     await detail.getByRole('button',{name:'重新核对'}).click();
+    await expect(detail.locator('article b')).toHaveText('待核实');
+    await detail.locator('[data-fact="cohort"]').fill('2026');
+    await detail.getByRole('button',{name:'重新核对'}).click();
+    await expect(detail.locator('article b')).toHaveText('明确缺口');
+    await expect(detail).toContainText('有明确缺口');
+    await detail.locator('[data-fact="cohort"]').fill('2027');
+    await detail.getByRole('button',{name:'重新核对'}).click();
+    await expect(detail.locator('article b')).toHaveText('有材料支持');
     await expect(detail).toContainText('有材料支持');
     await expect(detail).not.toContainText('已列条件均有材料支持');
     await expect(detail).toContainText('核对提示');

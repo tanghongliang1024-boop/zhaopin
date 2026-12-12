@@ -2,7 +2,7 @@ import type {Facts} from '../../graduation';
 import type {Entry} from '../contracts';
 import type {JobOption} from './controller';
 import {esc,field,item,note,save,select} from './html';
-export const labels:Record<string,string>={education:'本人学历',major:'本人专业',cohort:'本人届别',experienceMonths:'累计相关工作月数',shift:'接受轮班'};
+export const labels:Record<string,string>={education:'本人学历',major:'本人专业',cohort:'本人届别',fullTime:'全日制学习经历',experienceMonths:'累计相关工作月数',shift:'接受轮班'};
 export function requirementPreview(job:JobOption,answers:Facts){
   const review=job.reviewNote?note('核对提示 · '+job.reviewNote):'';
   if(!job.checks||!job.inputs)return review+note('核对该公告的专业目录、资格证明及取得时间。资料不足的条件留待向发布方核实。');
