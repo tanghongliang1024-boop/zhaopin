@@ -44,7 +44,12 @@ test('A03: independent sessions repeat exactly one grant, then revoke and switch
     const duplicate=await mutate(second,copied.revision,'transfer.apply',{...grant,fields:['region','major']});
     expect(duplicate.records.transfer).toEqual(copied.records.transfer);
     expect(duplicate.records.profile).toHaveLength(1);
-    expect((await mutate(page,duplicate.revision,'transfer.apply',{...grant,version:2,careerId:'school-teacher'})).records.transfer[0].data.fields.major).toBe('本人新选择');
+    const reduced=await mutate(page,duplicate.revision,'transfer.apply',{...grant,fields:['major']});
+    expect(reduced.records.transfer).toHaveLength(1);
+    expect(reduced.records.transfer[0].data.fields).toEqual({major:source.major});
+    expect(reduced.records.transfer[0].id).not.toBe(copied.records.transfer[0].id);
+    expect((await mutate(second,duplicate.revision,'transfer.apply',grant)).error).toBe('conflict');
+    expect((await mutate(page,reduced.revision,'transfer.apply',{...grant,version:2,careerId:'school-teacher'})).records.transfer[0].data.fields.major).toBe('本人新选择');
     const latest=await read(second);
     const revoked=await mutate(second,latest.revision,'consent.set',{purpose:'transfer',enabled:false});
     expect(revoked.records.transfer??[]).toEqual([]);

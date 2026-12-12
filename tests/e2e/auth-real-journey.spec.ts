@@ -1,6 +1,7 @@
 import {expect,type Page} from '@playwright/test';
 import {test} from './fixtures/offline-board';
 import {confirmAccount} from './fixtures/confirm-local-account';
+import {readCalibrationOutcomes} from '../../src/modules/journey-store-v4/calibration';
 import {storyService} from './fixtures/journey-story-service.mjs';
 test('A01/A08: visitor enters V4 at 320 pixels and can select retained and new careers without an account',async({page})=>{
   await page.setViewportSize({width:320,height:800});await page.goto('/');
@@ -209,19 +210,22 @@ for(const teacher of [false,true])for(const choice of ['decline','grant','revoke
     await page.getByRole('button',{name:'本人确认去向'}).click();await expect.poll(async()=>(await records(page)).outcome?.[0]?.data.region).toBe(teacher?'430100':'430200');
     const expected={career,region:teacher?'430100':'430200',cohort:2030,employed:true};
     const allowed=['calibration','operations'].map(purpose=>({purpose,facts:expected}));
+    const evaluated=async()=> (await readCalibrationOutcomes(service.db,[student])).map(({owner,career,region,cohort})=>({owner,career,region,cohort}));
+    const sample=[{owner:student,career,region:expected.region,cohort:2030}];
     expect(await contributions(student)).toEqual(accepts?allowed:[]);
+    expect(await evaluated()).toEqual(accepts?sample:[]);
     if(choice==='decline'){
       await authorize(page,true);
-      expect(await contributions(student)).toEqual([]);
+      expect(await contributions(student)).toEqual([]);expect(await evaluated()).toEqual([]);
       await page.getByRole('button',{name:'求职与录用',exact:true}).click();
       await page.getByRole('button',{name:'本人确认去向'}).click();
-      await expect.poll(()=>contributions(student)).toEqual(allowed);
+      await expect.poll(()=>contributions(student)).toEqual(allowed);expect(await evaluated()).toEqual(sample);
       await authorize(page,false);
-      expect(await contributions(student)).toEqual([]);
+      expect(await contributions(student)).toEqual([]);expect(await evaluated()).toEqual([]);
     }
     if(choice==='revoke'){
       await page.getByRole('button',{name:'撤回本人去向'}).click();
-      await expect.poll(()=>contributions(student)).toEqual([]);
+      await expect.poll(()=>contributions(student)).toEqual([]);expect(await evaluated()).toEqual([]);
       await page.getByRole('button',{name:'学期成长',exact:true}).click();
       await page.getByRole('button',{name:'撤回高考资料带入'}).click();
       await expect.poll(async()=>(await records(page)).transfer??[]).toEqual([]);
@@ -229,6 +233,7 @@ for(const teacher of [false,true])for(const choice of ['decline','grant','revoke
     }
     await page.reload();await page.getByRole('button',{name:'学校与运营',exact:true}).click();
     await expect(page.getByRole('region',{name:'学校与运营',exact:true})).toContainText('没有可用的学校或运营权限');
+    expect(await evaluated()).toEqual(choice==='grant'?sample:[]);
     const saved=await records(page);expect(saved.profile[0].data.region).toBe('430100');expect(saved.evidence[0].data.verification).toBe('self');
     expect(saved.application).toHaveLength(2);
     expect(saved.outcome??[]).toHaveLength(choice==='revoke'?0:1);
