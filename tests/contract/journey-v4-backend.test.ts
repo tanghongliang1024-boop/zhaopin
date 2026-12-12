@@ -1,5 +1,6 @@
 import {afterAll,beforeAll,expect,it} from 'vitest';
 import {randomUUID} from 'node:crypto';
+import {calibrationLabels,evaluateCalibration,readCalibrationOutcomes,registerCalibration,type EvaluationPlan} from '../../src/modules/journey-store-v4/calibration';
 // @ts-expect-error Existing disposable PostgreSQL and PostgREST fixture.
 import {startApi,tokenFor} from '../../scripts/test/api-server.mjs';
 // @ts-expect-error Real SQLite implementing the Cloudflare D1 statement and transaction contract.
@@ -323,3 +324,88 @@ it('binds a primary selection to the latest submitted application, freezes its t
   expect((await api.db.client.query("select count(*)::int n from journey_private_v4.events where owner=$1 and kind='primaryJob'",[owner])).rows[0].n).toBe(0);
   expect(state.records.application?.length).toBe(7);
 });
+
+
+it('A07/M04: binds independent cohorts to prospective predictions and consented API outcomes, then republishes only after review',async()=>{
+  const train=randomUUID(),holdout=randomUUID(),other=randomUUID(),late=randomUUID(),editor=randomUUID(),reviewer=randomUUID(),publisher=randomUUID();
+  const client=api.db.client;
+  for(const owner of [train,holdout,other,late,editor,reviewer,publisher]){
+    await client.query('insert into auth.users(id,email) values($1,$2)',[owner,owner+'@example.test']);
+  }
+  await client.query("insert into journey_private_v4.roles values($1,'editor','all'),($2,'reviewer','all'),($3,'publisher','all')",[editor,reviewer,publisher]);
+  await client.query("insert into journey_private_v4.memberships values($1,'campus','section','2028','school-only')",[other]);
+  const action=async(owner:string,type:string,data:Record<string,unknown>,id?:string)=>{
+    const current=await ok(await call({op:'read',domain:'career'},owner));
+    return mutate('career',current.revision,{type,data,...(id?{id}:{})});
+  };
+  const submit=async(owner:string,type:string,data:Record<string,unknown>,id?:string)=>
+    ok(await call(await action(owner,type,data,id),owner));
+  const grant=(u:string,enabled:boolean,purpose='calibration')=>submit(u,'consent.set',{purpose,enabled});
+  const target='school-teacher';
+  const outcome=(cohort:number,careerId=target)=>({status:'employed',careerId,region:'430100',cohort,origin:'external'});
+  const eligible=async()=> (await readCalibrationOutcomes(client)).filter(x=>new Set<string>([train,holdout,other,late]).has(x.owner));
+  await grant(train,true);await grant(holdout,true);await grant(other,true,'school');
+  await grant(late,true,'operations');
+  await submit(other,'outcome.save',outcome(2028));
+  await submit(late,'outcome.save',outcome(2028));
+  expect((await client.query("select purpose from journey_private_v4.events where owner in ($1,$2) order by purpose",[other,late])).rows)
+    .toEqual([{purpose:'operations'},{purpose:'school'}]);
+  await grant(late,true);
+  expect(await eligible()).toEqual([]);
+
+  const ruleId=randomUUID();
+  const plan:EvaluationPlan={ruleId,minCases:1,toleratedLoss:0,groups:['college','technician'],trainCohort:2027,holdoutCohort:2028,
+    forecasts:[
+      {owner:train,cohort:2027,group:'college',career:target,baseline:0.4,candidate:0.8},
+      {owner:holdout,cohort:2028,group:'college',career:target,baseline:0.4,candidate:0.8},
+      {owner:late,cohort:2028,group:'technician',career:target,baseline:0.6,candidate:0.2},
+    ]};
+  const proposal={title:'合成候选',sourceUrl:'https://example.edu/protocol',phase:'career',ruleVersion:'r7',weights:{P:40,C:30,S:20,R:10},...calibrationLabels(plan)};
+  await submit(editor,'calibration.propose',proposal,ruleId);
+  const review=async()=> call(await action(reviewer,'calibration.review',{},ruleId),reviewer);
+  const publish=async()=>call(await action(publisher,'calibration.publish',{},ruleId),publisher);
+  await expect(registerCalibration(client,{...plan,trainCohort:2028})).rejects.toThrow(/cohort/);
+  await expect(registerCalibration(client,{...plan,forecasts:[...plan.forecasts,{...plan.forecasts[1]!,owner:train}]})).rejects.toThrow(/owner/);
+  await registerCalibration(client,plan);
+  expect((await review()).status).toBe(403);
+  await submit(train,'outcome.save',outcome(2027));
+  const confirmation=await action(holdout,'outcome.save',outcome(2028));
+  const original=await ok(await call(confirmation,holdout));
+  expect((await ok(await call(confirmation,holdout))).revision).toBe(original.revision);
+  expect((await eligible()).map(x=>x.owner).sort()).toEqual([train,holdout].sort());
+  const incomplete={...plan,forecasts:plan.forecasts.map(x=>x.owner===holdout?{...x,cohort:2027}:x)};
+  await expect(evaluateCalibration(client,incomplete)).rejects.toThrow('Insufficient forecast population');
+  const polluted={...incomplete,forecasts:incomplete.forecasts.map(x=>x.owner===train?{...x,cohort:2028}:x)};
+  await expect(evaluateCalibration(client,polluted)).rejects.toThrow(/protocol/);
+  expect((await publish()).status).toBe(403);
+  expect(await evaluateCalibration(client,plan)).toEqual({train:1,holdout:1,passed:false});
+  expect((await review()).status).toBe(403);
+  await submit(late,'outcome.save',outcome(2027));
+  await expect(evaluateCalibration(client,plan)).rejects.toThrow('Outcome cohort does not match forecast');
+  expect((await review()).status).toBe(403);
+  await submit(late,'outcome.save',outcome(2028));
+  // College improves by 0.32 but the technician group regresses by 0.48.
+  expect(await evaluateCalibration(client,plan)).toEqual({train:1,holdout:2,passed:false});
+  expect((await review()).status).toBe(403);
+  await submit(late,'outcome.save',outcome(2028,'electrical-automation'));
+  expect(await evaluateCalibration(client,plan)).toEqual({train:1,holdout:2,passed:true});
+  expect(await evaluateCalibration(client,plan)).toEqual({train:1,holdout:2,passed:true});
+  const cases=await client.query('select partition,group_id,actual from journey_private_v4.evaluation_cases where rule_id=$1 order by partition,group_id',[ruleId]);
+  expect(cases.rows).toEqual([{partition:'holdout',group_id:'college',actual:1},{partition:'holdout',group_id:'technician',actual:0},{partition:'train',group_id:'college',actual:1}]);
+  expect((await publish()).status).toBe(403);
+  await ok(await review());await ok(await publish());
+  const policy=async()=>(await fetch(api.url+'/rpc/read_journey_policy_v4',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+  expect((await policy()).career?.id).toBe(ruleId);
+  await submit(publisher,'calibration.rollback',{},ruleId);
+  expect((await policy()).career).toBeNull();
+  await grant(holdout,false);
+  await submit(train,'outcome.withdraw',{});
+  expect((await eligible()).map(x=>x.owner)).toEqual([late]);
+  expect((await client.query('select owner from journey_private_v4.evaluation_cases where rule_id=$1',[ruleId])).rows).toEqual([{owner:late}]);
+  await grant(holdout,true);
+  expect((await eligible()).map(x=>x.owner)).toEqual([late]);
+  await grant(late,false,'operations');
+  const personal=await submit(late,'application.save',{title:'自填岗位',careerId:'school-teacher',stage:'已投递',origin:'external'});
+  expect(personal.records.application).toHaveLength(1);
+  expect((await eligible()).map(x=>x.owner)).toEqual([late]);
+},30000);
