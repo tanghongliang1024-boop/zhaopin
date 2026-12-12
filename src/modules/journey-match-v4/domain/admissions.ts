@@ -86,7 +86,8 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
     for(const h of linesByUnit.get(key)??[]){
       // The same major and batch can change subject requirements across years.
       // Never reuse a reference line when the two scopes cannot be matched.
-      if(!subjectScope(p)||subjectScope(h)!==subjectScope(p))continue;
+      // The same placeholder on both records is not a known subject requirement.
+      if(qualification==='unknown'||!subjectScope(p)||subjectScope(h)!==subjectScope(p))continue;
       const conversions=h.minScore==null?undefined:ranks.get(h.year+'/'+h.minScore);
       const comparable=h.level==='major'||h.level==='group'||h.level==='school';
       if(!comparable||!batch(h)||(h.level==='group'&&!h.groupCode)||(h.level==='major'&&!h.majorName))continue;

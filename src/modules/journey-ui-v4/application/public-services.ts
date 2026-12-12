@@ -68,6 +68,9 @@ export function publicMarket(postings:(scope:MarketScope)=>readonly MarketPostin
       return {...row,code:row.cityCode,coverage:local.coverage,observedOpen:local.openCount,
         sourceUrls:local.coverageSources,asOf:local.lastCheckedAt,reason:local.coverageReason,searchUrl:local.searchUrl};
     });
-    return {...market,cities};
+    // Current openings and rolling samples have different time scopes. Keep
+    // postings without known workplaces in the national opening count only.
+    const national=query(scope);
+    return {cities,uniqueOpen:national.openCount,windowDays:market.windowDays,asOf:at};
   };
 }

@@ -51,3 +51,11 @@ it.each(['物理+生物', '', null])('does not borrow a rank from a changed or u
   expect(option?.qualification).toBe('eligible');
   expect(option?.band).toMatchObject({label:'无法分层',hits:null});
 });
+
+it.each(['待核实','未知','详见招生章程'])('identical unresolved requirements do not prove a comparable history: %s',subjectRequirements=>{
+  const plan={...record,subjectRequirements};
+  const history=[2023,2024,2025].map(year=>({...plan,year,type:'admission',id:'h'+year,minRank:1200}));
+  const [option]=makeAdmissionOptions(input,[plan,...history],[source]);
+  expect(option?.qualification).toBe('unknown');
+  expect(option?.band).toMatchObject({label:'无法分层',hits:null});
+});

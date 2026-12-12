@@ -85,7 +85,9 @@ for(const [y,minRank] of [[2023,9000],[2024,10000],[2025,12000]])tables[y+'.json
       assert.equal((body.match(/至少 1/g)||[]).length,2);
       assert.equal((body.match(/未达到可比样本门槛/g)||[]).length,2);
       assert.equal((body.match(/缺同批人数或名额/g)||[]).length,2);
-      assert.match(body,/全国.*去重.*1 条/);
+      assert.match(body,/全国.*当前开放.*去重.*1 条/);
+      assert.match(body,/近90天可用税前月薪样本/);
+      assert.doesNotMatch(body,/近 90 天核验的全国/);
     });
     await other.selectOption('');
     for(const [code,label] of [['3','本站已核验 0 条'],['4','部分盘点'],['5','未盘点'],['6','暂不可读']]){

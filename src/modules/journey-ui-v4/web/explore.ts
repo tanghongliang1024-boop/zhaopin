@@ -35,11 +35,11 @@ export function explore(atlas:Atlas,s:ViewState,now:Date,market?:Services['marke
     const scope=complete?'已完成盘点':r?.coverage==='partial'?'部分盘点':r?.coverage==='unreviewed'?'未盘点':
       r?.coverage==='unavailable'?'来源暂不可读':'盘点依据待核实';
     const count=complete?'本站已核验 '+r.observedOpen+' 条':r?.observedOpen?'至少 '+r.observedOpen+' 条':'盘点未完成，当前资料不足';
-    return item(name,facts([['职业和届别',(c?.name??'')+' · '+s.cohort+'届'],['盘点范围',scope],['已核验开放职位',count],['最近核验',r?.asOf??'尚无核验日期'],['已核验来源数',r?.sourceUrls.length??'待核实'],['城市产业',city?.industry??'本地资料待补'],['近90天可用税前月薪样本',r?.salaryN??'未知'],['排除薪资样本',r?.excludedSalary??'未知'],['覆盖单位',r?.employers??'未知'],['税前月薪中点 P25/P50/P75',r?.quartiles?.join(' / ')??'未达到可比样本门槛'],['竞争',r?.competition?r.competition.period+' · '+r.competition.applications+'人 / '+r.competition.seats+'名额':'缺同批人数或名额'],['就业流向',city?.flow??'资料待补']])+note(r?.reason??'')+
+    return item(name,facts([['职业和届别',(c?.name??'')+' · '+s.cohort+'届'],['盘点范围',scope],['当前已核验开放职位',count],['最近核验',r?.asOf??'尚无核验日期'],['已核验来源数',r?.sourceUrls.length??'待核实'],['城市产业',city?.industry??'本地资料待补'],['近'+(observations?.windowDays??90)+'天可用税前月薪样本',r?.salaryN??'未知'],['排除薪资样本',r?.excludedSalary??'未知'],['覆盖单位',r?.employers??'未知'],['税前月薪中点 P25/P50/P75',r?.quartiles?.join(' / ')??'未达到可比样本门槛'],['近'+(observations?.windowDays??90)+'天核验的竞争样本',r?.competition?r.competition.period+' · '+r.competition.applications+'人 / '+r.competition.seats+'名额':'缺同批人数或名额'],['就业流向',city?.flow??'资料待补']])+note(r?.reason??'')+
       link(city?.sourceUrl,'城市资料来源')+' '+link(r?.searchUrl,'查找岗位原文')+(r?.sourceUrls.length?'<details><summary>核验来源</summary>'+r.sourceUrls.map((url,i)=>link(url,'来源 '+(i+1))).join(' · ')+'</details>':''));
   };
-  const national=observations&&s.region?note('近 '+observations.windowDays+' 天核验的全国同职业、同届开放样本按职位和批次去重，'+
-    (observations.uniqueOpen?'已观察到 '+observations.uniqueOpen+' 条。':'暂缺开放样本。')+'跨城岗位在各工作地分别显示。统计截至 '+observations.asOf+'。'):'';
+  const national=observations&&s.region?note('全国同职业、同届当前开放样本按职位和批次去重，'+
+    (observations.uniqueOpen?'已观察到 '+observations.uniqueOpen+' 条。':'暂缺开放样本。')+'跨城岗位在各工作地分别显示，工作地未明确的开放岗位仅计入全国。统计截至 '+observations.asOf+'。'):'';
   const coverage=atlas.coverage?.(s.majorLevel);
   const directory=coverage?panel('专业目录覆盖',facts([['目录版本',coverage.version],['专业总数',coverage.total],['已有直接方向',coverage.direct.length],['仅有相近方向',coverage.related.length],['待补方向',coverage.pending.length]])+'<details><summary>查看未映射专业代码</summary><p>'+esc(coverage.pending.join('、')||'暂无')+'</p></details>'):'';
 
