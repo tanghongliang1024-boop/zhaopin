@@ -17,7 +17,7 @@ export interface Atlas {version:string;regions?:readonly {code:string;name:strin
 export interface Features {recommendations:boolean;transfer:boolean;notifications:boolean;schoolReports:boolean}
 export type Policy=Record<'admissions'|'study'|'career',{id:string;ruleVersion:string;phase:string;weights:{P:number;C:number;S:number;R:number}}|null>;
 export interface MarketCity {code:string;coverage:string;observedOpen:number;sourceUrls:readonly string[];asOf:string|null;reason:string;searchUrl:string;salaryN:number;excludedSalary:number;quartiles:readonly number[]|null;employers:number;competition:{period:string;applications:number;seats:number;ratio:number}|null}
-export interface Services {market?(careerId:string,cohort:number,at:string,regions:string[]):MarketCity[];policy():Promise<Policy>;features():Promise<Features>;account:Account;atlas:Atlas;now():Date;id():string}
+export interface Services {market?(careerId:string,cohort:number,at:string,regions:string[]):{cities:MarketCity[];uniqueOpen:number;windowDays:number;asOf:string};policy():Promise<Policy>;features():Promise<Features>;account:Account;atlas:Atlas;now():Date;id():string}
 export function entries(w:Workspace|undefined,key:string){return w?.records[key]??[];}
 export function latest(w:Workspace|undefined,key:string){
   const seen=new Set<string>();
