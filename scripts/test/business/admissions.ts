@@ -15,7 +15,7 @@ const year=2026;
 const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
 // Independent audited release inventory: commit 3e0aa06, dist/admissions-db, 2 Dec 2026.
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
-// Only this version has a pinned hash. Future source corrections should use a new version.
+// Reconcile source corrections and update the inventory together with their new version.
 const snapshot={version:'20261202-public-plans-3',sha256:'736167aff1a269b6b8d0b8f191f43c219decbc7bd3ac8681e729f709b1348461'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
@@ -35,6 +35,11 @@ export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[]
 interface ProvinceCoverage {
   province:string; plans:number; exactSchools:number; bandReady:number; withHistory:number; catalogMapped:number;
   years:Record<number,{plan:number; admission:number; rank:number}>;
+}
+
+export function verifySnapshot(version:string,hash:string) {
+  if (version!==snapshot.version) return '未核验的招生版本 '+version+'，请先核对新来源和分片清单';
+  return hash!==snapshot.sha256?'冻结版本的分片或清单内容已改变':'';
 }
 
 export function auditAdmissions(){
@@ -111,11 +116,10 @@ export function auditAdmissions(){
     if(metrics.records!==manifest.totals.records||sourceIds.size!==manifest.totals.sources||entries.length!==manifest.totals.provinces)
       issues.push('总条数、来源数或省份数与清单不符');
     if(readdirSync(db).some(f=>f.endsWith('.json')&&!digests.has(f)))issues.push('存在未登记的发布分片');
-    if(manifest.version===snapshot.version){
-      const h=createHash('sha256');
-      for(const f of [...digests.keys()].sort())h.update(f+'\0').update(digests.get(f)!);
-      if(h.digest('hex')!==snapshot.sha256)issues.push('冻结版本的分片或清单内容已改变');
-    }
+    const h=createHash('sha256');
+    for(const f of [...digests.keys()].sort())h.update(f+'\0').update(digests.get(f)!);
+    const deviation=verifySnapshot(manifest.version,h.digest('hex'));
+    if(deviation)issues.push(deviation);
     if(!metrics.plans)issues.push(`${year} 没有可核验的计划行`);
     if(metrics.bandReady<metrics.plans)gaps.push(`${year}年三年可比分层 ${metrics.bandReady}/${metrics.plans} 条计划，至少关联过一年历史资料的有 ${metrics.withHistory} 条`);
     if(metrics.catalogMapped<metrics.plans)gaps.push(`${year}年已关联国家目录专业代码 ${metrics.catalogMapped}/${metrics.plans} 条计划`);

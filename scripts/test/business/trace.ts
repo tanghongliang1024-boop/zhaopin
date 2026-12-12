@@ -2,6 +2,13 @@ import {existsSync, readFileSync, statSync} from 'node:fs';
 
 // Word §§2–6, V4 §8. Do not infer scope from paths, test counts or implemented features.
 const groups = {B:5,H:6,U:7,G:5,O:5,P:4,K:5,M:4,A:8};
+export function releaseBlockers(trace:readonly string[], jobs:{statusDifferences:readonly unknown[]; editorialKeywords:number}|null) {
+  const blocked = [...trace];
+  if (!jobs) blocked.push('招聘审计未执行');
+  if (jobs?.statusDifferences.length) blocked.push('跨端报名状态冲突');
+  if (jobs?.editorialKeywords) blocked.push('编辑提示进入公告原文');
+  return blocked;
+}
 const required = Object.entries(groups).flatMap(([prefix,size]) =>
   Array.from({length:size},(_,index)=>prefix+String(index+1).padStart(2,'0')));
 

@@ -1,6 +1,12 @@
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
-import {auditTrace} from '../../scripts/test/business/trace';
+import {auditTrace,releaseBlockers} from '../../scripts/test/business/trace';
+
+it('cannot sign off real contradictions by changing the human review log', () => {
+  expect(releaseBlockers([],{statusDifferences:['role'],editorialKeywords:2})).toEqual(['跨端报名状态冲突','编辑提示进入公告原文']);
+  expect(releaseBlockers([],null)).toContain('招聘审计未执行');
+  expect(releaseBlockers([],{statusDifferences:[],editorialKeywords:0})).toEqual([]);
+});
 
 it('rejects empty registers, missing V4 journeys and source requirements', () => {
   const issues = auditTrace('').issues.join(' ');

@@ -1,4 +1,8 @@
 import {describe,expect,it} from 'vitest';
+import {verifySnapshot} from '../../scripts/test/business/admissions';
+it('requires a newly sourced snapshot to carry its own independently reviewed baseline',()=>{
+  expect(verifySnapshot('unknown-version','')).toMatch(/未核验/);
+});
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
 
