@@ -69,7 +69,7 @@ describe('FR-012 explicit job comparison', () => {
     const inputs=['2027','2028','2027'].map(batch=>job({batch}));
     expect(compareJobs(profile(),inputs,regions,now).map(c=>c.job.batch)).toEqual(['2027','2028']);
   });
-  it.each(['需接受出差、倒班，二者选一','需接受出差和夜班，至少选一','需接受出差、倒班；两者任选其一','需接受出差或倒班，二者任选其一','要求接受轮班或者出差','出差、夜班至少满足一项','接受出差或无需倒班'])(
+  it.each(['需接受出差，或倒班','需接受出差；或者轮班','需接受出差、倒班，二者选一','需接受出差和夜班，至少选一','需接受出差、倒班；两者任选其一','需接受出差或倒班，二者任选其一','要求接受轮班或者出差','出差、夜班至少满足一项','接受出差或无需倒班'])(
     'retains alternative arrangements without deciding the two separately: %s', requirements=>{
       const student: Profile={...profile(),travel:'no',shifts:'yes'};
       const [result]=compareJobs(student,[job({requirements})],regions,now,deadlineInfo);
