@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, expect, test } from 'vitest';
 import { Client } from 'pg';
+import { overlappingWrites } from '../fixtures/overlapping-writes';
 // @ts-expect-error Test infrastructure is a Node ESM helper, not domain code.
 import { startDatabase } from '../../scripts/test/local-db.mjs';
 import type { Profile } from '../../src/contracts/growth';
@@ -28,8 +29,15 @@ test('FR-006 A/B所有私人载荷隔离、匿名拒绝、历史不能篡改',as
 });
 test('FR-005 相同revision并发只能一个提交，另一个明确冲突',async()=>{
   const one=base(),two=base();one.major='计算机';two.major='软件工程';
-  const results=await Promise.allSettled([asUser(a,'select public.save_growth_profile($1::jsonb,1,true)',[JSON.stringify(one)]),asUser(a,'select public.save_growth_profile($1::jsonb,1,true)',[JSON.stringify(two)])]);
+  const save=(profile:Profile)=>asUser(a,'select public.save_growth_profile($1::jsonb,1,true) as value',[JSON.stringify(profile)]);
+  const results=await overlappingWrites(db.client,a,'growth',[()=>save(one),()=>save(two)]);
   expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1);const fail=results.find(r=>r.status==='rejected');expect(fail?.status==='rejected'&&fail.reason.code).toBe('40001');
+  const saved=(await asUser(a,'select public.read_growth_profile() as value'))[0].value;
+  expect(saved.revision).toBe(2);
+  const winner=results[0]!.status==='fulfilled'?one:two;
+  expect(saved.current.profile.major).toBe(winner.major);
+  expect(saved.history).toHaveLength(2);
+  expect((await save(winner))[0].value).toEqual(saved);
 });
 test('FR-004/006 客户端伪造字段和错关联被服务端拒绝，版本不增长',async()=>{
   for(const malicious of [{...base(),assessment:{items:[{state:'met'}]}},{...base(),goals:[{careerId:'software-development',regionCodes:['999999']}]},{...base(),evidence:[{requirementId:'qa-design',state:'has',title:'',note:'',url:'javascript:alert(1)',date:''}]}]) await expect(asUser(a,'select public.save_growth_profile($1::jsonb,2,true)',[JSON.stringify(malicious)])).rejects.toBeDefined();
