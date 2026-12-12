@@ -3,6 +3,31 @@ import {test} from './fixtures/offline-board';
 
 const auditAt=new Date('2026-12-12T20:27:00+08:00');
 
+test('metadata refreshes cannot reopen corrected vacancies or create university reminders',async({page})=>{
+  await page.route('**/workbook.js*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:await response.text()+`
+      ;window.POSITIONS.find(row=>row.code==='221723853682902517').verifiedAt='2026-12-09';
+      Object.assign(window.POSITIONS.find(row=>row.company==='武汉光迅科技股份有限公司'&&row.title==='嵌入式软件工程师'),
+        {verifiedAt:'2026-12-09',deadlineAt:'2026-12-30T15:59:00Z'});
+      document.documentElement.dataset.timingFixture='applied';
+    `});
+  });
+  await page.clock.setFixedTime(auditAt);
+  await page.goto('/#job?id=gp-221723853682902517');
+  await expect(page.locator('html')).toHaveAttribute('data-timing-fixture','applied');
+  const detail=page.locator('#detail');
+  await expect(detail).toContainText('已截止');
+  await expect(detail).toContainText('2026年12月1日 12:39:12');
+  await expect(detail.locator('[data-calendar]')).toHaveCount(0);
+  await page.getByRole('button',{name:'关闭详情',exact:true}).click();
+  await page.goto('/#positions');
+  await page.locator('#search').fill('武汉光迅科技股份有限公司 嵌入式软件工程师');
+  await page.locator('#cards .articlebtn').click();
+  await expect(detail).toContainText('报名期限待核实');
+  await expect(detail.locator('[data-calendar]')).toHaveCount(0);
+});
+
 test('V2 electrical jobs and each corresponding detail agree after a source correction',async({page})=>{
   await page.clock.setFixedTime(auditAt);
   await page.goto('/#growth/targets');

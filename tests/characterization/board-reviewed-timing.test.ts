@@ -39,6 +39,26 @@ describe('job page validity is not the employer application deadline',()=>{
       expect(applyBoardTimingReview(refreshed,at).timingNote).toContain('2026-12-30');
     }
   });
+  it.each([
+    {deadlineTime:'23:59:00'},
+    {deadlineAt:'2026-12-30T23:59:00+08:00'},
+    {deadlineAt:'2026-12-30T15:59:00Z'},
+    {deadlineAt:'2026-12-30 23:59'}
+  ])('treats a re-encoded university expiration as the same instant after a refresh %o',change=>{
+    expect(notices).toHaveLength(3);
+    for(const raw of notices){
+      const row=Object.freeze({...raw,verifiedAt:'2026-12-09',...change});
+      const reviewed=applyBoardTimingReview(row,at);
+      expect(Deadlines.info(reviewed,at)).toMatchObject({state:'unknown',listed:true,canCalendar:false,cutoff:null});
+      expect(Deadlines.calendar(reviewed,at)).toBe('');
+      expect(reviewed.source).toBe(row.source);
+      expect(reviewed.requirements).toBe(row.requirements);
+      expect(reviewed.timingNote).toContain('职位页有效期');
+      const updated={...row,deadlineAt:'2026-12-30T18:00:00+08:00'};
+      expect(applyBoardTimingReview(updated,at)).toBe(updated);
+      expect(Deadlines.info(updated,at)).toMatchObject({state:'open',canCalendar:true});
+    }
+  });
   it('preserves newer employer corrections, unrelated notices and explicit closures',()=>{
     const row=notices.find(r=>r.title==='嵌入式软件工程师')!;
     expect(row).toBeDefined();
@@ -55,6 +75,29 @@ describe('job page validity is not the employer application deadline',()=>{
 });
 
 describe('reviewed dates and the recruiting board',()=>{
+  // All six corrected publication times that differ from the shipped board snapshot.
+  it.each([
+    ['221723853682902517','2027-07-30','2026-12-01T12:39:12+08:00'],
+    ['221723851115988469','2027-07-30','2026-12-01T12:39:29+08:00'],
+    ['221723850059023861','2027-07-30','2026-12-01T12:39:39+08:00'],
+    ['217158527993512943','2026-12-06','2026-12-02T10:30:50+08:00'],
+    ['225413387322917926','2027-01-31','2026-12-02T15:02:14+08:00'],
+    ['218191542152594982','2026-11-30','2026-12-02T16:42:40+08:00']
+  ])('keeps the corrected cutoff for %s after a metadata refresh, but accepts a new deadline',(code,prior,end)=>{
+    const at=Date.parse('2026-12-12T20:27:00+08:00');
+    const refreshed=Object.freeze({...original(code),verifiedAt:'2026-12-09'});
+    expect(refreshed.deadlineAt).toBe(prior+'T23:59:59+08:00');
+    for(const input of [refreshed,{...refreshed,deadlineAt:prior+'T15:59:59Z'},{...refreshed,deadlineAt:'',deadlineTime:'23:59:59'}]){
+      const reviewed=applyBoardTimingReview(input,at);
+      expect(Deadlines.info(reviewed,at)).toMatchObject({state:'closed',listed:false,canCalendar:false,cutoff:Date.parse(end)});
+      expect(Deadlines.calendar(reviewed,at)).toBe('');
+      expect(reviewed.source).toBe(input.source);
+    }
+    for(const change of [{source:'https://example.org/replacement'},{batch:'下一批'},{deadlineAt:'2027-02-01T16:00:00+08:00'}]){
+      const updated={...refreshed,...change};
+      expect(applyBoardTimingReview(updated,at)).toBe(updated);
+    }
+  });
   it.each([
     ['221723853682902517','2026-12-01T12:39:12+08:00'],
     ['221723851115988469','2026-12-01T12:39:29+08:00'],
