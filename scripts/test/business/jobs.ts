@@ -89,24 +89,30 @@ function measure(at:string,now:number,issues:Set<string>,gaps:string[]){
   const notes=new Map(reviewRows.map(job=>[reviewKey(job),job.requirements.filter(r=>r.id==='source-conditions').map(r=>r.quote)]));
   const publicJobs=publicReads({version:atlasVersion,careers,cities,majors,sources,exploreMajor},queryAtlasJobs);
   const withEditorialKeyword=new Set<string>();
+  for(const job of published){
+    const key=reviewKey(job),editorial=notes.get(key);
+    if(editorial&&job.requirements.some(r=>editorial.includes(r.quote)))withEditorialKeyword.add(key);
+  }
   for(const year of new Set([cohort,...reviewRows.flatMap(job=>job.cohorts)])){
     for(const option of publicJobs.jobs('','',year,at).items){
       const key=reviewKey(option),editorial=notes.get(key);
-      if(editorial&&option.keywords?.some(k=>editorial.includes(k.quote)))withEditorialKeyword.add(key);
+      if(editorial&&(option.keywords?.some(k=>editorial.includes(k.quote)||editorial.includes(k.term))
+        ||option.quotes.some(q=>editorial.includes(q))
+        ||option.checks?.({}).some(r=>editorial.includes(r.label))))withEditorialKeyword.add(key);
     }
   }
   const editorialKeywords=withEditorialKeyword.size;
   const beijingDay=new Date(now+8*3600000).toISOString().slice(0,10);
   const overdue=coverageCells.filter(c=>c.nextReview<beijingDay).length;
   const classified=countByBasis.reviewed+countByBasis.historical;
-  if(classified<boardListed)gaps.push('在招列表中仅 '+classified+'/'+boardListed+' 条可按标准职业筛选（含历史映射）');
-  if(boardUnknown||boardRolling)gaps.push('在招汇总含期限未知 '+boardUnknown+' 条和招满即止 '+boardRolling+' 条');
-  if(boardWithoutReviewDate)gaps.push(boardWithoutReviewDate+' 条在招记录缺少逐岗核验日期');
+  if(classified<boardListed)gaps.push('可浏览岗位中仅 '+classified+'/'+boardListed+' 条可按标准职业筛选（含历史映射）');
+  if(boardUnknown||boardRolling)gaps.push('可浏览岗位中期限未知 '+boardUnknown+' 条和招满即止 '+boardRolling+' 条');
+  if(boardWithoutReviewDate)gaps.push(boardWithoutReviewDate+' 条可浏览岗位缺少逐岗核验日期');
   if(overdue)gaps.push(overdue+' 个职业与地区单元已超过计划核验日期');
   if(statusDifferences.length)gaps.push(statusDifferences.length+' 个精确对应的职位在两端开放判断不同：'+statusDifferences.map(x=>x.id).join('、'));
   if(activeCareers<metricsByCareer.length)gaps.push(cohort+' 届有可投样本的职业为 '+activeCareers+'/'+metricsByCareer.length);
   if(withoutCriteria)gaps.push(withoutCriteria+' 条已复核职位没有可逐项判断的资格条件');
-  if(editorialKeywords)gaps.push(editorialKeywords+' 条已复核职位的编辑提示可进入公告关键词');
+  if(editorialKeywords)gaps.push(editorialKeywords+' 条已复核职位的编辑提示进入条件、原文或关键词');
   return {at,cohort,seedVersion,catalogVersion:graduate.catalogVersion,catalogAsOf:graduate.asOf,
     boardRows:roles.length,boardListed,boardOpen,boardRolling,boardUnknown,boardClassifiedListed:classified,boardWithoutReviewDate,
     listedByClassification:countByBasis,graduateVersionRows:atlasJobs.length,graduatePublished:published.length,

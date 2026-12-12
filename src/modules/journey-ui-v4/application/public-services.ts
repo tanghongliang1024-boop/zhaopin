@@ -1,4 +1,4 @@
-import {queryJobs,assessRequirements,type Query,type Result,type Facts} from '../../graduation';
+import {queryJobs,jobWithSourceTerms,requirementOrigin,hasSource,assessRequirements,type Query,type Result,type Facts} from '../../graduation';
 import {deriveMatch,loadAdmissionOptions,extractJobKeywords} from '../../journey-match-v4';
 import type {Atlas} from '../contracts';
 import type {JobOption,PublicReads} from '../contracts';
@@ -29,13 +29,19 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):P
     },
     jobs(careerId,region,cohort,at){
       const result=query({careerId,...(region?{regionCode:region}:{}),cohort,at});
-      const items:JobOption[]=result.items.map(({job,status})=>({
+      const items:JobOption[]=result.items.map(({job:raw,status})=>{
+        const job=jobWithSourceTerms(raw);
+        const originals=hasSource(job.sourceUrl)?job.requirements.filter(r=>requirementOrigin(r)==='source'):[];
+        return {
+        ...(status==='unknown'&&job.timingEvidence?{timingEvidence:job.timingEvidence}:{}),
+        ...(job.reviewNote?{reviewNote:job.reviewNote}:{}),
         id:job.id,batch:job.batch,version:job.version,title:job.title,company:job.company,location:job.location,
-        regionCodes:job.regionCodes,sourceUrl:job.sourceUrl,salary:job.salary,shift:job.shift,major:job.major,certificate:job.certificate,status:opening[status]??'待核实',quotes:job.requirements.map(r=>r.quote),careerId,
+        regionCodes:job.regionCodes,sourceUrl:job.sourceUrl,salary:job.salary,shift:job.shift,major:job.major,certificate:job.certificate,status:opening[status]??'待核实',quotes:originals.map(r=>r.quote),careerId,
         inputs:job.requirements.flatMap(req=>req.conditions.map(cond=>({key:cond.key,value:cond.value,label:req.quote}))),
         checks:(facts:Facts)=>assessRequirements(job.requirements,facts).items.map(i=>({label:i.requirement.quote,status:i.label,detail:i.detail,priority:i.requirement.priority,when:i.requirement.when,keys:i.requirement.conditions.map(c=>c.key)})),
-        keywords:extractJobKeywords(job.requirements.map(r=>({id:r.id,quote:r.quote,source:job.sourceUrl})),[])
-      }));
+        keywords:extractJobKeywords(originals.map(r=>({id:r.id,quote:r.quote,source:job.sourceUrl})),[])
+        };
+      });
       return {items,coverage:result.coverage,reason:result.coverageReason};
     }
   };

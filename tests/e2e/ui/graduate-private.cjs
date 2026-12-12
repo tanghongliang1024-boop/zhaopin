@@ -28,7 +28,10 @@ async function checkPrivate(page,base){
           const next=structuredClone(state()); next.revision++;
           if(c.type==='application.add')next.applications=[{id:'application1',jobId:c.jobId,batch:c.batch,attempt:1,stage:'待投递'}];
           if(c.type==='application.update'){Object.assign(next.applications[0],{stage:c.stage,reason:c.reason,interviewAt:c.interviewAt,
-            snapshot:{applicationTermsRetained:false,version:'v1',terms:{location:'历史页保留的地点'}}});}
+            snapshot:{applicationTermsRetained:false,version:'v1',terms:{location:'历史页保留的地点',requirements:[
+              {id:'source-conditions',quote:'请核对用人单位原文的学历、专业、经验及其他适用条件。',conditions:[]},
+              {id:'shift',quote:'须轮班',conditions:[]}
+            ]}}});}
           if(c.type==='outcome.save')next.outcome={status:c.status,workRegion:c.workRegion};
           if(c.type==='outcome.withdraw')next.outcome=null;
           if(c.type==='consent.stats')next.statsConsent=c.enabled;
@@ -58,6 +61,8 @@ async function checkPrivate(page,base){
   await app.getByText('申请时的依据').click();
   await app.getByText('申请时条款未留存',{exact:true}).waitFor({timeout:2000});
   await app.getByText('历史页保留的地点').waitFor();
+  assert.deepEqual(await app.locator('dt').filter({hasText:'招聘条件'}).evaluateAll(ns=>ns.map(n=>n.nextElementSibling.textContent)),['须轮班']);
+  await app.getByText('核对提示',{exact:true}).waitFor({timeout:2000});
   await page.locator('#v3-outcome').getByLabel('去向状态').selectOption('employed');
   await page.locator('#v3-outcome').getByLabel('实际工作地').selectOption('430100');
   await page.evaluate(()=>window.privateFixture.fail());

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { atlasJobs, pilotJobs } from '../../src/modules/career-atlas-v4';
+import { verifiedBoardJobs } from '../../src/modules/career-atlas-v4/board-mapping';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { Job } from '../../src/modules/graduation/domain/types';
@@ -20,16 +21,28 @@ test('every published revision and review is present in the migrated private cat
     postings.push(...JSON.parse(await readFile(directory + filename, 'utf8')));
   }
   const key = (id: string, batch: string, version: string) => JSON.stringify([id, batch, version]);
-  // Legacy revisions keep the exact original terms even when browse-only aliases are added.
-  const existing = new Set(postings.map(job => key(job.id,job.batch,job.version)));
-  postings.push(...atlasJobs.filter(job => !existing.has(key(job.id,job.batch,job.version))));
+  // Match the complete database to the frozen postings, before aliases and review notes.
+  postings.push(...pilotJobs, ...verifiedBoardJobs);
   const { rows } = await db.client.query('select job_id, batch, version, published_at, terms from job_private.postings');
   const byRevision = new Map(postings.map(job => [key(job.id, job.batch, job.version), job]));
   expect(rows).toHaveLength(postings.length);
   expect(byRevision.size).toBe(postings.length);
+  expect(atlasJobs.map(j=>key(j.id,j.batch,j.version)).sort()).toEqual([...byRevision.keys()].sort());
+  const published=new Map(atlasJobs.map(j=>[key(j.id,j.batch,j.version),j]));
   for (const row of rows) {
     const expected = byRevision.get(key(row.job_id, row.batch, row.version));
     expect(row.terms).toEqual(expected);
+    // The board test checks all 175 revisions including both compound clauses.
+    // For earlier versions the only allowed differences are the FDE alias and legacy prompt.
+    if(row.version!=='board-20261206'){
+      const view=structuredClone(expected!);
+      if(view.careerIds.includes('ai-forward-deployed-engineer'))view.careerIds.push('ai-application');
+      if(view.requirements.some(r=>r.quote==='详见职位描述')){
+        view.reviewNote='详见职位描述';
+        view.requirements=view.requirements.filter(r=>r.quote!=='详见职位描述');
+      }
+      expect(published.get(key(row.job_id,row.batch,row.version))).toEqual(view);
+    }
     expect(row.published_at.toISOString()).toBe(new Date(expected!.versionAt).toISOString());
   }
   const reviews = JSON.parse(await readFile(directory + 'classification-reviews.json', 'utf8')) as {
