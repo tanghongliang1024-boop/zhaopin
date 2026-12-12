@@ -10,7 +10,7 @@ export {careers,coverageCells,jobs,catalogVersion,dataAsOf};
 export {nationalRegions,regions as priorityRegions} from '../regions';
 export {selectJobs} from './domain/query';
 export {assessRequirements} from './domain/eligibility';
-export {currentVersions,timestamp,hasSource} from './domain/openings';
+export {currentVersions,reviewedWindow,timestamp,hasSource} from './domain/openings';
 
 export function queryJobs(input:Query, records=jobs, cells=coverageCells):Result {
   return selectJobs(input,{jobs:records,cells,careers,regions:nationalRegions,version:catalogVersion,asOf:dataAsOf});

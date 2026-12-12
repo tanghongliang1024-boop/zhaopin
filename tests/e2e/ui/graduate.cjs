@@ -98,6 +98,16 @@ async function run() {
     await page.locator('#accountDialog[open]').waitFor();
     await page.getByRole('button',{name:'关闭账号窗口'}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px viewport overflows');
+    await page.clock.setFixedTime(new Date('2026-12-12T21:00:00+08:00'));
+    await page.goto(base+'/graduate.html?career=software-development');
+    await page.getByLabel('岗位条件',{exact:true}).fill('武汉光迅');
+    const software=page.locator('[data-job-id="accelink-2027-app-software"]');
+    await expect(software).toContainText('报名状态待核实',{timeout:1600});
+    await expect(software.getByRole('link')).toHaveAttribute('href','https://jy.scu.edu.cn/index/index/employjobdetail.html?data=MDAwMDAwMDAwMJG6n3_Ed6imi4qQtLh4Y96Kz7bOspzddricp9CWi5qikaeWacSdqLqGfaK2w4iil5C4zNbGiL-E');
+    await software.getByRole('button',{name:'查看岗位'}).click();
+    await expect(page.locator('#v3-detail')).toContainText('企业报名期限待核实');
+    await expect(page.locator('#v3-detail')).toContainText('职位有效期');
+    await expect(page.locator('#v3-detail dd')).not.toContainText(['2026-12-30']);
     await page.clock.setFixedTime(new Date('2026-12-06T21:00:00+08:00'));
     await page.goto(base+'/graduate.html?career=software-development');
     await page.getByLabel('岗位条件',{exact:true}).fill('内蒙古航天红峡化工');
