@@ -1,6 +1,6 @@
 import type {AccountPort} from '../../../contracts/growth';
 import {atlasJobs as jobs,nationalRegions,careers,fieldDeployment} from '../../career-atlas-v4';
-import type {Job} from '../../graduation';
+import {requirementOrigin,type Job} from '../../graduation';
 import {esc,external,option,selectValue,stages} from './html';
 import type {EvidenceSelection} from './public';
 import {coverageReport} from './coverage-report';
@@ -45,7 +45,7 @@ function snapshotFields(snapshot:Record<string,unknown>,depth=0):string {
   return Object.entries(snapshot).map(([key,value])=>{
     if(value===null||value==='')return '';
     if(value&&typeof value==='object'&&!Array.isArray(value))return snapshotFields(value as Record<string,unknown>,depth+1);
-    if(key==='requirements'&&Array.isArray(value))return value.flatMap(r=>r&&typeof r.quote==='string'?[`<dt>招聘条件</dt><dd>${esc(r.quote)}</dd>`]:[]).join('');
+    if(key==='requirements'&&Array.isArray(value))return value.flatMap(r=>r&&typeof r.quote==='string'?[`<dt>${requirementOrigin(r)==='editorial'?'核对提示':'招聘条件'}</dt><dd>${esc(r.quote)}</dd>`]:[]).join('');
     return summaryFields[key]&&['string','number'].includes(typeof value)?`<dt>${summaryFields[key]}</dt><dd>${esc(value)}</dd>`:'';
   }).join('');
 }
@@ -70,7 +70,7 @@ export function mountPrivate(doc:Document,svc:Services,displayEvidence:(x:Eviden
     <label>投递阶段<select name="stage" aria-label="投递阶段">${stages.map(s=>option(s,s,a.stage===s)).join('')}</select></label>
     <label>申请时意向<select name="intent">${regionOptions(a.applicationIntent)}</select></label>
     <label>面试时间<input name="interviewAt" type="datetime-local" value="${esc(a.interviewAt?.slice(0,16))}"></label></div>
-    ${!a.snapshot&&j?`<details><summary>当前公告条件 · ${esc(j.version)}</summary><p>${esc(j.company)} · ${esc(j.location)}</p>${j.requirements.map(r=>`<p>${esc(r.quote)}</p>`).join('')}${external(j.sourceUrl,'查看招聘原文')}</details>`:''}<label>选岗理由<textarea name="reason" maxlength="1000">${esc(a.reason)}</textarea></label>
+    ${!a.snapshot&&j?`<details><summary>当前公告条件 · ${esc(j.version)}</summary><p>${esc(j.company)} · ${esc(j.location)}</p>${j.reviewNote?`<p>核对提示 · ${esc(j.reviewNote)}</p>`:''}${j.requirements.map(r=>`<p>${esc(r.quote)}</p>`).join('')}${external(j.sourceUrl,'查看招聘原文')}</details>`:''}<label>选岗理由<textarea name="reason" maxlength="1000">${esc(a.reason)}</textarea></label>
     ${!a.snapshot&&j?`<label><input type="checkbox" name="current" value="${esc(j.version)}"> 我确认当前展示的条款是实际提交时的条款</label>`:''}
     <div class="actions"><button class="primary">保存进度</button>${j?`<button type="button" data-again="${esc(a.id)}">再次申请</button>`:''}</div></form>
     <details><summary>申请时的依据</summary>${a.snapshot?`${a.snapshot.applicationTermsRetained!==true?'<p>申请时条款未留存</p><p>以下为确认时看到的版本。</p>':'<p>本人已确认申请时条款</p>'}${a.snapshot.growthRevoked===true?'<p>关联材料已撤回</p>':''}<dl>${snapshotFields(a.snapshot)}</dl>`:'<p>申请时条款未留存</p>'}<p>申请时意向 · ${esc(regionName(a.applicationIntent))}</p></details></article>`;

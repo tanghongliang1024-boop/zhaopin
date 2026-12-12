@@ -55,7 +55,8 @@ export function studyMatch(atlas:Atlas,workspace:Workspace|undefined,profile:Ent
 export function careerMatch(atlas:Atlas,job:JobOption,region:string,answers:Facts,policy:Policy,pref:StagePreference):StageMatch {
   const checks=job.checks?.(answers)??[],hard=checks.filter(r=>r.priority==='hard'&&r.when==='application');
   const gates:Gate[]=hard.map(r=>({label:r.label,source:job.sourceUrl,state:r.status==='有材料支持'?'met':r.status==='明确缺口'?'unmet':'unknown'}));
-  if(!hard.length)gates.push({label:'缺少可核对的报名硬条件',state:'unknown',source:job.sourceUrl});
+  if(job.reviewNote)gates.push({label:'其余报名条件尚待核实',state:'unknown',source:job.sourceUrl});
+  else if(!hard.length)gates.push({label:'缺少可核对的报名硬条件',state:'unknown',source:job.sourceUrl});
   const open=job.status==='报名期内',closed=['已截止','已撤岗','尚未开始'].includes(job.status);
   gates.push({label:'本批次报名期',state:open?'met':closed?'unmet':'unknown',source:job.sourceUrl});
   const skills=checks.filter(r=>r.when==='application'&&r.keys?.some(k=>!['cohort','major','education','fullTime','shift','travel'].includes(k)));

@@ -4,6 +4,7 @@ import {careers,coverageCells,jobs,catalogVersion,dataAsOf} from './data/catalog
 import {selectJobs} from './domain/query';
 import {summarizePublic} from './domain/operations';
 import reviewLedger from './data/classification-reviews.json';
+export {jobWithSourceTerms,requirementOrigin} from './domain/requirement-origin';
 export type * from './domain/types';
 export {careers,coverageCells,jobs,catalogVersion,dataAsOf};
 export {nationalRegions,regions as priorityRegions} from '../regions';

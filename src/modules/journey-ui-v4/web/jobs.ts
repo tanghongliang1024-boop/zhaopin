@@ -9,6 +9,7 @@ import {primaryJobSummary} from './primary-job';
 import {careerOptions,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
 import type {JobOption,Screen} from './controller';
+const excerpts=(j:JobOption)=>j.keywords??j.quotes.map(quote=>({term:quote,quote,source:j.sourceUrl}));
 const stages=['待投递','已投递','笔试','面试','已获录用','已结束'];
 const stageOptions=stages.map(v=>[v,v] as [string,string]);
 const decisions:[string,string][]=[['pending','待决定'],['accepted','已接受'],['declined','已谢绝']];
@@ -32,13 +33,13 @@ export function jobsScreen():Screen{
       const currentGrant=latest(w,'jobGrowth')[0],grant=c.features.transfer?matchingGrant(currentGrant,chosenProfile):undefined,grantKey=grant?grant.id+'@'+grant.version:'';
       if(activeGrant&&activeGrant!==grantKey){answers={};resume='';}activeGrant=grantKey;
       const materials=authorizedMaterials(grant);
-      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业原文',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资原文',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+link(selected.sourceUrl,'当前公告原文'))+
+      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业要求',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资信息',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+link(selected.sourceUrl,'当前公告原文'))+
         (c.owner&&c.features.transfer?select('job-profile','本人选择带入的职业档案版本',[['','手工核对，不带入'],...profiles.filter(p=>value(p,'careerId')===selected?.careerId).map(p=>[p.id+'@'+p.version,'版本 '+p.version+' · '+value(p,'term')] as [string,string])],profileKey):'')+
         (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别，成果可单独选择。改用其他职业或版本时，以前申请里的授权材料将同时移除。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
         (currentGrant?note('求职已授权的成长版本　'+value(currentGrant,'profileVersion'))+btn('撤回成长授权','revoke-growth'):'')+
-        requirementPreview(selected,answers)+(c.features.recommendations?stageResult('career',careerMatch(catalog,selected,region,answers,c.policy,preference),preference):'')+btn('查看岗位风险提醒','job-warning')+(warningJob===selected.id?note(warningText):'')+'<form data-form="resume-preview"><fieldset><legend>选择要使用的公告关键词</legend>'+(selected.keywords??selected.quotes.map(q=>({term:q,quote:q,source:selected!.sourceUrl}))).map((x,i)=>'<div>'+check('quote',x.term,String(i))+note(x.quote)+link(x.source,'关键词原文')+'</div>').join('')+'</fieldset>'+
+        requirementPreview(selected,answers)+(c.features.recommendations?stageResult('career',careerMatch(catalog,selected,region,answers,c.policy,preference),preference):'')+btn('查看岗位风险提醒','job-warning')+(warningJob===selected.id?note(warningText):'')+'<form data-form="resume-preview"><fieldset><legend>选择要使用的公告关键词</legend>'+(excerpts(selected).length?excerpts(selected).map((x,i)=>'<div>'+check('quote',x.term,String(i))+note(x.quote)+link(x.source,'关键词原文')+'</div>').join(''):note('暂无可引用的公告原句，请查看当前公告原文。'))+'</fieldset>'+
         (materials.length?'<fieldset><legend>选择本人确认的成果</legend>'+materials.map(m=>check('evidence',value(m,'title'),m.id)).join('')+'</fieldset>':'')+
-        save('生成可编辑的简历摘录')+'</form>'+(resume?'<label class="field">简历摘录，可自行复制或编辑<textarea name="resume-text">'+esc(resume)+'</textarea></label><a href="./index.html#resume">打开我的简历</a>':'')+
+        (materials.length||excerpts(selected).length?save('生成可编辑的简历摘录'):'')+'</form>'+(resume?'<label class="field">简历摘录，可自行复制或编辑<textarea name="resume-text">'+esc(resume)+'</textarea></label><a href="./index.html#resume">打开我的简历</a>':'')+
         (c.owner?'<form data-form="job-apply">'+field('reason','我的选岗理由')+(warningId?check('risk-change','本次申请替换了刚查看风险提示的岗位'):'')+select('stage','当前申请状态',stageOptions)+save('确认记录这次申请')+'</form>':c.askLogin())):'';
       if(!c.owner)return browse+job+panel('我的求职记录',c.askLogin());
       const applications=latest(w,'application'),options:[string,string][]=[['','站外机会或未关联'],...applications.map(r=>[r.id,value(r,'title')+' · '+value(r,'stage')] as [string,string])];
@@ -93,7 +94,8 @@ export function jobsScreen():Screen{
       if(k==='outcome')await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data:str(f,'status')==='employed'?from(['status','careerId','region','month','origin','applicationId']):{status:str(f,'status')}});
       if(k==='requirements'&&selected){answers=readFacts(selected,f);c.render();}
       if(k==='resume-preview'&&selected){
-        const quotes=strings(f,'quote').map(n=>selected!.keywords?.[Number(n)]?.term??selected!.quotes[Number(n)]).filter(Boolean);
+        const choices=excerpts(selected);
+        const quotes=strings(f,'quote').map(n=>choices[Number(n)]?.term).filter(Boolean);
         const p=entries(w,'profile').find(e=>e.id+'@'+e.version===profileKey&&value(e,'careerId')===selected!.careerId);const materials=authorizedMaterials(c.features.transfer?matchingGrant(latest(w,'jobGrowth')[0],p):undefined).filter(e=>strings(f,'evidence').includes(e.id));
         if(!quotes.length&&!materials.length)throw Error('请先勾选要使用的公告原句或本人成果。');
         resume=[...quotes.map(q=>'岗位原文　'+q),...materials.map(m=>'本人成果　'+value(m,'title')+'　'+value(m,'contribution')),'岗位来源　'+selected.sourceUrl].join('\n');c.render();
