@@ -43,3 +43,19 @@ it('extracts only actual job terms and shows changed fields between saved values
   expect(changedFields({city:'长沙',major:'甲'},{city:'株洲',major:'甲'})).toEqual([{key:'city',before:'长沙',after:'株洲'}]);
   expect(compareOffers([{id:'a',city:'长沙',salary:'月薪面议'},{id:'b',city:'株洲',salary:''}]).find(x=>x.key==='salary')?.values).toEqual(['月薪面议','未明确']);
 });
+
+it.each(['物理+生物', '', null])('does not borrow a rank from a changed or unverifiable subject scope %s',subjects=>{
+  const history=[2023,2024,2025].map(year=>({...record,year,type:'admission',id:'h'+year,
+    subjectRequirements:year===2024?subjects:record.subjectRequirements,minRank:1000}));
+  const [option]=makeAdmissionOptions(input,[record,...history],[source]);
+  expect(option?.qualification).toBe('eligible');
+  expect(option?.band).toMatchObject({label:'无法分层',hits:null});
+});
+
+it.each(['待核实','未知','详见招生章程'])('identical unresolved requirements do not prove a comparable history: %s',subjectRequirements=>{
+  const plan={...record,subjectRequirements};
+  const history=[2023,2024,2025].map(year=>({...plan,year,type:'admission',id:'h'+year,minRank:1200}));
+  const [option]=makeAdmissionOptions(input,[plan,...history],[source]);
+  expect(option?.qualification).toBe('unknown');
+  expect(option?.band).toMatchObject({label:'无法分层',hits:null});
+});

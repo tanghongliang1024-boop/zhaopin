@@ -1,3 +1,4 @@
+import {scoreCandidate} from '../../../src/modules/journey-match-v4';
 import {mountJourney} from '../../../src/modules/journey-ui-v4';
 import type {Career,Entry,Fields,Workspace} from '../../../src/modules/journey-ui-v4/contracts';
 const career:Career={id:'school-teacher',name:'中小学教师',group:'教育',duty:'面向学生开展语文教学',requirement:'教学设计',evidence:'测试试讲材料',sourceUrl:'https://example.org/teacher',qualification:'按公告核对',industry:'教育',aiSupport:'资料整理',onsite:'课堂教学',directions:[{id:'junior-chinese',name:'初中语文'},{id:'primary-chinese',name:'小学语文'}],tasks:[{id:'teacher:lesson',phase:'foundation',action:'撰写语文教案',deliverable:'一份带学习目标的教案'}]};
@@ -30,7 +31,11 @@ mountJourney(document.getElementById('journey')!,{
   }},
   atlas:{version:'fixture-v1',careers:[career,electrical],cities:[{code:'430100',name:'长沙',province:'湖南',industry:'测试',asOf:'2026-12-01',sourceUrl:'https://example.org/city',supply:'待核实',salary:'待核实',competition:'待核实',flow:'待核实'}],majors:[],sources:[],exploreMajor:()=>({state:'pending',matches:[]})},
   now:()=>new Date('2026-12-03T08:00:00Z'),id:()=>crypto.randomUUID(),
-  match:o=>({score:o.id==='missing'?null:78.5,factors:{P:80,C:60,S:90,R:70},qualification:'eligible',gaps:[],ruleVersion:'fixture-rule'}),
+  match:(o,draft)=>{
+    const item=(points:number|null)=>[{label:'合成资料',source:o.sourceUrl,points,weight:100}];
+    return scoreCandidate({weights:draft.weights,evidence:{P:item(80),C:item(o.id==='missing'?null:60),S:item(90),R:item(70)},
+      gates:[{label:'选科',state:o.qualification==='eligible'?'met':'unknown',source:o.sourceUrl}]});
+  },
   admissions:async input=>{searches.push({owner,major:input.majorQuery});return ['missing','uni-2','uni-1'].map(id=>({id,schoolName:id==='missing'?'合成缺资料学校':id==='uni-2'?'合成学校乙':'合成学校甲',majorName:'汉语言文学',category:'普通',level:'本科',subjectRequirements:'未指定选科限额',sourceUrl:'https://example.org/admission',qualification:'eligible',band:{label:'无法分层',years:[],hits:null},reason:'测试材料'} as const));},
   jobs:id=>({items:id==='electrical-automation'?Array.from({length:49},(_,i)=>({id:'power-job-'+i,batch:'模拟2030',version:'条款初版',title:'合成供配电助理 '+(i+1),company:'模拟机房',location:'长沙',sourceUrl:'https://example.org/jobs/'+i,salary:'面议',shift:'带教轮班',major:'电气自动化',certificate:'上岗条件以原文为准',status:'模拟开放',quotes:['跟岗实习可以提交工单'],careerId:id})):[],coverage:'partial',reason:'岗位盘点未完成'})
 });

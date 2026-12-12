@@ -66,6 +66,7 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
   const scoped=records.filter(r=>r.province===input.province&&r.category===input.subjectGroup);
   const plans=scoped.filter(r=>r.type==='plan'&&r.year===input.year&&r.schoolName&&(!input.school||r.schoolName===input.school)
     && (!input.majorQuery || [r.majorName,r.majorCode,r.text].some(v=>v?.includes(input.majorQuery))));
+  const subjectScope=(r:AdmissionRecord)=>r.subjectRequirements?.normalize('NFKC').replace(/\s+/g,'')??'';
   const linesByUnit=new Map<string,AdmissionRecord[]>();
   const ranks=new Map<string,Set<number>>();
   function unit(row:AdmissionRecord){return JSON.stringify([row.schoolName,batch(row),row.level,row.level==='group'?row.groupCode:row.level==='school'?'':row.majorName,row.groupCode??'']);}
@@ -83,6 +84,10 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
     const qualification=sourceUrl?parseSubjectRequirement(p.subjectRequirements,input.subjects??[]):('unknown' as const);
     const key=unit(p);const history:HistoryLine[]=[];
     for(const h of linesByUnit.get(key)??[]){
+      // The same major and batch can change subject requirements across years.
+      // Never reuse a reference line when the two scopes cannot be matched.
+      // The same placeholder on both records is not a known subject requirement.
+      if(qualification==='unknown'||!subjectScope(p)||subjectScope(h)!==subjectScope(p))continue;
       const conversions=h.minScore==null?undefined:ranks.get(h.year+'/'+h.minScore);
       const comparable=h.level==='major'||h.level==='group'||h.level==='school';
       if(!comparable||!batch(h)||(h.level==='group'&&!h.groupCode)||(h.level==='major'&&!h.majorName))continue;
