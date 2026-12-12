@@ -1,6 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,expect,it} from 'vitest';
 import {verifiedBoardJobs} from '../../src/modules/career-atlas-v4/board-mapping';
+import {atlasJobs} from '../../src/modules/career-atlas-v4';
+import {jobWithSourceTerms} from '../../src/modules/graduation';
 // @ts-expect-error The isolated PostgreSQL fixture is a JavaScript module.
 import {startDatabase} from '../../scripts/test/local-db.mjs';
 
@@ -18,6 +20,9 @@ it('逐行核对毕业端的全部招聘主库修订与服务端冻结条款',as
   for (const row of rows) {
     const job=expected.get(JSON.stringify([row.job_id,row.batch]));
     expect(row.terms).toEqual(job);
+    const current=atlasJobs.find(j=>j.id===row.job_id&&j.batch===row.batch&&j.version==='board-20261206');
+    expect(current?.requirements).toEqual(row.terms.requirements.filter((r:{id:string})=>r.id!=='source-conditions'));
+    expect(current?.reviewNote).toBe('请核对用人单位原文的学历、专业、经验及其他适用条件。');
     expect(row.published_at.toISOString()).toBe(new Date(job!.versionAt).toISOString());
   }
 });
@@ -40,6 +45,11 @@ it('按已认证用户身份记录投递时冻结该设备技师岗位的最新�
     expect(frozen.applications[0].snapshot).toMatchObject({
       version:'board-20261206',applicationTermsRetained:true,terms:{id:job.id,careerIds:['welder'],regionCodes:['510600'],cohorts:[2027],education:'大专及以上'}
     });
+    const raw=frozen.applications[0].snapshot.terms;
+    const view=jobWithSourceTerms(raw);
+    expect(view.requirements.map(r=>r.quote)).toEqual(['2027届大学专科及以上学历毕业生']);
+    expect(view.reviewNote).toBe('请核对用人单位原文的学历、专业、经验及其他适用条件。');
+    expect(raw).toEqual(job);
   } finally {
     await db.client.query('rollback');
   }

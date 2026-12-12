@@ -107,7 +107,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     <dl>${(Object.entries(fields) as [keyof typeof fields,string][]).map(([k,label])=>`<dt>${label}</dt><dd>${esc(textFor(j[k]))}</dd>`).join('')}<dt>招聘人数</dt><dd>${esc(j.headcount??'未列明')}</dd><dt>报名期间</dt><dd>${esc(j.opensAt||'未列明')} 至 ${esc(j.closesAt||'未列明')}</dd></dl>
     ${j.classificationEvidence?`<p><b>职业归类依据</b> · ${esc(j.classificationEvidence)}</p>`:''}
     <p>${external(j.sourceUrl,'查看招聘原文')} · 核验 ${esc(j.verifiedAt)} · 版本 ${esc(j.version)}</p>
-    ${j.training?`<p>培养方式 · ${esc(j.training)}</p>`:''}${j.onsite?`<p>现场职责 · ${esc(j.onsite)}</p>`:''}<h3>个人条件核对</h3><p>${esc(assessment.summary)}</p>
+    ${j.training?`<p>培养方式 · ${esc(j.training)}</p>`:''}${j.onsite?`<p>现场职责 · ${esc(j.onsite)}</p>`:''}<h3>个人条件核对</h3><p>${esc(j.reviewNote&&assessment.summary!=='有明确缺口'?'需要核实':assessment.summary)}</p>
+    ${j.reviewNote?`<p class="muted">核对提示 · ${esc(j.reviewNote)}</p>`:''}
     ${assessment.items.map(i=>`<article><b>${esc(i.label)}</b> · ${i.requirement.priority==='preferred'?'优先项':'硬条件'}<p>${esc(i.requirement.quote)}</p><small>${esc(i.detail)}</small></article>`).join('')}
     ${conditions.size?`<form data-facts><fieldset><legend>补充此次比较的本人信息</legend><div class="grid">${[...conditions.values()].map(c=>requirementInput(c.condition,c.quote)).join('')}</div><button>重新核对</button></fieldset></form>`:''}
     ${matched?`<p>已带入本人选择的成长档案。</p>${matched.evidence.map(e=>`<p>本人材料 · ${esc(e)}</p>`).join('')}`:''}
