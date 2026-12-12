@@ -1,5 +1,6 @@
 import { beforeAll,beforeEach,afterAll,expect,test } from 'vitest';
 import { Client } from 'pg';
+import { overlappingWrites } from '../fixtures/overlapping-writes';
 import { randomUUID } from 'node:crypto';
 // @ts-expect-error Node-only local infrastructure.
 import { startDatabase } from '../../scripts/test/local-db.mjs';
@@ -111,8 +112,17 @@ test('explicit V1 upgrade keeps original snapshot and only migrates explicit tas
   await expect(query('select public.save_growth_profile($1::jsonb,$2,true)',[JSON.stringify(legacy),removed.revision])).rejects.toMatchObject({hint:'upgrade_required'});
 });
 test('two concurrent different commands with the same revision allow exactly one commit',async()=>{
-  const r=await activate();const attempts=await Promise.allSettled([mutate(plan('first'),r.appliedRevision),mutate(plan('second'),r.appliedRevision)]);
+  const r=await activate();
+  const writes=[plan('first'),plan('second')] as const;
+  const keys=[randomUUID(),randomUUID()] as const;
+  const submit=(i:0|1)=>mutate(writes[i],r.appliedRevision,keys[i]);
+  const attempts=await overlappingWrites(db.client,a,'growth',[()=>submit(0),()=>submit(1)]);
   expect(attempts.filter(x=>x.status==='fulfilled')).toHaveLength(1);const rejected=attempts.find(x=>x.status==='rejected');expect(rejected?.status==='rejected'&&rejected.reason.code).toBe('40001');expect((await read()).plans).toHaveLength(1);
+  const winner=attempts[0]!.status==='fulfilled'?0:1;
+  const retry=await submit(winner);
+  expect(retry).toMatchObject({replayed:true,appliedRevision:2});
+  expect((await read()).plans.map(p=>p.termKey)).toEqual([writes[winner].termKey]);
+  expect((await db.client.query('select revision from growth_private.versions where user_id=$1 order by revision',[a])).rows.map((v:{revision:string})=>Number(v.revision))).toEqual([1,2]);
 });
 test('SQL enforces plan, evidence and feedback caps without creating a snapshot on rejection',async()=>{
   const r=await activate();
