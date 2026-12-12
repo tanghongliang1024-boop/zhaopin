@@ -91,7 +91,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     const params={audience:input.audience,scope:input.scope??'all',period:input.period};
     const raw=await rpc<{events:Observation[];epoch:number;calendar:Calendar|null;families:Record<string,string>}>({action:'report',...params});
     const lookup=(key:string)=>Object.hasOwn(raw.families,key)?raw.families[key]:careers.find(x=>x.id===key)?.group;
-    const report=aggregateReport(raw.events,input.period,input.audience==='school'?params.scope:undefined,new Date(),raw.calendar,lookup);
+    const report=aggregateReport(raw.events,input.period,input.audience==='school'?params.scope:undefined,new Date(Date.now()),raw.calendar,lookup);
     if(report.groups.every(g=>g.status==='observing'))return report;
     const windowKeys={admittedToStudy:input.period,changedAfterWarning:input.period,
       activePreferenceChange:raw.calendar?.termStart??input.period,sameOccupation:String(raw.calendar?.cohort??input.period),reportedEmployment:String(raw.calendar?.cohort??input.period)};
