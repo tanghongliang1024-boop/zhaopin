@@ -15,6 +15,8 @@
     "build": "node scripts/build/growth.mjs && node scripts/build/school-profile.mjs dist && node scripts/build/job-snapshot-client.mjs && node scripts/build/graduation.mjs && node scripts/build/journey.mjs",
     "check:fast": "npm run typecheck && npm run lint:architecture && npm run test:unit && npm run build",
     "check:release": "node scripts/test/release.mjs",
+    "audit:business": "node --import tsx scripts/test/business-acceptance.ts",
+    "check:release:full": "node scripts/test/release.mjs --full",
     "build:school-profile": "node scripts/build/school-profile.mjs dist",
     "test:ui": "node tests/e2e/ui/school-profile.cjs"
   },

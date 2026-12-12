@@ -31,6 +31,13 @@ const root=path.resolve(process.env.SITE_ROOT||'.');
   assert.equal(await panel.locator('[data-designation=doubleFirstClass]').count(),0);
   await panel.locator('summary').click();
   assert.ok(await panel.locator('a[href*="sz.gov.cn"]').first().isVisible());
+  await page.goto(base+'#admissions/majors');
+  await page.locator('#ad-search').fill('0502107TK');
+  const major=page.getByRole('link',{name:'语言智能',exact:true});
+  await major.waitFor({timeout:5000});
+  await major.click();
+  await page.getByRole('heading',{level:2,name:'语言智能',exact:true}).waitFor({timeout:5000});
+  assert.ok(await page.locator('[data-ad-major="major-0502107TK"]').isVisible());
   await page.goto(base+'#admissions/school?id=missing');await page.getByRole('heading',{name:'这条资料暂未收录'}).waitFor();assert.equal(await panel.count(),0);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,scope:'UI mock flow on local static files; external network blocked; no auth/database E2E',scenarios:['list-to-detail','direct links','985/211/double-first-class combinations','independent college','sources','favorite reload regression','unknown school','responsive 320/390/768/1280'],errors}));
  }finally{await browser.close();await new Promise(r=>server.close(r))}
