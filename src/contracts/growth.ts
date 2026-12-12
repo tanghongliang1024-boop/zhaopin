@@ -36,13 +36,18 @@ export interface GrowthService extends GrowthRepository {
   validate(profile: unknown): Profile;
 }
 export interface AccountPort { ready(): Promise<unknown>; user(): {id: string; email?: string} | null; subscribe(fn: (user: {id: string; email?: string} | null) => void): (() => void) | void; signInUI(): void }
+export function publicJobKey(id: string, batch?: string): string {
+  return JSON.stringify([id, batch ?? '']);
+}
 export interface PublicJob {
+  batch?: string;
   id: string; title: string; company: string; location: string; major: string;
   education: string; requirements: string; deadline: string; sourceUrl: string;
   publishedAt: string; careerIds: CareerId[];
   legacyHref?: string;
   verifiedAt?: string;
   version?: string;
+  localRevision?: boolean;
   timing?: Readonly<{ deadlineAt?: string; deadlineTime?: string; opens?: string; sourceStatus?: string; closed?: boolean; archived?: boolean; timingNote?: string; sourceIsDirectory?: boolean }>;
 }
 export interface JobComparison {

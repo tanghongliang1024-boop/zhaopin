@@ -1,3 +1,4 @@
+import { publicJobKey } from '../../../contracts/growth.ts';
 import type { Assessment, CareerId, DiagnosisState, Evidence, GrowthRecord, GrowthUIOptions, Profile, Snapshot, Source, TaskStatus } from '../../../contracts/growth.ts';
 
 const pages = [['','规划概览'],['profile','我的档案'],['targets','职业目标'],['evidence','能力证据'],['gaps','能力诊断'],['tasks','成长任务'],['history','历史快照'],['jobs','真实岗位'],['feedback','使用反馈']] as const;
@@ -222,7 +223,7 @@ export function mountGrowth(root:HTMLElement, options:GrowthUIOptions):{render:(
     else {
       const total=new Set<string>();
       for(const code of selectedRegions){
-        const ids=new Set(currentSamples.filter(item=>item.matchedRegions.includes(code)).map(item=>item.job.id));
+        const ids=new Set(currentSamples.filter(item=>item.matchedRegions.includes(code)).map(item=>publicJobKey(item.job.id,item.job.batch)));
         for(const id of ids)total.add(id);
         counts.append(paragraph(regionName(code)+'：'+ids.size+' 条'));
       }
