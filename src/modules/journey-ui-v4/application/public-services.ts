@@ -33,6 +33,7 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs):P
         const job=jobWithSourceTerms(raw);
         const originals=hasSource(job.sourceUrl)?job.requirements.filter(r=>requirementOrigin(r)==='source'):[];
         return {
+        ...(status==='unknown'&&job.timingEvidence?{timingEvidence:job.timingEvidence}:{}),
         ...(job.reviewNote?{reviewNote:job.reviewNote}:{}),
         id:job.id,batch:job.batch,version:job.version,title:job.title,company:job.company,location:job.location,
         regionCodes:job.regionCodes,sourceUrl:job.sourceUrl,salary:job.salary,shift:job.shift,major:job.major,certificate:job.certificate,status:opening[status]??'待核实',quotes:originals.map(r=>r.quote),careerId,

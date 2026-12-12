@@ -26,9 +26,23 @@ export function hasSource(url:string):boolean {
     return ['http:','https:'].includes(parsed.protocol) && !parsed.username && !parsed.password;
   } catch {return false;}
 }
+// V3 R03. The campus board gives a posting expiry, not an employer deadline.
+// Keep the published snapshot intact and replay pre-review observations unchanged.
+const reviewAt=Date.parse('2026-12-12T20:56:36+08:00');
+function siteWindowOnly(job:Job,now:number):boolean {
+  return now>=reviewAt && job.id==='accelink-2027-app-software' &&
+    job.batch==='武汉光迅2027届秋季招聘' && job.version==='2026-12-03.1' &&
+    job.sourceUrl==='https://jy.scu.edu.cn/index/index/employjobdetail.html?data=MDAwMDAwMDAwMJG6n3_Ed6imi4qQtLh4Y96Kz7bOspzddricp9CWi5qikaeWacSdqLqGfaK2w4iil5C4zNbGiL-E';
+}
+export function reviewedWindow(job:Job,now:number):Job {
+  if (!siteWindowOnly(job,now)) return job;
+  const {opensAt,closesAt,...position}=job;
+  return {...position,timingEvidence:'企业报名期限待核实。四川大学就业指导中心列出的职位有效期截至 2026-12-30 23:59:59，仅供查询。请向用人单位确认是否仍接受申请。'};
+}
 export function openingStatus(job:Job, now:number):Status {
   if (!hasSource(job.sourceUrl)) return 'unknown';
   if (job.withdrawn) return 'withdrawn';
+  if (siteWindowOnly(job,now)) return 'unknown';
   const closes=boundary(job.closesAt, job.dateOffset, true);
   if (now >= closes) return 'closed';
   const opens=boundary(job.opensAt, job.dateOffset, false);
@@ -56,5 +70,5 @@ export function currentVersions(records:readonly Job[], now:number):Job[] {
     const remainsWithdrawn=previous?.withdrawn && !(job.reopened && job.timingEvidence && hasSource(job.sourceUrl));
     selected.set(key,remainsWithdrawn?{...job,withdrawn:true}:job);
   }
-  return [...selected.values()];
+  return [...selected.values()].map(job=>reviewedWindow(job,now));
 }
