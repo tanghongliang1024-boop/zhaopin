@@ -43,6 +43,7 @@ export interface PublicJob {
   legacyHref?: string;
   verifiedAt?: string;
   version?: string;
+  localRevision?: boolean;
   timing?: Readonly<{ deadlineAt?: string; deadlineTime?: string; opens?: string; sourceStatus?: string; closed?: boolean; archived?: boolean; timingNote?: string; sourceIsDirectory?: boolean }>;
 }
 export interface JobComparison {

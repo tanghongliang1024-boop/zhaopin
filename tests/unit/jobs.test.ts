@@ -10,6 +10,15 @@ const job = (changes: Partial<PublicJob> = {}): PublicJob => ({id:'fixture-1',ti
 const deadlineInfo = loadLegacy('deadlines.js').Deadlines.info;
 
 describe('FR-012/013 location classification', () => {
+  it.each(['长沙市某某科技有限公司','武汉市某某集团','工作地点：宜春市某某股份公司','长沙、武汉市某某公司','南昌市某某分公司'])(
+    'does not certify an employer name as a workplace: %s', raw => {
+      expect(normalizeLocation(raw,regions)).toEqual({state:'uncertain',regionCodes:[]});
+    });
+
+  it('can still identify Suizhou without treating a project allocation as a city', () => {
+    expect(normalizeLocation('湖北省随州市',regions)).toEqual({state:'certain',regionCodes:['421300']});
+    expect(normalizeLocation('随州市，随项目分配',regions).state).toBe('uncertain');
+  });
   it.each([
     ['湖南省浏阳市','certain',['430100']],
     ['长沙市区','certain',['430100']],
@@ -52,6 +61,21 @@ describe('FR-012/013 location classification', () => {
 });
 
 describe('FR-012 explicit job comparison', () => {
+  it.each(['需接受出差或倒班，二者任选其一','要求接受轮班或者出差','出差、夜班至少满足一项','接受出差或无需倒班'])(
+    'retains alternative arrangements without deciding the two separately: %s', requirements=>{
+      const student: Profile={...profile(),travel:'no',shifts:'yes'};
+      const [result]=compareJobs(student,[job({requirements})],regions,now,deadlineInfo);
+      expect(result!.job.requirements).toBe(requirements);
+      const conditions=result!.checks.filter(c=>['出差','倒班'].includes(c.label));
+      expect(conditions.map(c=>c.state)).toEqual(['unknown','unknown']);
+      expect(conditions.every(c=>c.explanation.includes(requirements))).toBe(true);
+    });
+  it('preserves separate obligations outside the alternative clause',()=>{
+    const student: Profile={...profile(),travel:'no',shifts:'yes'};
+    const [result]=compareJobs(student,[job({requirements:'本科或硕士。须出差；无需倒班。'})],regions,now,deadlineInfo);
+    expect(result!.checks.find(c=>c.label==='出差')?.state).toBe('gap');
+    expect(result!.checks.find(c=>c.label==='倒班')?.state).toBe('not_applicable');
+  });
   it('never turns missing education or major into met', () => {
     const [result] = compareJobs(profile(),[job()],regions,now,deadlineInfo);
     expect(result?.checks.find(c=>c.label==='学历')?.state).toBe('unknown');

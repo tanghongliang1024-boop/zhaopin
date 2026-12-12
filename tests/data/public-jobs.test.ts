@@ -6,6 +6,19 @@ import { readPublicJobs } from '../../src/modules/careers/adapters/legacy-jobs.t
 const raw=(changes:Record<string,unknown>={})=>({company:'公开测试单位',title:'软件开发工程师',code:'A01',source:'https://example.org/notice/1',location:'长沙',education:'本科',major:'软件工程',deadline:'2026-12-31',...changes});
 
 describe('FR-012/014 public legacy job adapter',()=>{
+  it('keeps a traceable local revision independent from verification and publication dates',()=>{
+    const read=(changes:Record<string,unknown>)=>readPublicJobs({POSITIONS:[raw(changes)]})[0]!;
+    const initial=read({});
+    expect(initial.version).toMatch(/^local-v1-[0-9a-f]{16}$/);
+    expect(initial.verifiedAt).toBeUndefined();
+    expect(read({unrelated:'not part of the public record'}).version).toBe(initial.version);
+    for (const changes of [{requirements:'需持证'},{location:'武汉'},{deadlineAt:'2026-12-12T01:00:00Z'},{batch:'2027春'}]) {
+      expect(read(changes).id).toBe(initial.id);
+      expect(read(changes).version).not.toBe(initial.version);
+    }
+    expect(read({sourceVersion:'notice-revision-7'}).version).toBe('notice-revision-7');
+    expect(read({sourceVersion:'notice-revision-7',version:'source-8'}).version).toBe('source-8');
+  });
   it('recognizes clear job families and rejects vague titles or unsafe sources',()=>{
     const jobs=readPublicJobs({POSITIONS:[raw(),raw({code:'A02',title:'软件测试工程师'}),raw({code:'A03',title:'电气自动化'}),raw({code:'A04',title:'工程师'}),raw({code:'A05',title:'电气工程师'}),raw({code:'A06',title:'软件销售经理'}),raw({code:'A07',source:'javascript:alert(1)'})]});
     expect(jobs.map(j=>j.careerIds)).toEqual([['software-development'],['software-testing'],['electrical-automation']]);
@@ -44,5 +57,6 @@ describe('FR-012/014 public legacy job adapter',()=>{
       expect(sample!.id).toMatch(/^(gp-|src-)/);
     }
     expect(new Set(jobs.map(j=>j.id)).size).toBe(jobs.length);
+    expect(jobs.filter(j=>!j.version).map(j=>j.id)).toEqual([]);
   });
 });

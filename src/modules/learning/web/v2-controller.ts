@@ -165,7 +165,15 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     if(!records.length){box.append(paragraph(jobScope==='current'?'本站暂未收录符合条件的有效岗位':'该范围暂无本站已收录样本'),paragraph('不代表目标地区没有招聘机会。可查看其他范围或浏览现有招聘目录。'),link('浏览现有招聘岗位','#positions'));return box;}
     const pages=Math.ceil(records.length/12);jobPage=Math.min(jobPage,pages);box.append(paragraph('本站 '+records.length+' 条 · 第 '+jobPage+' / '+pages+' 页'));
     for(const comparison of records.slice((jobPage-1)*12,jobPage*12)){const {job}=comparison,quality=jobQuality(job,options.now().toISOString());const row=el('article',undefined,'gr-job');row.append(el('h3',job.title),paragraph(job.company),paragraph('原文工作地：'+(job.location||'未知')),paragraph('招聘状态：'+({open:'报名期内',closed:'已截止',upcoming:'尚未开始',unknown:'待核实'}[comparison.status])+' · 截止 '+(job.deadline||'未提供')),paragraph('地区依据：'+({certain:'明确列出目标地区',choice:'包含目标地区，具体分配待确认',uncertain:'具体工作地待确认',outside:'不在目标地区'}[comparison.regionState])),paragraph('资料核验时间：'+(quality.checkedAt||'未知')+' · '+({current:'近期核验',stale:'需重新核验',unknown:'时效未知'}[quality.freshness])),paragraph(quality.explanation),paragraph('发布时间：'+(job.publishedAt||'未提供')+' · 专业 '+(job.major||'未提供')+' · 学历 '+(job.education||'未提供')));
-      for(const check of comparison.checks)row.append(paragraph(check.label+'：'+diagnosisLabels[check.state]+' · '+check.explanation));const url=safeGrowthUrl(job.sourceUrl);if(url)row.append(link('查看招聘原文',url,true));if(job.legacyHref&&/^#job\?id=[a-zA-Z0-9_-]+$/.test(job.legacyHref))row.append(doc.createTextNode(' · '),link('查看站内岗位详情',job.legacyHref));box.append(row);}
+      row.append(paragraph(job.localRevision ? '本地记录版本 '+job.version+' · 来源版本未提供' : '来源版本 '+(job.version||'未提供')));
+      for(const check of comparison.checks)row.append(paragraph(check.label+'：'+diagnosisLabels[check.state]+' · '+check.explanation));
+      const url=safeGrowthUrl(job.sourceUrl);
+      if(url)row.append(link('查看招聘原文',url,true));
+      if(job.legacyHref&&/^#job\?id=[a-zA-Z0-9_-]+$/.test(job.legacyHref)){
+        row.append(doc.createTextNode(' · '),link('查看站内岗位详情',job.legacyHref));
+      } else row.append(paragraph('无法确认对应的站内详情，请核对招聘原文。'));
+      box.append(row);
+    }
     const previous=button('上一页岗位',()=>{jobPage--;render();}),next=button('下一页岗位',()=>{jobPage++;render();});previous.disabled=jobPage<=1;next.disabled=jobPage>=pages;box.append(actions(previous,next));return box;
   }
   function feedbackPayload(){return {category:feedbackCategory,message:feedbackText,clientVersion:'2.0-beta',publicRoute:'#growth',publicJobId:''};}

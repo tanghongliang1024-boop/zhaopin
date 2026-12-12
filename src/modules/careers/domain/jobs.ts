@@ -10,7 +10,8 @@ const check = (label: string, state: DiagnosisState, explanation: string): Check
 /** Only interprets a published work-location field; company addresses are not evidence. */
 export function normalizeLocation(raw: string, regions: readonly Region[]): NormalizedLocation {
   const value = text(raw);
-  if (!value || /随|项目|分配|服从|统筹|待定|省内|全国|各地|详见|见.{0,5}原文|总部|公司地址|通讯|面试|宣讲|联系地址|等地|出差/.test(value)) return unknownLocation();
+  // A city in an employer's name is not a work site. 随州 is itself a city.
+  if (!value || /随(?!州)|项目|分配|服从|统筹|待定|省内|全国|各地|详见|见.{0,5}原文|总部|公司|集团|企业名称|单位名称|通讯|面试|宣讲|联系地址|等地|出差/.test(value)) return unknownLocation();
   const parts = value.split(/[、，,；;\/\n]+/).map(p => p.trim()).filter(Boolean);
   const found = new Set<string>();
   const places = new Set<string>();
@@ -71,8 +72,11 @@ function workingCondition(profile: Profile, job: PublicJob, type: 'travel' | 'sh
   const label = type === 'travel' ? '出差' : '倒班';
   const pattern = type === 'travel' ? '出差' : '(?:倒班|轮班|夜班)';
   const raw = text(job.requirements);
-  if (new RegExp('(?:无需|不需要|不需|不涉及)(?:接受|进行|安排)?(?:长期|频繁)?' + pattern).test(raw)) return check(label, 'not_applicable', '原文明示无需该工作安排。');
   const clauses = raw.split(/[。；;\n]/).filter(s => new RegExp(pattern).test(s));
+  if (clauses.some(s => /或|任选|二选一|任一|择一|至少.{0,6}一项|满足其一|其一|之一/.test(s))) {
+    return check(label, 'unknown', '工作安排存在多种选择，请按原文核实适用条件。原文为“'+job.requirements+'”');
+  }
+  if (new RegExp('(?:无需|不需要|不需|不涉及)(?:接受|进行|安排)?(?:长期|频繁)?' + pattern).test(raw)) return check(label, 'not_applicable', '原文明示无需该工作安排。');
   if (!clauses.length || clauses.some(s => /优先|可能|视情况|可选|自愿/.test(s))) return check(label, 'unknown', '未取得明确且适用于本岗位的工作安排，请核对原文。');
   const required = clauses.some(s => new RegExp('(?:需|须|要求|能够|能|接受|适应).{0,24}' + pattern).test(s));
   if (!required || profile[type] === 'unknown') return check(label, 'unknown', '本人偏好或岗位条件未明确，不能视为冲突或满足。');
