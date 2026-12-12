@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, afterAll, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { Client } from 'pg';
+import { overlappingWrites } from '../fixtures/overlapping-writes';
 // @ts-expect-error Local, disposable PostgreSQL/PostgREST fixture.
 import { startApi, tokenFor } from '../../scripts/test/api-server.mjs';
 import { a, b } from '../integration/v2-fixtures';
@@ -34,13 +35,21 @@ test('a permanent account reads an empty workspace; anonymous requests cannot re
 test('A05/A06 concurrent adds and first confirmation preserve one authoritative snapshot',async()=>{
   await seed();
   const add={type:'application.add',jobId:'one',batch:'2027'};
-  const results=await Promise.all([write(add,0),write(add,0)]); const [first,second]=await Promise.all(results.map(value));
+  const results=await overlappingWrites(api.db.client,a,'first-application',[()=>write(add,0),()=>write(add,0)]);
+  const [first,second]=await Promise.all(results.map(result=>{
+    if(result.status==='rejected')throw result.reason;
+    return value(result.value);
+  }));
+  expect([first.revision,second.revision]).toEqual([1,1]);
   expect(first.applications).toHaveLength(1); expect(first.applications[0].id).toBe(second.applications[0].id);
   const id=first.applications[0].id, key=randomUUID();
   const cmd={type:'application.update',id,stage:'已投递',confirmCurrent:true,version:'v1',intent:'深圳',reason:'可轮班'};
   const confirmed=await value(await write(cmd,first.revision,a,key));
   expect(confirmed.applications[0].snapshot).toMatchObject({terms:{title:'original'},applicationTermsRetained:true,version:'v1',reason:'可轮班',intent:'深圳'});
   expect((await value(await write(cmd,first.revision,a,key))).revision).toBe(confirmed.revision);
+  expect((await api.db.client.query(
+    'select id,job_id,batch,attempt,snapshot from job_private.applications where user_id=$1',[a]
+  )).rows).toEqual([{id,job_id:'one',batch:'2027',attempt:1,snapshot:confirmed.applications[0].snapshot}]);
   await seedUpdate();
   const edited=await value(await write({type:'application.update',id,stage:'面试',interviewAt:'2026-12-08T10:00'},confirmed.revision));
   expect(edited.applications[0].snapshot).toEqual(confirmed.applications[0].snapshot);
@@ -50,6 +59,37 @@ test('A05/A06 concurrent adds and first confirmation preserve one authoritative 
   expect((await write({type:'application.update',id,stage:'已结束'},0,b)).ok).toBe(false);
   expect((await value(await rpc('read_job_workspace_v3',{},b))).applications).toEqual([]);
   const again=await value(await write({...add,again:true},erased.revision));expect(again.applications).toHaveLength(2);
+  expect(again.applications[0]).toEqual(erased.applications[0]);
+  expect(again.applications[1]).toMatchObject({jobId:'one',batch:'2027',attempt:2,stage:'待投递'});
+  expect(again.applications[1].id).not.toBe(id);
+});
+test('A05/R07 same job in two batches has separate applications, confirmations and retries',async()=>{
+  await seed();
+  await api.db.client.query(`insert into job_private.postings(job_id,batch,version,published_at,terms)
+    values ('one','2028','v1','2026-01-01','{"title":"later batch","careerIds":["software-development"]}')`);
+  const add={type:'application.add',jobId:'one',batch:'2027'};
+  const next={...add,batch:'2028'};
+  const firstKey=randomUUID(), nextKey=randomUUID();
+  const first=await value(await write(add,0,a,firstKey));
+  const one=first.applications[0].id;
+  expect((await write(next,1,a,firstKey)).status).toBe(409);
+  const second=await value(await write(next,1,a,nextKey));
+  expect(second.applications).toHaveLength(2);
+  const two=second.applications.find((x:{batch:string})=>x.batch==='2028').id;
+  expect(two).not.toBe(one);
+  const confirm=(id:string)=>({type:'application.update',id,stage:'已投递',confirmCurrent:true,version:'v1'});
+  const confirmKey=randomUUID();
+  await value(await write(confirm(one),2,a,confirmKey));
+  const confirmed=await value(await write(confirm(two),3));
+  expect(confirmed.revision).toBe(4);
+  expect(confirmed.applications).toMatchObject([
+    {id:one,jobId:'one',batch:'2027',attempt:1,snapshot:{version:'v1',terms:{title:'original'}}},
+    {id:two,jobId:'one',batch:'2028',attempt:1,snapshot:{version:'v1',terms:{title:'later batch'}}}
+  ]);
+  expect(await value(await write(add,0,a,firstKey))).toEqual(confirmed);
+  expect(await value(await write(next,1,a,nextKey))).toEqual(confirmed);
+  expect(await value(await write(confirm(one),2,a,confirmKey))).toEqual(confirmed);
+  expect(await value(await rpc('read_job_workspace_v3'))).toEqual(confirmed);
 });
 test('A07/A08/A09 withdraw independently, reject stale writes and forged owner',async()=>{
   const start=await value(await rpc('read_job_workspace_v3',{},b));
