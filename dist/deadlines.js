@@ -52,7 +52,7 @@
     const daysLeft = end ? end.dayNumber - Math.floor((Number(now) + CST) / DAY) : null;
     let state = 'unknown';
     const removed = role.archived || role.closed || ['closed', '已结束', '原岗位页已下线'].includes(role.sourceStatus);
-    if (removed || (end && now >= boundary)) state = 'closed';
+    if (removed || role.sourceStatus === '已截止' || (end && now >= boundary)) state = 'closed';
     else if (role.sourceStatus === 'pending') state = 'pending';
     else if (!role.sourceIsDirectory && start && now < start.ms) state = 'upcoming';
     else if (end) state = 'open';
