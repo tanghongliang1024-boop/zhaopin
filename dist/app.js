@@ -69,6 +69,7 @@ function updateAvailability(now){
   nextBoundary=(Math.floor((now+offset)/day)+1)*day-offset;
   for(const roles of positionsByCompany.values())roles.length=0;
   listedPositions=[];
+  const counts={open:0,rolling:0,unknown:0};
   for(const entry of entries){
     const period=Deadlines.info(entry,now);
     for(const boundary of [period.cutoff,period.startsAt]){
@@ -76,10 +77,12 @@ function updateAvailability(now){
     }
     if(!entry.isPosition||!period.listed)continue;
     listedPositions.push(entry);
+    counts[period.state]++;
     for(const company of [entry.company,...(entry.alsoCompanies||[])])positionsByCompany.get(company)?.push(entry);
   }
   listedCompanies=jobs.filter(j=>positionsByCompany.get(j.company).length);
-  $('metrics').innerHTML='<span><b>'+companies.size+'</b> 家企业</span><span><b>'+listedPositions.length+'</b> 个在招岗位</span>';
+  $('metrics').innerHTML='<span><b>'+companies.size+'</b> 家企业</span><span><b>'+counts.open+'</b> 个报名期内岗位</span>'+
+    '<span><b>'+counts.rolling+'</b> 个招满即止</span><span><b>'+counts.unknown+'</b> 个期限待核实</span>';
   clearTimeout(boundaryTimer);
   boundaryTimer=setTimeout(refreshTime,Math.max(1,nextBoundary-Date.now()));
 }
@@ -164,8 +167,8 @@ function deadlineBadge(j){
   if(j.archived)return '<span class="chip">已移出当前岗位库</span>';
   const d=Deadlines.info(j,renderTime);
   const short=d.day&&Number(d.day.slice(5,7))+'月'+Number(d.day.slice(8))+'日'+(d.clock?' '+d.clock:'');
-  const verified=j.verifiedAt?.slice(0,10)||'2026-11-30';
-  const text=j.sourceStatus?.includes('下线')?'岗位原文已下线':d.state==='rolling'?'招满即止 · '+verified+' 核验':d.day?(d.state==='open'?d.today?'今天截止 · ':'':d.label+' · ')+short+(d.state==='open'&&!d.today?' 截止':''):d.label;
+  const verified=j.verifiedAt?.slice(0,10);
+  const text=j.sourceStatus?.includes('下线')?'岗位原文已下线':d.state==='rolling'&&verified?'招满即止 · '+verified+' 核验':d.day?(d.state==='open'?d.today?'今天截止 · ':'':d.label+' · ')+short+(d.state==='open'&&!d.today?' 截止':''):d.label;
   return '<span class="chip deadline-badge '+(d.week?'soon':d.state)+'">'+esc(text)+'</span>';
 }
 function chips(j){
@@ -183,7 +186,7 @@ function card(j){
   const facts=[j.location,j.education,j.count?j.count+'人':null].filter(Boolean);
   const preview=j.isPosition
     ? '<p class="cardunit">'+esc(j.unit||j.company)+'</p>'+(facts.length?'<p class="cardfacts">'+facts.map(esc).join(' · ')+'</p>':'')
-    : '<p class="cardunit">该企业有 '+roles.length+' 个在招岗位</p>';
+    : '<p class="cardunit">该企业有 '+roles.length+' 个可查看岗位</p>';
   const date=j.sourceIsDirectory?'各岗位分别报名':j.published?j.published.replaceAll('-','.')+' 发布':j.opens?j.opens.slice(0,10).replaceAll('-','.')+' 开始报名':'发布日期见原文';
   const sourceType=j.sourceIsPosition?'代表岗位':j.sourceIsDirectory?'企业招聘主页':'招聘公告';
   const record=j.isPosition&&Tracker.get(j);
@@ -369,7 +372,7 @@ function submissionPrompt(){
 }
 function relatedRoles(j){
   const roles=positionsByCompany.get(j.company);
-  return '<section class="related"><h3>该企业在招岗位 <span class="count">'+roles.length+'</span></h3>'+roles.slice(0,4).map(p=>'<button data-detail="'+p.index+'"><strong>'+esc(p.title)+'</strong><span>'+esc([p.unit,p.batch].filter(Boolean).join(' · '))+'</span></button>').join('')+(roles.length?'<a class="companyroles" href="#positions?company='+encodeURIComponent(j.company)+'">查看该企业全部在招岗位</a>':'')+'</section>';
+  return '<section class="related"><h3>该企业可查看岗位 <span class="count">'+roles.length+'</span></h3>'+roles.slice(0,4).map(p=>'<button data-detail="'+p.index+'"><strong>'+esc(p.title)+'</strong><span>'+esc([p.unit,p.batch,Deadlines.info(p).label].filter(Boolean).join(' · '))+'</span></button>').join('')+(roles.length?'<a class="companyroles" href="#positions?company='+encodeURIComponent(j.company)+'">查看该企业全部可查看岗位</a>':'')+'</section>';
 }
 function detailContent(j){
   const period=Deadlines.info(j),deadline=j.archived?'请在原文核对最新状态':period.display;
@@ -378,7 +381,7 @@ function detailContent(j){
     ['用人单位或部门',j.unit||j.company],['招聘企业',j.unit&&j.unit!==j.company?j.company:null],['公告收录企业',j.listedBy&&j.listedBy!==j.parent?j.listedBy:null],['所属集团',j.parent],['企业所在地',[j.province,j.companyCity].filter(Boolean).join(' · ')],['招聘批次',j.batch],['来源标识',j.code],
     ['工作地点',j.location||'请查看招聘原文'],['学历要求',j.education],['专业要求',j.major],
     ['招聘人数',j.count?j.count+'人':null],['发布日期',j.published],['报名开始',j.opens],['报名截止',deadline],
-    ['原文状态',({open:'招聘中',closed:'已下架',pending:'待核验'})[j.sourceStatus]||j.sourceStatus],['最近核验',j.verifiedAt||(period.state==='rolling'?'2026-11-30':null)],['岗位来源',j.sourceLabel]
+    ['原文状态',({open:'招聘中',closed:'已下架',pending:'待核验'})[j.sourceStatus]||j.sourceStatus],['最近核验',j.verifiedAt],['岗位来源',j.sourceLabel]
   ]:[['企业全称',j.company],['所属集团',j.parent],['企业所在地',[j.province,j.companyCity].filter(Boolean).join(' · ')],['工作地点',j.location],['发布日期',j.published],['报名截止',deadline],['公告来源',j.sourceLabel||sourceName(j.url)]];
   const facts=fields.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
   const related=j.isPosition?'':relatedRoles(j);
