@@ -1,3 +1,4 @@
+import { publicJobKey } from '../../../contracts/growth.ts';
 import type { CareerId, PublicJob } from '../../../contracts/growth.ts';
 
 const string = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -39,9 +40,21 @@ function legacyHref(data: Record<string, unknown>, row: Record<string, unknown>,
   if (!oldId) return undefined;
   try {
     const resolved: unknown = api.resolve(oldId);
-    if (!record(resolved) || publicUrl(resolved.source || resolved.url) !== source) return undefined;
+    if (!record(resolved) || string(resolved.batch) !== string(row.batch) || publicUrl(resolved.source || resolved.url) !== source) return undefined;
     return '#job?id=' + encodeURIComponent(oldId);
   } catch { return undefined; }
+}
+
+// FNV-1a identifies the contents displayed by this adapter. It does not authenticate
+// the employer, supply a verification date, or change the stable position ID.
+function localRevision(job: PublicJob, batch: string): string {
+  const value = JSON.stringify([job.id, batch, job.sourceUrl, job.company, job.title, job.location,
+    job.major, job.education, job.requirements, job.publishedAt, job.deadline, job.timing]);
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(value)) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  }
+  return 'local-v1-' + hash.toString(16).padStart(16, '0');
 }
 
 /** Reads only public data passed by bootstrap. It never accesses storage, auth, or the network. */
@@ -55,15 +68,21 @@ export function readPublicJobs(data: Record<string, unknown>): PublicJob[] {
     const sourceUrl = publicUrl(row.source || row.sourceUrl || row.url);
     const title = string(row.title), careerIds = careersFor(title);
     if (!sourceUrl || !title || !careerIds.length) continue;
-    const id = identity(row, sourceUrl); if (!id || jobs.has(id)) continue;
+    const id = identity(row, sourceUrl); if (!id) continue;
+    const batch = string(row.batch);
+    const key = publicJobKey(id, batch);
+    if (jobs.has(key)) continue;
     const href = legacyHref(data, row, id, sourceUrl);
     const verifiedAt = string(row.verifiedAt);
     const version = string(row.version) || string(row.sourceVersion);
-    jobs.set(id, { id, title, company: string(row.unit) || string(row.company), location: string(row.location), major: string(row.major),
+    const job: PublicJob = { id, ...(batch ? {batch} : {}), title, company: string(row.unit) || string(row.company), location: string(row.location), major: string(row.major),
       education: string(row.education), requirements: string(row.requirements), deadline: string(row.deadline), sourceUrl,
       publishedAt: string(row.published) || string(row.publishedAt), careerIds, timing: timing(row),
-      ...(href ? {legacyHref: href} : {}), ...(verifiedAt ? {verifiedAt} : {}), ...(version ? {version} : {}),
-    });
+      ...(href ? {legacyHref: href} : {}), ...(verifiedAt ? {verifiedAt} : {}),
+    };
+    job.version = version || localRevision(job, string(row.batch));
+    if (!version) job.localRevision = true;
+    jobs.set(key, job);
   }
   return [...jobs.values()];
 }
