@@ -1,3 +1,4 @@
+import { publicJobKey } from '../../../contracts/growth.ts';
 import type {GrowthUIOptionsV2} from './growth-v2';
 import type {GrowthWorkspaceV2,GrowthProfileV2,GrowthCommandV2,AssessmentV2,EvidenceInputV2,HistoryPageV2,GrowthSnapshotV2,TaskStatusV2,PersistentTaskV2} from '../../../contracts/growth-v2';
 import type {Profile,Source,DiagnosisState} from '../../../contracts/growth';
@@ -159,12 +160,13 @@ export function mountGrowthV2(root:HTMLElement,options:GrowthUIOptionsV2):{rende
     const box=card('真实岗位');box.append(paragraph('只对照本站公开样本。资料时效与招聘状态分开判断；资料旧或链接无效不代表招聘关闭。'));
     let all;try{all=options.compare(legacyProfile(),options.jobs());}catch(cause){showError(cause);box.append(paragraph('岗位对照暂不可用，请稍后重试。'));return box;}
     const selected=[...new Set(draft.goals.flatMap(g=>g.regionCodes))],current=all.filter(c=>c.status==='open'&&['certain','choice'].includes(c.regionState));
-    const count=el('details',undefined,'gr-snapshot');count.append(el('summary','所选地区 · 本站有效样本统计'));const total=new Set<string>();for(const code of selected){const ids=new Set(current.filter(c=>c.matchedRegions.includes(code)).map(c=>c.job.id));for(const id of ids)total.add(id);count.append(paragraph(regionName(code)+'：'+ids.size+' 条'));}count.append(paragraph('合计：'+total.size+' 条（按岗位去重）。多地岗位可计入多个地区；0 仅表示本站样本为 0，不代表完整市场供给或招聘人数。'),paragraph('计算时间：'+options.now().toISOString(),'gr-source'));box.append(count);
+    const count=el('details',undefined,'gr-snapshot');count.append(el('summary','所选地区 · 本站有效样本统计'));const total=new Set<string>();for(const code of selected){const ids=new Set(current.filter(c=>c.matchedRegions.includes(code)).map(c=>publicJobKey(c.job.id,c.job.batch)));for(const id of ids)total.add(id);count.append(paragraph(regionName(code)+'：'+ids.size+' 条'));}count.append(paragraph('合计：'+total.size+' 条（按岗位及批次去重）。多地岗位可计入多个地区；0 仅表示本站样本为 0，不代表完整市场供给或招聘人数。'),paragraph('计算时间：'+options.now().toISOString(),'gr-source'));box.append(count);
     box.append(select('岗位范围',jobScope,{current:'当前可参考岗位',uncertain:'待核验与未来岗位',history:'已截止历史岗位',all:'全部已收录样本'},v=>{jobScope=v;jobPage=1;render();}));
     const records=all.filter(c=>jobScope==='all'||jobScope==='current'&&c.status==='open'&&['certain','choice'].includes(c.regionState)||jobScope==='history'&&c.status==='closed'||jobScope==='uncertain'&&c.status!=='closed'&&(c.status!=='open'||!['certain','choice'].includes(c.regionState)));
     if(!records.length){box.append(paragraph(jobScope==='current'?'本站暂未收录符合条件的有效岗位':'该范围暂无本站已收录样本'),paragraph('不代表目标地区没有招聘机会。可查看其他范围或浏览现有招聘目录。'),link('浏览现有招聘岗位','#positions'));return box;}
     const pages=Math.ceil(records.length/12);jobPage=Math.min(jobPage,pages);box.append(paragraph('本站 '+records.length+' 条 · 第 '+jobPage+' / '+pages+' 页'));
     for(const comparison of records.slice((jobPage-1)*12,jobPage*12)){const {job}=comparison,quality=jobQuality(job,options.now().toISOString());const row=el('article',undefined,'gr-job');row.append(el('h3',job.title),paragraph(job.company),paragraph('原文工作地：'+(job.location||'未知')),paragraph('招聘状态：'+({open:'报名期内',closed:'已截止',upcoming:'尚未开始',unknown:'待核实'}[comparison.status])+' · 截止 '+(job.deadline||'未提供')),paragraph('地区依据：'+({certain:'明确列出目标地区',choice:'包含目标地区，具体分配待确认',uncertain:'具体工作地待确认',outside:'不在目标地区'}[comparison.regionState])),paragraph('资料核验时间：'+(quality.checkedAt||'未知')+' · '+({current:'近期核验',stale:'需重新核验',unknown:'时效未知'}[quality.freshness])),paragraph(quality.explanation),paragraph('发布时间：'+(job.publishedAt||'未提供')+' · 专业 '+(job.major||'未提供')+' · 学历 '+(job.education||'未提供')));
+      if(job.batch)row.append(paragraph('招聘批次：'+job.batch));
       row.append(paragraph(job.localRevision ? '本地记录版本 '+job.version+' · 来源版本未提供' : '来源版本 '+(job.version||'未提供')));
       for(const check of comparison.checks)row.append(paragraph(check.label+'：'+diagnosisLabels[check.state]+' · '+check.explanation));
       const url=safeGrowthUrl(job.sourceUrl);

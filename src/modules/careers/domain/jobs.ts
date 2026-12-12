@@ -1,3 +1,4 @@
+import { publicJobKey } from '../../../contracts/growth.ts';
 import type { Profile, PublicJob, Region, JobComparison, DiagnosisState } from '../../../contracts/growth.ts';
 
 export type DeadlinePort = (role: Record<string, unknown>, now: number) => { state: string };
@@ -11,7 +12,7 @@ const check = (label: string, state: DiagnosisState, explanation: string): Check
 export function normalizeLocation(raw: string, regions: readonly Region[]): NormalizedLocation {
   const value = text(raw);
   // A city in an employer's name is not a work site. 随州 is itself a city.
-  if (!value || /随(?!州)|项目|分配|服从|统筹|待定|省内|全国|各地|详见|见.{0,5}原文|总部|公司|集团|企业名称|单位名称|通讯|面试|宣讲|联系地址|等地|出差/.test(value)) return unknownLocation();
+  if (!value || /随(?!州)|项目|分配|服从|统筹|待定|省内|全国|各地|详见|见.{0,5}原文|报名|考点|考场|考试|笔试|待确认|待核实|待安排|未确定|未明确|总部|公司|集团|企业名称|单位名称|通讯|面试|宣讲|联系地址|等地|出差/.test(value)) return unknownLocation();
   const parts = value.split(/[、，,；;\/\n]+/).map(p => p.trim()).filter(Boolean);
   const found = new Set<string>();
   const places = new Set<string>();
@@ -72,8 +73,13 @@ function workingCondition(profile: Profile, job: PublicJob, type: 'travel' | 'sh
   const label = type === 'travel' ? '出差' : '倒班';
   const pattern = type === 'travel' ? '出差' : '(?:倒班|轮班|夜班)';
   const raw = text(job.requirements);
-  const clauses = raw.split(/[。；;\n]/).filter(s => new RegExp(pattern).test(s));
-  if (clauses.some(s => /或|任选|二选一|任一|择一|至少.{0,6}一项|满足其一|其一|之一/.test(s))) {
+  const arrangements = raw.split(/[。\n]/).filter(s => new RegExp(pattern).test(s));
+  const clauses = arrangements.flatMap(s => s.split(/[,;]/)).filter(s => new RegExp(pattern).test(s));
+  // An alternative may qualify both preceding items, including across a semicolon.
+  // An unrelated phrase such as 本科或硕士 does not qualify a later obligation.
+  const alternative = /任选|[二三两]选一|任一|择一|至少.{0,6}一项|满足其一|其一|之一|(?:二者|两者|至少|任)选一/;
+  if (clauses.some(s => /或/.test(s) || alternative.test(s)) ||
+      arrangements.some(s => /出差/.test(s) && /倒班|轮班|夜班/.test(s) && alternative.test(s))) {
     return check(label, 'unknown', '工作安排存在多种选择，请按原文核实适用条件。原文为“'+job.requirements+'”');
   }
   if (new RegExp('(?:无需|不需要|不需|不涉及)(?:接受|进行|安排)?(?:长期|频繁)?' + pattern).test(raw)) return check(label, 'not_applicable', '原文明示无需该工作安排。');
@@ -94,7 +100,10 @@ function status(job: PublicJob, now: Date, deadlineInfo?: DeadlinePort): JobComp
 
 export function compareJobs(profile: Profile, jobs: readonly PublicJob[], regions: readonly Region[], now: Date, deadlineInfo?: DeadlinePort): JobComparison[] {
   const unique = new Map<string, PublicJob>();
-  for (const job of jobs) if (!unique.has(job.id)) unique.set(job.id, job);
+  for (const job of jobs) {
+    const key = publicJobKey(job.id, job.batch);
+    if (!unique.has(key)) unique.set(key, job);
+  }
   const output: JobComparison[] = [];
   for (const job of unique.values()) {
     const goals = profile.goals.filter(goal => job.careerIds.includes(goal.careerId));
