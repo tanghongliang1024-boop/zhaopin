@@ -74,7 +74,7 @@ function workingCondition(profile: Profile, job: PublicJob, type: 'travel' | 'sh
   const pattern = type === 'travel' ? '出差' : '(?:倒班|轮班|夜班)';
   const raw = text(job.requirements);
   const arrangements = raw.split(/[。\n]/).filter(s => new RegExp(pattern).test(s));
-  const clauses = arrangements.flatMap(s => s.split(/[,;]/)).filter(s => new RegExp(pattern).test(s));
+  const clauses = arrangements.flatMap(s => s.split(/[,;](?!\s*或)/)).filter(s => new RegExp(pattern).test(s));
   // An alternative may qualify both preceding items, including across a semicolon.
   // An unrelated phrase such as 本科或硕士 does not qualify a later obligation.
   const alternative = /任选|[二三两]选一|任一|择一|至少.{0,6}一项|满足其一|其一|之一|(?:二者|两者|至少|任)选一/;
