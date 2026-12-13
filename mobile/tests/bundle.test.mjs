@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 const root = new URL('../../', import.meta.url);
 const bundle = new URL('mobile/android/app/src/main/assets/public/', root);
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'dist'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+const bundledText = name => readFile(new URL(name, bundle), 'utf8');
+const bundledJson = async name => JSON.parse(await bundledText(name));
 
 test('Android contains all tracked V4 assets and the three enhanced entry points', async () => {
   for (const entry of ['index.html', 'journey.html', 'graduate.html', 'admissions-db/manifest.json']) {
@@ -24,9 +26,94 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
   }
 });
 
+test('the admissions entry loads the major query and matching coverage index offline', async () => {
+  const page = await bundledText('index.html');
+  for (const script of ['major-query.js', 'admissions-facts.js', 'admissions.js']) {
+    assert.ok(tracked.includes('dist/' + script), script);
+    assert.ok(page.includes(script), script);
+  }
+  assert.ok((await bundledText('admissions-facts.js')).includes('major-coverage.json'));
+  assert.ok(tracked.includes('dist/major-coverage.json'));
+  const index = await bundledJson('major-coverage.json');
+  const manifest = await bundledJson('admissions-db/manifest.json');
+  assert.ok(manifest.version);
+  assert.equal(index.version, manifest.version);
+  const education = index.byCode['040117TK'];
+  for (const [province, expected] of [
+    ['黑龙江', ['安徽师范大学', '江南大学']],
+    ['福建', ['北京师范大学', '宁夏大学', '安徽师范大学']],
+  ]) {
+    const row = education.find(([name, year]) => name === province && year === 2026);
+    assert.ok(row, province);
+    assert.equal(row[2], expected.length, province);
+    assert.deepEqual([...row[3]].sort(), expected.sort(), province);
+  }
+});
+
+test('Android includes every declared admissions shard for all 31 provincial regions', async () => {
+  const { provinces } = await bundledJson('admissions-db/manifest.json');
+  const regions = '北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
+  assert.deepEqual(provinces.map(p => p.province).sort(), regions.sort());
+  const seen = new Set();
+  for (const { province, files } of provinces) {
+    assert.ok(files.length, province);
+    for (const { file, type, year, records: expected } of files) {
+      assert.ok(!seen.has(file), file);
+      seen.add(file);
+      assert.ok(tracked.includes('dist/admissions-db/' + file), file);
+      const { records } = await bundledJson('admissions-db/' + file);
+      assert.ok(expected > 0, file);
+      assert.equal(records.length, expected, file);
+      assert.ok(records.every(r => r.province === province && r.year === year && r.type === type), file);
+    }
+  }
+});
+
+test('the bundled SZU plans retain major details and planned seats in Hunan and Guangdong', async () => {
+  const { provinces } = await bundledJson('admissions-db/manifest.json');
+  // SZU plan tables, as documented in tests/data/szu-admissions.test.ts.
+  for (const [province, year, count, seats] of [
+    ['湖南', 2026, 37, 70],
+    ['广东', 2024, 137, 5214],
+    ['广东', 2025, 147, 5288],
+    ['广东', 2026, 165, 5249],
+  ]) {
+    const { files } = provinces.find(p => p.province === province);
+    const plans = files.filter(f => f.type === 'plan' && f.year === year);
+    const shards = await Promise.all(plans.map(f => bundledJson('admissions-db/' + f.file)));
+    const rows = shards.flatMap(s => s.records).filter(r => r.schoolName === '深圳大学');
+    const label = province + year;
+    assert.equal(rows.length, count, label);
+    assert.equal(rows.reduce((sum, r) => sum + r.planCount, 0), seats, label);
+    if (province === '湖南') {
+      assert.ok(rows.some(r => r.majorName === '人工智能（IEEE荣誉班）' && r.planCount === 1));
+    } else if (year === 2026) {
+      assert.ok(rows.some(r => r.majorCode === '253' && r.majorName === '人工智能' && r.planCount === 94));
+    }
+  }
+});
+
 test('the minimum WebView fallback is present offline and uses no scripts', async () => {
   const config = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
   const html = await readFile(new URL(config.server.errorPath, bundle), 'utf8');
   assert.match(html, new RegExp('WebView 或 Chrome 更新到 ' + config.android.minWebViewVersion));
   assert.doesNotMatch(html, /<script\b/i);
+});
+
+test('Android delivers every SZU origin/year and all currently named AI education plan rows', async () => {
+  const { provinces } = await bundledJson('admissions-db/manifest.json');
+  const { byCode } = await bundledJson('major-coverage.json');
+  assert.equal(byCode['040117TK'].filter(r => r[1] === 2026).length, 15);
+  assert.equal(byCode['040117TK'].reduce((n,r) => n + r[2], 0), 26);
+  let count = 0;
+  for (const { province, files } of provinces) {
+    for (const year of [2024,2025,2026]) {
+      const plans = files.filter(f => f.type === 'plan' && f.year === year);
+      const pages = await Promise.all(plans.map(f => bundledJson('admissions-db/' + f.file)));
+      const rows = pages.flatMap(p => p.records).filter(r => r.schoolName === '深圳大学');
+      assert.ok(rows.some(r => r.majorName && r.planCount > 0 && r.sourceLocator), province + year);
+      count++;
+    }
+  }
+  assert.equal(count, 93);
 });

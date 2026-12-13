@@ -5,7 +5,7 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.2 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.3 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -13,8 +13,8 @@ test('the distributed package upgrades the public 4.1.2 APK and matches its down
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.ok(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]) > 4, 'versionCode must allow upgrading 4.1.2');
-  assert.equal(version, '4.1.3');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 6, 'versionCode 6 upgrades 4.1.3 (code 5)');
+  assert.equal(version, '4.1.4');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.equal(lock.version, version);
@@ -22,4 +22,11 @@ test('the distributed package upgrades the public 4.1.2 APK and matches its down
   assert.ok(landing.includes('href="' + releases + '/download/android-v' + version + '/gaojiu-v' + version + '.apk"'));
   assert.ok(landing.includes('href="' + releases + '/tag/android-v' + version + '"'));
   assert.ok(landing.includes('V' + version + ' 外测版'));
+});
+
+test('the download page explains the new admissions lookup and the limits of coverage', async () => {
+  const page = await read('dist/android.html');
+  for (const term of ['深圳大学', '湖南', '广东', '31 个生源地', '2024 至 2026 年', '人工智能教育', '查询目标院校', '未收录不等于不招生']) {
+    assert.ok(page.includes(term), term);
+  }
 });
