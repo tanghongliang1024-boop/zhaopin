@@ -33,9 +33,11 @@ test('every published revision and review is present in the migrated private cat
     const expected = byRevision.get(key(row.job_id, row.batch, row.version));
     expect(row.terms).toEqual(expected);
     // The board test checks all 175 revisions including both compound clauses.
-    // For earlier versions the only allowed differences are the FDE alias and legacy prompt.
+    // Older records retain exact terms. Verify each permitted view-only change separately.
     if(row.version!=='board-20261206'){
       const view=structuredClone(expected!);
+      if(row.job_id==='cs-yali-chinese-62024'&&row.batch==='2026年长沙市教育局所属事业单位公开招聘／高校毕业研究生'&&row.version==='2026-12-03.1')
+        view.recruitmentTrack='public-recruitment';
       if(view.careerIds.includes('ai-forward-deployed-engineer'))view.careerIds.push('ai-application');
       if(view.requirements.some(r=>r.quote==='详见职位描述')){
         view.reviewNote='详见职位描述';

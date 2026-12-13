@@ -6,7 +6,7 @@ import {listLegacy} from '../../src/modules/graduation-history';
 import {selectJobs,type Job} from '../../src/modules/graduation';
 import {publicReads} from '../../src/modules/journey-ui-v4/application/public-services';
 import type {Atlas, Source} from '../../src/modules/journey-ui-v4/contracts';
-import {atlasJobs,atlasVersion,careers,cities,exploreMajor,majors,pilotSources,queryAtlasJobs,resolveCareer} from '../../src/modules/career-atlas-v4';
+import {recruitmentRule,atlasJobs,atlasVersion,careers,cities,exploreMajor,majors,pilotSources,queryAtlasJobs,resolveCareer} from '../../src/modules/career-atlas-v4';
 
 const at='2026-12-12T23:00:00+08:00';
 const atlas:Atlas={version:atlasVersion,careers,cities,exploreMajor,majors,sources:pilotSources};
@@ -93,4 +93,43 @@ it('A04 cannot promote an unknown answer or override an explicit restriction wit
   const row=publicReads({...atlas,sources:[notice]},q=>selectJobs(q,{...release,jobs:[publicJob]})).jobs('procurement','430100',2027,at).items[0]!;
   expect.soft(row.checks!({major:{value:'unknown',source:'self'}})[0]!.status).toBe('待核实');
   expect.soft(row.checks!({major:{value:'专业甲',source:'self'}})[0]!.status).toBe('明确缺口');
+});
+
+// The actual 62024 subject test uses a boolean, not the 'major' fact from the synthetic case.
+const teacher=atlasJobs.find(j=>j.id==='cs-yali-chinese-62024')!;
+const notice62024=pilotSources.find(s=>s.id===teacher.id)!;
+const answers62024={
+  'teacher-certificate':{value:'高级中学',source:'self'},
+  'award-period-62024':{value:true,source:'self'},
+  'no-public-post-62024':{value:true,source:'self'},
+  'subject-62024':{value:true,source:'self'},
+  major:{value:'合成同名专业',source:'self'}
+} as const;
+const matches62024=[{name:'合成同名专业',code:'01'},{name:'合成同名专业',code:'02'}];
+it('A04 the published 62024 retains its public track even if the source index is lost',()=>{
+  expect(teacher.recruitmentTrack).toBe('public-recruitment');
+});
+it.each([
+  ['current directory without an approved mapping',pilotSources],
+  ['missing notice',[]],
+  ['ambiguous directory',[{...notice62024,directoryMatches:matches62024,allowedCodes:['01']}]],
+  ['wrong batch',[{...notice62024,batch:'新批次',directoryMatches:matches62024.slice(0,1),allowedCodes:['01']}]],
+  ['unaccepted code',[{...notice62024,directoryMatches:matches62024.slice(0,1),allowedCodes:['02']}]]
+] as const)('A04 published 62024 self declaration remains unconfirmed with %s',(_,sources)=>{
+  const rule=recruitmentRule(teacher,sources);
+  const result=rule.assess(answers62024);
+  expect.soft(result.items.find(r=>r.requirement.id==='subject')?.label).toBe('待核实');
+  expect.soft(result.summary).toBe('需要核实');
+  const row=publicReads({...atlas,sources},queryAtlasJobs).jobs('school-teacher','430100',2026,at).items.find(r=>r.id===teacher.id)!;
+  expect.soft(row.checks!(answers62024).find(c=>c.keys?.includes('subject-62024'))?.status).toBe('待核实');
+  const no=rule.assess({...answers62024,'subject-62024':{value:false,source:'self'},'teacher-certificate':{value:'无',source:'self'}});
+  expect(no.items.filter(i=>i.label==='明确缺口').map(i=>i.requirement.id)).toEqual(['teacher-certificate','subject']);
+  expect(no.summary).toBe('有明确缺口');
+});
+it('A04 a reviewed and unique 62024 programme is not inferred from a yes answer alone',()=>{
+  const rule=recruitmentRule(teacher,[{...notice62024,directoryMatches:matches62024.slice(0,1),allowedCodes:['01']}]);
+  expect(rule.assess(answers62024).summary).toBe('已列条件均有材料支持');
+  const {major,...noMajor}=answers62024;
+  expect(rule.assess(noMajor).summary).toBe('需要核实');
+  expect(rule.assess({...answers62024,'subject-62024':{value:false,source:'self'}}).summary).toBe('有明确缺口');
 });

@@ -61,6 +61,17 @@ async function run() {
     await expect(page.locator('#v3-detail')).toContainText('教师资格');
     await expect(page.locator('#v3-detail')).toContainText('附件5《学科专业目录汇编》');
     await expect(page.locator('#v3-detail a[href$="P020251016582919149494.pdf"]')).toHaveCount(1);
+    const publicDetail=page.locator('#v3-detail');
+    await publicDetail.locator('[data-fact="teacher-certificate"]').fill('高级中学');
+    for(const key of ['award-period-62024','no-public-post-62024','subject-62024'])
+      await publicDetail.locator('[data-fact="'+key+'"]').selectOption('true');
+    const subject62024=publicDetail.locator('article').filter({hasText:'职称学科按本批岗位适配'});
+    await publicDetail.getByRole('button',{name:'重新核对',exact:true}).click();
+    await expect(subject62024.locator('b')).toHaveText('待核实');
+    await expect(publicDetail).toContainText('需要核实');
+    await publicDetail.locator('[data-fact="subject-62024"]').selectOption('false');
+    await publicDetail.getByRole('button',{name:'重新核对',exact:true}).click();
+    await expect(subject62024.locator('b')).toHaveText('明确缺口');
     await page.locator('#v3-cohort').selectOption('2027');
     await page.locator('#v3-career').selectOption('');
     await page.getByLabel('工作省份').selectOption({label:'湖北'});

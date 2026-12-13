@@ -25,14 +25,21 @@ export function recruitmentRule(job:Job,sources:readonly Notice[]){
       directoryUrl:notice.directoryUrl,publishedAt:notice.publishedAt,publisher:notice.publisher}:undefined;
   return {basis,assess(facts:Facts){
     if(!publicNotices.length&&job.recruitmentTrack!=='public-recruitment')return assessRequirements(job.requirements,facts);
-    const {major,...rest}=facts;
+    const major=facts.major;
     const name=typeof major?.value==='string'?major.value.trim():'';
     const matches=new Set(notice?.directoryMatches?.filter(m=>name&&(m.name===name||m.code===name)).map(m=>m.code));
     const code=matches.size===1?[...matches][0]:undefined;
     const allowed=notice?.allowedCodes?.filter(c=>c.trim());
-    if(!basis||!name||name==='unknown'||!code?.trim()||!allowed?.length||!major)return assessRequirements(job.requirements,rest);
+    const resolved=basis&&name&&name!=='unknown'&&code?.trim()&&allowed?.length&&major&&['self','verified'].includes(major.source);
+    if(resolved&&code&&allowed?.includes(code))return assessRequirements(job.requirements,facts);
+
+    // A yes/no attestation about one's academic field is not a second route
+    // around the same batch's directory. Preserve explicit negatives and unrelated facts.
+    const subjectKeys=new Set(job.requirements.filter(r=>r.id==='subject').flatMap(r=>r.conditions.map(c=>c.key)));
+    const rest=Object.fromEntries(Object.entries(facts).filter(([key,fact])=>
+      key!=='major'&&!(subjectKeys.has(key)&&fact.value===true)));
+    if(!resolved||!code||!allowed||!major)return assessRequirements(job.requirements,rest);
     // A directory can narrow the posted conditions, never broaden an explicit list.
-    if(allowed.includes(code))return assessRequirements(job.requirements,facts);
     const requirements=job.requirements.map(r=>({...r,conditions:r.conditions.map(c=>
       c.key==='major'?{key:'major',operator:'oneOf' as const,value:allowed}:c)}));
     return assessRequirements(requirements,{...rest,major:{...major,value:code,detail:name+' · '+code}});
