@@ -35,5 +35,8 @@ const teacher:Job={...source('cs-yali-chinese-62024'),cohorts:[2023,2024,2025,20
     condition('subject','毕业专业、教师资格学科、职称学科按本批岗位适配',{key:'subject-62024',operator:'equals',value:true})
   ]};
 export const pilotJobs:readonly Job[]=[engineering,teacher];
+// Keep v3 database terms intact. The public track is a property of this published
+// position, independent of whether the directory attachment can be read.
+const publishedPilots:Job[]=[engineering,{...teacher,recruitmentTrack:'public-recruitment'}];
 export const atlasJobs:Job[]=[...previousJobs.map(job=>job.careerIds.includes(fieldDeployment.id)?
-  {...job,careerIds:[...new Set([...job.careerIds,fieldDeployment.parent])]}:job),...pilotJobs,...verifiedBoardJobs].map(jobWithSourceTerms);
+  {...job,careerIds:[...new Set([...job.careerIds,fieldDeployment.parent])]}:job),...publishedPilots,...verifiedBoardJobs].map(jobWithSourceTerms);

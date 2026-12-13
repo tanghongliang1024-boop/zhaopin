@@ -140,7 +140,7 @@ it('compares offers with named cities and pay periods while leaving missing term
 });
 
 const schoolEvidence={
-  'primary-chinese':{name:'小学语文',title:'小学语文教育专业教学标准（高等职业教育专科）',url:'https://www.moe.gov.cn/s78/A07/zcs_ztzl/2017_zt06/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1'},
+  'primary-chinese':{name:'小学语文',title:'小学语文教育专业教学标准（高等职业教育专科）',url:'https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1'},
   'junior-chinese':{name:'初中语文',title:'303-《语文学科知识与教学能力》（初级中学）',url:'https://ntce.neea.edu.cn/html1/report/1508/345-1.htm'}
 } as const;
 async function compareTeacher(from:string,to:string){
@@ -195,4 +195,28 @@ it.each(['junior-chinese','primary-chinese','future-chinese'] as const)('A06/sou
     expect(details.split('href="'+source.url+'">查阅依据</a>').length-1).toBe(stage===directionId?2:0);
   }
   if(directionId==='future-chinese')expect(details).toContain('学段依据待核实');
+});
+
+it('A04 shows the current notice and the original application directory separately, with no lookup from another batch',async()=>{
+  const c=context(),screen=jobsScreen();
+  const notice=catalog.pilotJobs.find(j=>j.id==='cs-yali-chinese-62024')!;
+  c.view.careerId='school-teacher';
+  c.svc.jobs=publicReads(atlas,()=>catalog.queryAtlasJobs({at:'2026-12-06T10:00:00Z',cohort:2026,careerId:'school-teacher'})).jobs;
+  const sourceUrl='https://example.org/archive';
+  c.work.career!.records.application=[{id:'old',version:2,data:{title:'测试申请',stage:'面试',
+    sourceUrl:'https://example.org/changed',applicationSnapshot:{sourceUrl,provenance:'published-job-revision',
+      recruitmentBasis:{jobCode:'6001',version:'v1',batch:'测试旧批次',publisher:'历史发布单位',professionalDirectory:'原附件甲',
+        directoryUrl:'https://example.org/old.pdf',publishedAt:'2024-03-01'}}}}];
+  const old=screen.render(c);
+  expect(old).toContain('原附件甲');expect(old).toContain('https://example.org/old.pdf');
+  expect(old).toContain('href="https://example.org/archive"');expect(old).not.toContain('https://example.org/changed');
+  expect(old).not.toContain('附件5《学科专业目录汇编》');
+  await screen.click!(c,'choose-job',JSON.stringify([notice.id,notice.batch,notice.version]));
+  const both=screen.render(c);
+  expect(both).toContain('附件5《学科专业目录汇编》');
+  expect(both).toContain('<dt>公告批次</dt><dd>'+notice.batch+'</dd>');
+  expect(both).toContain('网申日期取自该批公告。');
+  expect(both).toContain('P020251016582919149494.pdf');
+  expect(both).toContain('原附件甲');
+  expect(both).toContain('测试旧批次');
 });

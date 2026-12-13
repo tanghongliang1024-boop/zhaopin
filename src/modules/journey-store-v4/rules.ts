@@ -1,5 +1,5 @@
 import {timestamp,hasSource} from '../graduation';
-import {atlasJobs,careers,nationalRegions,majors} from '../career-atlas-v4';
+import {atlasJobs,pilotSources,recruitmentRule,careers,nationalRegions,majors} from '../career-atlas-v4';
 import {deletable,entryFields,purposes,transferable,type Command,type Data,type Domain,type Entry,type EntryGroup,type Purpose,type Role} from './index';
 import type {Records} from './admissions';
 import {RequestError} from './error';
@@ -190,8 +190,9 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     }
     attachGrowth(out.records,entry,previous);
     const trusted=atlasJobs.find(j=>j.id===d.jobId&&j.batch===d.batch&&j.version===d.version&&j.careerIds.includes(String(d.careerId)));
+    const basis=trusted?recruitmentRule(trusted,pilotSources).basis:undefined;
     const frozen=previous?.data.applicationSnapshot;
-    entry.data.applicationSnapshot=frozen??(plannedStage(d.stage)?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,provenance:trusted?'published-job-revision':'student-confirmed-preview'});
+    entry.data.applicationSnapshot=frozen??(plannedStage(d.stage)?null:{jobId:d.jobId??null,batch:d.batch??null,version:d.version??null,reason:d.reason??'',origin:d.origin??'unknown',sourceUrl:trusted?.sourceUrl??d.sourceUrl??null,terms:trusted??d.terms??null,...(basis?{recruitmentBasis:basis}:{}),provenance:trusted?'published-job-revision':'student-confirmed-preview'});
   }
   const versions=out.records[group]??[];
   if(!observation){

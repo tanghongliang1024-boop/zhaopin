@@ -47,10 +47,11 @@ export interface AtlasCity {
   industry:string; supply:string; salary:string; competition:string; flow:string;
 }
 export type SourceKind='school'|'certificate'|'enterprise'|'public-recruitment'|'city'|'opportunity';
-export interface PilotSource {
+import type {RecruitmentFields} from './domain/recruitment';
+export interface PilotSource extends RecruitmentFields {
   id:string; careerId:string; regionCode:string; kind:SourceKind; status:'reference'|'historical'|'dated-opening';
   title:string; publisher:string; sourceUrl:string; publishedAt:string; asOf:string; scope:string; excerpt:string;
-  jobCode?:string; batch?:string; professionalDirectory?:string; qualification?:string;
+  qualification?:string;
   opensAt?:string; closesAt?:string; school?:string; majorCode?:string; validFrom?:string; validThrough?:string;
   archiveUrl?:string; fieldLocator?:string; employer?:string; sourceType?:string; education?:string;
 }

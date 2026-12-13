@@ -136,7 +136,7 @@ test('A08 高职电气自动化 grant and 长沙语文教师 grant contribute to
   await verifyOperations(request,service);
 });
 const junior='https://ntce.neea.edu.cn/html1/report/1508/345-1.htm';
-const primary='https://www.moe.gov.cn/s78/A07/zcs_ztzl/2017_zt06/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1';
+const primary='https://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/zyjyycrjys/zyjygjjxbztx/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1';
 async function checkTeachingLinks(page:Page,expected:string,other:string){
   const tasks=page.getByRole('region',{name:'学期任务'});
   await expect(tasks.getByRole('link',{name:'查看任务依据'}).first()).toHaveAttribute('href',expected);
