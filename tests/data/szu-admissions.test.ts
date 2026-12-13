@@ -19,6 +19,18 @@ function records(province:string, year:number, type:string):Row[]{
 
 // Counts, codes and examples are transcribed from SZU's tables independently of the published shards.
 describe('深圳大学分省计划与分专业录取',()=>{
+  it('广东 2026 培养模式备注止于西班牙语 128，不能串到英语 129',()=>{
+    const plans=records('广东',2026,'plan');
+    const codesWith=(note:string)=>plans.filter(r=>r.text?.includes(note)).map(r=>Number(r.majorCode)).sort((a,b)=>a-b);
+    expect(codesWith('培养模式详见学校网站')).toEqual([104,115,116,128,203,218,219,230,231,237,238,252]);
+    expect(codesWith('仅招英语语种')).toEqual([129,130,131,132,275,307]);
+    expect(plans.find(r=>r.majorCode==='129')).toMatchObject({majorName:'英语（国别与区域）',text:'仅招英语语种考生'});
+  });
+  it('广东 2026 集成电路学院历史排位说明合并覆盖 227 和 228 两个专业',()=>{
+    const plans=records('广东',2026,'plan');
+    const shared=plans.filter(r=>r.text?.includes('首年按专业招生，往年录取排位为大类录取排位'));
+    expect(shared.map(r=>[r.majorCode,r.majorName])).toEqual([['227','电子科学与技术'],['228','微电子科学与工程']]);
+  });
   it('广东 2026 专业代码、类别、选科依据与缺省列独立核对，保留大小类区别',()=>{
     const plans=records('广东',2026,'plan');
     const byCode=(code:string)=>plans.find(r=>r.majorCode===code);
