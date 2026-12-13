@@ -20,17 +20,18 @@ function checkLinks(folder){
   for(const [i,s] of schools.entries()){
    profile.province=provinces[i%31];
    const h=readHref(s,'school','查询该校招生记录'),q=new URLSearchParams(h.split('?')[1]);
-   assert.ok(h.startsWith('#admissions/data?'));assert.equal(q.get('school'),s.name);assert.equal(q.get('province'),profile.province);links++;
+   assert.ok(h.startsWith('#admissions/data?'));assert.equal(q.get('school'),s.name);assert.equal(q.get('province'),profile.province);
+   assert.equal(q.has('year'),false,h);links++;
    if(root.innerHTML.includes('前往官方招生网</a>'))official++;
   }
   const wrong={};
   for(const [i,m] of majors.entries()){
    profile.province=provinces[i%31];
    const h=readHref(m,'major','查询目标院校'),q=new URLSearchParams(h.split('?')[1]);
-   if(h.startsWith('#admissions/data?')&&q.get('major')===m.code&&q.get('province')===profile.province&&q.get('type')==='plan'&&q.get('year')==='2026')ok++;
+   if(h.startsWith('#admissions/data?')&&q.get('major')===m.code&&q.get('province')===profile.province&&q.get('type')==='plan'&&!q.has('year'))ok++;
    else wrong[h]=(wrong[h]||0)+1;
   }
-  console.log({schoolLinks:links,official,majors:majors.length,ok,wrong});assert.equal(links,2952);assert.equal(majors.length,2033);
+  console.log({schoolLinks:links,official,majors:majors.length,ok,wrong:Object.keys(wrong).slice(0,3)});assert.equal(links,2952);assert.equal(majors.length,2033);
   for(const [level,total] of [['bachelor',883],['college',811],['vocational-bachelor',339]])assert.equal(majors.filter(m=>m.level===level).length,total);
   assert.equal(ok,majors.length);
 }
@@ -83,11 +84,43 @@ checkLinks(root);
   await results.getByText('江南大学',{exact:true}).waitFor({timeout:8000});
   assert.equal(await results.locator('tbody tr').count(),2);
   assert.doesNotMatch(await results.innerText(),/上海师范大学天华学院|东北师范大学/);
-  await page.evaluate(()=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'广东',year:'2027'})));
-  await page.goto(base+'#admissions/major?id=major-040117TK');
+  const form=page.locator('[data-facts-form]');
+  const yearFilter=form.locator('[name=year]');
+  const profile={province:'天津',year:'2027'};
+  await page.evaluate(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),profile);
+  await page.goto(base+'#admissions/major?id=major-080717T');
   await button.click();
   await scope.waitFor({timeout:6500});
-  const form=page.locator('[data-facts-form]');
+  assert.equal(await form.locator('[name=province]').inputValue(),'天津');
+  assert.equal(await yearFilter.inputValue(),'','档案高考年份不能限定招生数据年份');
+  assert.equal(await yearFilter.locator('option:checked').innerText(),'全部已收录年份');
+  assert.match(await scope.innerText(),/人工智能.*080717T/);
+  const status=results.getByRole('status');
+  assert.match(await status.innerText(),/共 61 条/);
+  const rowYears=results.locator('tbody tr td:first-child strong');
+  const years=await rowYears.allTextContents();
+  await results.getByRole('button',{name:'下一页'}).click();
+  await results.getByText('第 2 / 2 页',{exact:true}).waitFor();
+  years.push(...await rowYears.allTextContents());
+  const counts={};
+  for(const year of years)counts[year]=(counts[year]||0)+1;
+  assert.deepEqual(counts,{'2024 年':9,'2025 年':20,'2026 年':32});
+  await yearFilter.selectOption('2026');
+  await status.filter({hasText:'共 32 条'}).waitFor();
+  await page.reload();
+  await scope.waitFor({timeout:6500});
+  assert.equal(await yearFilter.inputValue(),'2026');
+  assert.deepEqual(await rowYears.allTextContents(),Array(32).fill('2026 年'));
+  const normal=results.locator('tbody tr').filter({hasText:'天津师范大学'}).filter({hasText:'人工智能（师范）'});
+  assert.match(await normal.innerText(),/18 人/);
+  await yearFilter.selectOption('');
+  await status.filter({hasText:'共 61 条'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1'))),profile);
+
+  // Explicit year links still select that year, including a year with no data.
+  await page.evaluate(()=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'广东',year:'2027'})));
+  await page.goto(base+'#admissions/data?province=广东&year=2027&type=plan&major=040117TK');
+  await scope.waitFor({timeout:6500});
   assert.equal(await form.locator('[name=province]').inputValue(),'广东');
   assert.equal(await form.locator('[name=year]').inputValue(),'2027');
   assert.match(await results.innerText(),/不代表.*不招生/);
