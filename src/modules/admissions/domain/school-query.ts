@@ -1,7 +1,12 @@
 import {bnuFujian,groupedFujian,szuFujian} from '../plan-sources';
+import tableLabels from '../fujian-school-labels.json';
+
+// A local code identifies a printed heading within this publication only.
+// Entries pair the ministry ID with the complete admissions-track suffix.
+const fujianLabels:Readonly<Record<string,Readonly<Record<string,readonly string[]>>>>=tableLabels;
 const comparable=(name:string)=>name.replaceAll('（','(').replaceAll('）',')');
 type DirectoryEntry={name:string;code:string;ownership?:string};
-type Origin={province?:string;sourceId?:string|null;year?:number;type?:string};
+type Origin={schoolCode?:string|null;province?:string;sourceId?:string|null;year?:number;type?:string};
 // Keep the full label on display. Only resolve suffixes on the verified publication and year.
 function publishedSuffix(suffix:string,school:DirectoryEntry,row:Origin){
   const {province,sourceId,year,type}=row;
@@ -18,6 +23,10 @@ function publishedSuffix(suffix:string,school:DirectoryEntry,row:Origin){
   if(province==='西藏'&&year>=2024&&year<=2026&&sourceId==='pubprov-xizang-initial-'+year)
     return school.ownership==='民办'&&(suffix==='(民办)'||suffix==='(独立学院)');
   if(province!=='福建')return false;
+  if(row.schoolCode&&sourceId.startsWith('pubfj-'+year+'-')&&/^\d{4}$/.test(row.schoolCode)){
+    const heading=fujianLabels[sourceId]?.[row.schoolCode];
+    if(heading&&heading[0]===school.code&&heading[1]===suffix)return true;
+  }
   if(suffix==='(中外合作)')return school.code==='4144010590'&&szuFujian.get(year)===sourceId;
   return year===2026&&groupedFujian.has(sourceId)&&/^\(组[1-9]\d*\)$/.test(suffix);
 }

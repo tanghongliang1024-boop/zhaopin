@@ -144,7 +144,14 @@ checkLinks(root);
   await results.waitFor({timeout:8000});
   const names=await results.locator('tbody td[data-label="院校 / 对象"] strong').allTextContents();
   assert.ok(names.length>0,'福建2026计划的半角武汉校名必须能从武汉院校详情查到');
-  assert.ok(names.every(name=>name==='中国地质大学(武汉)'),'保留原文，不得混入北京校区');
+  const regular=names.filter(name=>!name.includes('(中外合作')&&!name.includes('(高校专项)'));
+  assert.equal(regular.length,30,'原有 30 条普通校名均须保留');
+  assert.ok(regular.every(name=>name==='中国地质大学(武汉)'),'保留原文，不得混入北京校区');
+  const annotated=names.filter(name=>!regular.includes(name));
+  assert.deepEqual(annotated.sort(),[
+    ...Array(3).fill('中国地质大学(武汉)(高校专项)'),
+    ...[1,2,3,4,5,6].map(n=>'中国地质大学(武汉)(中外合作'+n+')'),
+  ].sort(),'按第522页原表完整显示所有附注，不跨校区');
   assert.match(await results.innerText(),/工商管理类/);
   await page.goto(base+'#admissions/data?province=福建&type=plan&year=2026&q='+encodeURIComponent(selectedSchool.name));
   await results.waitFor({timeout:8000});
@@ -156,6 +163,14 @@ checkLinks(root);
     assert.match(await one.innerText(),/3 人/);
   }
   assert.doesNotMatch(await results.innerText(),/中国地质大学[(（]北京/);
+  for(const [school,count] of [['南方科技大学',3],['上海科技大学',8]]){
+    await page.goto(base+'#admissions/data?province=福建&type=plan&year=2026&school='+encodeURIComponent(school));
+    await results.getByText(school+'(综合评价)',{exact:true}).first().waitFor({timeout:8000});
+    const printed=await results.locator('tbody td[data-label="院校 / 对象"] strong').allTextContents();
+    assert.equal(printed.length,count);
+    assert.equal(printed.filter(n=>n===school+'(综合评价)(中外合作)').length,school==='南方科技大学'?2:0);
+    assert.ok(printed.every(n=>n.startsWith(school+'(综合评价)')));
+  }
   assert.deepEqual(errors,[]);
   console.log('通过专业入口、福建及黑龙江逐校计划、刷新、切省、广东未来年份、档案隔离及窄屏回归');
  }finally{await browser.close();await new Promise(r=>server.close(r))}
