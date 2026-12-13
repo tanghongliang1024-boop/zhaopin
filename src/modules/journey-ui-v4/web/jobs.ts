@@ -4,7 +4,7 @@ import {readStagePreference,stageResult} from './stage-result';
 import type {Facts} from '../../graduation';
 import {evidenceAtVersion,authorizedMaterials,matchingGrant} from '../application/private-snapshot';
 import {factsFromProfile,readFacts,requirementPreview} from './eligibility';
-import {entries,latest,value,type Fields} from '../contracts';
+import {entries,latest,value,type Atlas,type Entry,type Fields} from '../contracts';
 import {primaryJobSummary} from './primary-job';
 import {careerOptions,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
@@ -28,6 +28,19 @@ const excerpts=(j:JobOption)=>j.keywords??j.quotes.map(quote=>({term:quote,quote
 const stages=['待投递','已投递','笔试','面试','已获录用','已结束'];
 const stageOptions=stages.map(v=>[v,v] as [string,string]);
 const decisions:[string,string][]=[['pending','待决定'],['accepted','已接受'],['declined','已谢绝']];
+function offerTerms(row:Entry,atlas:Atlas){
+  const term=(key:string)=>value(row,key).trim()||'未明确';
+  const code=value(row,'region');
+  const city=(atlas.regions??atlas.cities).find(c=>c.code===code)?.name;
+  const period=value(row,'salaryPeriod');
+  const basis=period==='month'?'月薪':period==='year'?'年包':'口径未明确';
+  return facts([
+    ['单位',term('employer')],['工作地',city||(code?code+'（待核实）':'未明确')],
+    ['薪资及口径',term('salary')+' · '+basis],['福利',term('benefits')],
+    ['班次',term('shift')],['有效期',term('expiresAt')],
+    ['我的决定',decisions.find(d=>d[0]===row.data.status)?.[1]]
+  ]);
+}
 export function jobsScreen():Screen{
   let preference:StagePreference={mode:'stage'};
   let career='',region='',order='career',cohort=0,selected:JobOption|undefined,resume='',profileKey='';
@@ -48,7 +61,7 @@ export function jobsScreen():Screen{
       const currentGrant=latest(w,'jobGrowth')[0],grant=c.features.transfer?matchingGrant(currentGrant,chosenProfile):undefined,grantKey=grant?grant.id+'@'+grant.version:'';
       if(activeGrant&&activeGrant!==grantKey){answers={};resume='';}activeGrant=grantKey;
       const materials=authorizedMaterials(grant);
-      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业要求',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资信息',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+(selected.timingEvidence?note(selected.timingEvidence):'')+link(selected.sourceUrl,'当前公告原文')+directory(selected.recruitmentBasis))+
+      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告批次',selected.batch],['公告条款版本',selected.version],['专业要求',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资信息',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+(selected.timingEvidence?note(selected.timingEvidence):'')+link(selected.sourceUrl,'当前公告原文')+directory(selected.recruitmentBasis))+
         (c.owner&&c.features.transfer?select('job-profile','本人选择带入的职业档案版本',[['','手工核对，不带入'],...profiles.filter(p=>value(p,'careerId')===selected?.careerId).map(p=>[p.id+'@'+p.version,'版本 '+p.version+' · '+value(p,'term')] as [string,string])],profileKey):'')+
         (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别，成果可单独选择。改用其他职业或版本时，以前申请里的授权材料将同时移除。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
         (currentGrant?note('求职已授权的成长版本　'+value(currentGrant,'profileVersion'))+btn('撤回成长授权','revoke-growth'):'')+
@@ -65,10 +78,10 @@ export function jobsScreen():Screen{
         '<form data-form="update-application"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('stage','调整此申请进度',stageOptions,value(r,'stage'))+save('保存申请进度')+'</form>')).join('')+
         '<form data-form="primary">'+select('applicationId','本人指定的主求职岗位',[['','暂不指定'],...submittedOptions],value(primary,'applicationId'))+save('保存主求职岗位')+'</form>');
       const offers=latest(w,'offer');
-      const offer=panel('录用比较','<div class="cards">'+offers.map(r=>item(value(r,'title'),facts([['单位',r.data.employer],['工作地',r.data.region],['薪资及口径',value(r,'salary')+' '+value(r,'salaryPeriod')],['福利',r.data.benefits],['班次',r.data.shift],['有效期',r.data.expiresAt],['我的决定',decisions.find(d=>d[0]===r.data.status)?.[1]]])+'<form data-form="offer-status"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('status','录用决定',decisions,value(r,'status'))+save('更新本人决定')+'</form>'+btn('移除录用意向','remove-offer',r.id))).join('')+'</div><form data-form="offer">'+
+      const offer=panel('录用比较','<div class="cards">'+offers.map(r=>item(value(r,'title'),offerTerms(r,catalog)+'<form data-form="offer-status"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('status','录用决定',decisions,value(r,'status'))+save('更新本人决定')+'</form>'+btn('移除录用意向','remove-offer',r.id))).join('')+'</div><form data-form="offer">'+
         grid(field('title','录用岗位名称','','text',true)+field('employer','录用单位（仅本人可见）')+select('applicationId','关联申请',options)+select('region','录用工作地',[['','未明确'],...regionOptions(catalog)])+field('salary','录用薪资原文')+select('salaryPeriod','薪资周期',[['','未明确'],['month','月薪'],['year','年包']])+field('benefits','福利条款')+field('shift','班次条款')+field('expiresAt','接受录用的截止日期','','date'))+save('保存录用意向')+'</form>');
       const o=latest(w,'outcome')[0];
-      const outcome=panel('毕业去向','<form data-form="outcome">'+grid(select('status','本人当前去向',[['seeking','继续求职'],['employed','已入职'],['other','其他去向']],value(o,'status')||'seeking')+select('careerId','实际职业',[['','未知'],...careerOptions(catalog)],value(o,'careerId'))+select('region','最终实际工作城市',[['','未知'],...regionOptions(catalog)],value(o,'region'))+field('month','入职月份',value(o,'month'),'month')+select('origin','机会来源',[['external','站外机会'],['internal','站内申请']],value(o,'origin'))+select('applicationId','去向关联申请',options,value(o,'applicationId')))+save('本人确认去向')+'</form>'+(o?btn('撤回本人去向','withdraw-outcome',o.id):''));
+      const outcome=panel('毕业去向','<form data-form="outcome">'+grid(select('status','本人当前去向',[['seeking','继续求职'],['employed','已入职'],['other','其他去向']],value(o,'status')||'seeking')+select('careerId','实际职业',[['','未知'],...careerOptions(catalog)],value(o,'careerId'))+select('region','最终实际工作城市',[['','未知'],...regionOptions(catalog)],value(o,'region'))+field('cohort','本人确认的毕业年份',value(o,'cohort'),'number')+field('month','入职月份',value(o,'month'),'month')+select('origin','机会来源',[['external','站外机会'],['internal','站内申请']],value(o,'origin'))+select('applicationId','去向关联申请',options,value(o,'applicationId')))+save('本人确认去向')+'</form>'+(o?btn('撤回本人去向','withdraw-outcome',o.id):''));
       return browse+job+external+tracking+primaryJobSummary(primary,catalog.careers)+offer+outcome;
     },
     change(c,k,v){if(k==='job-order')order=v;else if(k==='job-career')career=v;else if(k==='job-city')region=v;else if(k==='job-year')cohort=Number(v);else if(k==='job-profile'){profileKey=v;answers={};resume='';c.render();return;}else return;selected=undefined;pageNumber=1;answers={};profileKey='';resume='';c.render();},
@@ -106,7 +119,12 @@ export function jobsScreen():Screen{
       if(k==='update-application'||k==='offer-status'){const group=k==='offer-status'?'offer':'application',id=str(f,'id'),r=latest(w,group).find(x=>x.id===id);if(!r)throw Error('记录已更新，请刷新。');const {applicationSnapshot:_frozen,provenance:_source,growthSource:_growth,profileId:_profile,profileVersion:_profileVersion,...editable}=r.data;await c.write('career',{type:group+'.save',id,data:{...editable,...from([group==='offer'?'status':'stage'])}});}
       if(k==='primary'){const chosen=str(f,'applicationId'),previous=latest(w,'primary')[0];if(chosen){await c.write('career',{type:'primary.save',id:previous?.id??c.svc.id(),data:{applicationId:chosen}});}else if(previous){await c.write('career',{type:'primary.remove',id:previous.id,data:{}});}else{c.say('当前暂未指定主求职岗位。');}}
       if(k==='offer')await c.write('career',{type:'offer.save',id:c.svc.id(),data:{...from(['title','employer','applicationId','region','salary','salaryPeriod','benefits','shift','expiresAt']),status:'pending',origin:str(f,'applicationId')?'internal':'external'}});
-      if(k==='outcome')await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data:str(f,'status')==='employed'?from(['status','careerId','region','month','origin','applicationId']):{status:str(f,'status')}});
+      if(k==='outcome'){
+        const data:Fields=str(f,'status')==='employed'?from(['status','careerId','region','month','origin','applicationId']):{status:str(f,'status')};
+        // A job search filter does not establish this student's graduation cohort.
+        if(str(f,'cohort'))data.cohort=Number(str(f,'cohort'));
+        await c.write('career',{type:'outcome.save',id:latest(w,'outcome')[0]?.id??c.svc.id(),data});
+      }
       if(k==='requirements'&&selected){answers=readFacts(selected,f);c.render();}
       if(k==='resume-preview'&&selected){
         const choices=excerpts(selected);

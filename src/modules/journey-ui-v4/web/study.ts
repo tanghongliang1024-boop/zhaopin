@@ -1,6 +1,6 @@
 import {studyMatch,type StagePreference} from '../application/stage-matching';
 import {readStagePreference,stageResult} from './stage-result';
-import {changedFields} from '../../journey-match-v4';
+import {profileAt,studyHistory,studySource} from './study-history';
 import {entries,latest,value,type Entry,type Fields} from '../contracts';
 import {careerOptions,educationOptions,phaseNames,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
@@ -11,9 +11,9 @@ const dateLabel=(input:string)=>input?input.replace('T',' '):'未知';
 const show=(v:unknown)=>Array.isArray(v)?v.join('、'):typeof v==='object'&&v?JSON.stringify(v):String(v??'未填');
 export function studyScreen():Screen{
   let preference:StagePreference={mode:'stage'};
-  let historyBefore='',historyAfter='',editCareer='',phase='',term='',historyResult='',alt='',eventFilter='',eventCity='',transferOpened=false;
+  let historyBefore='',historyAfter='',editCareer='',phase='',term='',alt='',eventFilter='',eventCity='',transferOpened=false;
   return {
-    clear(){preference={mode:'stage'};historyBefore='';historyAfter='';editCareer='';phase='';term='';historyResult='';alt='';eventFilter='';eventCity='';transferOpened=false;},
+    clear(){preference={mode:'stage'};historyBefore='';historyAfter='';editCareer='';phase='';term='';alt='';eventFilter='';eventCity='';transferOpened=false;},
     render(c){
       if(!c.owner)return panel('学期成长',c.askLogin()+note('公开职业目录可查看各阶段的行动、交付物及依据。'));
       const w=c.work.career,atlas=c.svc.atlas,profiles=entries(w,'profile'),p=profiles[0];
@@ -30,7 +30,7 @@ export function studyScreen():Screen{
       const plans=latest(w,'plan');
       const tasks=panel('学期任务',!p?note('先保存学期目标，再确认目录中适用的任务。'):
         '<h3>本阶段建议</h3>'+note('任务完成会保留记录。独立执业、资格证及单位授权须另行核对。')+
-        (career?.tasks.filter(t=>t.phase===stage).slice(0,5).map(t=>item(t.action,note('交付物　'+t.deliverable)+link(career.sourceUrl,'查看任务依据')+' '+
+        (career?.tasks.filter(t=>t.phase===stage).slice(0,5).map(t=>item(t.action,note('交付物　'+t.deliverable)+studySource(career,value(p,'directionId'),'任务')+' '+
           (plans.some(r=>value(r,'taskId')===t.id&&value(r,'term')===activeTerm&&value(r,'directionId')===value(p,'directionId'))?note('本学期已确认'):btn('确认加入本学期','confirm-task',t.id)))).join('')||note('该方向暂无已核对的阶段任务。'))+
         '<h3>历次已确认任务</h3>'+plans.map(r=>'<form data-form="study-task"><input type="hidden" name="id" value="'+esc(r.id)+'"><h4>'+esc(value(r,'title'))+'</h4>'+note(value(r,'term')+' · '+(atlas.careers.find(x=>x.id===value(r,'careerId'))?.name??value(r,'careerId')))+grid(select('status','任务状态',statuses,value(r,'status'))+field('dueDate','任务截止日期',value(r,'dueDate'),'date')+field('note','任务备注',value(r,'note')))+save('保存任务进度')+btn('移除任务','remove-plan',r.id)+'</form>').join(''));
       const sameTarget=(r:Entry)=>!!p&&value(r,'careerId')===value(p,'careerId')&&value(r,'directionId')===value(p,'directionId')&&value(r,'term')===value(p,'term');
@@ -41,11 +41,15 @@ export function studyScreen():Screen{
       const alternative=atlas.careers.find(x=>x.id===alt);
       const changes=panel('换方向与版本比较',select('alternative','备选职业',[['','选择比较方向'],...careerOptions(atlas)],alt)+(career&&alternative?
         '<div class="cards">'+[career,alternative].map(x=>item(x.name,facts([['要求',x.requirement],['成果与实践',x.evidence],['资格',x.qualification]])+link(x.sourceUrl,'方向依据'))).join('')+'</div>'+note('请对照已有成果。补修学分、时间、费用及辅修政策需要就读学校的正式依据，未核实时保留未知。'):'')+
-        '<form data-form="history-compare">'+grid(['before','after'].map((k,i)=>select(k,i?'后一个版本':'前一个版本',profiles.map(r=>[r.id+'@'+r.version,'版本 '+r.version+' · '+value(r,'term')+' · '+value(r,'major')]),i?historyAfter:historyBefore)).join(''))+save('对照两版画像')+'</form>'+historyResult);
+        '<form data-form="history-compare">'+grid(['before','after'].map((k,i)=>select(k,i?'后一个版本':'前一个版本',profiles.map(r=>[r.id+'@'+r.version,'版本 '+r.version+' · '+value(r,'term')+' · '+value(r,'major')]),i?historyAfter:historyBefore)).join(''))+save('对照两版画像')+'</form>'+studyHistory(atlas,w,historyBefore,historyAfter));
       const events=(w?.opportunities??[]).filter(r=>(!eventFilter||value(r,'careerId')===eventFilter)&&(!eventCity||value(r,'region')===eventCity));
+      const now=c.svc.now().getTime(),endTime=(r:Entry)=>Date.parse(value(r,'endAt')||value(r,'startAt'));
+      const history=events.filter(r=>endTime(r)<now);
+      const eventCard=(r:Entry)=>item(value(r,'title'),facts([['举办方',value(r,'organizer')||'见来源'],['举办地点',value(r,'venue')||'待核实'],['面向届别',r.data.cohort],['适用学期',r.data.term],['类别',value(r,'kind')],['工作地或活动地',atlas.cities.find(x=>x.code===value(r,'region'))?.name??'待核实'],['开始',dateLabel(value(r,'startAt'))],['截止',dateLabel(value(r,'endAt'))],['状态',value(r,'status')]])+link(value(r,'sourceUrl'),'活动原文')+
+          (c.features.notifications&&!['cancelled','withdrawn'].includes(value(r,'status'))&&endTime(r)>=now?'<form data-form="subscribe"><input type="hidden" name="eventId" value="'+esc(r.id)+'">'+select('leadHours','提前提醒',[['24','提前一天'],['2','提前两小时'],['0','开始时']])+save('订阅站内提醒')+'</form>':note(c.features.notifications?'活动已结束、取消或日期待核实。':'新增站内提醒暂时停用。'))+btn('导出日历','calendar',r.id));
       const opportunities=panel('机会与提醒',grid(select('event-career','机会职业',[['','全部职业'],...careerOptions(atlas)],eventFilter)+select('event-city','机会城市',[['','全部地区'],...regionOptions(atlas)],eventCity))+
-        (events.map(r=>item(value(r,'title'),facts([['举办方',value(r,'organizer')||'见来源'],['举办地点',value(r,'venue')||'待核实'],['面向届别',r.data.cohort],['适用学期',r.data.term],['类别',value(r,'kind')],['工作地或活动地',atlas.cities.find(x=>x.code===value(r,'region'))?.name??'待核实'],['开始',dateLabel(value(r,'startAt'))],['截止',dateLabel(value(r,'endAt'))],['状态',value(r,'status')]])+link(value(r,'sourceUrl'),'活动原文')+
-          (c.features.notifications&&!['cancelled','withdrawn'].includes(value(r,'status'))&&Date.parse(value(r,'endAt')||value(r,'startAt'))>=c.svc.now().getTime()?'<form data-form="subscribe"><input type="hidden" name="eventId" value="'+esc(r.id)+'">'+select('leadHours','提前提醒',[['24','提前一天'],['2','提前两小时'],['0','开始时']])+save('订阅站内提醒')+'</form>':note(c.features.notifications?'活动已结束、取消或日期待核实。':'新增站内提醒暂时停用。'))+btn('导出日历','calendar',r.id))).join('')||note('在当前条件下，暂未收录已公开的本地活动。'))+
+        (events.filter(r=>!(endTime(r)<now)).map(eventCard).join('')||note('在当前条件下，暂未收录进行中或即将开始的本地活动。'))+
+        (history.length?'<section aria-label="历史活动"><h3>历史活动</h3>'+history.map(eventCard).join('')+'</section>':'')+
         '<h3>我的提醒</h3>'+latest(w,'subscription').map(r=>item(value((w?.opportunities??[]).find(e=>e.id===value(r,'eventId')),'title')||'已订阅活动',note('提前 '+value(r,'leadHours')+' 小时')+btn('取消订阅','remove-subscription',r.id))).join('')+
         (w?.notifications??[]).map(r=>item(value(r,'title')||'到期提醒',note(value(r,'message')||value(r,'startAt')||'查看活动原文核对时间。'))).join(''));
       const today=new Date(c.svc.now().getTime()+8*3600000).toISOString().slice(0,10);
@@ -101,13 +105,9 @@ export function studyScreen():Screen{
         const sub=latest(w,'subscription').find(r=>value(r,'eventId')===id);
         await c.write('career',{type:'subscription.save',id:sub?.id??c.svc.id(),data:{eventId:id,version:event.version,leadHours:Number(str(f,'leadHours'))}});
       }else if(k==='history-compare'){
-        const r=entries(w,'profile'),find=(s:string)=>r.find(x=>x.id+'@'+x.version===s);
-        const a=find(str(f,'before')),b=find(str(f,'after'));if(!a||!b||a===b)throw Error('请选择两个不同版本。');
-        historyBefore=str(f,'before');historyAfter=str(f,'after');
-        const labels:Record<string,string>={evidenceRefs:'当时的职业成果',taskRefs:'当时的学期任务',careerId:'职业',directionId:'方向',region:'城市',term:'学期',phase:'阶段',major:'专业',education:'学历',school:'院校',reason:'修改理由'};
-        const diff=changedFields(a.data,b.data).filter(x=>x.key in labels);
-        function display(key:string,v:unknown){if((key==='evidenceRefs'||key==='taskRefs')&&Array.isArray(v))return v.map(ref=>{const row=entries(w,key==='taskRefs'?'plan':'evidence').find(e=>e.id===ref.id&&e.version===ref.version);return row?value(row,'title')+'（版本 '+row.version+'）':'原引用已撤回';}).join('、')||'暂无';if(key==='careerId')return c.svc.atlas.careers.find(x=>x.id===v)?.name??show(v);if(key==='region')return (c.svc.atlas.regions??c.svc.atlas.cities).find(x=>x.code===v)?.name??show(v);return show(v);}
-        historyResult=item('版本 '+a.version+' → '+b.version,diff.length?facts(diff.map(({key,before,after})=>[labels[key]!,display(key,before)+' → '+display(key,after)])):note('所比较字段相同。'));c.render();
+        const a=profileAt(w,str(f,'before')),b=profileAt(w,str(f,'after'));
+        if(!a||!b||a===b)throw Error('请选择两个不同版本。');
+        historyBefore=str(f,'before');historyAfter=str(f,'after');c.render();
       }
     },
   };

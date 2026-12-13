@@ -1,4 +1,5 @@
 import {admissionRecords,discardOld,hex,ownerKey,purgeAdmissions,stageAdmission,type AdmissionPointer,type DecisionsDB,type Records} from './admissions';
+import {limitGrowthCopies} from './growth';
 import {aggregateReport,type Calendar,type Observation} from './metrics';
 import {applyCommand,checkedFields,isObject,isOpenOpportunity,RequestError,uuid,type Grants,type PrivateState} from './rules';
 import type {Command,ConsentChange,Data,Domain,Entry,Envelope,Report,Workspace} from './index';
@@ -91,7 +92,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     const params={audience:input.audience,scope:input.scope??'all',period:input.period};
     const raw=await rpc<{events:Observation[];epoch:number;calendar:Calendar|null;families:Record<string,string>}>({action:'report',...params});
     const lookup=(key:string)=>Object.hasOwn(raw.families,key)?raw.families[key]:careers.find(x=>x.id===key)?.group;
-    const report=aggregateReport(raw.events,input.period,input.audience==='school'?params.scope:undefined,new Date(),raw.calendar,lookup);
+    const report=aggregateReport(raw.events,input.period,input.audience==='school'?params.scope:undefined,new Date(Date.now()),raw.calendar,lookup);
     if(report.groups.every(g=>g.status==='observing'))return report;
     const windowKeys={admittedToStudy:input.period,changedAfterWarning:input.period,
       activePreferenceChange:raw.calendar?.termStart??input.period,sameOccupation:String(raw.calendar?.cohort??input.period),reportedEmployment:String(raw.calendar?.cohort??input.period)};
@@ -131,7 +132,7 @@ async function serve(request:Request,env:JourneyEnvironment,fetcher:typeof fetch
     await discardOld(env.DB,owner,next.admissions);return {revision:next.legacyVersions[input.key]};
   }
   const domain:Domain=input.domain;
-  const docs=async(s:Control)=>domain==='admissions'?admissionRecords(env.DB,owner,s.admissions):s.records;
+  const docs=async(s:Control)=>domain==='admissions'?admissionRecords(env.DB,owner,s.admissions):limitGrowthCopies(s.records);
   async function view(s:Control):Promise<Workspace>{
     const records=await docs(s);if(domain==='admissions')delete records.legacy;
     if(domain==='career'&&s.rules?.length)records.calibration=s.rules;

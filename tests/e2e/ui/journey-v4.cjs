@@ -102,7 +102,16 @@ async function run() {
     await page.getByRole('button',{name:'同意带入所选字段'}).click();
     const transfers=await page.evaluate(()=>window.journeyTest.calls.filter(x=>x.command?.type==='transfer.apply'));
     assert.deepEqual(transfers.at(-1).command.data.fields,['major']);
-    await page.evaluate(()=>window.journeyTest.login('student-B'));
+    const started=await page.evaluate(()=>{
+      window.journeyTest.pauseStudy();
+      return window.journeyTest.calls.filter(x=>x.command?.type==='study.enter').length;
+    });
+    await page.getByRole('button',{name:'重新读取云端'}).click();
+    await page.waitForFunction(count=>window.journeyTest.calls.filter(x=>x.command?.type==='study.enter').length===count+1,started);
+    // Release A's in-flight response only after B takes ownership. The public UI
+    // must not let A's late reply replace B's private workspace.
+    await page.evaluate(()=>{window.journeyTest.login('student-B');window.journeyTest.releaseStudy();});
+    await expect(page.getByRole('region',{name:'我的成果'})).toContainText('B的跟岗工单');
     await expect(page.getByRole('region',{name:'我的成果'})).not.toContainText('甲学生私有教案');
     await page.getByRole('button',{name:'学校与运营',exact:true}).click();
     await expect(page.getByRole('region',{name:'学校与运营',exact:true})).toContainText('没有可用的学校或运营权限');
