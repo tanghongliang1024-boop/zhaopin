@@ -180,15 +180,16 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
   await admissions.locator('#ad-create-plan [name=name]').fill('系统回归合成志愿');
   await admissions.getByRole('button',{name:'新建方案',exact:true}).click();
   await admissions.locator('#ad-add-entry [name=schoolId]').selectOption({label:'湖南大学 · 湖南'});
-  await admissions.locator('#ad-add-entry [name=majorId]').selectOption({label:'电气工程及其自动化'});
+  await admissions.locator('#ad-add-entry [name=majorId]').selectOption({label:'电气工程及其自动化（普通本科 · 080601）'});
   await admissions.locator('#ad-add-entry [name=note]').fill('=HYPERLINK("https://example.org")');
   await admissions.getByRole('button',{name:'加入当前方案',exact:true}).click();await synced(page);
   await expect(admissions.locator('.ad-entry')).toHaveCount(1);
   const downloaded=page.waitForEvent('download');await admissions.getByRole('button',{name:'导出草表 CSV',exact:true}).click();
-  const artifact=await downloaded;const file=await artifact.path();expect(file).not.toBeNull();const csv=await readFile(file!,'utf8');expect(csv).toContain('湖南大学');expect(csv).toContain("'=HYPERLINK");
+  const artifact=await downloaded;const file=await artifact.path();expect(file).not.toBeNull();const csv=await readFile(file!,'utf8');expect(csv).toContain('湖南大学');expect(csv).toContain('电气工程及其自动化（普通本科 · 080601）');expect(csv).toContain("'=HYPERLINK");
   await page.goto('/#growth');await expect(page.locator('#growthApp').getByRole('heading',{name:'成长规划',exact:true})).toBeVisible();
   await page.goto('/#admissions/plans');await page.reload();await synced(page);
   await expect(admissions.locator('.ad-entry')).toHaveCount(1);await expect(admissions.locator('.ad-entry')).toContainText('湖南大学');
+  await expect(admissions.locator('.ad-entry')).toContainText('电气工程及其自动化（普通本科 · 080601）');
   await expect(admissions.locator('#ad-rename-plan [name=name]')).toHaveValue('系统回归合成志愿');
   await page.goto('/#admissions/profile');await expect(admissions.locator('[name=rank]')).toHaveValue('20000');
 });

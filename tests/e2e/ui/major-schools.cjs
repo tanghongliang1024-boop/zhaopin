@@ -210,6 +210,28 @@ checkLinks(root);
     assert.ok((await row.textContent()).includes(length));
     assert.ok((await row.innerText()).includes(places+' 人'));
   }
+  for(const [province,code,places] of [['福建','130510TK',8],['黑龙江','350113',2]]){
+    await page.goto(base+'#admissions/data?province='+province+'&type=plan&year=2026&major='+code+'&school=景德镇艺术职业大学');
+    await results.getByText('景德镇艺术职业大学',{exact:true}).first().waitFor({timeout:6000});
+    assert.equal(await results.locator('tbody tr').count(),1);
+    assert.match(await results.innerText(),/陶瓷艺术设计/);
+    assert.ok((await results.innerText()).includes(places+' 人'));
+    assert.equal(await scope.locator('[data-unresolved-level]').count(),0);
+  }
+  // Simulate a different, unverified edition of the provincial publication.
+  await page.route('**/major-coverage.json*',async route=>{
+    const index=JSON.parse(await fs.readFile(path.join(root,'major-coverage.json'),'utf8'));
+    for(const code of ['130502','350102'])index.unresolved[code]=[['黑龙江',2025,1,['景德镇艺术职业大学']]];
+    await route.fulfill({json:index});
+  });
+  await page.route('**/province-23-plan-2025-*.json*',async route=>{
+    const name=path.basename(new URL(route.request().url()).pathname);
+    const data=JSON.parse(await fs.readFile(path.join(root,'admissions-db',name),'utf8'));
+    for(const row of data.records)if(row.schoolName==='景德镇艺术职业大学')row.id='new-'+row.id;
+    await route.fulfill({json:data});
+  });
+  await page.goto(base+'#admissions/majors');
+  await page.reload();
   for(const code of ['130502','350102']){
     await page.goto(base+'#admissions/data?province=黑龙江&type=plan&year=2025&major='+code+'&school=景德镇艺术职业大学');
     const unresolved=scope.locator('[data-unresolved-level]');

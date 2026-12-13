@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {expect,it} from 'vitest';
-import {summarizeMajorPlans,majorCodeLookup} from '../../../src/modules/admissions/domain/major-query';
+import {summarizeMajorPlans,majorCodeLookup,majorPlanIndex} from '../../../src/modules/admissions/domain/major-query';
 
 const entries=[
   {code:'120801',name:'电子商务',level:'bachelor'},
@@ -100,12 +100,18 @@ it('shows ambiguous plans of a university offering both bachelor tracks as separ
  expect(lookup(row)).toBeUndefined();
  expect(lookup({...row,educationLevel:'普通本科'})).toBe('130502');
  expect(lookup({...row,educationLevel:'职业本科'})).toBe('350102');
- const index=JSON.parse(readFileSync('dist/major-coverage.json','utf8'));
+ // Reproduce the entire 47-line ambiguous set on an unverified publication.
+ const env={window:{} as {GaojiuAdmissionsData:{majors:{name:string,level:string,code:string}[],schools:{name:string,level:string}[]}}};
+ runInNewContext(readFileSync('dist/admissions-data.js','utf8'),env);
+ const {majors,schools}=env.window.GaojiuAdmissionsData;
+ const evidence=JSON.parse(readFileSync('tests/fixtures/sources/admissions/jdz-degree-plans.json','utf8'));
+ const unknown=evidence.records.map((r:typeof row)=>({...r,type:'plan',level:'major',id:'new',sourceId:'new'}));
+ const index=majorPlanIndex(majors,unknown,schools);
  for(const [a,b,count] of [['130507','350101',6],['130508','350103',6],['130502','350102',6],['130510TK','350113',6],
    ['130201','350201',6],['040203','370301',6],['080916T','310208',3],['130504','350104',3],
    ['050306T','360101',2],['020401','330501',1],['120202','330602',1],['120801','330701',1]] as const){
    for(const code of [a,b]){
-     const leads=index.unresolved[code] as [string,number,number,string[]][];
+     const leads=index.unresolved[code]!;
      expect(leads.filter(v=>v[3].includes(row.schoolName)).reduce((n,v)=>n+v[2],0)).toBe(count);
      expect((index.byCode[code]??[]).flatMap((v:[string,number,number,string[]])=>v[3])).not.toContain(row.schoolName);
    }
@@ -127,4 +133,47 @@ it('separates the 2026 Fujian vocational VR degree from three earlier college gr
  expect(lookup(row)).toBe('310208');
  expect(lookup({...row,schoolName:'另一学院'})).toBe('080916T');
  for(const other of rows)if(other.year<2026)expect(lookup(other)).toBe('510208');
+});
+it('uses the annual school table to disambiguate the split provincial bachelor plans',()=>{
+ const env={window:{} as {GaojiuAdmissionsData:{majors:{name:string,level:string,code:string}[],schools:{name:string,level:string}[]}}};
+ runInNewContext(readFileSync('dist/admissions-data.js','utf8'),env);
+ const {majors,schools}=env.window.GaojiuAdmissionsData;
+ const db=(file:string)=>JSON.parse(readFileSync('dist/admissions-db/'+file,'utf8'));
+ const lookup=majorCodeLookup(majors,schools);
+ const school='景德镇艺术职业大学';
+ const evidence=JSON.parse(readFileSync('tests/fixtures/sources/admissions/jdz-degree-plans.json','utf8'));
+ const found=new Map();
+ for(const p of db('manifest.json').provinces)if(['福建','黑龙江'].includes(p.province)){
+   for(const f of p.files)if(f.type==='plan')for(const r of db(f.file).records)
+     if(r.schoolName===school&&r.educationLevel==='本科')found.set(r.id,r);
+ }
+ expect(found.size).toBe(99);
+ const regular=new Set(majors.filter(m=>m.level==='bachelor').map(m=>m.name));
+ const onlyVocational=[...found.values()].filter(r=>!regular.has(r.majorName));
+ expect(onlyVocational).toHaveLength(43);
+ for(const r of onlyVocational){
+   expect(lookup(r)).toBe(majors.find(m=>m.level==='vocational-bachelor'&&m.name===r.majorName)?.code);
+   expect(lookup(r)).toBeTruthy();
+   found.delete(r.id);
+ }
+ expect(found.size).toBe(56);
+ expect(new Set(evidence.records.map((r:{id:string})=>r.id))).toEqual(new Set(found.keys()));
+ const hits:Record<string,number>={};
+ const music:Record<string,number>={};
+ for(const original of evidence.records){
+   const r=found.get(original.id);
+   const {year,schoolCode,province,category,majorName,planCount,sourceId,provinceMajorCode,code}=original;
+   expect(r).toMatchObject({year,schoolCode,province,category,majorName,planCount,sourceId,majorCode:provinceMajorCode});
+   expect(lookup(r),original.id).toBe(code);
+   hits[code]=(hits[code]??0)+1;
+   if(original.subtotal)music[year]=(music[year]??0)+planCount;
+   if(majorName==='陶瓷艺术设计'){
+     expect(code).toBe(province==='黑龙江'&&year===2026?'350113':'130510TK');
+     for(const change of [{schoolCode:'0000'},{province:'湖南'},{sourceId:'other'},{year:2027},{id:'unverified'},{planCount:0},{majorCode:'XXX'},{category:'other'}])
+       expect(lookup({...r,...change})).toBeUndefined();
+   }
+ }
+ expect(music).toEqual({2024:4,2025:9});
+ expect(hits).toEqual({'350101':6,'350102':6,'350103':6,'350201':6,'370301':6,'130510TK':5,'350104':3,'130402':3,'130403':3,
+   '310208':3,'360101':2,'330501':1,'330602':1,'330701':1,'130503':1,'030101K':1,'130310':1,'350113':1});
 });

@@ -1,5 +1,11 @@
 import {annotatedSources,fujianPhysics2026,fujianRegularPhysics2026,undergraduateTables} from '../plan-sources';
 
+import degreeRows from '../published-major-levels.json';
+
+// Cross-checked against the university's annual plans. The provincial row ID
+// includes the source ID and its page/row locator. Reject changed or reused rows.
+const publishedDegrees:Readonly<Record<string,readonly (string|number)[]>>=degreeRows;
+
 // Provincial application codes are local. Only the published name is compared here.
 export function catalogueMajorName(label:string|null|undefined):string {
   const original=label?.trim()??'';
@@ -15,6 +21,7 @@ export function catalogueMajorName(label:string|null|undefined):string {
 }
 type MajorRow={
   id?:string;
+  schoolCode?:string|null;majorCode?:string|null;category?:string|null;planCount?:number|null;
   province?:string;year?:number;
   sourceId?:string|null;type?:string|null;text?:string|null;
   majorName?:string|null;level?:string|null;schoolName?:string|null;
@@ -94,7 +101,14 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
       const institution=catalogueMajorName(r.schoolName);
       // This university publishes both ordinary and vocational bachelor programmes
       // under the same name. The generic provincial 本科 heading cannot separate them.
-      if(institution==='景德镇艺术职业大学')return [ordinary,professional] as const;
+      if(institution==='景德镇艺术职业大学'){
+        const evidence=r.id&&r.sourceId&&r.id.startsWith(r.sourceId+'-p')?publishedDegrees[r.id]:undefined;
+        if(evidence&&r.type==='plan'&&r.schoolName===institution&&r.educationLevel==='本科'&&
+           evidence[0]===r.province&&evidence[1]===r.year&&evidence[2]===r.schoolCode&&
+           evidence[3]===r.majorCode&&evidence[4]===r.category&&evidence[5]===r.majorName&&
+           evidence[6]===r.planCount&&(evidence[7]===ordinary||evidence[7]===professional))return evidence[7];
+        return [ordinary,professional] as const;
+      }
       // The school's programme register identifies this Fujian plan as 310208.
       if(r.type==='plan'&&r.year===2026&&r.province==='福建'&&r.schoolName==='南昌工学院'&&
          name==='虚拟现实技术'&&r.sourceId===fujianRegularPhysics2026&&r.id===r.sourceId+'-p317-r53')return professional;
