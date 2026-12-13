@@ -19,7 +19,7 @@ export async function storyService(){
   await db.connect();
   const key=(await db.query('select secret_hex from journey_private_v4.bridge_secret where singleton')).rows[0].secret_hex;
   const sqlite=openJourneyD1();
-  // A vm realm confines Date.now (the reminder scheduler) to this test worker.
+  // A vm realm confines Date.now (reminders and aggregate observation windows) to this test worker.
   // new Date() continues signing requests with current time, verified by real Postgres.
   const {runInNewContext}=await import('node:vm');
   const clock={at:null};
@@ -38,7 +38,7 @@ export async function storyService(){
   });
   await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok);});
   const url='http://127.0.0.1:'+server.address().port+'/api/journey/v4';
-  return {clock,origin,db,async install(page,revision){
+  return {clock,origin,db,url,async install(page,revision){
     // Only bootstrap configuration and public-source bundles are routed. All private HTTP is unmodified.
     await page.route('**/account-config.js*',r=>r.fulfill({contentType:'application/javascript',body:
       'window.GAOJIU_CLOUD=Object.freeze('+JSON.stringify({url:origin,journeyUrl:url,publishableKey:'isolated-local-public-key'})+');'}));

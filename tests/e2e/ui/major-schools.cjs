@@ -56,8 +56,19 @@ checkLinks(root);
   assert.match(await scope.innerText(),/人工智能教育.*040117TK/);
   assert.match(await scope.innerText(),/湖南/);
   assert.match(await scope.innerText(),/其他生源地/);
+  const fromBeijing=scope.getByRole('link',{name:/北京.*2026/});
+  await fromBeijing.click();
+  await results.getByText('首都师范大学',{exact:true}).waitFor({timeout:8000});
+  assert.equal(await results.locator('tbody tr').count(),2);
+  for(const [school,seats] of [['首都师范大学',15],['北京师范大学',2]]){
+    const match=results.locator('tbody tr').filter({hasText:school});
+    assert.ok((await match.innerText()).includes(seats+' 人'));
+    assert.match(await match.innerText(),/人工智能教育/);
+  }
+  await scope.getByText('更多生源地与年份',{exact:true}).click();
   const fromFujian=scope.getByRole('link',{name:/福建.*2026/});
   await fromFujian.click();
+  await results.getByText('宁夏大学',{exact:true}).waitFor({timeout:8000});
   await results.getByText('北京师范大学',{exact:true}).waitFor({timeout:8000});
   assert.equal(await results.locator('tbody tr').count(),3);
   for (const [school,n] of [['北京师范大学',2],['宁夏大学',4],['安徽师范大学',3]]) {
@@ -79,6 +90,7 @@ checkLinks(root);
   assert.equal(await form.locator('[name=province]').inputValue(),'广东');
   assert.equal(await form.locator('[name=year]').inputValue(),'2027');
   assert.match(await results.innerText(),/不代表.*不招生/);
+  await scope.getByText('更多生源地与年份',{exact:true}).click();
   await scope.getByRole('link',{name:/黑龙江.*2026/}).click();
   await results.getByText('江南大学',{exact:true}).waitFor({timeout:8000});
   assert.equal(await form.locator('[name=year]').inputValue(),'2026');
@@ -120,6 +132,30 @@ checkLinks(root);
   await form.locator('[name=type]').selectOption('rank');
   await page.waitForURL(url=>url.hash.includes('type=rank'),{timeout:4000});
   assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('major'),false,'一分一段按考生成绩统计，必须解除对专业名称的限定');
+  const selectedSchool=await page.evaluate(()=>window.GaojiuAdmissionsData.schools.find(s=>s.name==='中国地质大学（武汉）'));
+  await page.evaluate(()=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'福建',year:'2026'})));
+  await page.goto(base+'#admissions/school?id='+selectedSchool.id);
+  await page.getByRole('link',{name:'查询该校招生记录',exact:true}).click();
+  await results.waitFor({timeout:8000});
+  await form.locator('[name=type]').selectOption('plan');
+  await results.waitFor({timeout:8000});
+  await form.locator('[name=year]').selectOption('2026');
+  await page.waitForURL(url=>url.hash.includes('year=2026'),{timeout:4000});
+  await results.waitFor({timeout:8000});
+  const names=await results.locator('tbody td[data-label="院校 / 对象"] strong').allTextContents();
+  assert.ok(names.length>0,'福建2026计划的半角武汉校名必须能从武汉院校详情查到');
+  assert.ok(names.every(name=>name==='中国地质大学(武汉)'),'保留原文，不得混入北京校区');
+  assert.match(await results.innerText(),/工商管理类/);
+  await page.goto(base+'#admissions/data?province=福建&type=plan&year=2026&q='+encodeURIComponent(selectedSchool.name));
+  await results.waitFor({timeout:8000});
+  const original=results.locator('tbody tr').filter({hasText:'工商管理类'}).filter({hasText:'中国地质大学(武汉)'});
+  assert.equal(await original.count(),2,'同一专业按科类各列一条');
+  for(const subject of ['历史类','物理类']){
+    const one=original.filter({hasText:subject});
+    assert.equal(await one.count(),1,'从关键词查询官方全名也能找到对应科类');
+    assert.match(await one.innerText(),/3 人/);
+  }
+  assert.doesNotMatch(await results.innerText(),/中国地质大学[(（]北京/);
   assert.deepEqual(errors,[]);
   console.log('通过专业入口、福建及黑龙江逐校计划、刷新、切省、广东未来年份、档案隔离及窄屏回归');
  }finally{await browser.close();await new Promise(r=>server.close(r))}

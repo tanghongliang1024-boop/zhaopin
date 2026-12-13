@@ -14,10 +14,10 @@ interface Manifest {
 }
 const year=2026;
 const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
-// Inventory from 1e6a076 plus SZU source reconciliation (docs/testing/深大分省招生复验.md).
+// Source reconciliation and exclusions: docs/testing/全国分省原件补录复验.md and 全国招生扩充及查重复验.md
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
-const snapshot={version:'20261213-szu-1',sha256:'464e35e59664c524a7869451929156026878df8d04890f15802031255e41fc8c'};
+const snapshot={version:'20261213-official-4',sha256:'9e7f63ed41d662732488c5336c4b69aeda747e8ab3f9e4fcb996ea19edb2547c'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];
