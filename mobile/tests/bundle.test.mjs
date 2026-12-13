@@ -99,3 +99,21 @@ test('the minimum WebView fallback is present offline and uses no scripts', asyn
   assert.match(html, new RegExp('WebView 或 Chrome 更新到 ' + config.android.minWebViewVersion));
   assert.doesNotMatch(html, /<script\b/i);
 });
+
+test('Android delivers every SZU origin/year and all currently named AI education plan rows', async () => {
+  const { provinces } = await bundledJson('admissions-db/manifest.json');
+  const { byCode } = await bundledJson('major-coverage.json');
+  assert.equal(byCode['040117TK'].filter(r => r[1] === 2026).length, 15);
+  assert.equal(byCode['040117TK'].reduce((n,r) => n + r[2], 0), 26);
+  let count = 0;
+  for (const { province, files } of provinces) {
+    for (const year of [2024,2025,2026]) {
+      const plans = files.filter(f => f.type === 'plan' && f.year === year);
+      const pages = await Promise.all(plans.map(f => bundledJson('admissions-db/' + f.file)));
+      const rows = pages.flatMap(p => p.records).filter(r => r.schoolName === '深圳大学');
+      assert.ok(rows.some(r => r.majorName && r.planCount > 0 && r.sourceLocator), province + year);
+      count++;
+    }
+  }
+  assert.equal(count, 93);
+});

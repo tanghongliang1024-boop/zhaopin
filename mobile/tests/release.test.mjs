@@ -26,7 +26,7 @@ test('the distributed package upgrades the public 4.1.3 APK and matches its down
 
 test('the download page explains the new admissions lookup and the limits of coverage', async () => {
   const page = await read('dist/android.html');
-  for (const term of ['深圳大学', '湖南', '广东', '查询目标院校', '未收录不等于不招生']) {
+  for (const term of ['深圳大学', '湖南', '广东', '31 个生源地', '2024 至 2026 年', '人工智能教育', '查询目标院校', '未收录不等于不招生']) {
     assert.ok(page.includes(term), term);
   }
 });
