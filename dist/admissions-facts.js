@@ -144,7 +144,9 @@
     try{
       const index=await fetchJson(new URL('../major-coverage.json',base));
       if(index.version!==manifest.version||!index.byCode)return null;
-      return index.byCode[state.major]||[];
+      if(typeof index.byCode!=='object'||Array.isArray(index.byCode))return null;
+      const rows=Object.hasOwn(index.byCode,state.major)?index.byCode[state.major]:[];
+      return window.GaojiuMajorQuery.validSummaries(rows,provinces)?rows:null;
     }catch{return null;}
   }
   function majorMarkup(state,entries,profile){

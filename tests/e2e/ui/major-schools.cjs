@@ -87,11 +87,31 @@ checkLinks(root);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await scope.getByRole('button',{name:'取消专业限定'}).click();
   await page.waitForURL(url=>!url.hash.includes('major='),{timeout:5000});
+  await page.goto(base+'#admissions/data?province=湖南&year=2026&major=100201K&type=plan');
+  await scope.waitFor({timeout:7000});
+  const clinical=results.locator('tbody tr').filter({hasText:'中南大学'});
+  assert.equal(await clinical.count(),3,'中南大学原表三条临床医学专业须可查');
+  for (const [name,count] of [['五年制',40],['八年制',25],['卓越医生培养计划实验班',6]]) {
+    const row=clinical.filter({hasText:'▲临床医学（'+name+'）'});
+    assert.ok((await row.innerText()).includes(count+' 人'));
+    await row.locator('summary').click();
+    assert.match(await row.innerText(),/▲体检要求/);
+  }
   await page.route('**/major-coverage.json',r=>r.fulfill({json:{version:'stale',byCode:{'040117TK':[['湖南',2026,1,['错配学校']]]}}}));
   await page.goto(base+'#admissions/data?province=福建&major=040117TK&year=2026&type=plan');
   await scope.getByText(/索引暂不可用/).waitFor({timeout:8000});
   assert.doesNotMatch(await scope.innerText(),/错配学校/);
   assert.equal(await results.locator('tbody tr').count(),3);
+  await page.unroute('**/major-coverage.json');
+  const published=JSON.parse(await fs.readFile(path.join(root,'admissions-db/manifest.json'),'utf8'));
+  for(const bad of [{},[null],[['浙江',2026,1,'浙江大学']]]){
+    await page.route('**/major-coverage.json',r=>r.fulfill({json:{version:published.version,byCode:{'040117TK':bad}}}));
+    await page.reload();
+    await page.locator('[data-facts-view] :is(.ad-facts-results,[role=alert])').first().waitFor({timeout:8000});
+    assert.equal(await results.locator('tbody tr').count(),3,'损坏的辅助索引不能遮住本地计划');
+    assert.match(await scope.innerText(),/索引暂不可用/);
+    await page.unroute('**/major-coverage.json');
+  }
   await page.goto(base+'#admissions/data?province=福建&major=invalid-code&type=plan');
   await page.locator('[data-facts-view] [role=alert]').waitFor({timeout:5000});
   assert.equal(await results.count(),0);
