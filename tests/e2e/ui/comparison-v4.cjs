@@ -33,6 +33,22 @@ for(const [y,minRank] of [[2023,9000],[2024,10000],[2025,12000]])tables[y+'.json
     await page.getByRole('button',{name:'高考与录取',exact:true}).click();
     const field=name=>page.locator('form[data-form="ad-search"] [name="'+name+'"]');
     for(const [name,value] of Object.entries({province:'湖南',subjectGroup:'物理',major:'电气',subjects:'物理、化学',year:'2026'}))await field(name).fill(value);
+    const compareButton=page.getByRole('button',{name:'查询并比较方案'});
+    await field('major').fill('');
+    await field('school').fill('  合成学校  ');
+    await compareButton.click();
+    await expect(page.getByRole('heading',{name:'合成学校 · 电气工程',exact:true})).toBeVisible();
+    assert.equal(await page.getByText(/选科冲突学校/).count(),0);
+    assert.equal(await field('major').inputValue(),'');
+    for(const empty of ['','  ']){
+      await field('school').fill(empty);
+      await field('major').fill(empty);
+      await compareButton.click();
+      await expect(page.getByText('请至少填写院校名称或招生专业。',{exact:true})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'合成学校 · 电气工程',exact:true})).toBeVisible();
+    }
+    await field('school').fill('');
+    await field('major').fill('电气');
     await field('region').selectOption('1');
     await page.getByText('历年可比位次与偏好权重',{exact:true}).click();
     for(const n of [1,2,3])await field('rankYear'+n).fill('10000');

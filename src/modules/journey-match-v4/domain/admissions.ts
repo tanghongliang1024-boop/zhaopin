@@ -1,3 +1,4 @@
+import {schoolPlanFilter} from '../../admissions/school-plans';
 import {verifiedPrograms, type UniversityProgram} from './university-programs';
 import {historicBand,type HistoryLine} from './scoring';
 export interface AdmissionInput {
@@ -6,7 +7,7 @@ export interface AdmissionInput {
 }
 export interface AdmissionRecord {
   id:string;type:string;sourceId:string;province:string;year:number;category?:string|null;batch?:string|null;admissionType?:string|null;
-  level?:string|null;educationLevel?:string|null;schoolName?:string|null;majorName?:string|null;majorCode?:string|null;groupCode?:string|null;
+  level?:string|null;educationLevel?:string|null;schoolName?:string|null;schoolCode?:string|null;majorName?:string|null;majorCode?:string|null;groupCode?:string|null;
   subjectRequirements?:string|null;minRank?:number|null;minScore?:number|null;round?:string|null;text?:string|null;
   score?:number|null;cumulative?:number|null;
 }
@@ -64,7 +65,10 @@ function identifyProgram(row:AdmissionRecord, programs:readonly UniversityProgra
 export function makeAdmissionOptions(input:AdmissionInput,records:readonly AdmissionRecord[],sources:readonly AdmissionSource[],programs:readonly UniversityProgram[]=verifiedPrograms){
   const urls=new Map(sources.map(s=>[s.id,safeSource(s.url)]));
   const scoped=records.filter(r=>r.province===input.province&&r.category===input.subjectGroup);
-  const plans=scoped.filter(r=>r.type==='plan'&&r.year===input.year&&r.schoolName&&(!input.school||r.schoolName===input.school)
+  // Only broaden discovery. Keep history, saved choices and qualification on the original printed unit.
+  const school=input.school?.trim();
+  const matches=school?schoolPlanFilter(school):undefined;
+  const plans=scoped.filter(r=>r.type==='plan'&&r.year===input.year&&r.schoolName&&(!matches||matches(r.schoolName,r))
     && (!input.majorQuery || [r.majorName,r.majorCode,r.text].some(v=>v?.includes(input.majorQuery))));
   const subjectScope=(r:AdmissionRecord)=>r.subjectRequirements?.normalize('NFKC').replace(/\s+/g,'')??'';
   const linesByUnit=new Map<string,AdmissionRecord[]>();

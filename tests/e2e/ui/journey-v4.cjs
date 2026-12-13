@@ -43,6 +43,7 @@ async function run() {
     await page.getByRole('button',{name:'高考与录取',exact:true}).click();
     await page.getByLabel('生源省份',{exact:true}).fill('湖南');
     await page.getByLabel('科类或首选科目').fill('历史');
+    assert.match(await page.locator('[data-form="ad-search"]').innerText(),/专业关键词会同时查找专业名称、代码和备注。.*核对是否单列招生。/);
     await page.getByLabel('想查询的招生专业').fill('汉语言文学');
     await page.getByRole('button',{name:'查询并比较方案'}).click();
     const ranked=page.getByRole('region',{name:'可推荐单位',exact:true});
