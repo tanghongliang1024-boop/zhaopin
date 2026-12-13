@@ -16,6 +16,13 @@ it('finds the printed track by the ministry name while keeping qualification and
   expect(found[0]).toMatchObject({id:'p',schoolName:plan.schoolName,history:[],qualification:'unknown',catalogMajorCode:null});
   expect(makeAdmissionOptions({...input,school:plan.schoolName},[plan],[source])).toEqual(found);
   expect(makeAdmissionOptions({...input,school:'南方科技'},rows,[source])).toEqual([]);
+  const scoped={...input,subjects:['物理','化学'],majorQuery:''};
+  const withBatch=[plan,...history,{...history[0],schoolName:plan.schoolName,year:2025,id:'original',minRank:5321}]
+    .map(r=>({...r,batch:'普通本科'}));
+  const same=makeAdmissionOptions(scoped,withBatch,[source]);
+  expect(same).toHaveLength(1);
+  expect(same[0]?.qualification).toBe('eligible');
+  expect(same[0]?.history.map(h=>[h.year,h.referenceRank])).toEqual([[2025,5321]]);
   expect(makeAdmissionOptions(input,[plan],[])[0]?.qualification).toBe('unknown');
 });
 
