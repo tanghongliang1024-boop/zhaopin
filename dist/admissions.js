@@ -101,7 +101,10 @@
   function majorDetail(id) {
     const m=majorById(id);if(!m)return notFound();
     const words=m.keywords||[m.name];
-    return '<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><p class="ad-eyebrow">'+esc(m.category||'本科专业')+' · '+esc(m.code)+'</p><div class="ad-card-head"><h2>'+esc(m.name)+'</h2>'+favoriteButton('majors',m.id)+'</div><p>'+esc(m.description)+'</p>'+source(m)+'<button class="ad-secondary" data-ad-major="'+esc(m.id)+'" type="button">加入意向草稿</button></section><section class="ad-panel"><h2>在真实招聘中了解专业要求</h2><p class="ad-muted">查看近期央国企公告中出现的相关岗位，逐项核对实际专业、学历和工作地要求。</p><div class="ad-actions">'+words.slice(0,5).map(w=>'<a class="ad-primary" href="#positions?major='+encodeURIComponent(w)+'">'+esc(w)+'相关岗位</a>').join('')+'</div><p class="ad-source">关键词查询用于探索职业方向。能否报考以具体岗位公告为准，近期岗位不代表未来招聘承诺。</p></section><section class="ad-panel"><h2>哪些院校开设及如何招生</h2><p class="ad-muted">可在招生数据查询中搜索专业名称，核对已收录的选科要求与计划。收录范围不代表完整开设院校清单，请同时在目标院校招生网核验。</p>'+link('/schools','查询目标院校','ad-secondary')+'</section></div>'+aside()+'</div>';
+    const profile=getProfile(),params=new URLSearchParams({type:'plan',major:m.code});
+    if(provinces.includes(profile.province))params.set('province',profile.province);
+    if(years.includes(String(profile.year)))params.set('year',String(profile.year));
+    return '<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><p class="ad-eyebrow">'+esc(m.category||'本科专业')+' · '+esc(m.code)+'</p><div class="ad-card-head"><h2>'+esc(m.name)+'</h2>'+favoriteButton('majors',m.id)+'</div><p>'+esc(m.description)+'</p>'+source(m)+'<button class="ad-secondary" data-ad-major="'+esc(m.id)+'" type="button">加入意向草稿</button></section><section class="ad-panel"><h2>在真实招聘中了解专业要求</h2><p class="ad-muted">查看近期央国企公告中出现的相关岗位，逐项核对实际专业、学历和工作地要求。</p><div class="ad-actions">'+words.slice(0,5).map(w=>'<a class="ad-primary" href="#positions?major='+encodeURIComponent(w)+'">'+esc(w)+'相关岗位</a>').join('')+'</div><p class="ad-source">关键词查询用于探索职业方向。能否报考以具体岗位公告为准，近期岗位不代表未来招聘承诺。</p></section><section class="ad-panel"><h2>哪些院校开设及如何招生</h2><p class="ad-muted">按生源省份查看单列本专业名称的招生计划，可切换年份并核对院校原文。大类招生和培养方向请另查关键词。</p>'+link('/data?'+params,'查询目标院校','ad-secondary')+'</section></div>'+aside()+'</div>';
   }
   function profileForm() {
     const p=getProfile(), selected=Array.isArray(p.subjects)?p.subjects:[];

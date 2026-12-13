@@ -378,6 +378,8 @@
   "journey-v4.css",
   "journey-v4.js",
   "journey.html",
+  "major-coverage.json",
+  "major-query.js",
   "paper-catalog.js",
   "positions.js",
   "resume-cloud.js",
