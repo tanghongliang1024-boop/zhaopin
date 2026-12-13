@@ -1,0 +1,89 @@
+import {readFileSync} from 'node:fs';
+import {describe, expect, it} from 'vitest';
+import {inspectSzuSources} from '../../scripts/test/business/szu-sources';
+import {makeAdmissionOptions, type AdmissionRecord, type AdmissionSource} from '../../src/modules/journey-match-v4/domain/admissions';
+
+interface Row extends AdmissionRecord {
+  planCount?: number;
+  admittedCount?: number;
+  sourceLocator?: string;
+}
+interface FileEntry {file:string; type:string; year:number}
+const read=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
+const manifest:{sources:AdmissionSource[];provinces:{province:string;files:FileEntry[]}[]}=read('manifest.json');
+function records(province:string, year:number, type:string):Row[]{
+  const files=manifest.provinces.find(p=>p.province===province)!.files;
+  return files.filter(f=>f.type===type && f.year===year).flatMap(f=>read(f.file).records as Row[])
+    .filter(r=>r.schoolName==='深圳大学');
+}
+
+// Counts, codes and examples are transcribed from SZU's tables independently of the published shards.
+describe('深圳大学分省计划与分专业录取',()=>{
+  it('广东 2026 专业代码、类别、选科依据与缺省列独立核对，保留大小类区别',()=>{
+    const plans=records('广东',2026,'plan');
+    const byCode=(code:string)=>plans.find(r=>r.majorCode===code);
+    expect(byCode('101')?.subjectRequirements).toBeUndefined();
+    expect(byCode('245')).toMatchObject({majorName:'计算机类',planCount:214,groupCode:'231',subjectRequirements:'物理+化学'});
+    expect(byCode('253')).toMatchObject({majorName:'人工智能',planCount:94,groupCode:'234',subjectRequirements:'物理+化学'});
+    expect(byCode('358')).toMatchObject({majorName:'教育技术学（智能教育）',planCount:16,admissionType:'地方专项',groupCode:'252'});
+    expect(byCode('361')).toMatchObject({majorName:'心理学',planCount:14,admissionType:'地方专项',subjectRequirements:'物理+生物'});
+    expect(byCode('157')).toMatchObject({majorName:'音乐表演（器乐演奏）',groupCode:'277',planCount:4});
+    expect(byCode('157')?.text).toContain('古筝');
+    expect(byCode('192')).toMatchObject({category:'体育类',groupCode:'292',planCount:34});
+    const options=makeAdmissionOptions({province:'广东',school:'深圳大学',year:2026,subjectGroup:'物理类',
+      majorQuery:'人工智能',studentRank:12345,subjects:['物理','生物']},plans,manifest.sources);
+    expect(options).toHaveLength(2);
+    expect(options.every(o=>o.qualification==='ineligible')).toBe(true);
+  });
+  it('独立分表校验能捕获整省删除、错省、同总人数但专业替换或错链',()=>{
+    const rows=[
+      ...records('湖南',2026,'plan'),
+      ...[2024,2025,2026].flatMap(y=>records('广东',y,'plan')),
+      ...[2025,2026].flatMap(y=>records('广东',y,'admission')),
+    ];
+    const inspect=(values:Row[],sources=manifest.sources)=>inspectSzuSources(values,sources).join(' ');
+    expect(inspect(rows.filter(r=>r.province!=='湖南'))).toContain('湖南 2026');
+    expect(inspect(rows.map(r=>r.majorCode==='253' && r.year===2026?{...r, province:'湖南'}:r))).toContain('广东 2026');
+    expect(inspect(rows.map(r=>r.majorCode==='253' && r.year===2026?{...r, majorName:'人工智能教育'}:r))).toContain('人工智能');
+    expect(inspect(rows,manifest.sources.map(s=>s.url.endsWith('/gdjh.pdf')?{...s,url:'https://example.org/'}:s))).toContain('广东 2026');
+    expect(inspect(rows)).toBe('');
+  });
+  it('湖南 2026 招生计划 70 人，历史、物理和艺术分列，专业组投档不变',()=>{
+    const plans=records('湖南',2026,'plan');
+    expect(plans).toHaveLength(37);
+    for(const [category,total] of [['历史类',14],['物理类',44],['艺术类',12]] as const){
+      expect(plans.filter(r=>r.category===category).reduce((sum,r)=>sum+r.planCount!,0)).toBe(total);
+    }
+    expect(plans).toEqual(expect.arrayContaining([
+      expect.objectContaining({majorName:'法学',planCount:2,category:'历史类'}),
+      expect.objectContaining({majorName:'人工智能（IEEE荣誉班）',planCount:1,subjectRequirements:'物理+化学'}),
+      expect.objectContaining({majorName:'舞蹈编导',planCount:5,category:'艺术类'}),
+    ]));
+    expect(plans.every(r=>r.level==='major' && !r.groupCode && !r.minRank && !r.minScore)).toBe(true);
+    const results=records('湖南',2026,'admission');
+    expect(results.map(r=>r.groupCode).sort()).toEqual(['105','108','110','111','209']);
+    expect(results.every(r=>!r.majorName)).toBe(true);
+    const options=makeAdmissionOptions({province:'湖南',school:'深圳大学',year:2026,subjectGroup:'物理类',
+      majorQuery:'人工智能',studentRank:null,subjects:['物理','化学']},[...plans,...results,...records('广东',2026,'plan')],manifest.sources);
+    expect(options).toMatchObject([{majorName:'人工智能（IEEE荣誉班）',history:[],qualification:'eligible',sourceUrl:'https://zs.szu.edu.cn/info/1022/6412.htm'}]);
+  });
+  it.each([
+    [2024,137,5214,129,5,'法学'],[2025,147,5288,116,8,'工商管理类'],[2026,165,5249,92,7,'工商管理类（数智管理）'],
+  ] as const)('广东 %i 普通、体艺、地方专项分开，核对人数与代码', (year,size,total,news,local,localMajor)=>{
+    const plans=records('广东',year,'plan');
+    expect(plans).toHaveLength(size);
+    expect(new Set(plans.map(r=>r.majorCode)).size).toBe(size);
+    expect(plans.reduce((sum,r)=>sum+r.planCount!,0)).toBe(total);
+    expect(plans.find(r=>r.majorCode==='101')).toMatchObject({groupCode:'201',majorName:'新闻传播学类',planCount:news});
+    expect(plans.find(r=>r.majorCode==='301')).toMatchObject({groupCode:'211',majorName:localMajor,planCount:local,admissionType:'地方专项'});
+    expect(plans.every(r=>r.sourceLocator && r.groupCode && r.level==='major' && !r.minScore)).toBe(true);
+  });
+  it.each([[2025,111,68,625,11801],[2026,145,96,623,14189]] as const)('广东 %i 录取表按年份取列，不能将当年组号转给往年', (year,size,admittedCount,minScore,minRank)=>{
+    const results=records('广东',year,'admission');
+    expect(results).toHaveLength(size);
+    const ai=results.find(r=>r.majorName==='人工智能');
+    expect(ai).toMatchObject({category:'物理类',admittedCount,minScore,minRank});
+    expect(ai?.groupCode).toBe(year===2026?'234':undefined);
+    expect(results.every(r=>r.sourceLocator && r.level==='major' && !r.planCount)).toBe(true);
+  });
+});

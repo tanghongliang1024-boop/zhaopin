@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {runInNewContext} from 'node:vm';
+import {inspectSzuSources} from './szu-sources';
 import {makeAdmissionOptions, type AdmissionRecord, type AdmissionSource} from '../../../src/modules/journey-match-v4/domain/admissions';
 
 interface Shard {file:string; type:string; year:number; records:number}
@@ -13,10 +14,10 @@ interface Manifest {
 }
 const year=2026;
 const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
-// Independent audited release inventory: commit 3e0aa06, dist/admissions-db, 2 Dec 2026.
+// Inventory from 1e6a076 plus SZU source reconciliation (docs/testing/深大分省招生复验.md).
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
-const snapshot={version:'20261202-public-plans-3',sha256:'736167aff1a269b6b8d0b8f191f43c219decbc7bd3ac8681e729f709b1348461'};
+const snapshot={version:'20261213-szu-1',sha256:'c3d5802d53b557ac318705523aba4b494e440826091154ce2da5f2ac67ce92eb'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];
@@ -55,6 +56,7 @@ export function auditAdmissions(){
     if(provinces.size!==entries.length||expectedProvinces.some(p=>!provinces.has(p))||provinces.size!==expectedProvinces.length)
       issues.push('省份名单与31个生源地不一致');
     const sourceIds=new Set(manifest.sources.map(s=>s.id));
+    const szuRows:AdmissionRecord[]=[];
     if(sourceIds.size!==manifest.sources.length||manifest.sources.some(s=>!s.id||!/^https?:\/\//.test(s.url))) issues.push('来源注册缺失、重复或地址无效');
     const context={window:{} as {GaojiuAdmissionsData?:{schools:{name:string}[]}}};
     runInNewContext(readFileSync(join(dist,'admissions-data.js'),'utf8'),context,{timeout:5000});
@@ -75,6 +77,9 @@ export function auditAdmissions(){
         const {records}=JSON.parse(raw) as {records:AdmissionRecord[]};
         if(!Array.isArray(records)){issues.push(`${file.file} 缺少记录数组`);continue;}
         issues.push(...inspectShard(entry.province,file,records,sourceIds,ids));
+        // Include previous plans and current results even when the ranking model excludes them.
+        if(entry.province==='广东'||entry.province==='湖南')
+          for(const row of records)if(row.schoolName==='深圳大学')szuRows.push(row);
         metrics.records+=records.length;
         metrics.rowsByType[file.type]=(metrics.rowsByType[file.type]??0)+records.length;
         const counts=result.years[file.year]??={plan:0,admission:0,rank:0};
@@ -110,6 +115,7 @@ export function auditAdmissions(){
       result.exactSchools=exact.size;metrics.provinces.push(result);
       metrics.plans+=result.plans;metrics.bandReady+=result.bandReady;metrics.withHistory+=result.withHistory;metrics.catalogMapped+=result.catalogMapped;
     }
+    issues.push(...inspectSzuSources(szuRows,manifest.sources));
     for(const key of ['plan','admission','rank','cutoff','rule']){
       if((metrics.rowsByType[key]??0)!==manifest.totals[key])issues.push(`${key} 总数与清单不符`);
     }
