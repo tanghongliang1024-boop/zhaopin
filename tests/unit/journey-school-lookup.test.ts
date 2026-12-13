@@ -17,7 +17,7 @@ it('finds the printed track by the ministry name while keeping qualification and
   expect(makeAdmissionOptions({...input,school:plan.schoolName},[plan],[source])).toEqual(found);
   expect(makeAdmissionOptions({...input,school:'南方科技'},rows,[source])).toEqual([]);
   const scoped={...input,subjects:['物理','化学'],majorQuery:''};
-  const withBatch=[plan,...history,{...history[0],schoolName:plan.schoolName,year:2025,id:'original',minRank:5321}]
+  const withBatch=[plan,...history,{...plan,type:'admission',year:2025,id:'original',minRank:5321}]
     .map(r=>({...r,batch:'普通本科'}));
   const same=makeAdmissionOptions(scoped,withBatch,[source]);
   expect(same).toHaveLength(1);
