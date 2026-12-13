@@ -5,11 +5,13 @@ type Row={schoolName:string;year:number;province:string;id:string;sourceId:strin
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
 const sources=new Map<string,{sha256:string;url:string;years:number[]}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
-const added:Row[]=[];
+const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[];
 const old=new Set<string>();
 const key=(r:Row)=>[r.schoolName,r.province,r.year].join('/');
 for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')
  for(const r of db(f.file).records){
+   if(/按类招生|大类招生/.test(r.text)||['szu-gd-plan-2026-227','szu-gd-plan-2026-228'].includes(r.id))groupNotes.push(r);
+   if(r.majorName?.includes('大类招生')||r.admissionType?.includes('大类招生'))combined.push(r);
    if(/^inv(school|major|extra)-/.test(r.sourceId))added.push(r);else old.add(key(r));
  }
 const sum=(rows:Row[])=>rows.reduce((n,r)=>n+r.planCount,0);
@@ -469,4 +471,24 @@ it('reads the physical subjects across the 2026 West Anhui page break, separate 
  for(const [major,n,subject] of [['中药学',140,'物理+化学'],['法学',40,'物理+不限'],['英语',70,'物理+不限'],['法学',130,'历史+不限']]as const){
    expect(z.find(r=>r.majorName===major&&r.planCount===n)).toMatchObject({category:subject,subjectRequirements:subject});
  }
+});
+it('does not attribute combined intakes to a single program when the channel is ordinary',()=>{
+ const data=JSON.parse(readFileSync('dist/admissions-data.js','utf8').split(' = ')[1]!.trim().replace(/;$/,''));
+ const lookup=majorCodeLookup(data.majors,data.schools);
+ expect(combined).toHaveLength(32);
+ expect(combined.filter(r=>r.schoolName==='北京邮电大学'&&r.majorName==='人工智能(大类招生)')).not.toHaveLength(0);
+ expect(combined.some(r=>r.majorName==='金融工程(大类招生,项目选拔进入,分流时专业任选)')).toBe(true);
+ expect(combined.filter(r=>lookup(r)!==undefined).map(r=>r.id)).toEqual([]);
+ const row={level:'major',schoolName:'甲大学',educationLevel:'本科',majorName:'人工智能（大类招生，入校后分流）',admissionType:'普通高考'};
+ expect(lookup(row)).toBeUndefined();
+ expect(lookup({...row,majorName:'人工智能（实验班）'})).toBe('080717T');
+});
+it('reads explicit grouped admission notes without mistaking a past ranking reference for the current plan',()=>{
+ const data=JSON.parse(readFileSync('dist/admissions-data.js','utf8').split(' = ')[1]!.trim().replace(/;$/,''));
+ const lookup=majorCodeLookup(data.majors,data.schools);
+ const j=groupNotes.filter(r=>r.schoolName==='吉林大学'&&r.majorName==='勘查技术与工程');
+ expect(j.map(r=>r.year).sort()).toEqual([2024,2025]);
+ expect(j.map(lookup)).toEqual([undefined,undefined]);
+ const expected=new Map([['szu-gd-plan-2026-227','080702'],['szu-gd-plan-2026-228','080704']]);
+ expect(new Map(groupNotes.filter(r=>lookup(r)).map(r=>[r.id,lookup(r)]))).toEqual(expected);
 });
