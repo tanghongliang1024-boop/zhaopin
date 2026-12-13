@@ -1,4 +1,4 @@
-import {annotatedSources} from '../plan-sources';
+import {annotatedSources,fujianPhysics2026} from '../plan-sources';
 
 // Provincial application codes are local. Only the published name is compared here.
 export function catalogueMajorName(label:string|null|undefined):string {
@@ -14,6 +14,7 @@ export function catalogueMajorName(label:string|null|undefined):string {
   return depth===0?original.slice(0,start).trim():original;
 }
 type MajorRow={
+  id?:string;
   province?:string;year?:number;
   sourceId?:string|null;type?:string|null;text?:string|null;
   majorName?:string|null;level?:string|null;schoolName?:string|null;
@@ -22,6 +23,13 @@ type MajorRow={
 // A name match is a lead for checking the source. Never certify a code or eligibility from it.
 export function directMajorName(r:MajorRow):string {
   if(!r.schoolName||r.level!=='major'||/专科|高职|^college$/i.test([r.educationLevel,r.batch,r.admissionType].filter(Boolean).join(' ')))return '';
+  if(r.type==='plan'&&r.province==='黑龙江'&&r.year===2025&&r.sourceId==='pubprov-heilongjiang-2025-physics'&&
+    r.id===r.sourceId+'-p150-t1-r19'&&r.schoolName==='哈尔滨师范大学'&&r.majorName==='物理学(行知实验班)师范类)')return '物理学';
+  if(r.type==='plan'&&r.province==='福建'&&r.year===2026&&r.sourceId===fujianPhysics2026){
+    if(r.id===r.sourceId+'-p17-r54'&&r.majorName==='网络空间安全〔网络安全创新应用初级技术军官(实验班)〕')return '网络空间安全';
+    if((r.id===r.sourceId+'-p11-r15'||r.id===r.sourceId+'-p11-r17')&&
+      /^探测制导与控制技术〔舰艇对[海空]\(枪炮、导弹\)初级指挥军官〕$/.test(r.majorName??''))return '探测制导与控制技术';
+  }
   // CSU identifies its medical examination note with this marker, not part of the major name.
   const hasExamNote=r.type==='plan'&&r.sourceId===annotatedSources.centralSouth&&r.schoolName==='中南大学'&&
     r.majorName?.startsWith('▲')&&r.text?.includes('▲体检要求');

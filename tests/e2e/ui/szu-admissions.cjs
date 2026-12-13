@@ -37,6 +37,10 @@ const assert=require('node:assert/strict');
     assert.equal(await form.locator('[name=province]').inputValue(),province);
     console.log(province,'院校页',total);
   }
+  await search('河北','2026','admission',25,/深圳大学\[公办\]/);
+  await search('福建','2026','plan',34,/深圳大学\(中外合作\)/);
+  assert.equal(await results.locator('tbody tr').filter({hasText:'深圳大学(中外合作)'}).count(),3);
+  assert.equal(await results.locator('tbody tr').count(),31+3);
   await search('湖南','2026','plan',37,/人工智能（IEEE荣誉班）/);
   assert.equal(await results.locator('a[href="https://zs.szu.edu.cn/info/1022/6412.htm"]').count(),37);
   await search('湖南','2026','admission',5,/专业组 105/);
