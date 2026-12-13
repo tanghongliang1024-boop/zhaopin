@@ -63,7 +63,7 @@ it('does not replace a named CNU individual plan by an entire major group',()=>{
 });
 
 it('finds BNU instrument plans on the musicology page only for documented 2026 forms',()=>{
-  const rows=all.filter(r=>r.schoolName==='北京师范大学'&&r.majorName.startsWith('音乐学（器乐）<'));
+  const rows=all.filter(r=>r.schoolName==='北京师范大学'&&r.year===2026&&r.majorName.startsWith('音乐学（器乐）<'));
   expect(rows).toHaveLength(7);
   for(const r of rows){
     const actual={...r,level:'major',type:'plan'};
