@@ -59,7 +59,7 @@ it('渭南18张图有17个生源地，职教单招单列，陕西临床医学只
   const rows=select('渭南职业技术学院',2026);
   expect(new Set(rows.map(r=>r.sourceId)).size).toBe(18);
   expect(new Set(rows.map(r=>r.province)).size).toBe(17);
-  expect(['物理类','历史类','职教单招'].map(c=>sum(rows.filter(r=>r.category===c)))).toEqual([1022,557,280]);
+  expect(['物理类','历史类','职教单招'].map(c=>sum(rows.filter(r=>r.category===c||r.category==='艺术（'+c+'）')))).toEqual([1022,557,280]);
   const local=rows.filter(r=>r.province==='陕西'&&r.category!=='职教单招');
   expect(local.filter(r=>r.majorName==='临床医学').map(r=>[r.category,r.planCount])).toEqual([['物理类',49]]);
   expect(['历史类','物理类'].map(c=>sum(local.filter(r=>r.majorName==='人工智能技术应用'&&r.category===c)))).toEqual([10,18]);
@@ -103,4 +103,17 @@ it('渭南2025原图合计不重复加定向，不把上一年的录取表当计
   expect(sx.filter(r=>r.majorName==='临床医学')).toMatchObject([{category:'物理类',planCount:59,text:expect.stringContaining('31')}]);
   expect(['历史类','物理类'].map(c=>sum(sx.filter(r=>r.majorName==='中医学'&&r.category===c)))).toEqual([30,69]);
   expect(select('渭南职业技术学院',2024)).toHaveLength(0);
+});
+it('渭南章程限制书画艺术，临床医学和中医学原表未拆出的定向名额不推算',()=>{
+  const local=select('渭南职业技术学院',2026).filter(r=>r.province==='陕西');
+  const art=local.filter(r=>r.majorCode==='0A');
+  expect(art.map(r=>[r.category,r.planCount]).sort()).toEqual([['艺术（历史类）',35],['艺术（物理类）',20]].sort());
+  expect(art.every(r=>r.text?.includes('省统考')&&r.text.includes('文化课'))).toBe(true);
+  expect(['物理类','历史类'].map(c=>sum(local.filter(r=>r.category===c)))).toEqual([719,336]);
+  const medical=local.filter(r=>r.category!=='职教单招'&&['中医学','临床医学'].includes(r.majorName));
+  expect(medical).toHaveLength(3);
+  expect(sum(medical)).toBe(127);
+  expect(medical.every(r=>r.text?.includes('农村订单定向')&&r.text.includes('提前批'))).toBe(true);
+  for(const row of [...medical,...art])expect(row.text).toContain('https://zsb.wnzy.net/info/1098/2595.htm');
+  expect(local.find(r=>r.majorName==='中医学'&&r.category==='职教单招')?.text).not.toContain('农村订单定向');
 });
