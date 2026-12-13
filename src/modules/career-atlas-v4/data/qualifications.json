@@ -46,7 +46,11 @@
       "storage-station",
       "charging-maintenance",
       "smart-building",
-      "chemical-control"
+      "chemical-control",
+      "equipment-repair",
+      "robot-maintenance",
+      "rail-maintenance",
+      "stage-lighting"
     ],
     "title": "应急管理部 · 特种作业操作证查询",
     "url": "https://cx.mem.gov.cn/",
@@ -62,6 +66,15 @@
     "url": "https://cnse.samr.gov.cn/info-pub/pub?flag=back",
     "scope": "承担特种设备焊接或检验检测工作且公告要求相应资格时，在从业人员资格认定栏目按证书查询。其他工艺、材料与签发职责须逐项核对。",
     "checkedAt": "2026-12-04"
+  },
+  {
+    "careers": [
+      "sports-instructor"
+    ],
+    "title": "国家体育总局 · 体育职业资格证书查询",
+    "url": "https://www.sportosta.org.cn/tyzj/home.jsp",
+    "scope": "在查询专区选择证书查询，按公告核对运动项目、资格等级和取得日期。不同项目的资格不能互相替代。",
+    "checkedAt": "2026-12-13"
   },
   {
     "careers": [

@@ -216,3 +216,27 @@ test('V1 growth target can be selected by exact owner and revision and detached 
   expect(selected.growthLink).toEqual({revision:saved.revision,careerId:'software-development'});
   expect((await value(await write({type:'consent.growth',enabled:false},selected.revision,b))).growthLink).toBeNull();
 });
+
+test('A04 two published batches of the same position preserve separate original professional directories and terms',async()=>{
+  const jobId='test-public-criterion';
+  let revision=0;
+  const batches=[
+    {batch:'合成教师春招',version:'v1',major:'本批按汉语言文学核对',professionalDirectory:'2026 年附件甲'},
+    {batch:'合成教师秋招',version:'v2',major:'本批按中国语言文学类核对',professionalDirectory:'2026 年附件乙'}
+  ];
+  for(const b of batches){
+    const terms={...b,title:'合成语文岗',careerIds:['school-teacher'],regionCodes:['430100']};
+    await api.db.client.query('insert into job_private.postings(job_id,batch,version,published_at,terms) values ($1,$2,$3,$4,$5)',
+      [jobId,b.batch,b.version,'2026-01-01',terms]);
+    const pending=await value(await write({type:'application.add',jobId,batch:b.batch},revision));
+    const id=pending.applications.find((row:{batch:string})=>row.batch===b.batch)!.id;
+    const sent=await value(await write({type:'application.update',id,stage:'已投递',confirmCurrent:true,version:b.version},pending.revision));
+    revision=sent.revision;
+  }
+  await api.db.client.query('insert into job_private.postings(job_id,batch,version,published_at,terms) values ($1,$2,$3,$4,$5)',
+    [jobId,batches[0]!.batch,'v3','2026-10-01',{title:'合成语文岗',professionalDirectory:'新修订',major:'已变更'}]);
+  const data=await value(await rpc('read_job_workspace_v3'));
+  expect(data.applications).toHaveLength(2);
+  for(const b of batches)expect(data.applications.find((row:{batch:string})=>row.batch===b.batch)?.snapshot)
+    .toMatchObject({version:b.version,applicationTermsRetained:true,terms:b});
+});

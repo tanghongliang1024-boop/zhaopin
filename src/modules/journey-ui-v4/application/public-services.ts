@@ -1,7 +1,8 @@
-import {queryJobs,jobWithSourceTerms,requirementOrigin,hasSource,assessRequirements,type Query,type Result,type Facts} from '../../graduation';
+import {queryJobs,jobWithSourceTerms,requirementOrigin,hasSource,type Query,type Result,type Facts} from '../../graduation';
 import {compareCities,profileEvidence,scoreCandidate,type MatchInput,type MarketPosting,loadAdmissionOptions,extractJobKeywords} from '../../journey-match-v4';
 import type {AcademicDraft,AdmissionOption,Atlas,Services} from '../contracts';
 import type {JobOption,PublicReads} from '../contracts';
+import {recruitmentRule} from '../../career-atlas-v4';
 const opening:Record<string,string>={open:'报名期内',closed:'已截止',withdrawn:'已撤岗',upcoming:'尚未开始',unknown:'报名状态待核实'};
 type AdmissionEvidence=(option:AdmissionOption,draft:AcademicDraft)=>MatchInput['evidence'];
 function catalogEvidence(atlas:Atlas,option:AdmissionOption,draft:AcademicDraft){
@@ -40,15 +41,16 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs,
     jobs(careerId,region,cohort,at){
       const result=query({careerId,...(region?{regionCode:region}:{}),cohort,at});
       const items:JobOption[]=result.items.map(({job:raw,status})=>{
-        const job=jobWithSourceTerms(raw);
+        const job=jobWithSourceTerms(raw),rule=recruitmentRule(job,atlas.sources);
         const originals=hasSource(job.sourceUrl)?job.requirements.filter(r=>requirementOrigin(r)==='source'):[];
         return {
         ...(status==='unknown'&&job.timingEvidence?{timingEvidence:job.timingEvidence}:{}),
+        ...(rule.basis?{recruitmentBasis:rule.basis}:{}),
         ...(job.reviewNote?{reviewNote:job.reviewNote}:{}),
         id:job.id,batch:job.batch,version:job.version,title:job.title,company:job.company,location:job.location,
         regionCodes:job.regionCodes,sourceUrl:job.sourceUrl,salary:job.salary,shift:job.shift,major:job.major,certificate:job.certificate,status:opening[status]??'待核实',quotes:originals.map(r=>r.quote),careerId,
         inputs:job.requirements.flatMap(req=>req.conditions.map(cond=>({key:cond.key,value:cond.value,label:req.quote}))),
-        checks:(facts:Facts)=>assessRequirements(job.requirements,facts).items.map(i=>({label:i.requirement.quote,status:i.label,detail:i.detail,priority:i.requirement.priority,when:i.requirement.when,keys:i.requirement.conditions.map(c=>c.key)})),
+        checks:(facts:Facts)=>rule.assess(facts).items.map(i=>({label:i.requirement.quote,status:i.label,detail:i.detail,priority:i.requirement.priority,when:i.requirement.when,keys:i.requirement.conditions.map(c=>c.key)})),
         keywords:extractJobKeywords(originals.map(r=>({id:r.id,quote:r.quote,source:job.sourceUrl})),[])
         };
       });

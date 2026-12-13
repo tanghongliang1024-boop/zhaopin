@@ -6,6 +6,7 @@ export interface Requirement {id:string; origin?:'source'|'summary'|'editorial';
 export interface Fact {value:string|number|boolean; source:'self'|'verified'; detail?:string}
 export type Facts = Readonly<Record<string,Fact>>;
 export interface Job {
+  recruitmentTrack?:'enterprise'|'public-recruitment';
   reviewNote?:string;
   id:string; batch:string; version:string; versionAt:string; verifiedAt:string; careerIds:string[]; title:string; company:string; location:string; regionCodes:string[]; provinces?:string[];
   kind:RecruitmentKind; cohorts:number[]; sourceUrl:string; opensAt?:string; closesAt?:string; dateOffset?:string; withdrawn?:boolean; reopened?:boolean; openEvidenceAt?:string; headcount?:number;
