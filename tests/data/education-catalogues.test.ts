@@ -5,7 +5,7 @@ import {expect, it} from 'vitest';
 import {majors} from '../../src/modules/career-atlas-v4';
 
 interface Entry {code: string; name: string}
-interface AdmissionMajor extends Entry {id: string; category: string; discipline: string; sourcePage: number}
+interface AdmissionMajor extends Entry {level:string; id: string; category: string; discipline: string; sourcePage: number}
 const context = {window: {} as {GaojiuAdmissionsData: {schools: Entry[]; majors: AdmissionMajor[]}}};
 runInNewContext(readFileSync('dist/admissions-data.js', 'utf8'), context);
 const admissions = context.window.GaojiuAdmissionsData;
@@ -31,14 +31,16 @@ it.each([
   checkDirectory(majors.filter(m => m.level === level), count, digest);
 });
 
-it('offers every bachelor major with the same identity and subject grouping in admissions and planning', () => {
+it.each([['bachelor',883],['college',811],['vocational-bachelor',339]] as const)('offers every %s with verified identity and subject grouping in admissions and planning', (level,count) => {
+  expect(admissions.majors.filter(m=>m.level===level)).toHaveLength(count);
+  expect(new Set(admissions.majors.map(m=>m.id)).size).toBe(2033);
   const actual = new Map(admissions.majors.map(m => [m.code, m]));
-  const expected = majors.filter(m => m.level === 'bachelor');
+  const expected = majors.filter(m => m.level === level);
   expect(expected.filter(m => !actual.has(m.code)).map(m => m.name)).toEqual([]);
-  expect(admissions.majors.length).toBe(expected.length);
+  expect(admissions.majors.length).toBe(2033);
   for (const major of expected) {
     expect(actual.get(major.code), major.code).toMatchObject({
-      id: 'major-' + major.code, name: major.name, category: major.category, discipline: major.group
+      id: 'major-' + major.code, level, name: major.name, category: major.category, discipline: major.group
     });
   }
 });

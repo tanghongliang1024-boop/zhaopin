@@ -2,7 +2,7 @@
 import {build} from 'esbuild';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {summarizeMajorPlans} from '../../src/modules/admissions/domain/major-query.ts';
+import {majorPlanIndex} from '../../src/modules/admissions/domain/major-query.ts';
 const context={window:{}};
 runInNewContext(readFileSync('dist/admissions-data.js','utf8'),context,{timeout:5000});
 const db=file=>JSON.parse(readFileSync('dist/admissions-db/'+file,'utf8'));
@@ -13,7 +13,7 @@ function* rows(){
     yield* db(part.file).records;
   }
 }
-const byCode=summarizeMajorPlans(context.window.GaojiuAdmissionsData.majors,rows());
-writeFileSync('dist/major-coverage.json',JSON.stringify({version:manifest.version,byCode})+'\n');
+const {byCode,unresolved}=majorPlanIndex(context.window.GaojiuAdmissionsData.majors,rows(),context.window.GaojiuAdmissionsData.schools);
+writeFileSync('dist/major-coverage.json',JSON.stringify({version:manifest.version,byCode,unresolved})+'\n');
 await build({entryPoints:['src/bootstrap/major-query.ts'],outfile:'dist/major-query.js',bundle:true,format:'iife',target:['es2022'],minify:true,legalComments:'none'});
 console.log('Major plan index',manifest.version,Object.keys(byCode).length);

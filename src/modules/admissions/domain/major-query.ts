@@ -1,4 +1,10 @@
-import {annotatedSources,fujianPhysics2026} from '../plan-sources';
+import {annotatedSources,fujianPhysics2026,fujianRegularPhysics2026,undergraduateTables} from '../plan-sources';
+
+import degreeRows from '../published-major-levels.json';
+
+// Cross-checked against the university's annual plans. The provincial row ID
+// includes the source ID and its page/row locator. Reject changed or reused rows.
+const publishedDegrees:Readonly<Record<string,readonly (string|number)[]>>=degreeRows;
 
 // Provincial application codes are local. Only the published name is compared here.
 export function catalogueMajorName(label:string|null|undefined):string {
@@ -15,6 +21,7 @@ export function catalogueMajorName(label:string|null|undefined):string {
 }
 type MajorRow={
   id?:string;
+  schoolCode?:string|null;majorCode?:string|null;category?:string|null;planCount?:number|null;
   province?:string;year?:number;
   sourceId?:string|null;type?:string|null;text?:string|null;
   majorName?:string|null;level?:string|null;schoolName?:string|null;
@@ -22,7 +29,7 @@ type MajorRow={
 };
 // A name match is a lead for checking the source. Never certify a code or eligibility from it.
 export function directMajorName(r:MajorRow):string {
-  if(!r.schoolName||r.level!=='major'||/专科|高职|^college$/i.test([r.educationLevel,r.batch,r.admissionType].filter(Boolean).join(' ')))return '';
+  if(!r.schoolName||r.level!=='major'||/专科|高职(?!本科)|^college$/i.test([r.educationLevel,r.batch,r.admissionType].filter(Boolean).join(' ')))return '';
   if(r.type==='plan'&&r.province==='黑龙江'&&r.year===2025&&r.sourceId==='pubprov-heilongjiang-2025-physics'&&
     r.id===r.sourceId+'-p150-t1-r19'&&r.schoolName==='哈尔滨师范大学'&&r.majorName==='物理学(行知实验班)师范类)')return '物理学';
   if(r.type==='plan'&&r.province==='福建'&&r.year===2026&&r.sourceId===fujianPhysics2026){
@@ -53,20 +60,100 @@ export function validSummaries(input:unknown,provinces:readonly string[]):input 
     Array.isArray(r[3])&&r[3].length>0&&r[3].length<=Math.min(3,r[2])&&r[3].every(n=>typeof n==='string'&&n.trim()));
 }
 
-export function summarizeMajorPlans(majors:readonly {name:string;code:string}[],plans:Iterable<MajorRow & {province:string;year:number;type:string}>) {
-  const codes=new Map(majors.map(m=>[m.name,m.code]));
-  const index=new Map<string,Map<string,MajorSummary>>();
+type CatalogueEntry={name:string;code:string;level?:string};
+type SchoolEntry={name:string;level:string};
+type Level='bachelor'|'vocational-bachelor'|'college';
+type Names=Map<string,string>;
+
+// Use the national directory, not a local application number or a name substring.
+// A vocational university can also enroll junior college students in the same year.
+function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEntry[]=[]){
+  const byLevel:Record<Level,Names>={bachelor:new Map(),college:new Map(),'vocational-bachelor':new Map()};
+  for(const m of majors){
+    const level=m.level??'bachelor';
+    if(level==='bachelor'||level==='college'||level==='vocational-bachelor')
+      byLevel[level].set(m.name,m.code);
+  }
+  const vocational=new Set(schools.filter(s=>s.level==='本科'&&/职业(?:技术)?大学$/.test(s.name)).map(s=>s.name));
+  return (r:MajorRow)=>{
+    if(!r.schoolName||r.level!=='major')return;
+    const education=r.educationLevel?.trim()??'';
+    const description=[education,r.batch,r.admissionType].filter(Boolean).join(' ');
+    if(education==='预科')return;
+    const junior=/专科|^college$/.test(description)||education==='college'||(!/本科/.test(description)&&/高职/.test(description));
+    const degree=/本科/.test(description)||education==='bachelor'||education==='vocational-bachelor';
+    if(junior&&degree)return;
+    if(junior)return byLevel.college.get(catalogueMajorName(r.majorName));
+    const name=directMajorName(r);
+    if(!name)return;
+    const ordinary=byLevel.bachelor.get(name),professional=byLevel['vocational-bachelor'].get(name);
+    if(education==='vocational-bachelor'||/职业本科|高职本科|本科层次职业/.test(description))return professional;
+    if(education==='普通本科'||education==='bachelor')return ordinary;
+    if(!degree){
+      const table=undergraduateTables.get(r.sourceId??'');
+      if(!education&&!/预科/.test(description)&&r.type==='plan'&&table&&r.schoolName===table[0]&&r.year&&table[1].includes(r.year)
+        &&r.admissionType&&table[2].includes(r.admissionType))return ordinary;
+      // A missing level must not send a shared name to an arbitrary catalogue.
+      return !professional&&!byLevel.college.has(name)?ordinary:undefined;
+    }
+    // A university can offer both degrees. A sole catalogue match is a name lead only.
+    if(ordinary&&professional){
+      const institution=catalogueMajorName(r.schoolName);
+      // This university publishes both ordinary and vocational bachelor programmes
+      // under the same name. The generic provincial 本科 heading cannot separate them.
+      if(institution==='景德镇艺术职业大学'){
+        const evidence=r.id&&r.sourceId&&r.id.startsWith(r.sourceId+'-p')?publishedDegrees[r.id]:undefined;
+        if(evidence&&r.type==='plan'&&r.schoolName===institution&&r.educationLevel==='本科'&&
+           evidence[0]===r.province&&evidence[1]===r.year&&evidence[2]===r.schoolCode&&
+           evidence[3]===r.majorCode&&evidence[4]===r.category&&evidence[5]===r.majorName&&
+           evidence[6]===r.planCount&&(evidence[7]===ordinary||evidence[7]===professional))return evidence[7];
+        return [ordinary,professional] as const;
+      }
+      // The school's programme register identifies this Fujian plan as 310208.
+      if(r.type==='plan'&&r.year===2026&&r.province==='福建'&&r.schoolName==='南昌工学院'&&
+         name==='虚拟现实技术'&&r.sourceId===fujianRegularPhysics2026&&r.id===r.sourceId+'-p317-r53')return professional;
+      if(vocational.has(institution))return professional;
+    }
+    return ordinary??professional;
+  };
+}
+
+export function majorCodeLookup(majors:readonly CatalogueEntry[],schools:readonly SchoolEntry[]=[]){
+  const classify=classifyPlan(majors,schools);
+  return (row:MajorRow)=>{
+    const match=classify(row);
+    return typeof match==='string'?match:undefined;
+  };
+}
+
+type Plan=MajorRow & {province:string;year:number;type:string};
+type SummaryIndex=Map<string,Map<string,MajorSummary>>;
+function summarize(index:SummaryIndex) {
+  return Object.fromEntries([...index].map(([code,entries])=>[code,[...entries.values()].sort((a,b)=>b[1]-a[1])]));
+}
+
+export function majorPlanIndex(majors:readonly CatalogueEntry[],plans:Iterable<Plan>,schools:readonly SchoolEntry[]=[]){
+  const classify=classifyPlan(majors,schools);
+  const direct:SummaryIndex=new Map(),unresolved:SummaryIndex=new Map();
   for(const row of plans){
     if(row.type!=='plan'||!row.schoolName)continue;
-    const code=codes.get(directMajorName(row));
-    if(!code)continue;
-    const entries=index.get(code)??new Map<string,MajorSummary>();
-    index.set(code,entries);
-    const key=row.province+'/'+row.year;
-    const item:MajorSummary=entries.get(key)??[row.province,row.year,0,[]];
-    item[2]++;
-    if(item[3].length<3&&!item[3].includes(row.schoolName))item[3].push(row.schoolName);
-    entries.set(key,item);
+    const match=classify(row);
+    if(!match)continue;
+    const definite=typeof match==='string';
+    const index=definite?direct:unresolved;
+    for(const code of definite?[match]:match){
+      const entries=index.get(code)??new Map<string,MajorSummary>();
+      index.set(code,entries);
+      const key=row.province+'/'+row.year+(definite?'':'/'+row.schoolName);
+      const item:MajorSummary=entries.get(key)??[row.province,row.year,0,[]];
+      item[2]++;
+      if(item[3].length<3&&!item[3].includes(row.schoolName))item[3].push(row.schoolName);
+      entries.set(key,item);
+    }
   }
-  return Object.fromEntries([...index].map(([code,entries])=>[code,[...entries.values()].sort((a,b)=>b[1]-a[1])]));
+  return {byCode:summarize(direct),unresolved:summarize(unresolved)};
+}
+
+export function summarizeMajorPlans(majors:readonly CatalogueEntry[],plans:Iterable<Plan>,schools:readonly SchoolEntry[]=[]){
+  return majorPlanIndex(majors,plans,schools).byCode;
 }

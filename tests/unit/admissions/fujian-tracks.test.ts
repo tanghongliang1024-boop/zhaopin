@@ -62,6 +62,12 @@ it('will not infer another campus or carry local codes between publications, yea
 it('matches the complete independently reconciled set of eligible printed subtotals',()=>{
   const labels=new Map(schools.map(s=>[s.name.replaceAll('（','(').replaceAll('）',')'),s]));
   const ids=new Set<string>(),entries=new Set<string>();
+  // Cross-check both the original 2,077 printed subtotals and the second review
+  // of 406 more Fujian headings (886 lines, 9,321 places).
+  const reviewed=JSON.parse(readFileSync('tests/fixtures/sources/admissions/province-headings.json','utf8')) as [string,number,string,string][];
+  const extra=new Set(reviewed.filter(r=>r[0]==='福建').map(r=>r[2]+'/'+r[3]));
+  const priorIds=new Set<string>(),priorKeys=new Set<string>();
+  let priorRecords=0,priorSeats=0,priorCampus=0;
   let namedCampus=0;
   let records=0,seats=0;
   for(const r of plans){
@@ -76,9 +82,17 @@ it('matches the complete independently reconciled set of eligible printed subtot
     expect(filter(raw,{...r,schoolCode:''})).toBe(false);
     expect(filter(raw,{...r,year:r.year+1})).toBe(false);
     ids.add(school.code);entries.add(r.sourceId+'/'+r.schoolCode);
-    if(/[（(]/.test(school.name)&&!raw.includes('综合评价'))namedCampus++;
+    const campus=/[（(]/.test(school.name)&&!raw.includes('综合评价');
+    if(campus)namedCampus++;
+    if(!extra.has(r.sourceId+'/'+r.schoolCode)){
+      priorIds.add(school.code);priorKeys.add(r.sourceId+'/'+r.schoolCode);
+      priorRecords++;priorSeats+=r.planCount??0;
+      if(campus)priorCampus++;
+    }
     records++;seats+=r.planCount??0;
   }
-  expect(namedCampus).toBe(23);
-  expect([ids.size,entries.size,records,seats]).toEqual([401,2077,6394,50723]);
+  expect(priorCampus).toBe(23);
+  expect([priorIds.size,priorKeys.size,priorRecords,priorSeats]).toEqual([401,2077,6394,50723]);
+  expect(namedCampus).toBe(24);
+  expect([ids.size,entries.size,records,seats]).toEqual([411,2483,7280,60044]);
 });

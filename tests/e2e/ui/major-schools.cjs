@@ -30,7 +30,8 @@ function checkLinks(folder){
    if(h.startsWith('#admissions/data?')&&q.get('major')===m.code&&q.get('province')===profile.province&&q.get('type')==='plan'&&q.get('year')==='2026')ok++;
    else wrong[h]=(wrong[h]||0)+1;
   }
-  console.log({schoolLinks:links,official,majors:majors.length,ok,wrong});assert.equal(links,2952);assert.equal(majors.length,883);
+  console.log({schoolLinks:links,official,majors:majors.length,ok,wrong});assert.equal(links,2952);assert.equal(majors.length,2033);
+  for(const [level,total] of [['bachelor',883],['college',811],['vocational-bachelor',339]])assert.equal(majors.filter(m=>m.level===level).length,total);
   assert.equal(ok,majors.length);
 }
 checkLinks(root);
@@ -170,6 +171,76 @@ checkLinks(root);
     assert.equal(printed.length,count);
     assert.equal(printed.filter(n=>n===school+'(综合评价)(中外合作)').length,school==='南方科技大学'?2:0);
     assert.ok(printed.every(n=>n.startsWith(school+'(综合评价)')));
+  }
+  await page.goto(base+'#admissions/majors');
+  await page.locator('#ad-search').fill('电子商务');
+  for(const [level,code,label] of [['college','530701','高职专科'],['vocational-bachelor','330701','职业本科'],['bachelor','120801','普通本科']]){
+    await page.locator('#ad-level-filter').selectOption(level,{timeout:5000});
+    const card=page.locator('#ad-directory-results').getByRole('link',{name:'电子商务',exact:true});
+    assert.equal(await card.count(),1);
+    assert.equal(await card.getAttribute('href'),'#admissions/major?id=major-'+code);
+    assert.match(await card.locator('xpath=ancestor::article').innerText(),new RegExp(label));
+  }
+  for(const [code,province,name,school,level] of [
+    ['510209','河北','人工智能技术应用','重庆财经职业学院','高职专科'],
+    ['310209','黑龙江','人工智能工程技术','上海中侨职业技术大学','职业本科'],
+    ['530701','天津','电子商务','天津海运职业学院','高职专科'],
+    ['120801','天津','电子商务','江西农业大学南昌商学院','普通本科'],
+    ['330701','黑龙江','电子商务','兰州石化职业技术大学','职业本科']
+  ]){
+    await page.goto(base+'#admissions/major?id=major-'+code);
+    await page.getByRole('heading',{name,exact:true}).first().waitFor({timeout:5000});
+    const button=page.getByRole('link',{name:'查询目标院校',exact:true});
+    await button.click();
+    await page.waitForURL(u=>u.hash.includes('major='+code));
+    await scope.getByText(new RegExp(level)).first().waitFor({timeout:6000});
+    await page.goto(base+'#admissions/data?province='+province+'&type=plan&year=2026&major='+code+'&school='+encodeURIComponent(school));
+    await results.getByText(school,{exact:true}).first().waitFor({timeout:6000});
+    assert.match(await results.innerText(),new RegExp(name));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  }
+  await page.goto(base+'#admissions/data?province=黑龙江&type=plan&year=2025&school=安徽科技工程大学');
+  await results.getByText('安徽科技学院',{exact:true}).first().waitFor({timeout:6000});
+  await page.goto(base+'#admissions/data?province=河南&type=plan&year=2024&school=平顶山工业职业技术学院&q=计算机应用技术');
+  const variants=results.locator('tbody tr').filter({hasText:'计算机应用技术'}).filter({hasText:'文理'});
+  await variants.first().waitFor({timeout:6000});
+  assert.equal(await variants.count(),2);
+  for(const [fee,length,places] of [['4800','3年',98],['8000','2年',40]]){
+    const row=variants.filter({hasText:fee});
+    assert.ok((await row.textContent()).includes(length));
+    assert.ok((await row.innerText()).includes(places+' 人'));
+  }
+  for(const [province,code,places] of [['福建','130510TK',8],['黑龙江','350113',2]]){
+    await page.goto(base+'#admissions/data?province='+province+'&type=plan&year=2026&major='+code+'&school=景德镇艺术职业大学');
+    await results.getByText('景德镇艺术职业大学',{exact:true}).first().waitFor({timeout:6000});
+    assert.equal(await results.locator('tbody tr').count(),1);
+    assert.match(await results.innerText(),/陶瓷艺术设计/);
+    assert.ok((await results.innerText()).includes(places+' 人'));
+    assert.equal(await scope.locator('[data-unresolved-level]').count(),0);
+  }
+  // Simulate a different, unverified edition of the provincial publication.
+  await page.route('**/major-coverage.json*',async route=>{
+    const index=JSON.parse(await fs.readFile(path.join(root,'major-coverage.json'),'utf8'));
+    for(const code of ['130502','350102'])index.unresolved[code]=[['黑龙江',2025,1,['景德镇艺术职业大学']]];
+    await route.fulfill({json:index});
+  });
+  await page.route('**/province-23-plan-2025-*.json*',async route=>{
+    const name=path.basename(new URL(route.request().url()).pathname);
+    const data=JSON.parse(await fs.readFile(path.join(root,'admissions-db',name),'utf8'));
+    for(const row of data.records)if(row.schoolName==='景德镇艺术职业大学')row.id='new-'+row.id;
+    await route.fulfill({json:data});
+  });
+  await page.goto(base+'#admissions/majors');
+  await page.reload();
+  for(const code of ['130502','350102']){
+    await page.goto(base+'#admissions/data?province=黑龙江&type=plan&year=2025&major='+code+'&school=景德镇艺术职业大学');
+    const unresolved=scope.locator('[data-unresolved-level]');
+    await unresolved.waitFor({timeout:5000});
+    assert.equal(await results.locator('tbody tr').count(),0);
+    const lead=unresolved.getByRole('link',{name:/黑龙江.*2025.*景德镇艺术职业大学/});
+    await lead.click();
+    await results.getByText('景德镇艺术职业大学',{exact:true}).first().waitFor({timeout:5000});
+    assert.match(await results.innerText(),/视觉传达设计/);
   }
   assert.deepEqual(errors,[]);
   console.log('通过专业入口、福建及黑龙江逐校计划、刷新、切省、广东未来年份、档案隔离及窄屏回归');
