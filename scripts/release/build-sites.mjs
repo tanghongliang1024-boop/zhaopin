@@ -66,7 +66,7 @@ async function publishFiles(folder){
     }else if(['dist/admissions-facts.js','dist/journey-v4.js'].includes(name)){
       bytes=await siteReader(path.basename(name));
     }else if(name==='dist/index.html'||name==='dist/journey.html'){
-      const tag=name==='dist/index.html'?'admissions-facts.js?v=major-4':'journey-v4.js?v=career-43';
+      const tag=name==='dist/index.html'?'admissions-facts.js?v=major-5':'journey-v4.js?v=career-43';
       bytes=Buffer.from(replaceOnce(bytes.toString('utf8'),tag,tag+'-table1'));
     }
     size+=bytes.length;

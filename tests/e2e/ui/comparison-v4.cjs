@@ -57,6 +57,9 @@ for(const [y,minRank] of [[2023,9000],[2024,10000],[2025,12000]])tables[y+'.json
       await expect(page.getByRole('heading',{name:'合成学校 · 电气工程',exact:true})).toBeVisible();
     };
     await submit();
+    // The previous school-only result has the same heading. Wait for the
+    // additional school that appears only in this broader major search.
+    await expect(page.getByRole('region',{name:'条件不符',exact:true})).toContainText('选科冲突学校');
     const ranked=page.getByRole('region',{name:'可推荐单位',exact:true});
     const run=async(name,check)=>{try{await check();console.log(name+' passed')}catch(e){console.error(name+' failed: '+e.message.slice(0,330));process.exitCode=1}};
     await run('A02 score, eligibility and independent history',async()=>{

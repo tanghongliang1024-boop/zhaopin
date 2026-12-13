@@ -28,7 +28,8 @@ public class OfflineJourneyTest {
             Runnable probe = new Runnable() {
                 public void run() {
                     web.evaluateJavascript("Boolean(" + expression + ")", value -> {
-                        if ("true".equals(value)) result.complete(true);
+                        // A rendered WebView can still be behind a system window on a cold start.
+                        if ("true".equals(value) && web.hasWindowFocus()) result.complete(true);
                         else if (SystemClock.uptimeMillis() >= deadline) result.complete(false);
                         else web.postOnAnimation(this);
                     });
@@ -45,7 +46,7 @@ public class OfflineJourneyTest {
                 for (int i = 0; i < history.getSize(); i++) {
                     paths.append(android.net.Uri.parse(history.getItemAtIndex(i).getUrl()).getPath()).append(" ");
                 }
-                String frame = web.getUrl() + " history[" + history.getCurrentIndex() + "] " + paths;
+                String frame = web.getUrl() + " windowFocus=" + web.hasWindowFocus() + " history[" + history.getCurrentIndex() + "] " + paths;
                 web.evaluateJavascript("JSON.stringify({ready:document.readyState,focus:document.activeElement?.id,"
                     + "dialog:document.querySelector('dialog[open]')?.id,heading:document.querySelector('h1')?.textContent})",
                     dom -> state.complete(frame + " DOM " + dom));
