@@ -92,11 +92,15 @@
     const query=new URLSearchParams(location.hash.split('?')[1]||'');
     const province=provinces.includes(query.get('province'))?query.get('province'):(provinces.includes(profile.province)?profile.province:'湖南');
     const type=Object.hasOwn(types,query.get('type'))?query.get('type'):'';
-    return {province,type,year:query.get('year')||'',category:query.get('category')||'',q:query.get('q')||query.get('search')||'',school:query.get('school')||'',page:Math.max(1,parseInt(query.get('page'),10)||1)};
+    const major=['rank','cutoff','rule'].includes(type)?'':query.get('major')||'';
+    const subject=major?(window.GaojiuAdmissionsData?.majors||[]).find(m=>m.code===major):null;
+    if(major&&(!subject||!window.GaojiuMajorQuery))throw Error('专业目录或查询工具不可用，请返回查专业重新选择。');
+    return {province,type,major,subject,year:query.get('year')||'',category:query.get('category')||'',q:query.get('q')||query.get('search')||'',school:query.get('school')||'',page:Math.max(1,parseInt(query.get('page'),10)||1)};
   }
   function navigate(state,changes={}){
     const next={...state,...changes},query=new URLSearchParams();
-    for(const field of ['province','year','type','category','q','school','page'])if(next[field]&&!(field==='page'&&Number(next[field])===1))query.set(field,String(next[field]));
+    if(['rank','cutoff','rule'].includes(next.type))next.major='';
+    for(const field of ['province','year','type','category','q','school','major','page'])if(next[field]&&!(field==='page'&&Number(next[field])===1))query.set(field,String(next[field]));
     location.hash='admissions/data?'+query;
   }
   function filterMarkup(state,entry,records,loading){
@@ -133,7 +137,35 @@
   }
   function filterRecords(records,state){
     const query=state.q.trim().toLowerCase();
-    return records.filter(r=>(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||r.schoolName===state.school)&&(!query||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
+    return records.filter(r=>(!state.major||window.GaojiuMajorQuery.directMajorName(r)===state.subject.name)&&(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||r.schoolName===state.school)&&(!query||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
+  }
+  async function otherPlans(state,manifest){
+    if(!state.major)return null;
+    try{
+      const index=await fetchJson(new URL('../major-coverage.json',base));
+      if(index.version!==manifest.version||!index.byCode)return null;
+      return index.byCode[state.major]||[];
+    }catch{return null;}
+  }
+  function majorMarkup(state,entries,profile){
+    if(!state.major)return '';
+    const title=esc(state.subject.name)+' · '+esc(state.major);
+    const scope=esc(state.province)+'生源 · '+(state.year?esc(state.year)+' 年':'全部已收录年份');
+    const fallback=!provinces.includes(profile.province)&&!new URLSearchParams(location.hash.split('?')[1]).has('province');
+    const keyword=new URLSearchParams({province:state.province,type:'plan',q:state.subject.name});
+    if(state.year)keyword.set('year',state.year);
+    const options=(entries||[]).filter(([p,y])=>p!==state.province||state.year&&String(y)!==state.year||state.type!=='plan');
+    const links=options.map(([province,year,count,names])=>{
+      const params=new URLSearchParams({province,year,type:'plan',major:state.major});
+      return '<li><a class="ad-link" href="#admissions/data?'+esc(params)+'">'+esc(province)+' · '+esc(year)+' 年 · '+number(count)+' 条</a> '+esc(names.join('、'))+(count>names.length?' 等':'')+'</li>';
+    });
+    const nav=entries===null?'<p class="ad-muted">其他省份与年份的计划索引暂不可用，可手动切换生源地或年份。</p>':
+      links.length?'<p><strong>其他生源地或年份的同名计划</strong> · 切换后单独查看，不修改高考档案。</p><ul>'+links.slice(0,4).join('')+'</ul>'+
+        (links.length>4?'<details><summary>更多生源地与年份</summary><ul>'+links.slice(4).join('')+'</ul></details>':''):
+        '<p class="ad-muted">未找到其他省份或年份的同名计划。未收录不代表不招生。</p>';
+    return '<section class="ad-panel" data-major-scope><div class="ad-section-heading"><h3>'+title+'</h3><button type="button" class="ad-link" data-clear-major>取消专业限定</button></div>'+
+      '<p>'+scope+(fallback?'（未选择生源地，默认湖南）':'')+'</p><p class="ad-muted">按原表专业名称匹配，含名称后的班型等注释。目录代码不等于当地报名代码，学段和报考条件请查原文。</p>'+
+      '<a class="ad-link" href="#admissions/data?'+esc(keyword)+'">用关键词另查大类、方向和备注</a>'+nav+'</section>';
   }
   function resultsMarkup(records,state,manifest){
     const filtered=filterRecords(records,state),pageCount=Math.max(1,Math.ceil(filtered.length/pageSize)),page=Math.min(state.page,pageCount),start=(page-1)*pageSize,sources=sourceMap(manifest);
@@ -158,8 +190,8 @@
         state=readQuery(profile,manifest);
         const entry=manifest.provinces.find(p=>p.province===state.province);
         target.innerHTML=filterMarkup(state,entry,[],true)+provinceNote(state,entry)+'<div data-facts-loaded aria-busy="true"><p class="ad-panel ad-muted" role="status">正在加载'+esc(state.province)+'数据…</p></div>'+coverageMarkup(manifest);
-        const records=await loadProvince(entry,manifest,state);if(!current())return;
-        target.innerHTML=filterMarkup(state,entry,records,false)+provinceNote(state,entry)+resultsMarkup(records,state,manifest)+coverageMarkup(manifest);
+        const [records,entries]=await Promise.all([loadProvince(entry,manifest,state),otherPlans(state,manifest)]);if(!current())return;
+        target.innerHTML=filterMarkup(state,entry,records,false)+majorMarkup(state,entries,profile)+resultsMarkup(records,state,manifest)+provinceNote(state,entry)+coverageMarkup(manifest);
       }catch(error){if(current()){
         const loaded=target.querySelector('[data-facts-loaded]');
         if(loaded){loaded.removeAttribute('aria-busy');loaded.innerHTML=errorMarkup(error.message);}else target.innerHTML=errorMarkup(error.message);
@@ -171,15 +203,16 @@
       navigate(state,{...Object.fromEntries(new FormData(form)),page:1});
     });
     target.addEventListener('change',event=>{
-      if(event.target.tagName==='SELECT'&&event.target.closest('[data-facts-form]')&&state){event.stopPropagation();navigate(state,{[event.target.name]:event.target.value,...(event.target.name==='province'?{year:'',category:''}:{}),...(event.target.name==='year'||event.target.name==='type'?{category:''}:{}),page:1});}
+      if(event.target.tagName==='SELECT'&&event.target.closest('[data-facts-form]')&&state){event.stopPropagation();navigate(state,{[event.target.name]:event.target.value,...(event.target.name==='province'?{year:state.major?state.year:'',category:''}:{}),...(event.target.name==='year'||event.target.name==='type'?{category:''}:{}),page:1});}
     });
     target.addEventListener('click',event=>{
       const button=event.target.closest('button'),coverage=event.target.closest('[data-facts-coverage]');
       if(coverage){event.preventDefault();const panel=target.querySelector('[data-facts-national]');if(panel){panel.open=true;panel.scrollIntoView({behavior:'smooth',block:'start'});}return;}
       if(!button)return;
       if(button.hasAttribute('data-facts-retry')){event.stopPropagation();target.innerHTML='<p class="ad-panel ad-muted" role="status">正在重新加载…</p>';load();}
+      else if(state&&button.hasAttribute('data-clear-major')){event.stopPropagation();navigate(state,{major:'',page:1});}
       else if(state&&button.dataset.factsPage){event.stopPropagation();navigate(state,{page:Number(button.dataset.factsPage)});}
-      else if(state&&button.hasAttribute('data-facts-reset')){event.stopPropagation();navigate(state,{year:'',category:'',type:'',q:'',school:'',page:1});}
+      else if(state&&button.hasAttribute('data-facts-reset')){event.stopPropagation();navigate(state,{year:'',category:'',type:'',q:'',school:'',major:'',page:1});}
       else if(state&&button.hasAttribute('data-facts-clear-school')){event.stopPropagation();navigate(state,{school:'',page:1});}
     });
     load();

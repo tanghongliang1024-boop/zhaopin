@@ -1,0 +1,106 @@
+const {chromium}=require('@playwright/test');
+const {createServer}=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const assert=require('node:assert/strict');
+const root=path.resolve(process.env.SITE_ROOT||'.');
+// Synchronous VM coverage for every entry point, followed by actual browser navigation below.
+function checkLinks(folder){
+  const vm=require('node:vm');
+  const root={addEventListener(){},classList:{add(){}},querySelector(){return null},querySelectorAll(){return []}};
+  const location={hash:''},profile={province:'湖南',year:'2026'},window={GaojiuChoices:{getItem:key=>key.includes('admissions-profile')?JSON.stringify(profile):null,describe:()=>''}};
+  const context=vm.createContext({URL,URLSearchParams,window,location,document:{baseURI:'http://localhost/',addEventListener(){},getElementById:()=>root}});
+  for(const f of ['admissions-data.js','admissions-facts.js','admissions.js'])vm.runInContext(require('node:fs').readFileSync(path.join(folder,f),'utf8'),context);
+  const {schools,majors}=window.GaojiuAdmissionsData;
+  function readHref(item,key,title){
+   location.hash='#admissions/'+key+'?id='+encodeURIComponent(item.id);
+   window.GaojiuAdmissions.render();
+   const m=[...root.innerHTML.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].filter(a=>a[2]===title);
+   assert.equal(m.length,1);return m[0][1].replaceAll('&amp;','&')
+  }
+  const provinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
+  let links=0,ok=0,official=0;
+  for(const [i,s] of schools.entries()){
+   profile.province=provinces[i%31];
+   const h=readHref(s,'school','查询该校招生记录'),q=new URLSearchParams(h.split('?')[1]);
+   assert.ok(h.startsWith('#admissions/data?'));assert.equal(q.get('school'),s.name);assert.equal(q.get('province'),profile.province);links++;
+   if(root.innerHTML.includes('前往官方招生网</a>'))official++;
+  }
+  const wrong={};
+  for(const [i,m] of majors.entries()){
+   profile.province=provinces[i%31];
+   const h=readHref(m,'major','查询目标院校'),q=new URLSearchParams(h.split('?')[1]);
+   if(h.startsWith('#admissions/data?')&&q.get('major')===m.code&&q.get('province')===profile.province&&q.get('type')==='plan'&&q.get('year')==='2026')ok++;
+   else wrong[h]=(wrong[h]||0)+1;
+  }
+  console.log({schoolLinks:links,official,majors:majors.length,ok,wrong});assert.equal(links,2952);assert.equal(majors.length,883);
+  assert.equal(ok,majors.length);
+}
+checkLinks(root);
+(async()=>{
+ const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const f=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!f.startsWith(root+path.sep))throw Error('outside root');const data=await fs.readFile(f);res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'})[path.extname(f)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/`;
+ const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
+ try{const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // UI-only test: no production APIs, authentication, email or external network calls.
+  await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  await page.goto(base+'#admissions/major?id=major-040117TK');
+  const button=page.getByRole('link',{name:'查询目标院校',exact:true});
+  await button.waitFor({timeout:6000});
+  console.log('入口',await button.getAttribute('href'));
+  await button.click();
+  console.log('点击后',decodeURIComponent(page.url()),await page.locator('#admissionsApp h2').allTextContents());
+  assert.match(page.url(),/#admissions\/data\?/);
+  const query=new URL(page.url()).hash.split('?')[1];
+  assert.equal(new URLSearchParams(query).get('major'),'040117TK');
+
+  const scope=page.locator('[data-major-scope]'), results=page.locator('.ad-facts-results');
+  await scope.waitFor({timeout:6000});
+  assert.match(await scope.innerText(),/人工智能教育.*040117TK/);
+  assert.match(await scope.innerText(),/湖南/);
+  assert.match(await scope.innerText(),/其他生源地/);
+  const fromFujian=scope.getByRole('link',{name:/福建.*2026/});
+  await fromFujian.click();
+  await results.getByText('北京师范大学',{exact:true}).waitFor({timeout:8000});
+  assert.equal(await results.locator('tbody tr').count(),3);
+  for (const [school,n] of [['北京师范大学',2],['宁夏大学',4],['安徽师范大学',3]]) {
+    const row=results.locator('tbody tr').filter({hasText:school});
+    assert.ok((await row.innerText()).includes(n+' 人'));
+    assert.match(await row.locator('.ad-facts-origin a').first().getAttribute('href'),/^https:\/\/www.eeafj.cn\//);
+  }
+  await page.reload();
+  await results.getByText('宁夏大学',{exact:true}).waitFor({timeout:8000});
+  await page.locator('[data-facts-form] [name=province]').selectOption('黑龙江');
+  await results.getByText('江南大学',{exact:true}).waitFor({timeout:8000});
+  assert.equal(await results.locator('tbody tr').count(),2);
+  assert.doesNotMatch(await results.innerText(),/上海师范大学天华学院|东北师范大学/);
+  await page.evaluate(()=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'广东',year:'2027'})));
+  await page.goto(base+'#admissions/major?id=major-040117TK');
+  await button.click();
+  await scope.waitFor({timeout:6500});
+  const form=page.locator('[data-facts-form]');
+  assert.equal(await form.locator('[name=province]').inputValue(),'广东');
+  assert.equal(await form.locator('[name=year]').inputValue(),'2027');
+  assert.match(await results.innerText(),/不代表.*不招生/);
+  await scope.getByRole('link',{name:/黑龙江.*2026/}).click();
+  await results.getByText('江南大学',{exact:true}).waitFor({timeout:8000});
+  assert.equal(await form.locator('[name=year]').inputValue(),'2026');
+  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('gaojiu:admissions-profile:1'))).province,'广东');
+  await page.setViewportSize({width:360,height:790});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await scope.getByRole('button',{name:'取消专业限定'}).click();
+  await page.waitForURL(url=>!url.hash.includes('major='),{timeout:5000});
+  await page.route('**/major-coverage.json',r=>r.fulfill({json:{version:'stale',byCode:{'040117TK':[['湖南',2026,1,['错配学校']]]}}}));
+  await page.goto(base+'#admissions/data?province=福建&major=040117TK&year=2026&type=plan');
+  await scope.getByText(/索引暂不可用/).waitFor({timeout:8000});
+  assert.doesNotMatch(await scope.innerText(),/错配学校/);
+  assert.equal(await results.locator('tbody tr').count(),3);
+  await page.goto(base+'#admissions/data?province=福建&major=invalid-code&type=plan');
+  await page.locator('[data-facts-view] [role=alert]').waitFor({timeout:5000});
+  assert.equal(await results.count(),0);
+  await page.goto(base+'#admissions/data?province=湖南&major=040117TK&year=2026&type=plan');
+  await scope.waitFor({timeout:7000});
+  await form.locator('[name=type]').selectOption('rank');
+  await page.waitForURL(url=>url.hash.includes('type=rank'),{timeout:4000});
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('major'),false,'一分一段按考生成绩统计，必须解除对专业名称的限定');
+  assert.deepEqual(errors,[]);
+  console.log('通过专业入口、福建及黑龙江逐校计划、刷新、切省、广东未来年份、档案隔离及窄屏回归');
+ }finally{await browser.close();await new Promise(r=>server.close(r))}
+})().catch(e=>{console.error(e);process.exitCode=1});
