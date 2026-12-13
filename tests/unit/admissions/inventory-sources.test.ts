@@ -5,11 +5,12 @@ type Row={schoolName:string;year:number;province:string;id:string;sourceId:strin
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
 const sources=new Map<string,{sha256:string;url:string;years:number[]}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
-const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[],options:Row[]=[];
+const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[],options:Row[]=[],cases:Row[]=[];
 const old=new Set<string>();
 const key=(r:Row)=>[r.schoolName,r.province,r.year].join('/');
 for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')
  for(const r of db(f.file).records){
+   if(/任选|选择/.test(r.text)||['pubfj-2026-0-document-004-p351-r10','pubfj-2024-2-document-001-p368-r48','pubfj-2024-2-document-001-p342-r8'].includes(r.id))cases.push(r);
    if(/按类招|分流|任选/.test(r.text))options.push(r);
    if(/按类招生|大类招生/.test(r.text)||['szu-gd-plan-2026-227','szu-gd-plan-2026-228'].includes(r.id))groupNotes.push(r);
    if(r.majorName?.includes('大类招生')||r.admissionType?.includes('大类招生'))combined.push(r);
@@ -513,5 +514,20 @@ it('distinguishes a list of selectable majors from separate degree intakes and o
  }
  for(const text of ['按专业招生，无需分流','含设计、制造两个专业方向','仅与机械工程专业同学域培养','车辆工程专业，入学后按班内方向分流']){
    expect(lookup({...row,text}),text).toBe('080207');
+ }
+});
+it('uses the original enumerated program choices, not a choice of duration or training module',()=>{
+ const data=JSON.parse(readFileSync('dist/admissions-data.js','utf8').split(' = ')[1]!.trim().replace(/;$/,''));
+ const lookup=majorCodeLookup(data.majors,data.schools);
+ const plans=new Map(cases.map(r=>[r.id,r]));
+ for(const id of ['univ-4123010217-2026-30-5','pubfj-2024-2-document-001-p148-r51','pubfj-2024-2-document-000-p57-r15',
+   'pubprov-xizang-initial-2026-t22-r11','pubroot-upc-upc-2026-陕西-91-5','pubfj-2026-0-document-004-p536-r30',
+   'pubprov-heilongjiang-2026-history-p126-t1-r20','pubfj-2026-2-document-004-p187-r47']){
+   expect(plans.has(id),id).toBe(true);
+   expect(lookup(plans.get(id)!),id).toBeUndefined();
+ }
+ for(const id of ['pubfj-2026-0-document-004-p351-r10','pubfj-2024-2-document-001-p368-r48','pubfj-2024-2-document-001-p342-r8']){
+   expect(plans.has(id),id).toBe(true);
+   expect(lookup(plans.get(id)!),id).toBeDefined();
  }
 });

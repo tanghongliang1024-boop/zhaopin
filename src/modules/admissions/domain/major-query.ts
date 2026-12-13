@@ -81,8 +81,8 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
     const description=[education,r.batch,r.admissionType].filter(Boolean).join(' ');
     // A combined intake can share a name with just one of its eventual majors.
     const note=r.text??'';
-    const list=/含[^，,；;。]*、/u;
-    const listsChoices=/大类内任选|专业分流任选|本专业类内专业任选|上述专业内任选|分流时专业任选|专业自由分流/u.test(note)&&
+    const list=/(?:含|内设|学院设)[^；;。]*、/u;
+    const listsChoices=/大类内任选|专业分流任选|专业任选|任选专业|上述专业内任选|上述专业中自由选择分流方向|专业自由分流/u.test(note)&&
       (list.test(note)||list.test(r.majorName??''));
     if(education==='预科'||r.admissionType?.trim()==='大类招生'||listsChoices||
        /[（(]\s*(?:按|含)?大类招生(?=[，,、)）\s]|$)/u.test(r.majorName??'')||
