@@ -300,3 +300,18 @@ it('counts the two unnamed Jilin columns once and distinguishes spring admission
  expect(sum(select('玉林职业技术学院',2025))).toBe(450+450);
  expect(sum(select('清远职业技术学院',2026))).toBe(1382+1170);
 });
+it('numbers tables in the publisher’s page order even when the second table is longer',()=>{
+ const nt=select('南通大学杏林学院',2024).filter(r=>r.province==='江苏');
+ for(const [category,t,entries]of [['历史类',1,14],['物理类',2,34],['艺术类（历史）',3,4],['艺术类（物理）',4,4]]as const){
+  const group=nt.filter(r=>r.category===category);
+  expect(group).toHaveLength(entries);
+  expect(group.every(r=>r.sourceLocator.startsWith('原表'+t+'第'))).toBe(true);
+ }
+ expect(nt.find(r=>r.sourceLocator==='原表1第4行 江苏 历史类')).toMatchObject({majorName:'汉语言文学',planCount:70});
+ expect(nt.find(r=>r.sourceLocator==='原表2第4行 江苏 物理类')).toMatchObject({majorName:'汉语言文学',planCount:10});
+});
+it('keeps Bozhou Hebei before Henan in the published source locator',()=>{
+ const bz=select('亳州职业技术学院',2024);
+ expect(bz.filter(r=>r.province==='河北'&&r.sourceLocator.endsWith(' 表1'))).toHaveLength(3);
+ expect(bz.filter(r=>r.province==='河南'&&r.sourceLocator.endsWith(' 表2'))).toHaveLength(6);
+});
