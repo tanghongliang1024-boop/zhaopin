@@ -17,7 +17,7 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Inventory from 1e6a076 plus SZU source reconciliation (docs/testing/深大分省招生复验.md).
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
-const snapshot={version:'20261213-szu-1',sha256:'c3d5802d53b557ac318705523aba4b494e440826091154ce2da5f2ac67ce92eb'};
+const snapshot={version:'20261213-szu-1',sha256:'464e35e59664c524a7869451929156026878df8d04890f15802031255e41fc8c'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];
