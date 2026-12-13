@@ -1,3 +1,4 @@
+import {majorCodeLookup} from '../../../src/modules/admissions/domain/major-query';
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 type Row={schoolName:string;year:number;province:string;id:string;sourceId:string;majorName:string;category:string;planCount:number;sourceLocator:string;level:string;educationLevel:string;admissionType?:string;studyLength?:string;subjectRequirements?:string;text?:string};
@@ -56,7 +57,7 @@ it('retains separate single-admission places, local and external totals and orig
  expect(sum(select('包头轻工职业技术学院',2026))).toBe(748+782+90+60);
  const sjz=select('石家庄学院',2025);
  expect([sum(sjz),sum(sjz.filter(r=>r.province==='河北')),sum(sjz.filter(r=>r.province==='湖南'))]).toEqual([4300,3987,45]);
- expect([2025,2026].map(y=>sum(select('山西药科职业学院',y)))).toEqual([1808,1737]);
+ expect([2025,2026].map(y=>sum(select('山西药科职业学院',y).filter(r=>r.admissionType==='普通高考')))).toEqual([1808,1737]);
 });
 it('checks specialist tracks, major names and annual splits in the second publications',()=>{
  const space=select('重庆航天职业技术学院',2026);
@@ -70,7 +71,7 @@ it('checks specialist tracks, major names and annual splits in the second public
  expect(sum(js)).toBe(75+75+320+619+682);
  expect(sum(js.filter(r=>r.majorName==='现代家用纺织品设计'))).toBe(16);
  for(const [school,y,total] of [['张家口职业技术学院',2025,2120],['张家口职业技术学院',2026,1000],['华北理工大学冀唐学院',2026,270],
-   ['石家庄职业技术学院',2026,1596],['包头轻工职业技术学院',2024,1247],['包头轻工职业技术学院',2025,1941]] as const)expect(sum(select(school,y)),school).toBe(total);
+   ['石家庄职业技术学院',2026,1596],['包头轻工职业技术学院',2024,1247],['包头轻工职业技术学院',2025,1941]] as const)expect(sum(select(school,y).filter(r=>school!=='石家庄职业技术学院'||r.sourceId==='invschool-b3c12da4e7f01cfa')),school).toBe(total);
  const nm=select('内蒙古北方职业技术学院',2026);
  expect(['浙江','山东','江西','安徽','江苏'].map(p=>sum(nm.filter(r=>r.province===p)))).toEqual([30,30,23,32,10]);
 });
@@ -314,4 +315,158 @@ it('keeps Bozhou Hebei before Henan in the published source locator',()=>{
  const bz=select('亳州职业技术学院',2024);
  expect(bz.filter(r=>r.province==='河北'&&r.sourceLocator.endsWith(' 表1'))).toHaveLength(3);
  expect(bz.filter(r=>r.province==='河南'&&r.sourceLocator.endsWith(' 表2'))).toHaveLength(6);
+});
+it('preserves Zhejiang 0188 as a single 70-seat intake, without assigning 70 to each direction',()=>{
+ const z=select('宁波东方理工大学',2025).filter(r=>r.province==='浙江');
+ expect(z).toHaveLength(1);
+ expect(z[0]).toMatchObject({majorName:'计算机科学与技术(大类招生)',schoolCode:'0188',planCount:70,category:'普通批',subjectRequirements:'物理&化学',tuition:'96000'});
+ expect(z[0]?.text).toContain('第一学年不分专业');
+ expect(sources.get(z[0]?.sourceId??'')?.sha256).toBe('b7e2a3b33a95c0ca88a42cd6434b9efce24d6b2a4f4483a376676066b919bcd6');
+});
+it('distinguishes integrated vocational admission from the Shanxi ordinary plan',()=>{
+ const y=select('山西药科职业学院',2026);
+ expect(sum(y)).toBe(1737+60+30);
+ expect(sum(y.filter(r=>r.admissionType==='普通高考'))).toBe(1737);
+ const z=y.filter(r=>r.admissionType==='高本贯通'&&r.province==='山西');
+ expect(z.map(r=>[r.majorName,r.planCount,r.studyLength])).toEqual([['中药学',60,'3年'],['药学',30,'3年']]);
+ expect(z.every(r=>sources.get(r.sourceId)?.url.endsWith('/1859.htm'))).toBe(true);
+});
+it('distinguishes the Hebei joint program from the general advertising design quota',()=>{
+ const y=select('石家庄职业技术学院',2026);
+ expect(sum(y)).toBe(1596+30);
+ expect(sum(y.filter(r=>r.majorName==='广告艺术设计'))).toBe(16);
+ const z=y.filter(r=>r.majorName==='广告艺术设计(中外合作办学)');
+ expect(z).toHaveLength(1);
+ expect(z[0]).toMatchObject({province:'河北',category:'考试八类—美术设计类',schoolCode:'19962',majorCode:'01',planCount:30,studyLength:'3年',tuition:'20000'});
+ expect(sources.get(z[0]?.sourceId??'')?.sha256).toBe('06be68516fd041529eeb9ac8696d95f780658dd28fe57b80f50ddfecd84829ac');
+});
+it('keeps the Jiangsu secondary vocational examination subject group and admission scope',()=>{
+ const z=select('常州铁道职业技术学院',2026).filter(r=>r.admissionType==='中职职教高考');
+ expect(z).toHaveLength(1);
+ expect(z[0]).toMatchObject({province:'江苏',schoolCode:'1257',majorName:'城市轨道交通机电技术',category:'13 机电一体化',planCount:23,tuition:'5300'});
+ expect(sources.get(z[0]?.sourceId??'')?.sha256).toBe('1a5229b751ba77d07a66940bf8ce4e13945246b245bf8806cee4e0dd32bb1672');
+});
+it('keeps multi-program intake out of one-major quotas even when the title starts with a specific major',()=>{
+ const lookup=majorCodeLookup([{name:'计算机科学与技术',code:'080901',level:'bachelor'}]);
+ const row={level:'major',schoolName:'甲大学',educationLevel:'本科',majorName:'计算机科学与技术(大类招生)',admissionType:'大类招生'};
+ expect(lookup(row)).toBeUndefined();
+ expect(lookup({...row,majorName:'计算机科学与技术(人工智能方向)',admissionType:'普通批'})).toBe('080901');
+});
+it('checks the Shanghai institute autumn matrix by province and separates the Hebei columns',()=>{
+ const z=select('上海科创职业技术学院',2025);
+ expect(['上海','浙江','山东','江苏','安徽','江西','河北','河南'].map(p=>sum(z.filter(r=>r.province===p)))).toEqual([88,79,26,18,23,24,24,36]);
+ expect(sum(z.filter(r=>r.province==='河北'&&r.category==='历史类'))).toBe(8);
+ expect(z.find(r=>r.province==='江苏'&&r.majorName==='工业机器人技术')).toMatchObject({planCount:3,category:'物理类'});
+});
+it('keeps Xinyang 2025 junior college plans apart from university-level majors',()=>{
+ const z=select('信阳农林学院',2025).filter(r=>r.province==='河南'&&r.educationLevel==='专科');
+ expect(z).toHaveLength(34);
+ expect(sum(z.filter(r=>r.category==='历史类'))).toBe(443);
+ expect(sum(z)).toBe(1850);
+ expect(sum(z.filter(r=>r.majorName==='休闲体育'))).toBe(60+100);
+});
+it('aggregates horizontal merged cells once for the Chongqing college and preserves subject splits',()=>{
+ const z=select('重庆护理职业学院',2026);
+ expect(sum(z)).toBe(564);
+ expect(sum(z.filter(r=>r.majorName==='护理'))).toBe(304);
+ expect(sum(z.filter(r=>r.province==='重庆'))).toBe(204);
+ expect(sum(z.filter(r=>r.province==='山东'&&r.category==='未分科类'))).toBe(10);
+ expect(z.find(r=>r.province==='河北'&&r.category==='物理类')).toMatchObject({majorName:'护理',planCount:9});
+});
+it('keeps Chongzuo examination tracks and original physical restrictions distinct across years',()=>{
+ const p=['江西','湖南','海南','四川','贵州','云南','广东'];
+ const y=select('崇左幼儿师范高等专科学校',2025),z=select('崇左幼儿师范高等专科学校',2026);
+ expect(p.map(x=>sum(y.filter(r=>r.province===x)))).toEqual([38,46,42,63,43,34,32]);
+ expect(p.map(x=>sum(z.filter(r=>r.province===x)))).toEqual([46,46,52,50,35,33,0]);
+ const sports=y.filter(r=>r.majorName==='体育教育');
+ expect(sports.filter(r=>r.province==='湖南').map(r=>r.planCount)).toEqual([1,2]);
+ expect(sports.find(r=>r.province==='四川')).toMatchObject({planCount:5,category:'未分科类'});
+ expect(sports.every(r=>r.text?.includes('165cm'))).toBe(true);
+ expect(z.filter(r=>r.majorName==='学前教育').every(r=>r.text?.includes('色弱'))).toBe(true);
+});
+it('keeps the two Guiyang levels and provinces apart in 2024',()=>{
+ const g=select('贵阳康养职业大学',2024);
+ expect(sum(g.filter(r=>r.province==='贵州'&&r.educationLevel==='专科'))).toBe(500);
+ expect(sum(g.filter(r=>r.province!=='贵州'))).toBe(160);
+ expect(sum(g.filter(r=>r.majorName==='护理'&&r.province==='贵州'))).toBe(320);
+ expect(sum(g.filter(r=>r.majorName==='护理'&&r.province==='湖北'))).toBe(2);
+});
+it('checks the Three Gorges out-of-province total and Henan examination channels',()=>{
+ const y=select('三峡旅游职业技术学院',2024);
+ expect(sum(y)).toBe(3611);
+ expect(sum(y.filter(r=>r.province==='青海'))).toBe(7);
+ const h='河南工业贸易职业学院';
+ expect([2024,2025,2026].map(k=>sum(select(h,k)))).toEqual([6900,6900,6850]);
+ const z=select(h,2026).filter(r=>r.province==='河南'&&r.majorName==='粮食工程技术与管理');
+ expect(Object.fromEntries(z.map(r=>[r.category,r.planCount]))).toEqual({'历史类':20,'物理类':28,'单招':52,'对口':50});
+});
+it('checks Lüliang normal college channels and the provincial totals for Shijiazhuang',()=>{
+ const l=select('吕梁师范高等专科学校',2025).filter(r=>r.province==='山西');
+ expect(sum(l)).toBe(1418+600);
+ expect(l.filter(r=>r.majorName==='人工智能技术应用'&&r.planCount===40)).toHaveLength(2);
+ const s=select('石家庄学院',2026);
+ expect(sum(s)).toBe(4300);
+ expect(sum(s.filter(r=>r.province==='河北'))).toBe(3977);
+ expect(sum(s.filter(r=>r.province==='山西'))).toBe(50);
+});
+it('checks the out-of-region split between Inner Mongolia vocational bachelor and college quotas',()=>{
+ const z=select('内蒙古建筑职业技术大学',2026);
+ expect(sum(z.filter(r=>r.province!=='内蒙古'&&r.educationLevel==='专科'))).toBe(77);
+ expect(sum(z.filter(r=>r.province!=='内蒙古'&&r.educationLevel.includes('本科')))).toBe(85);
+ expect(sum(z.filter(r=>r.province==='内蒙古'&&r.educationLevel.includes('本科')))).toBe(715);
+});
+it('separates Shandong summer, spring, directional and integrated channels',()=>{
+ const s='山东电力高等专科学校';
+ expect([2024,2025].map(y=>sum(select(s,y)))).toEqual([1200,1200]);
+ expect(sum(select(s,2025).filter(r=>r.province==='北京'))).toBe(60);
+ const z=select('山东电子职业技术学院',2026);
+ expect(sum(z.filter(r=>r.province!=='山东'))).toBe(275);
+ expect(sum(z.filter(r=>r.category==='3+2专本贯通'))).toBe(620);
+ expect(sum(z.filter(r=>r.province==='山东'))).toBe(95+620+2035+1200);
+ expect(z.find(r=>r.category==='艺术类')).toMatchObject({majorName:'数字媒体艺术设计(艺术类)',planCount:95,majorCode:'52',tuition:'7700'});
+});
+it('checks Changzhou provincial intake, Anqing and annual Bozhou university totals',()=>{
+ const c=select('常州铁道职业技术学院',2026);
+ expect(sum(c.filter(r=>r.province==='江苏'))).toBe(103+474+23);
+ expect(sum(c.filter(r=>r.province==='安徽'))).toBe(16+24);
+ expect(sum(select('安庆职业技术学院',2025).filter(r=>r.province!=='安徽'))).toBe(150);
+ const b='亳州学院';
+ expect([2024,2025,2026].map(y=>sum(select(b,y)))).toEqual([3320,3600,3600]);
+ expect([2024,2025,2026].map(y=>sum(select(b,y).filter(r=>r.province!=='安徽')))).toEqual([297,297,297]);
+});
+it('excludes unallocated seats and preparatory intake from the province and major breakdown',()=>{
+ const sx=select('山西电子科技学院',2026);
+ expect(sum(sx)).toBe(2400-5);
+ const e='鄂尔多斯应用技术学院';
+ expect([2024,2025,2026].map(y=>sum(select(e,y)))).toEqual([1812,2530,2533]);
+ expect([2024,2025,2026].map(y=>sum(select(e,y).filter(r=>r.province!=='内蒙古')))).toEqual([185,250,309]);
+});
+it('separates Huzhou provincial channels and West Anhui local special plans',()=>{
+ const u='湖州职业技术学院';
+ expect([2025,2026].map(y=>sum(select(u,y).filter(r=>r.province==='浙江')))).toEqual([1047+35+1566,995+40]);
+ expect([2025,2026].map(y=>sum(select(u,y).filter(r=>r.province!=='浙江')))).toEqual([275,275]);
+ const w='皖西学院';
+ expect([2025,2026].map(y=>sum(select(w,y)))).toEqual([5199,4902]);
+ expect([2025,2026].map(y=>sum(select(w,y).filter(r=>r.province==='安徽')))).toEqual([4931+50,4614+50]);
+});
+it('reconciles Anhui vocational university by level, subject and provincial scope',()=>{
+ const a=select('安徽职业技术大学',2026);
+ const local=a.filter(r=>r.province==='安徽'),other=a.filter(r=>r.province!=='安徽');
+ expect(sum(local.filter(r=>r.educationLevel==='专科'))).toBe(1451+764+441+80);
+ expect(sum(local.filter(r=>r.educationLevel==='职业本科'))).toBe(566+155);
+ expect(sum(local.filter(r=>r.majorName==='智慧社区管理'))).toBe(35+40);
+ expect(sum(other.filter(r=>r.educationLevel==='专科'))).toBe(200);
+ expect(sum(other.filter(r=>r.educationLevel==='职业本科'))).toBe(80);
+});
+it('uses only explicitly attributed Hebei seats in the Shanxi economic and trade table',()=>{
+ const r=select('山西经贸职业学院',2024).filter(x=>x.province==='河北');
+ expect(r).toHaveLength(6);
+ expect(sum(r)).toBe(21+24);
+ expect(new Set(r.map(x=>x.majorName)).size).toBe(3);
+});
+it('reads the physical subjects across the 2026 West Anhui page break, separate from the history row',()=>{
+ const z=select('皖西学院',2026).filter(r=>r.province==='安徽');
+ for(const [major,n,subject] of [['中药学',140,'物理+化学'],['法学',40,'物理+不限'],['英语',70,'物理+不限'],['法学',130,'历史+不限']]as const){
+   expect(z.find(r=>r.majorName===major&&r.planCount===n)).toMatchObject({category:subject,subjectRequirements:subject});
+ }
 });

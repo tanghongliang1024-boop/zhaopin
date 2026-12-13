@@ -79,7 +79,8 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
     if(!r.schoolName||r.level!=='major')return;
     const education=r.educationLevel?.trim()??'';
     const description=[education,r.batch,r.admissionType].filter(Boolean).join(' ');
-    if(education==='预科')return;
+    // A combined intake can share a name with just one of its eventual majors.
+    if(education==='预科'||r.admissionType?.trim()==='大类招生')return;
     const junior=/专科|^college$/.test(description)||education==='college'||(!/本科/.test(description)&&/高职/.test(description));
     const degree=/本科/.test(description)||education==='bachelor'||education==='vocational-bachelor';
     if(junior&&degree)return;
