@@ -137,8 +137,9 @@
   }
   function filterRecords(records,state){
     const query=state.q.trim().toLowerCase();
+    const namedQuery=query&&window.GaojiuMajorQuery?.schoolNameFilter?.(state.q.trim(),window.GaojiuAdmissionsData?.schools||[]);
     const matchesSchool=state.school&&window.GaojiuMajorQuery?.schoolNameFilter?.(state.school,window.GaojiuAdmissionsData?.schools||[]);
-    return records.filter(r=>(!state.major||window.GaojiuMajorQuery.directMajorName(r)===state.subject.name)&&(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||(matchesSchool?matchesSchool(r.schoolName):r.schoolName===state.school))&&(!query||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
+    return records.filter(r=>(!state.major||window.GaojiuMajorQuery.directMajorName(r)===state.subject.name)&&(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||(matchesSchool?matchesSchool(r.schoolName):r.schoolName===state.school))&&(!query||namedQuery?.(r.schoolName)||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
   }
   async function otherPlans(state,manifest){
     if(!state.major)return null;
