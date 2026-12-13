@@ -56,8 +56,19 @@ checkLinks(root);
   assert.match(await scope.innerText(),/人工智能教育.*040117TK/);
   assert.match(await scope.innerText(),/湖南/);
   assert.match(await scope.innerText(),/其他生源地/);
+  const fromBeijing=scope.getByRole('link',{name:/北京.*2026/});
+  await fromBeijing.click();
+  await results.getByText('首都师范大学',{exact:true}).waitFor({timeout:8000});
+  assert.equal(await results.locator('tbody tr').count(),2);
+  for(const [school,seats] of [['首都师范大学',15],['北京师范大学',2]]){
+    const match=results.locator('tbody tr').filter({hasText:school});
+    assert.ok((await match.innerText()).includes(seats+' 人'));
+    assert.match(await match.innerText(),/人工智能教育/);
+  }
+  await scope.getByText('更多生源地与年份',{exact:true}).click();
   const fromFujian=scope.getByRole('link',{name:/福建.*2026/});
   await fromFujian.click();
+  await results.getByText('宁夏大学',{exact:true}).waitFor({timeout:8000});
   await results.getByText('北京师范大学',{exact:true}).waitFor({timeout:8000});
   assert.equal(await results.locator('tbody tr').count(),3);
   for (const [school,n] of [['北京师范大学',2],['宁夏大学',4],['安徽师范大学',3]]) {
@@ -79,6 +90,7 @@ checkLinks(root);
   assert.equal(await form.locator('[name=province]').inputValue(),'广东');
   assert.equal(await form.locator('[name=year]').inputValue(),'2027');
   assert.match(await results.innerText(),/不代表.*不招生/);
+  await scope.getByText('更多生源地与年份',{exact:true}).click();
   await scope.getByRole('link',{name:/黑龙江.*2026/}).click();
   await results.getByText('江南大学',{exact:true}).waitFor({timeout:8000});
   assert.equal(await form.locator('[name=year]').inputValue(),'2026');

@@ -30,6 +30,12 @@ export function directMajorName(r:MajorRow):string {
     if((r.id===r.sourceId+'-p11-r15'||r.id===r.sourceId+'-p11-r17')&&
       /^探测制导与控制技术〔舰艇对[海空]\(枪炮、导弹\)初级指挥军官〕$/.test(r.majorName??''))return '探测制导与控制技术';
   }
+  if(r.type==='plan'&&r.schoolName==='北京师范大学'&&r.year===2026&&
+    /^bnu-beijing-2026-(11|32|33|43|44)$/.test(r.sourceId??'')&&
+    /^音乐学（器乐）<(笛子|古筝|琵琶|二胡)>$/.test(r.majorName??''))return '音乐学';
+  if(r.type==='plan'&&r.schoolName==='哈尔滨师范大学'&&r.year===2026&&r.province==='新疆'&&
+    r.sourceId==='univ-4123010231-2026-31'&&r.majorName?.endsWith('（定向）#B26'))
+    return catalogueMajorName(r.majorName.slice(0,-4));
   // CSU identifies its medical examination note with this marker, not part of the major name.
   const hasExamNote=r.type==='plan'&&r.sourceId===annotatedSources.centralSouth&&r.schoolName==='中南大学'&&
     r.majorName?.startsWith('▲')&&r.text?.includes('▲体检要求');
