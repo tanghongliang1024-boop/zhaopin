@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
     assert.equal(await results.locator('tbody tr').count(),Math.min(40,count));
     console.log(province,year,type,count);
   };
-  for(const [province,total] of [['湖南',42],['广东',705]]){
+  for(const [province,total] of [['湖南',37+35+37+5],['广东',705]]){
     await page.goto(base+'#admissions/schools');
     await page.evaluate(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:p,year:'2026'})),province);
     await page.locator('#ad-search').fill('深圳大学');
@@ -41,6 +41,8 @@ const assert=require('node:assert/strict');
   await search('福建','2026','plan',34,/深圳大学\(中外合作\)/);
   assert.equal(await results.locator('tbody tr').filter({hasText:'深圳大学(中外合作)'}).count(),3);
   assert.equal(await results.locator('tbody tr').count(),31+3);
+  await search('湖南','2024','plan',37,/深圳大学/);
+  await search('湖南','2025','plan',35,/人工智能（IEEE荣誉班）/);
   await search('湖南','2026','plan',37,/人工智能（IEEE荣誉班）/);
   assert.equal(await results.locator('a[href="https://zs.szu.edu.cn/info/1022/6412.htm"]').count(),37);
   await search('湖南','2026','admission',5,/专业组 105/);
