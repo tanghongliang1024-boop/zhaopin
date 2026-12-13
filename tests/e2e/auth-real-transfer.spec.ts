@@ -1,4 +1,4 @@
-import {expect,type Page} from '@playwright/test';
+import {expect,type Page,type Route} from '@playwright/test';
 import {test} from './fixtures/offline-board';
 import {confirmAccount,password} from './fixtures/confirm-local-account';
 
@@ -37,8 +37,25 @@ test('A03: independent sessions repeat exactly one grant, then revoke and switch
     expect((await mutate(second,profile.revision,'transfer.apply',grant)).error).toBe('forbidden');
     const granted=await mutate(page,profile.revision,'consent.set',{purpose:'transfer',enabled:true});
     expect((await mutate(second,granted.revision,'transfer.apply',{...grant,version:2})).error).toBe('validation');
-    const command=crypto.randomUUID();
-    const copied=await mutate(page,granted.revision,'transfer.apply',grant,undefined,'career',command);
+    // Hold both actual HTTP requests at the browser boundary until neither device can
+    // obtain the other's response before it has submitted its own original revision.
+    let arrivals=0,release!:()=>void;
+    const ready=new Promise<void>(resolve=>{release=resolve;});
+    const gate=async(route:Route)=>{
+      if(route.request().method()==='POST'&&route.request().postDataJSON()?.command?.type==='transfer.apply'){
+        if(++arrivals===2)release();
+        await ready;
+      }
+      await route.continue();
+    };
+    for(const device of [page,second])await device.route('**/api/journey/v4',gate);
+    const commands=[crypto.randomUUID(),crypto.randomUUID()] as const;
+    const race=await Promise.all([mutate(page,granted.revision,'transfer.apply',grant,undefined,'career',commands[0]),
+      mutate(second,granted.revision,'transfer.apply',grant,undefined,'career',commands[1])]);
+    for(const device of [page,second])await device.unroute('**/api/journey/v4',gate);
+    expect(arrivals).toBe(2);
+    expect(race.filter(r=>r.error==='conflict')).toHaveLength(1);
+    const winner=race[0].error?1:0,command=commands[winner],copied=race[winner];
     expect(copied.records.transfer).toHaveLength(1);
     expect(copied.records.transfer[0].data).toEqual({decisionId,sourceVersion:1,careerId:career,fields:{major:source.major,region:'430100'}});
     const duplicate=await mutate(second,copied.revision,'transfer.apply',{...grant,fields:['region','major']});

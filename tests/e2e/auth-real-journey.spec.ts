@@ -1,7 +1,7 @@
 import {expect,type APIRequestContext,type Page} from '@playwright/test';
 import {test} from './fixtures/offline-board';
-import {prepareCalibration,verifyOperations} from './fixtures/journey-cohort';
-import {confirmAccount} from './fixtures/confirm-local-account';
+import {localActor,prepareCalibration,verifyOperations} from './fixtures/journey-cohort';
+import {confirmAccount,password} from './fixtures/confirm-local-account';
 import {readCalibrationOutcomes} from '../../src/modules/journey-store-v4/calibration';
 import {storyService} from './fixtures/journey-story-service.mjs';
 test('A01/A08: visitor enters V4 at 320 pixels and can select retained and new careers without an account',async({page})=>{
@@ -73,8 +73,9 @@ function records(page:Page,domain:'career'|'admissions'='career'){
 let service:Awaited<ReturnType<typeof storyService>>;
 test.beforeAll(async()=>{service=await storyService();});
 test.afterAll(async()=>{await service?.close();});
+test.beforeEach(async({page})=>{service.clock.at=null;page.on('dialog',d=>d.accept());});
 async function contributions(id:string){
-  const rows=await service.db.query("select purpose,facts from journey_private_v4.events where owner=$1 and kind='outcome' order by purpose",[id]);
+  const rows=await service.db.query("select purpose,facts from journey_private_v4.events where owner=$1 and kind='outcome' and facts->>'employed'='true' order by purpose",[id]);
   return rows.rows;
 }
 async function authorize(page:Page,active:boolean){
@@ -83,6 +84,38 @@ async function authorize(page:Page,active:boolean){
     await page.getByRole('button',{name:(active?'同意':'退出')+label,exact:true}).click();
     await expect(page.getByRole('button',{name:(active?'退出':'同意')+label,exact:true})).toBeVisible();
   }
+}
+async function teacherNotices(page:Page,request:APIRequestContext,choice:string){
+  const editor=await localActor(request,service,'notices-'+choice,'editor');
+  const id='school-exam-'+choice,exam='语文资格考试截止 '+choice,source='https://employer.example.test/'+id;
+  const event={title:exam,careerId:'school-teacher',region:'430100',organizer:'合成考试中心',venue:'线上',kind:'exam',cohort:2030,term:'春季',sourceUrl:source,status:'published',version:0};
+  const first='2030-04-10T17:00:00+08:00',second='2030-04-12T17:00:00+08:00',day=86400000;
+  const notice=(startAt:string,version:number)=>editor.write('opportunity.save',{...event,startAt,endAt:startAt,status:version?'rescheduled':'published',version},id);
+  await notice(first,0);
+  await editor.write('opportunity.save',{...event,title:'长沙见习 '+choice,kind:'practice',venue:'长沙',startAt:first},'school-practice-'+choice);
+  await editor.write('opportunity.save',{...event,title:'线上宣讲 '+choice,kind:'talk',startAt:'2020-02-01T08:00:00+08:00'},'past-talk-'+choice);
+  await page.reload();await page.getByRole('button',{name:'学期成长',exact:true}).click();
+  const box=page.getByRole('region',{name:'机会与提醒'});
+  await box.getByLabel('机会职业').selectOption('school-teacher');await box.getByLabel('机会城市').selectOption('430100');
+  await expect(box).toContainText('长沙见习 '+choice);
+  const card=box.getByRole('article').filter({has:page.getByRole('heading',{name:exam,exact:true})}).first();
+  await card.getByLabel('提前提醒').selectOption('24');await card.getByRole('button',{name:'订阅站内提醒'}).click();
+  await expect.poll(async()=>(await records(page)).subscription?.length).toBe(1);
+  const notifications=()=>page.evaluate(async()=>(await (window as any).GaojiuAccount.journeyV4({op:'read',domain:'career'})).notifications);
+  service.clock.at=Date.parse(first)-day-1;expect(await notifications()).toEqual([]);
+  service.clock.at=Date.parse(first)-day;
+  const due=await notifications();expect(due).toHaveLength(1);
+  expect(due[0]).toMatchObject({version:1,data:{eventId:id,startAt:first}});
+  expect(await notifications()).toEqual(due);
+  await notice(second,1);expect(await notifications()).toEqual([]);
+  await page.reload();await page.getByRole('button',{name:'学期成长',exact:true}).click();
+  await expect(card).toContainText('2030-04-12 17:00');await expect(card).toContainText('rescheduled');
+  await expect(card.getByRole('link',{name:'活动原文'})).toHaveAttribute('href',source);
+  await box.getByRole('button',{name:'取消订阅'}).click();
+  await expect.poll(async()=>(await records(page)).subscription??[]).toEqual([]);
+  service.clock.at=Date.parse(second)-day;expect(await notifications()).toEqual([]);service.clock.at=null;
+  const history=box.getByRole('region',{name:'历史活动'});
+  await expect(history).toContainText('线上宣讲 '+choice);await expect(history.getByRole('button',{name:'订阅站内提醒'})).toHaveCount(0);
 }
 for(const teacher of [false,true])for(const choice of ['decline','revoke'] as const){
   const name=teacher?'长沙语文教师':'高职电气自动化';
@@ -106,7 +139,6 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     const accepts=choice!=='decline',name=teacher?'长沙语文教师':'高职电气自动化';
     const career=teacher?'school-teacher':'electrical-automation',major=teacher?'汉语言文学':'电气自动化技术',category=teacher?'历史类':'物理类';
     let revision=1;await service.install(page,()=>revision);
-    if(!page.listenerCount('dialog'))page.on('dialog',d=>d.accept());
     let sent=0;
     await page.context().route('https://employer.example.test/story-*',route=>{
       const posted=route.request().method()==='POST';
@@ -120,7 +152,8 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await confirmAccount(request,page,email);await page.goto('/journey.html#admissions');
     await expect.poll(()=>page.evaluate(()=>(window as any).GaojiuAccount.user()?.email)).toBe(email);
     const student=await page.evaluate(()=>(window as any).GaojiuAccount.user().id);
-    expect((await records(page)).profile??[]).toEqual([]);
+    const clean=await records(page);
+    for(const key of ['profile','application','outcome','evidence','offer'])expect(clean[key]??[]).toEqual([]);
     if(accepts){await authorize(page,true);await page.getByRole('button',{name:'高考与录取',exact:true}).click();}
     await page.getByLabel('已选科目（用顿号分隔）').fill(teacher?'历史、政治、地理':'物理、化学、生物');
     await page.getByLabel('当年本人位次').fill('16500');
@@ -190,12 +223,21 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await page.getByLabel('后一个版本').selectOption(prior.id+'@5');
     await page.getByRole('button',{name:'对照两版画像'}).click();
     await expect(page.getByRole('region',{name:'换方向与版本比较'})).toContainText('2027年春季 → 2027年秋季');
+    if(teacher)await teacherNotices(page,request,choice);
     const frozenDecision=(await records(page,'admissions')).decision;
     const evaluate=choice==='grant'?await prepareCalibration(request,service,student,career):undefined;
     await page.getByRole('button',{name:'求职与录用',exact:true}).click();
     await page.getByLabel('求职职业',{exact:true}).selectOption(career);
     await page.getByLabel('求职城市',{exact:true}).selectOption('430100');
     const year=page.getByLabel('毕业届别',{exact:true});await year.fill('2030');await year.press('Tab');
+    if(!teacher){
+      const station=page.getByRole('region',{name:'查找岗位'}).getByRole('article').filter({hasText:'2030 独立值守岗'});
+      await station.getByRole('button',{name:'核对岗位及条款'}).click();
+      const criteria=page.getByRole('region',{name:'所选岗位'});
+      await criteria.getByRole('combobox',{name:'报名须持有效作业证',exact:true}).selectOption('false');
+      await criteria.getByRole('button',{name:'重新核对这些条件'}).click();
+      await expect(criteria.getByRole('article').filter({has:page.getByRole('heading',{name:'报名须持有效作业证',exact:true})})).toContainText('明确缺口');
+    }
     const ad=page.getByRole('region',{name:'查找岗位'}).getByRole('article').filter({hasText:teacher?'2030 初中语文教师':'2030 带教运维助理'});
     await ad.getByRole('button',{name:'核对岗位及条款'}).click();
     const detail=page.getByRole('region',{name:'所选岗位'});
@@ -238,10 +280,21 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
       await expect.poll(async()=>(await records(page)).application[0].data.growthSource).toBeUndefined();
       expect((await records(page)).application[0].data.applicationSnapshot).toEqual(app.applicationSnapshot);
     }
+    if(teacher){
+      await page.getByLabel('求职职业',{exact:true}).selectOption('content-editor');
+      await page.getByRole('region',{name:'查找岗位'}).getByRole('article').filter({hasText:'2030 企业内容编辑'}).getByRole('button',{name:'核对岗位及条款'}).click();
+      await expect(detail).not.toContainText('报名须持对应学段语文教师资格');
+      await detail.getByRole('combobox',{name:'本人可提交已完成的改稿作品',exact:true}).selectOption('true');
+      await detail.getByRole('button',{name:'重新核对这些条件'}).click();
+      await detail.getByLabel('当前申请状态').selectOption('已投递');
+      await detail.getByRole('button',{name:'确认记录这次申请'}).click();
+      await expect.poll(async()=>(await records(page)).application?.[0]?.data.title).toBe('2030 企业内容编辑');
+    }else{
     await page.getByLabel('本人实际申请的岗位').fill(work);await page.getByLabel('站外申请职业').selectOption(career);
     await page.getByLabel('申请时意向城市').selectOption('430100');await page.getByLabel('站外公告链接').fill('https://recruiting.example.test/'+career);
     await page.getByRole('button',{name:'确认本人站外申请'}).click();
     await expect.poll(async()=>(await records(page)).application?.[0]?.data.title).toBe(work);
+    }
     for(const title of [work+' A',work+' B']){
       await page.getByLabel('录用岗位名称').fill(title);await page.getByRole('button',{name:'保存录用意向'}).click();
       await expect.poll(async()=>(await records(page)).offer?.[0]?.data.title).toBe(title);
@@ -249,6 +302,14 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await page.getByLabel('录用决定').first().selectOption('accepted');await page.getByRole('button',{name:'更新本人决定'}).first().click();
     await expect.poll(async()=>(await records(page)).offer?.[0]?.data.status).toBe('accepted');expect((await records(page)).outcome??[]).toEqual([]);
     await page.getByLabel('本人确认的毕业年份').fill('2030');
+    if(!teacher){
+      await page.getByLabel('本人当前去向').selectOption('seeking');
+      await page.getByRole('button',{name:'本人确认去向'}).click();
+      await expect.poll(async()=>(await records(page)).outcome?.[0]?.data.status).toBe('seeking');
+      expect(await readCalibrationOutcomes(service.db,[student])).toEqual([]);
+      await expect(page.getByLabel('本人确认的毕业年份')).toHaveValue('2030');
+    }
+    await page.getByLabel('机会来源',{exact:true}).selectOption('external');
     await page.getByLabel('本人当前去向').selectOption('employed');await page.getByLabel('实际职业',{exact:true}).selectOption(career);
     await page.getByLabel('最终实际工作城市').selectOption(teacher?'430100':'430200');await page.getByLabel('入职月份').fill('2030-07');
     await page.getByRole('button',{name:'本人确认去向'}).click();await expect.poll(async()=>(await records(page)).outcome?.[0]?.data.region).toBe(teacher?'430100':'430200');
@@ -291,6 +352,19 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     }
     const saved=await records(page);expect(saved.profile[0].data.region).toBe('430100');expect(saved.evidence[0].data.verification).toBe('self');
     expect(saved.application).toHaveLength(2);
+    if(choice==='revoke')for(const a of saved.application)expect(a.data.growthSource).toBeUndefined();
     expect(saved.outcome??[]).toHaveLength(choice==='revoke'?0:1);
     expect(saved.offer.filter((r:any)=>r.data.status==='accepted')).toHaveLength(1);expect(errors).toEqual([]);
+    if(teacher){
+      const alias='other-'+choice;
+      await localActor(request,service,alias);
+      await page.evaluate(async({email,password})=>{
+        const api=(window as any).GaojiuAccount;await api.signOut();await api.signIn(email,password);
+      },{email:'cohort-'+alias+'@example.test',password});
+      const fresh=await records(page);
+      for(const key of ['profile','application','outcome','evidence','offer'])expect(fresh[key]??[]).toEqual([]);
+      await page.getByRole('button',{name:'求职与录用',exact:true}).click();
+      await expect(page.getByRole('region',{name:'申请进度与主求职岗位'})).not.toContainText('2030 初中语文教师');
+      await expect(page.getByLabel('最终实际工作城市')).toHaveValue('');
+    }
 }
