@@ -1,3 +1,4 @@
+import {teachingSource} from './study-source';
 import type {Facts} from '../../graduation';
 import {scoreCandidate,stageWeights,ruleVersion,type EvidenceItem,type Gate,type Factor,type Weights} from '../../journey-match-v4';
 import {latest,value,type Atlas,type Entry,type JobOption,type Policy,type Workspace} from '../contracts';
@@ -44,11 +45,14 @@ export function studyMatch(atlas:Atlas,workspace:Workspace|undefined,profile:Ent
   const comparable=tasks.length>0&&tasks.every(t=>value(t,'status')==='done'||validDay(value(t,'dueDate')));
   const overdue=tasks.some(t=>value(t,'status')!=='done'&&value(t,'dueDate')<day);
   const city=atlas.sources.find(s=>s.kind==='city'&&s.careerId===target&&s.regionCode===value(profile,'region'));
+  const teaching=career?.id==='school-teacher';
+  const source=teaching?teachingSource(career,value(profile,'directionId'))?.url:career?.sourceUrl;
+  const taskEvidence=(label:string,points:number|null)=>item(teaching&&!source?label+'（学段依据待核实）':label,points,source);
   return calculate('study',policy,pref,{
-    P:[item(hasMaterials?'本学期各项目标任务均附有本人成果和分工':'补充与本学期目标任务对应的成果和本人分工',hasMaterials?100:null,career?.sourceUrl)],
+    P:[taskEvidence(hasMaterials?'本学期各项目标任务均附有本人成果和分工':'补充与本学期目标任务对应的成果和本人分工',hasMaterials?100:null)],
     C:[item(city?'目标职业在意向城市有产业或岗位资料':'补充意向城市的同职业来源',city?100:null,city?.sourceUrl)],
     S:[program(atlas,target,profile.data.education,profile.data.major,profile.data.school)],
-    R:[item(!comparable?'补齐本学期任务和截止日期':overdue?'已确认任务中有逾期未完成项':'本学期已确认任务无已知逾期',comparable?(overdue?65:100):null,career?.sourceUrl)]
+    R:[taskEvidence(!comparable?'补齐本学期任务和截止日期':overdue?'已确认任务中有逾期未完成项':'本学期已确认任务无已知逾期',comparable?(overdue?65:100):null)]
   },[]);
 }
 

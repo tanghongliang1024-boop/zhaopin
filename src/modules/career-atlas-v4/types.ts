@@ -24,7 +24,7 @@ export interface AtlasCareer {
   sourceUrl:string;
   sourceTitle:string;
   sourceScope:string;
-  directions:readonly {id:string;name:string;href?:string}[];
+  directions:readonly {id:string;name:string;href?:string;stageSource?:{id:string;name:string;title:string;url:string;scope:string;checkedAt:string}}[];
   tasks:readonly LearningTask[];
 }
 export interface AtlasMajor {
