@@ -497,3 +497,118 @@ it('A07/refresh migration: retains an independent valid release for the same own
     }
   }finally{await client.query('rollback');}
 });
+
+// A08: the consent box names title and personal contribution. Only id/version
+// establish provenance. Independent material, including verification notes, stays intact.
+async function growthFixture(){
+  const owner=randomUUID(),profile=randomUUID(),id=randomUUID(),application=randomUUID();
+  const client=api.db.client;
+  await client.query('insert into auth.users(id,email) values($1,$2)',[owner,owner+'@example.test']);
+  const read=async()=>ok(await call({op:'read',domain:'career'},owner));
+  let state=await read();
+  const send=(type:string,data:Record<string,unknown>,id?:string)=>call(mutate('career',state.revision,{type,...(id?{id}:{}),data}),owner);
+  const save=async(type:string,data:Record<string,unknown>,id?:string)=>(state=await ok(await send(type,data,id)));
+  const target={careerId:'school-teacher',directionId:'junior-chinese'},version=1;
+  const ref={id,version},copy={...ref,title:'合成教案',contribution:'课堂演练'};
+  const original={...target,title:copy.title,contribution:copy.contribution,verificationMethod:'私有核验文字',url:'https://example.test/owner-only',term:'2027年春'};
+  await save('evidence.save',original,id);
+  await save('profile.save',{...target,term:original.term},profile);
+  const locator={profileId:profile,profileVersion:1};
+  const grant={...locator,...target,evidenceRefs:[ref]};
+  const job={...target,origin:'external',stage:'已投递',title:'语文岗',reason:'本人独立说明'};
+  const getStored=async()=>(await client.query('select records,stamp,revision from journey_private_v4.workspaces where owner=$1',[owner])).rows[0];
+  function verify(records:Workspace['records']){
+    expect(records.evidence?.[0]?.data).toMatchObject(original);
+    const data=records.jobGrowth?.[0]?.data;
+    expect(data).toEqual({...grant,grantedAt:expect.any(String),evidence:[copy]});
+    expect(records.application).toHaveLength(2);
+    for(const row of records.application!){
+      expect(row.data.reason).toBe(job.reason);
+      expect(row.data.growthSource).toEqual({...grant,grantId:records.jobGrowth![0]!.id,grantedAt:data?.grantedAt,evidence:[copy]});
+    }
+  }
+  const grantRequest=mutate('career',state.revision,{type:'growth.use',data:grant});
+  const replay=async()=>ok(await call(grantRequest,owner));
+  async function linked(){
+    state=await replay();
+    await save('application.save',{...job,...locator},application);
+    await save('application.save',{...job,stage:'面试'},application);
+  }
+  async function legacy(){
+    await linked();
+    const {records}=await getStored();
+    const polluted={...copy,verificationMethod:original.verificationMethod,url:original.url,extra:'未获授权的备注'};
+    for(const payload of [records.jobGrowth[0].data,...records.application.map((e:{data:{growthSource:unknown}})=>e.data.growthSource)]){
+      payload.evidence=[polluted,{...copy,version:2,title:'未选择的版本'}];
+      payload.evidenceRefs=[{...ref,privateNote:'旧引用夹带的文字'}];
+      payload.unselected='旧副本多余字段';
+    }
+    await client.query('update journey_private_v4.workspaces set records=$2 where owner=$1',[owner,records]);
+    return records;
+  }
+  return {read,send,save,grant,ref,copy,verify,linked,legacy,getStored,application,job,replay};
+}
+
+it('A08/minimum: only authorized evidence keys reach active and historical application copies and the stored rows',async()=>{
+  const f=await growthFixture();
+  await f.linked();
+  f.verify((await f.read()).records);
+  f.verify((await f.getStored()).records);
+});
+it('A08/minimum: evidenceRefs cannot introduce a client note into a derived copy',async()=>{
+  const f=await growthFixture();
+  const reply=await f.send('growth.use',{...f.grant,evidenceRefs:[{...f.ref,privateNote:'仅供本人核实'}]});
+  expect(reply.status).toBe(400);
+  expect((await f.read()).records.jobGrowth).toBeUndefined();
+  expect((await f.getStored()).records.jobGrowth).toBeUndefined();
+});
+it('A08/minimum: legacy copies stay private on read or resave, and withdrawal leaves independent originals',async()=>{
+  const f=await growthFixture();
+  const source=await f.legacy();
+  f.verify((await f.read()).records);
+  f.verify((await f.replay()).records);
+  const updated=await f.save('application.save',{...f.job,stage:'已结束'},f.application);
+  expect(updated.records.application).toHaveLength(3);
+  const clean=await f.getStored();
+  for(const records of [updated.records,clean.records]){
+    expect(records.jobGrowth[0].data.evidence).toEqual([f.copy]);
+    expect(records.application).toHaveLength(3);
+    for(const row of records.application){
+      expect(row.data.growthSource.evidenceRefs).toEqual([f.ref]);
+      expect(row.data.growthSource.evidence).toEqual([f.copy]);
+      expect(row.data.growthSource).not.toHaveProperty('unselected');
+    }
+  }
+  await f.save('growth.revoke',{});
+  for(const records of [(await f.read()).records,(await f.replay()).records,(await f.getStored()).records]){
+    expect(records.jobGrowth).toBeUndefined();
+    expect(records.application).toHaveLength(3);
+    for(const row of records.application){
+      expect(row.data).not.toHaveProperty('growthSource');
+      expect(row.data).not.toHaveProperty('profileId');
+      expect(row.data.reason).toBe('本人独立说明');
+    }
+    expect(records.evidence).toEqual(source.evidence);
+    expect(records.profile).toEqual(source.profile);
+  }
+});
+
+it('A08/minimum: upgrading old workspaces rewrites only derived copies once and invalidates stale revisions',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const f=await growthFixture();
+  const source=await f.legacy();
+  const before=await f.getStored();
+  const upgrade=await readFile('supabase/migrations/20261213073100_growth_minimal_copies.sql','utf8');
+  await api.db.client.query(upgrade);
+  const after=await f.getStored();
+  f.verify(after.records);
+  expect(after.records.profile).toEqual(source.profile);
+  expect(after.records.evidence).toEqual(source.evidence);
+  const originalRows=source.application.map((e:{data:{applicationSnapshot:unknown}})=>e.data.applicationSnapshot);
+  expect(after.records.application.map((e:{data:{applicationSnapshot:unknown}})=>e.data.applicationSnapshot)).toEqual(originalRows);
+  expect(Number(after.revision)).toBe(Number(before.revision)+1);
+  expect(Number(after.stamp)).toBe(Number(before.stamp)+1);
+  expect((await f.send('application.save',{...f.job,stage:'已结束'},f.application)).status).toBe(409);
+  await api.db.client.query(upgrade);
+  expect(await f.getStored()).toEqual(after);
+});

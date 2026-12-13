@@ -44,7 +44,7 @@ export function publicReads(atlas:Atlas,query:(input:Query)=>Result=queryJobs,
         const job=jobWithSourceTerms(raw),rule=recruitmentRule(job,atlas.sources);
         const originals=hasSource(job.sourceUrl)?job.requirements.filter(r=>requirementOrigin(r)==='source'):[];
         return {
-        ...(status==='unknown'&&job.timingEvidence?{timingEvidence:job.timingEvidence}:{}),
+        ...(job.timingEvidence?{timingEvidence:job.timingEvidence}:{}),
         ...(rule.basis?{recruitmentBasis:rule.basis}:{}),
         ...(job.reviewNote?{reviewNote:job.reviewNote}:{}),
         id:job.id,batch:job.batch,version:job.version,title:job.title,company:job.company,location:job.location,

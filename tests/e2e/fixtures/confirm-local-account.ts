@@ -16,6 +16,12 @@ export async function confirmAccount(request: APIRequestContext, page: Page, ema
   await dialog.getByLabel('确认密码',{exact:true}).fill(password);
   await dialog.getByRole('button',{name:'注册账号',exact:true}).click();
   await expect(dialog.locator('[data-status]')).toContainText('需要验证邮箱');
+  const link = await localVerificationLink(request, email);
+  await page.goto(link);
+  await expect.poll(() => page.evaluate(() => (window as any).GaojiuAccount?.user()?.email)).toBe(email);
+}
+
+export async function localVerificationLink(request: APIRequestContext, email: string) {
   let link: string | undefined;
   await expect.poll(async () => {
     const response = await request.get('http://127.0.0.1:55464/messages');
@@ -25,6 +31,5 @@ export async function confirmAccount(request: APIRequestContext, page: Page, ema
     link = decoded?.match(/http:\/\/127\.0\.0\.1:8882\/auth\/v1\/verify[^\s"<>]+/)?.[0];
     return Boolean(link);
   }, {message: 'signup must send a usable local verification link'}).toBe(true);
-  await page.goto(link!);
-  await expect.poll(() => page.evaluate(() => (window as any).GaojiuAccount?.user()?.email)).toBe(email);
+  return link!;
 }

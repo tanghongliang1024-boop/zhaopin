@@ -102,6 +102,13 @@ export function applyCommand(domain:Domain,c:Command,state:PrivateState,id:strin
     const original=admissionEntries?.decision?.find(e=>e.id===d.decisionId&&e.version===d.version);
     if(!original||!Array.isArray(original.data.careerIds)||!original.data.careerIds.includes(d.careerId)||!Array.isArray(d.fields)||!d.fields.length||d.fields.some(f=>!transferable.includes(f as typeof transferable[number])))reject('Wrong goal, version or transfer fields');
     const fields=Object.fromEntries((d.fields as string[]).filter(k=>Object.hasOwn(original!.data,k)).filter(k=>k!=='primaryCareer'||original!.data.primaryCareer===d.careerId).map(k=>[k,k==='careerIds'?[d.careerId]:original!.data[k]]));
+    // Independent devices issue different command IDs. Preserve the original
+    // relation only when the source, target, version and field set all agree.
+    const existing=out.records.transfer?.[0]?.data;
+    if(existing&&existing.decisionId===d.decisionId&&existing.sourceVersion===d.version&&
+       existing.careerId===d.careerId&&isObject(existing.fields)&&
+       Object.keys(fields).length===Object.keys(existing.fields).length&&
+       Object.keys(fields).every(key=>Object.hasOwn(existing.fields as Data,key)))return out;
     out.records.transfer=[{id:recordId,version:1,data:{decisionId:d.decisionId,sourceVersion:d.version,careerId:d.careerId,fields}}];return out;
   }
   if(c.type==='study.enter'){if(domain!=='career')reject('Invalid domain');checkedFields(d,[]);out.events.push({kind:'study'});return out;}
