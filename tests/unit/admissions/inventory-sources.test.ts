@@ -102,7 +102,7 @@ it('checks the Anhui annual publications by track including Suzhou joint teachin
 it('retains split vocational columns and the silk engineering early round as published',()=>{
  const silk=select('浙江理工大学',2026).filter(r=>r.majorName==='丝绸设计与工程');
  expect(['河南','上海','浙江'].map(p=>sum(silk.filter(r=>r.province===p)))).toEqual([4,2,20]);
- expect(sum(select('浙江理工大学',2026))).toBe(3894);
+ expect(sum(select('浙江理工大学',2026))).toBe(3894-58);
  expect([2025,2026].map(y=>sum(select('四川长江职业学院',y).filter(r=>r.majorName==='眼视光仪器技术')))).toEqual([22,17]);
  expect(sum(select('宁波城市职业技术学院',2026).filter(r=>r.majorName==='乡村治理技术'))).toBe(80+6+3+3);
  expect(sum(select('宁波城市职业技术学院',2026).filter(r=>r.province!=='浙江'))).toBe(220);
@@ -222,4 +222,14 @@ it('keeps confirmed vocational bachelor records apart from general and junior co
  expect(sum(select('沧州幼儿师范高等专科学校',2026))).toBe(1658);
  expect(sum(select('娄底幼儿师范高等专科学校',2026))).toBe(955+1);
  expect(sum(select('广西工业学院',2026))).toBe(300);
+});
+it('excludes institution-wide special quotas without a named major and retains the published Wuhan engine technology rows',()=>{
+ expect(added.filter(r=>/^(?:地方|国家|高校)专项计划$/.test(r.majorName))).toEqual([]);
+ const rows=select('武汉船舶职业技术学院',2024).filter(r=>r.majorName==='内燃机制造与应用技术');
+ expect(sum(rows)).toBe(20+10+10);
+ expect(sum(rows.filter(r=>r.province==='湖北'))).toBe(5+6+10);
+ expect(new Set(rows.map(r=>r.province)).size).toBe(8);
+});
+it('checks the Wuhan total independently of the non-major regression',()=>{
+ expect(select('武汉船舶职业技术学院',2024).filter(r=>r.majorName==='内燃机制造与应用技术')).toHaveLength(12);
 });
