@@ -233,3 +233,11 @@ it('excludes institution-wide special quotas without a named major and retains t
 it('checks the Wuhan total independently of the non-major regression',()=>{
  expect(select('武汉船舶职业技术学院',2024).filter(r=>r.majorName==='内燃机制造与应用技术')).toHaveLength(12);
 });
+it('matches the original nautical design programme on Guangdong prospectus p.4 with the common art group',()=>{
+ const gz=select('广州航海学院',2026);
+ for(const [code,name,count] of [['052','数字媒体艺术',132],['053','环境设计（船艇空间装饰设计）',68]] as const){
+   const rows=gz.filter(r=>r.sourceLocator.includes('专业代码'+code+'所在行'));
+   expect(rows).toHaveLength(1);
+   expect(rows[0]).toMatchObject({majorName:name,planCount:count,category:'艺术类（美术统考）',subjectRequirements:'首选物理或历史，再选不限'});
+ }
+});
