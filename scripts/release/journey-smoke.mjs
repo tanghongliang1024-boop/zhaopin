@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {siteReader} from './build-sites.mjs';
 import {execFileSync} from 'node:child_process';
 import {chromium,expect} from '@playwright/test';
 
@@ -8,6 +9,8 @@ const homeFiles=['choices.js','identity.js','site-shell.js','account-service.js'
 const cwd=new URL('../../',import.meta.url),sha=execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim();
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const expected=Object.fromEntries([...new Set([...files,...homeFiles])].map(file=>[file,hash(execFileSync('git',['cat-file','blob',sha+':dist/'+file],{cwd,maxBuffer:25*1024*1024}))]));
+// Only the Sites transport is bundled with the table decoder.
+const siteExpected={...expected,'journey-v4.js':hash(await siteReader('journey-v4.js'))};
 const publicAPI='https://gaojiu-journey-api.tanghongliang1024.chatgpt.site';
 const browser=await chromium.launch({channel:'chrome'});
 try{
@@ -60,7 +63,7 @@ try{
         const url=await tag.evaluate((el,key)=>el[key],attr);
         const response=assets.get(url);
         expect(response,'Resource loaded by this document: '+url).toBeDefined();expect(response.status()).toBe(200);
-        hashes[file]=hash(await response.body());expect(hashes[file]).toBe(expected[file]);
+        hashes[file]=hash(await response.body());expect(hashes[file]).toBe((home===homes[0]?siteExpected:expected)[file]);
       }
       await page.getByRole('button',{name:'学期成长',exact:true}).click();
       await expect(page.getByRole('button',{name:'登录后保存个人资料'})).toBeVisible();
