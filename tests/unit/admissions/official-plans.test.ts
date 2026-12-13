@@ -9,7 +9,7 @@ for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')for(
   if(['湖南大学','深圳大学','齐齐哈尔大学','北京师范大学','湘潭大学','首都师范大学'].includes(r.schoolName))all.push(r);
 const sources=new Map<string,{url:string;sha256:string}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
 function check(name:string,year:number,domain:string,count:number,total:number,regions:number){
-  const rows=all.filter(r=>r.schoolName===name&&r.year===year&&new URL(sources.get(r.sourceId)!.url).hostname===domain);
+  const rows=all.filter(r=>r.schoolName===name&&r.year===year&&new URL(sources.get(r.sourceId)!.url).hostname===domain&&!(name==='齐齐哈尔大学'&&r.province==='黑龙江'&&r.category==='春季高考'));
   expect(rows.length).toBe(count);
   expect(rows.reduce((n,r)=>n+r.planCount,0)).toBe(total);
   expect(new Set(rows.map(r=>r.province)).size).toBe(regions);
@@ -63,7 +63,7 @@ it('does not replace a named CNU individual plan by an entire major group',()=>{
 });
 
 it('finds BNU instrument plans on the musicology page only for documented 2026 forms',()=>{
-  const rows=all.filter(r=>r.schoolName==='北京师范大学'&&r.majorName.startsWith('音乐学（器乐）<'));
+  const rows=all.filter(r=>r.schoolName==='北京师范大学'&&r.year===2026&&r.majorName.startsWith('音乐学（器乐）<'));
   expect(rows).toHaveLength(7);
   for(const r of rows){
     const actual={...r,level:'major',type:'plan'};
@@ -98,4 +98,15 @@ it('keeps the HNU early batch and art filter when the original artwork has no se
   const art=rows.filter(r=>r.admissionType==='艺术类');
   expect(art.filter(r=>r.category==='艺术类'&&!r.subjectRequirements)).toHaveLength(24);
   expect(art.filter(r=>r.category==='历史类'&&r.subjectRequirements==='首选历史，再选不限')).toHaveLength(2);
+});
+
+it('checks QQH spring applications separately from the provincial regular publication and prior scores',()=>{
+  const spring=all.filter(r=>r.schoolName==='齐齐哈尔大学'&&r.province==='黑龙江'&&r.category==='春季高考');
+  for(const [year,count,seats] of [[2024,4,146],[2025,4,146],[2026,3,116]] as const){
+    const rows=spring.filter(r=>r.year===year);
+    expect(rows.length).toBe(count);
+    expect(rows.reduce((n,r)=>n+r.planCount,0)).toBe(seats);
+    expect(rows.every(r=>r.batch==='春季高考'&&r.sourceLocator&&sources.get(r.sourceId)?.url.startsWith('https://zs.qqhru.edu.cn/'))).toBe(true);
+  }
+  expect(spring.filter(r=>r.year===2026).map(r=>r.majorName+r.planCount).sort()).toEqual(['计算机科学与技术60','市场营销28','财务管理28'].sort());
 });

@@ -8,12 +8,16 @@ const controls=[[2024,8,184,4767,44551],[2025,15,302,7999,60205],[2026,20,508,14
 const context={window:{} as {GaojiuAdmissionsData:{schools:{name:string;code:string}[]}}};
 runInNewContext(readFileSync('dist/admissions-data.js','utf8'),context);
 const schools=new Map(context.window.GaojiuAdmissionsData.schools.map(s=>[s.name,s.code]));
-type Row={schoolName:string;year:number;sourceId:string;majorName:string;sourceLocator:string;province:string;planCount:number};
+type Row={admissionType?:string;category?:string;schoolName:string;year:number;sourceId:string;majorName:string;sourceLocator:string;province:string;planCount:number};
+type Control=[name:string,year:number,province:string,lines:number,seats:number,sha256:string];
+const extension=new Map(Object.entries(JSON.parse(readFileSync('tests/fixtures/sources/admissions/official-extensions.json','utf8')) as Record<string,Control>));
+const extended:Row[]=[];
 const subset:Row[]=[];
 const original=new Set<string>();
 for(const p of manifest.provinces)for(const part of p.files)if(part.type==='plan'){
   for(const row of db(part.file).records){
-    if(/^univ-\d{10}-/.test(row.sourceId))subset.push(row);
+    if(extension.has(row.sourceId))extended.push(row);
+    else if(/^univ-\d{10}-/.test(row.sourceId))subset.push(row);
     else original.add([row.schoolName,row.province,row.year].join('/'));
   }
 }
@@ -50,3 +54,53 @@ it('retains the Harbin Normal directed programme designation but strips its publ
     expect(directMajorName({...row,majorName:'法学#B26'})).toBe('法学#B26');
   }
 });
+
+it('verifies the additional annual publications against the independent source ledger, once per school, province and year',()=>{
+  const sources=new Map<string,{url:string;sha256:string;province:string}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
+  const groups=new Map<string,Row[]>();
+  for(const row of extended){
+    const rows=groups.get(row.sourceId)??[];
+    rows.push(row);
+    groups.set(row.sourceId,rows);
+  }
+  expect(groups.size).toBe(1755);
+  expect(extended.length).toBe(52250);
+  const prior=new Set([...original,...subset.map(r=>[r.schoolName,r.province,r.year].join('/'))]);
+  for(const [key,[name,year,province,n,seats,hash]] of extension){
+    const records=groups.get(key)??[];
+    const ref=sources.get(key);
+    const group=[name,province,year].join('/');
+    expect(prior.has(group),group).toBe(false);
+    prior.add(group);
+    expect(records.length,group).toBe(n);
+    expect(records.reduce((s,r)=>s+r.planCount,0),group).toBe(seats);
+    expect(ref?.sha256,group).toBe(hash);
+    expect(ref?.province).toBe(province);
+    expect(key.split('-')[1]).toBe(schools.get(name));
+    expect(records.every(r=>r.province===province&&r.year===year&&r.schoolName===name&&r.sourceLocator&&
+      r.category&&r.majorName.trim()&&Number.isSafeInteger(r.planCount)&&r.planCount>0),group).toBe(true);
+    if(name==='海南热带海洋学院')expect(new URL(ref!.url).hostname).toBe('zslq.hntou.edu.cn');
+    else expect(ref?.url).toMatch(/^https:\/\//);
+  }
+});
+it('keeps the city-restricted Qingdao AI education intake and general seats on distinct rows',()=>{
+  const ai=extended.filter(r=>r.majorName==='人工智能教育'&&r.schoolName==='青岛大学'&&r.year===2026);
+  expect(ai.map(r=>r.province+r.admissionType+r.planCount).sort()).toEqual(['山东普通类6','山东面向青岛招生17','广东普通类5','甘肃普通类2'].sort());
+});
+
+it('checks both Beijing-campus historical plan columns and verifies all the instrument annotations by year',()=>{
+  for(const [year,count,seats] of [[2024,677,1885],[2025,685,1879]]){
+    const bnu:Row[]=[];
+    for(const p of manifest.provinces)for(const part of p.files)if(part.type==='plan'&&part.year===year)
+      for(const row of db(part.file).records)if(row.sourceId.startsWith('bnu-beijing-'))bnu.push(row);
+    expect(bnu.length).toBe(count);
+    expect(new Set(bnu.map(r=>r.province)).size).toBe(28);
+    expect(bnu.reduce((s,r)=>s+r.planCount,0)).toBe(seats);
+    const music=bnu.filter(r=>r.majorName.startsWith('音乐学（器乐）<'));
+    expect(music).toHaveLength(9);
+    for(const row of music){
+      expect(directMajorName({...row,level:'major',type:'plan'})).toBe('音乐学');
+      expect(directMajorName({...row,level:'major',type:'plan',year:2026})).toBe(row.majorName);
+    }
+  }
+},15000);

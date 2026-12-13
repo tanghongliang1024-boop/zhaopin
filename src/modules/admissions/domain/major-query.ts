@@ -30,8 +30,10 @@ export function directMajorName(r:MajorRow):string {
     if((r.id===r.sourceId+'-p11-r15'||r.id===r.sourceId+'-p11-r17')&&
       /^探测制导与控制技术〔舰艇对[海空]\(枪炮、导弹\)初级指挥军官〕$/.test(r.majorName??''))return '探测制导与控制技术';
   }
-  if(r.type==='plan'&&r.schoolName==='北京师范大学'&&r.year===2026&&
-    /^bnu-beijing-2026-(11|32|33|43|44)$/.test(r.sourceId??'')&&
+  const bnuMusicSource=r.year===2026 ? /^bnu-beijing-2026-(11|32|33|43|44)$/.test(r.sourceId??'') :
+    (r.year===2024||r.year===2025)&&r.sourceId?.startsWith('bnu-beijing-'+r.year+'-')&&
+      /^bnu-beijing-202[45]-(11|13|14|37|44)$/.test(r.sourceId);
+  if(r.type==='plan'&&r.schoolName==='北京师范大学'&&bnuMusicSource&&
     /^音乐学（器乐）<(笛子|古筝|琵琶|二胡)>$/.test(r.majorName??''))return '音乐学';
   if(r.type==='plan'&&r.schoolName==='哈尔滨师范大学'&&r.year===2026&&r.province==='新疆'&&
     r.sourceId==='univ-4123010231-2026-31'&&r.majorName?.endsWith('（定向）#B26'))
