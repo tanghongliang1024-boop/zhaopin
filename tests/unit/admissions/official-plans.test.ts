@@ -1,7 +1,7 @@
 import {directMajorName} from '../../../src/modules/admissions/domain/major-query';
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
-type Plan={id:string;province:string;schoolName:string;year:number;sourceId:string;sourceLocator:string;majorName:string;planCount:number;subjectRequirements?:string};
+type Plan={educationLevel?:string;admissionType?:string;id:string;province:string;schoolName:string;year:number;sourceId:string;sourceLocator:string;majorName:string;planCount:number;subjectRequirements?:string};
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
 const all:Plan[]=[];
@@ -71,4 +71,12 @@ it('finds BNU instrument plans on the musicology page only for documented 2026 f
     expect(directMajorName({...actual,sourceId:'other'})).toBe(r.majorName);
     expect(directMajorName({...actual,majorName:'音乐学（器乐）<待核>'})).toBe('音乐学（器乐）<待核>');
   }
+});
+
+it('separates the Hunan University preparatory year from direct undergraduate enrolment',()=>{
+  const rows=all.filter(r=>r.sourceId.startsWith('pubuni-hnu2026-'));
+  const prep=rows.filter(r=>r.majorName==='少数民族预科班'||r.majorName==='少数民族预科');
+  expect(prep).toHaveLength(24);
+  expect(prep.filter(r=>r.educationLevel==='预科'&&r.admissionType?.startsWith('少数民族预科'))).toHaveLength(24);
+  expect(rows.filter(r=>r.educationLevel==='普通本科')).toHaveLength(1081);
 });
