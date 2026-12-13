@@ -1,7 +1,7 @@
 export interface Pay {low:number;high:number;period:'month'|'year';currency:string;basis:'before-tax'|'after-tax'}
 export interface MarketPosting {
   id:string;batch:string;employer:string;cityCodes:readonly string[];careerIds:readonly string[];observedAt:string;cohort:number;open:boolean;source:string;pay:Pay|null;
-  competition?:{applications:number;seats:number;source:string;period:string};
+  competition?:{applications:number;seats?:number;source:string;period:string};
 }
 export interface MarketQuery {careerId:string;cohort:number;at:string;cities:readonly string[];payBasis:Pay['basis'];period?:Pay['period'];currency?:string}
 function quantile(sorted:readonly number[],part:number){
@@ -27,7 +27,7 @@ export function compareCities(postings:readonly MarketPosting[],query:MarketQuer
     const midpoints=samples.map(j=>(j.pay!.low+j.pay!.high)/2).sort((a,b)=>a-b);
     const quartiles=midpoints.length>=10&&employers>=3?[.25,.5,.75].map(v=>quantile(midpoints,v)):null;
     const counts=rows.map(r=>r.competition);
-    const complete=counts.length>0&&counts.every(c=>c&&c.source.trim()&&c.period&&Number.isSafeInteger(c.applications)&&c.applications>=0&&Number.isSafeInteger(c.seats)&&c.seats>0) &&
+    const complete=counts.length>0&&counts.every(c=>c&&c.source.trim()&&c.period&&Number.isSafeInteger(c.applications)&&c.applications>=0&&Number.isSafeInteger(c.seats)&&(c.seats??0)>0) &&
       new Set(counts.map(c=>c?.period)).size===1 && rows.every(r=>r.cityCodes.length===1);
     const applications=counts.reduce((n,c)=>n+(c?.applications??0),0),seats=counts.reduce((n,c)=>n+(c?.seats??0),0);
     return {cityCode,openJobs:rows.length,salaryN:samples.length,employers,excludedSalary:rows.length-samples.length,quartiles,

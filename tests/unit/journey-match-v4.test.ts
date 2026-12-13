@@ -50,3 +50,10 @@ it('compares observed cities but never uses national averages for missing inform
   expect(compareCities(jobs.slice(0,9),request).cities[0]?.quartiles).toBeNull();
   expect(compareCities(jobs.map(j=>({...j,employer:'single'})),request).cities[0]?.quartiles).toBeNull();
 });
+
+it('withholds competition when seats are missing even for a single-city position',()=>{
+  const competition={applications:18,period:'2026 fall',source:'https://example.org/ledger'};
+  const sample=posting(1,{cityCodes:['430100'],competition,pay:null});
+  expect(compareCities([sample],request).cities[0]).toMatchObject({openJobs:1,quartiles:null,excludedSalary:1,competition:null});
+  expect(compareCities([{...sample,competition:{...competition,seats:3}}],request).cities[0]?.competition?.ratio).toBe(6);
+});
