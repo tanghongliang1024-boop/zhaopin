@@ -222,7 +222,13 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await page.getByLabel('前一个版本').selectOption(prior.id+'@4');
     await page.getByLabel('后一个版本').selectOption(prior.id+'@5');
     await page.getByRole('button',{name:'对照两版画像'}).click();
-    await expect(page.getByRole('region',{name:'换方向与版本比较'})).toContainText('2027年春季 → 2027年秋季');
+    const comparison=page.getByRole('region',{name:'换方向与版本比较'});
+    await expect(comparison).toContainText('2027年春季 → 2027年秋季');
+    await expect(comparison).toContainText(teacher?'初中语文 → 小学语文':'电气自动化 → 储能电站运维');
+    await expect(comparison).toContainText(teacher?'教案、试讲记录与修改说明':'识读电气原理图并核对信号关系');
+    await expect(comparison).toContainText(teacher?'跟岗观察真实课堂并匿名整理反馈':'观察电站带教巡检及许可条件');
+    await expect(comparison.getByRole('link',{name:'目标方向依据',exact:true})).toHaveAttribute('href',/^https:\/\/www\.moe\.gov\.cn\//);
+    await expect(comparison).toContainText('所需时间待核实');
     if(teacher)await teacherNotices(page,request,choice);
     const frozenDecision=(await records(page,'admissions')).decision;
     const evaluate=choice==='grant'?await prepareCalibration(request,service,student,career):undefined;
@@ -251,6 +257,13 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await detail.getByRole('button',{name:'重新核对这些条件'}).click();
     await expect(detail).toContainText(teacher?'明确缺口':'入职前待补');
     if(teacher){
+      await expect(ad).toContainText('岗位代码 HN2030-07');
+      for(const phrase of ['初中语文','岗位代码 HN2030-07','报名 4 月 10 日','笔试 5 月 12 日','面试 6 月 3 日','普通话二级甲等','2030 批专业目录']){
+        await expect(detail).toContainText(phrase);
+      }
+      const mandarin=detail.getByRole('article').filter({has:page.getByRole('heading',{name:'报名须提供普通话二级甲等证明',exact:true})});
+      await expect(mandarin).toContainText('待核实');
+      await detail.getByRole('combobox',{name:'报名须提供普通话二级甲等证明',exact:true}).selectOption('true');
       await detail.getByRole('combobox',{name:'报名须持对应学段语文教师资格',exact:true}).selectOption('true');
       await detail.getByRole('button',{name:'重新核对这些条件'}).click();
     }
@@ -263,6 +276,7 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await expect.poll(async()=>(await records(page)).application?.[0]?.data.applicationSnapshot?.provenance).toBe('published-job-revision');
     const app=(await records(page)).application[0].data;
     expect(app.applicationSnapshot.terms.location).toBe('长沙实际工作地');
+    if(teacher)expect(app.applicationSnapshot.batch).toContain('岗位代码 HN2030-07');
     if(accepts)expect(app.growthSource.profileVersion).toBe(4);
     else expect(app.growthSource).toBeUndefined();
     if(!teacher){
@@ -284,6 +298,8 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
       await page.getByLabel('求职职业',{exact:true}).selectOption('content-editor');
       await page.getByRole('region',{name:'查找岗位'}).getByRole('article').filter({hasText:'2030 企业内容编辑'}).getByRole('button',{name:'核对岗位及条款'}).click();
       await expect(detail).not.toContainText('报名须持对应学段语文教师资格');
+      await expect(detail).not.toContainText('普通话二级甲等');
+      await expect(detail).toContainText('教师资格未列明');
       await detail.getByRole('combobox',{name:'本人可提交已完成的改稿作品',exact:true}).selectOption('true');
       await detail.getByRole('button',{name:'重新核对这些条件'}).click();
       await detail.getByLabel('当前申请状态').selectOption('已投递');

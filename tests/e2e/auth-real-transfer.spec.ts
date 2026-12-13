@@ -83,3 +83,35 @@ test('A03: independent sessions repeat exactly one grant, then revoke and switch
     await expect(second.locator('body')).not.toContainText('本人独立填写');
   }finally{await secondary.close();}
 });
+
+test('A06: signed-in student compares unlike pay periods and accepts one offer without recording employment',async({page,request})=>{
+  await confirmAccount(request,page,'a06-offers@example.test');
+  await page.goto('/journey.html#jobs');
+  const offers=page.getByRole('region',{name:'录用比较'});
+  const examples=[
+    {title:'长沙跟岗助理',region:'430100',salary:'9800元',period:'month',shift:'轮班'},
+    {title:'株洲运维助理',region:'430200',salary:'120000元',period:'year',shift:''}
+  ];
+  for(const candidate of examples){
+    await offers.getByLabel('录用岗位名称').fill(candidate.title);
+    await offers.getByLabel('录用工作地').selectOption(candidate.region);
+    await offers.getByLabel('录用薪资原文').fill(candidate.salary);
+    await offers.getByLabel('薪资周期').selectOption(candidate.period);
+    await offers.getByLabel('班次条款').fill(candidate.shift);
+    await offers.getByRole('button',{name:'保存录用意向'}).click();
+    await expect(offers.getByRole('heading',{name:candidate.title})).toBeVisible();
+  }
+  const first=offers.getByRole('article').filter({hasText:'长沙跟岗助理'});
+  const second=offers.getByRole('article').filter({hasText:'株洲运维助理'});
+  await expect(first).toContainText('9800元 · 月薪');await expect(first).toContainText('轮班');
+  await expect(second).toContainText('120000元 · 年包');await expect(second).toContainText('班次未明确');
+  expect((await read(page)).records.outcome??[]).toEqual([]);
+  await second.getByLabel('录用决定').selectOption('accepted');
+  await second.getByRole('button',{name:'更新本人决定'}).click();
+  await expect.poll(async()=>(await read(page)).records.offer.map((r:{data:{title:string;status:string}})=>[r.data.title,r.data.status]))
+    .toEqual([['株洲运维助理','accepted'],['长沙跟岗助理','pending']]);
+  await page.reload();
+  await expect(second.getByLabel('录用决定')).toHaveValue('accepted');
+  await expect(first.getByLabel('录用决定')).toHaveValue('pending');
+  expect((await read(page)).records.outcome??[]).toEqual([]);
+});

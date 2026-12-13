@@ -66,3 +66,75 @@ it('keeps the saved study score identifiable and never shows it under an unsaved
   expect(screen.render(c)).not.toContain('<dt>匹配总分</dt><dd>92.5</dd>');
   expect(screen.render(c)).toContain('保存新目标后可查看对应的准备度');
 });
+
+it('compares named directions in their own career, retaining evidence versions and checking new practice against its source',async()=>{
+  const c=context(),screen=studyScreen(),records=c.work.career!.records;
+  const school={careerId:'school-teacher',term:'2027春',directionId:'junior-chinese'};
+  records.profile=[
+    {id:'p',version:2,data:{...school,directionId:'primary-chinese',term:'2027秋',evidenceRefs:[]}},
+    {id:'p',version:1,data:{...school,evidenceRefs:[{id:'e',version:1}]}}
+  ];
+  records.evidence=[
+    {id:'e',version:2,data:{...school,title:'第二版教案'}},
+    {id:'e',version:1,data:{...school,title:'旧版课例'}}
+  ];
+  await screen.submit!(c,'history-compare',form({before:'p@1',after:'p@2'}));
+  const comparison=()=>screen.render(c).split('版本 1 → 2').at(-1)!.split('机会与提醒')[0]!;
+  expect(comparison()).toContain('初中语文 → 小学语文');
+  expect(comparison()).toContain('旧版课例');
+  expect(comparison()).not.toContain('第二版教案');
+  expect(comparison()).toContain('教案、试讲记录与修改说明');
+  expect(comparison()).toContain('跟岗观察真实课堂并匿名整理反馈');
+  expect(comparison()).toContain('目标方向依据');
+  expect(comparison()).toContain('待核实');
+  records.evidence=[];
+  expect(comparison()).not.toContain('旧版课例');
+  expect(comparison()).toContain('原引用已撤回');
+});
+it('does not reuse an old direction id from a different career or treat unverified material as transferable',async()=>{
+  const c=context(),screen=studyScreen();
+  c.work.career!.records.profile=[
+    {id:'p',version:2,data:{careerId:'storage-station',directionId:'',term:'秋'}},
+    {id:'p',version:1,data:{careerId:'electrical-automation',directionId:'junior-chinese',term:'春'}}
+  ];
+  await screen.submit!(c,'history-compare',form({before:'p@1',after:'p@2'}));
+  const panel=screen.render(c).split('版本 1 → 2').at(-1)!.split('机会与提醒')[0]!;
+  expect(panel).not.toContain('初中语文');
+  expect(panel).toContain('方向待核实');
+  expect(panel).toContain('识读电气原理图并核对信号关系');
+  expect(panel).toContain('观察电站带教巡检及许可条件');
+  expect(panel).toContain('待核实');
+});
+
+it('removes a withdrawn history reference on refresh without a second compare click',async()=>{
+  const c=context(),screen=studyScreen();
+  c.work.career!.records.profile=[
+    {id:'p',version:2,data:{...target,term:'秋',evidenceRefs:[]}},
+    {id:'p',version:1,data:{...target,term:'春',evidenceRefs:[{id:'e',version:1}]}}
+  ];
+  await screen.submit!(c,'history-compare',form({before:'p@1',after:'p@2'}));
+  expect(screen.render(c)).toContain('试接线（版本 1）');
+  c.work.career!.records.evidence=[];
+  expect(screen.render(c).includes('试接线')).toBe(false);
+});
+
+it('keeps the batch and published timing evidence visible for an open posting in its detail panel',async()=>{
+  const c=context(),screen=jobsScreen();
+  await screen.click!(c,'choose-job',JSON.stringify([job.id,job.batch,job.version]));
+  const detail=screen.render(c).split('aria-label="所选岗位"')[1]!.split('</section>')[0]!;
+  expect(detail).toContain('<dt>公告批次</dt><dd>b</dd>');
+  expect(detail).toContain('合成公告');
+});
+
+it('compares offers with named cities and pay periods while leaving missing terms unresolved',()=>{
+  const c=context(),screen=jobsScreen();
+  c.work.career!.records.offer=[
+    {id:'b',version:1,data:{title:'运维乙',region:'430200',salary:'120000元',salaryPeriod:'year',shift:'两班制',expiresAt:'2030-05-19',status:'pending'}},
+    {id:'a',version:1,data:{title:'运维甲',region:'430100',salary:'9800元',salaryPeriod:'month',benefits:'通勤补贴',status:'accepted'}}
+  ];
+  const panel=screen.render(c).split('aria-label="录用比较"')[1]!.split('</section>')[0]!;
+  const [b,a]=panel.split('</article>');
+  for(const expected of ['运维乙','株洲','120000元 · 年包','两班制','2030-05-19','<dt>福利</dt><dd>未明确</dd>'])expect(b).toContain(expected);
+  for(const expected of ['运维甲','长沙','9800元 · 月薪','通勤补贴','<dt>班次</dt><dd>未明确</dd>','<dt>有效期</dt><dd>未明确</dd>'])expect(a).toContain(expected);
+  expect(c.work.career!.records.outcome).toBeUndefined();
+});
