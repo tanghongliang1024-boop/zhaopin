@@ -1,4 +1,4 @@
-import {schoolPlanFilter} from '../../admissions';
+import {schoolPlanFilter} from '../../admissions/school-plans';
 import {verifiedPrograms, type UniversityProgram} from './university-programs';
 import {historicBand,type HistoryLine} from './scoring';
 export interface AdmissionInput {
