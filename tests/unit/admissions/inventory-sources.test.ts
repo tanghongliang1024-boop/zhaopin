@@ -5,11 +5,12 @@ type Row={schoolName:string;year:number;province:string;id:string;sourceId:strin
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
 const sources=new Map<string,{sha256:string;url:string;years:number[]}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
-const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[];
+const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[],options:Row[]=[];
 const old=new Set<string>();
 const key=(r:Row)=>[r.schoolName,r.province,r.year].join('/');
 for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')
  for(const r of db(f.file).records){
+   if(/按类招|分流|任选/.test(r.text))options.push(r);
    if(/按类招生|大类招生/.test(r.text)||['szu-gd-plan-2026-227','szu-gd-plan-2026-228'].includes(r.id))groupNotes.push(r);
    if(r.majorName?.includes('大类招生')||r.admissionType?.includes('大类招生'))combined.push(r);
    if(/^inv(school|major|extra)-/.test(r.sourceId))added.push(r);else old.add(key(r));
@@ -491,4 +492,26 @@ it('reads explicit grouped admission notes without mistaking a past ranking refe
  expect(j.map(lookup)).toEqual([undefined,undefined]);
  const expected=new Map([['szu-gd-plan-2026-227','080702'],['szu-gd-plan-2026-228','080704']]);
  expect(new Map(groupNotes.filter(r=>lookup(r)).map(r=>[r.id,lookup(r)]))).toEqual(expected);
+});
+it('distinguishes a list of selectable majors from separate degree intakes and optional tracks',()=>{
+ const data=JSON.parse(readFileSync('dist/admissions-data.js','utf8').split(' = ')[1]!.trim().replace(/;$/,''));
+ const lookup=majorCodeLookup(data.majors,data.schools);
+ for(const id of ['pubprov-heilongjiang-2024-physics-p145-t1-r18','pubprov-heilongjiang-2025-history-p54-t1-r34',
+   'pubprov-heilongjiang-2025-physics-p122-t2-r2','pubfj-2026-0-document-004-p55-r41',
+   'pubfj-2025-1-document-004-p42-r15','pubfj-2026-2-document-004-p46-r36']){
+   const row=options.find(r=>r.id===id);
+   expect(row,id).toBeDefined();
+   expect(lookup(row!),id).toBeUndefined();
+ }
+ const separate=options.filter(r=>r.schoolName==='西南财经大学'&&r.text?.includes('大类培养自由分流'));
+ expect(separate.map(r=>r.planCount)).toEqual([1,1,1,1,1]);
+ expect(separate.every(r=>lookup(r))).toBe(true);
+ const row={schoolName:'甲大学',level:'major',educationLevel:'本科',majorName:'车辆工程'};
+ for(const text of ['按类招,含车辆工程、智能车辆工程','按类招。含车辆工程、智能车辆工程','含车辆工程、智能车辆工程，上述专业分流任选',
+   '包含车辆工程、智能车辆工程，专业自由分流','含车辆工程、智能车辆工程，专业分流时在上述专业内任选']){
+   expect(lookup({...row,text}),text).toBeUndefined();
+ }
+ for(const text of ['按专业招生，无需分流','含设计、制造两个专业方向','仅与机械工程专业同学域培养','车辆工程专业，入学后按班内方向分流']){
+   expect(lookup({...row,text}),text).toBe('080207');
+ }
 });

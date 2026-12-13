@@ -80,9 +80,13 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
     const education=r.educationLevel?.trim()??'';
     const description=[education,r.batch,r.admissionType].filter(Boolean).join(' ');
     // A combined intake can share a name with just one of its eventual majors.
-    if(education==='预科'||r.admissionType?.trim()==='大类招生'||
+    const note=r.text??'';
+    const list=/含[^，,；;。]*、/u;
+    const listsChoices=/大类内任选|专业分流任选|本专业类内专业任选|上述专业内任选|分流时专业任选|专业自由分流/u.test(note)&&
+      (list.test(note)||list.test(r.majorName??''));
+    if(education==='预科'||r.admissionType?.trim()==='大类招生'||listsChoices||
        /[（(]\s*(?:按|含)?大类招生(?=[，,、)）\s]|$)/u.test(r.majorName??'')||
-       /按(?:大)?类招生[,，]\s*含/u.test(r.text??''))return;
+       /按(?:大)?类招(?:生)?[,，。；;]\s*含/u.test(note))return;
     const junior=/专科|^college$/.test(description)||education==='college'||(!/本科/.test(description)&&/高职/.test(description));
     const degree=/本科/.test(description)||education==='bachelor'||education==='vocational-bachelor';
     if(junior&&degree)return;
