@@ -193,6 +193,33 @@
       return '<tr><th scope="row"><a href="'+esc(linkFor({province}))+'">'+province+'</a></th><td>'+esc((p?.years||[]).join('、')||'未收录')+'</td>'+Object.keys(types).map(type=>'<td>'+((Number(p?.counts?.[type])||0)>0?number(p.counts[type]):'<span class="ad-muted">未收录</span>')+'</td>').join('')+'<td>'+esc(note)+'</td></tr>';
     }).join('')+'</tbody></table></div><p class="ad-source">整理日期 '+esc(updated(manifest))+' · '+esc(manifest.coverageNote||'各类型按公开来源逐步整理，具体范围以原始发布为准。')+'</p></details>';
   }
+  function printedDirectory(target,state){
+    const search=window.GaojiuMajorQuery?.printedPlans;
+    if(!search||state.major||state.type&&state.type!=='plan')return;
+    const related=state.school?search(state.school,true):[];
+    const panel=document.createElement('details');
+    panel.className='ad-panel';
+    panel.setAttribute('data-printed-directory','');
+    panel.innerHTML='<summary>按招生原名查计划'+(related.length?' · 相关原表 '+related.length+' 组':'（含历史前身、分校区等）')+'</summary>'+
+      '<p>这里单独列出没有并入普通高校目录的招生记录。点击原名可切换生源地和年份，不修改档案。请核对原报名代码和办学地点。</p>'+
+      '<label class="ad-facts-form">招生原名或相关院校<input type="search" placeholder="输入校名查找" maxlength="100"></label>'+
+      '<p class="ad-muted" role="status"></p><div style="max-height:22rem;overflow:auto"></div>';
+    const field=panel.querySelector('input'),list=panel.lastElementChild;
+    const show=items=>{
+      panel.querySelector('[role=status]').textContent=items.length?'找到 '+items.length+' 组省份与年份记录':'未找到相关原名，可清空输入查看全部。';
+      list.innerHTML=items.map(({raw,scope,province,year,count})=>{
+        const params=new URLSearchParams({school:raw,province,year,type:'plan'});
+        return '<p><a class="ad-link" href="#admissions/data?'+esc(params)+'">'+esc(raw)+' · '+esc(province)+' · '+esc(year)+' 年 · '+number(count)+' 条</a> <small>'+esc(scope)+'</small></p>';
+      }).join('');
+    };
+    field.value=related.length?state.school:state.q;
+    let ready=false;
+    panel.addEventListener('toggle',()=>{
+      if(panel.open&&!ready){show(related.length?related:search(field.value));ready=true;}
+    });
+    field.addEventListener('input',()=>{ready=true;show(search(field.value));});
+    target.querySelector('[data-facts-form]').closest('section').after(panel);
+  }
   function mount(root,profile={}){
     const target=root.querySelector('[data-facts-view]');if(!target)return;
     const hash=location.hash,current=()=>target.isConnected&&location.hash===hash;
@@ -205,6 +232,7 @@
         target.innerHTML=filterMarkup(state,entry,[],true)+provinceNote(state,entry)+'<div data-facts-loaded aria-busy="true"><p class="ad-panel ad-muted" role="status">正在加载'+esc(state.province)+'数据…</p></div>'+coverageMarkup(manifest);
         const [records,entries]=await Promise.all([loadProvince(entry,manifest,state),otherPlans(state,manifest)]);if(!current())return;
         target.innerHTML=filterMarkup(state,entry,records,false)+majorMarkup(state,entries,profile)+resultsMarkup(records,state,manifest)+provinceNote(state,entry)+coverageMarkup(manifest);
+        printedDirectory(target,state);
       }catch(error){if(current()){
         const loaded=target.querySelector('[data-facts-loaded]');
         if(loaded){loaded.removeAttribute('aria-busy');loaded.innerHTML=errorMarkup(error.message);}else target.innerHTML=errorMarkup(error.message);

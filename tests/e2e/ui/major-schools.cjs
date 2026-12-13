@@ -218,6 +218,20 @@ checkLinks(root);
     assert.ok((await results.innerText()).includes(places+' 人'));
     assert.equal(await scope.locator('[data-unresolved-level]').count(),0);
   }
+  await page.goto(base+'#admissions/data?province=湖南&type=plan&year=2026&school=昆明科技职业大学');
+  const printed=page.locator('[data-printed-directory]');
+  await printed.locator('summary').waitFor({timeout:5000});
+  assert.equal(await results.getByText('云南经贸外事职业学院',{exact:true}).count(),0);
+  await printed.locator('summary').click();
+  await printed.getByRole('link',{name:/云南经贸外事职业学院.*黑龙江.*2025/}).click();
+  await results.getByText('云南经贸外事职业学院',{exact:true}).first().waitFor({timeout:6000});
+  assert.equal(await results.locator('tbody tr').count(),2);
+  await printed.locator('summary').click();
+  const originSearch=printed.getByRole('searchbox');
+  await originSearch.fill('合肥工业大学');
+  await printed.getByRole('link',{name:/合肥工业大学\[宣城校区\].*黑龙江.*2026/}).click();
+  await results.getByText('合肥工业大学[宣城校区]',{exact:true}).first().waitFor({timeout:6000});
+  assert.equal(await results.locator('tbody tr').count(),7);
   // Simulate a different, unverified edition of the provincial publication.
   await page.route('**/major-coverage.json*',async route=>{
     const index=JSON.parse(await fs.readFile(path.join(root,'major-coverage.json'),'utf8'));
