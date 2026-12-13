@@ -86,7 +86,7 @@ it('cross-checks five Anhui universities against the printed provincial columns,
  expect(['物理类','历史类'].map(c=>sum(vocational.filter(r=>r.category===c)))).toEqual([900,100]);
 });
 it('checks the Anhui annual publications by track including Suzhou joint teaching and Tongling art',()=>{
- const sz=select('宿州学院',2024);
+ const sz=select('宿州学院',2024).filter(r=>!['对口本科','分类考试'].includes(r.admissionType||''));
  expect([sum(sz),sum(sz.filter(r=>r.province==='安徽'))]).toEqual([4652,4340]);
  const college=sz.filter(r=>r.educationLevel==='专科');
  expect(sum(college)).toBe(221);expect(college.every(r=>r.text?.includes('联合培养'))).toBe(true);
@@ -125,12 +125,12 @@ it('retains Henan local and cross-province totals without duplicating combined s
  expect(sum(select('周口城市职业学院',2025))).toBe(1522+20+25+25);
 });
 it('checks independent Anhui stream totals, combined exams and explicit out-of-province notes',()=>{
- expect([2025,2026].map(y=>sum(select('芜湖职业技术大学',y)))).toEqual([1000+65+3775,1037+70+4332]);
- expect([2024,2025].map(y=>sum(select('桐城师范高等专科学校',y)))).toEqual([100,100]);
- expect([2024,2025,2026].map(y=>sum(select('安徽水利水电职业技术学院',y)))).toEqual([15,15,15+36]);
+ expect([2025,2026].map(y=>sum(select('芜湖职业技术大学',y).filter(r=>r.admissionType!=='对口本科'&&(r.educationLevel==='本科'||r.province==='安徽'||y===2025))))).toEqual([1000+65+3775,1037+70+4332]);
+ expect([2024,2025].map(y=>sum(select('桐城师范高等专科学校',y).filter(r=>!['对口本科','分类考试'].includes(r.admissionType||''))))).toEqual([100,100]);
+ expect([2024,2025,2026].map(y=>sum(select('安徽水利水电职业技术学院',y).filter(r=>!['对口本科','分类考试'].includes(r.admissionType||''))))).toEqual([15,15,15+36]);
  const huang=select('黄山健康职业学院',2026);
  expect(sum(huang)).toBe(1467);expect(sum(huang.filter(r=>r.province==='山东'))).toBe(40);
- expect([2024,2025,2026].map(y=>sum(select('巢湖学院',y)))).toEqual([3762,3152,3285]);
+ expect([2024,2025,2026].map(y=>sum(select('巢湖学院',y).filter(r=>!['对口本科','分类考试'].includes(r.admissionType||''))))).toEqual([3762,3152,3285]);
  expect(sum(select('巢湖学院',2026).filter(r=>r.province==='安徽'))).toBe(2999);
 });
 it('keeps Shandong spring and summer quotas apart',()=>{
@@ -154,7 +154,7 @@ it('validates Sichuan and Chongqing tables, including repeated rows spanning mul
  expect([2024,2025,2026].map(y=>sum(select('重庆工商大学派斯学院',y)))).toEqual([3344,3344,2387]);
  expect([2024,2026].map(y=>sum(select('四川信息职业技术学院',y)))).toEqual([436+478+80,628+835+35]);
  expect(sum(select('广安职业技术学院',2026))).toBe(858+408+109+446+114+46+3+10);
- expect([2025,2026].map(y=>sum(select('乐山职业技术学院',y)))).toEqual([50,50]);
+ expect([2025,2026].map(y=>sum(select('乐山职业技术学院',y).filter(r=>r.province!=='四川')))).toEqual([50,50]);
  expect([2024,2025,2026].map(y=>sum(select('四川艺术职业学院',y)))).toEqual([757+85,1126+87,1331+100]);
  expect(sum(select('达州职业技术学院',2024).filter(r=>r.category.includes('艺术')))).toBe(25+7+15+5);
  expect([2024,2025,2026].map(y=>sum(select('达州职业技术学院',y)))).toEqual([25+7+15+5+567+831+157+146+174+16+19+16+24+5+33,459+930+90+350+10+55+5+15+10+40+7+8,438+871+55+289+15+50+3+7+7+31+4+20]);
@@ -240,4 +240,63 @@ it('matches the original nautical design programme on Guangdong prospectus p.4 w
    expect(rows).toHaveLength(1);
    expect(rows[0]).toMatchObject({majorName:name,planCount:count,category:'艺术类（美术统考）',subjectRequirements:'首选物理或历史，再选不限'});
  }
+});
+it('checks Eastern province tables including art, separate enrolment and merged subject columns',()=>{
+ const wx=select('皖西卫生职业学院',2024);
+ expect(sum(wx.filter(r=>r.province==='安徽'))).toBe(754+1127);
+ for(const y of [2024,2025,2026])expect(sum(select('皖西卫生职业学院',y).filter(r=>r.province!=='安徽'))).toBe(205);
+ expect(sum(select('上海海事职业技术学院',2026))).toBe(60+10+10+10);
+ expect(sum(select('芜湖职业技术大学',2026).filter(r=>r.province!=='安徽'&&r.educationLevel==='专科'))).toBe(101);
+ expect(sum(select('南通大学杏林学院',2024).filter(r=>r.province==='江苏'))).toBe(1417+495+232+8);
+ expect(sum(select('浙江体育职业技术学院',2025))).toBe(25*4);
+ expect(sum(select('上海现代化工职业学院',2024))).toBe(20+155+5);
+ expect(sum(select('南通职业大学',2026))).toBe(1350);
+ expect(sum(select('泰州职业技术学院',2026))).toBe(1462+1030);
+ expect(sum(select('宿迁泽达职业技术学院',2026))).toBe(1800);
+});
+it('preserves the distinction between provincial exams and ordinary admissions in Anhui',()=>{
+ const cls=(s:string,y:number)=>sum(select(s,y).filter(r=>r.admissionType==='分类考试'));
+ expect(cls('安徽林业职业技术学院',2025)).toBe(574+846+80);
+ expect(cls('安徽水利水电职业技术学院',2025)).toBe(1545+1515+80+220);
+ expect(cls('六安职业技术学院',2025)).toBe(1040+2779+87+174);
+ expect(cls('桐城师范高等专科学校',2025)).toBe(810+770);
+ expect(cls('皖西卫生职业学院',2025)).toBe(276+200+30+649);
+ expect(cls('皖西卫生职业学院',2026)).toBe(548+359+30+91+127);
+ expect(cls('宿州学院',2024)).toBe(300);
+ expect(sum(select('巢湖学院',2024).filter(r=>r.admissionType==='对口本科'))).toBe(50+120+100+30);
+ expect(sum(select('芜湖职业技术大学',2026).filter(r=>r.admissionType==='对口本科'))).toBe(166);
+ expect(sum(select('宿州学院',2024).filter(r=>r.admissionType==='对口本科'))).toBe(270);
+});
+it('does not count college transfer, admissions results or other provinces in the local quotas',()=>{
+ const sx=select('山西能源学院',2024);
+ expect(sum(sx)).toBe(1800);expect(sum(sx.filter(r=>r.province==='山西'))).toBe(1538);
+ expect(sum(select('河北政法职业学院',2025))).toBe(20+40+30+10);
+ expect(sum(select('乌兰察布职业学院',2026))).toBe(895);
+ expect(sum(select('山东理工职业学院',2026))).toBe(660+525);
+ expect(sum(select('山西文化旅游职业大学',2026))).toBe(15+10);
+ expect(sum(select('内蒙古北方职业技术学院',2026).filter(r=>['内蒙古','陕西'].includes(r.province)))).toBe(485+10);
+});
+it('checks western and southern subtotals including reported stream discrepancies',()=>{
+ expect([2025,2026].map(y=>sum(select('广西现代职业技术学院',y)))).toEqual([896+1084+220,1363+1773+200]);
+ expect([2024,2025].map(y=>sum(select('成都工贸职业技术学院',y)))).toEqual([674+499+59+51,617+654+85+65]);
+ const cq=select('重庆安全技术职业学院',2025);
+ expect(sum(cq)).toBe(2019);expect(sum(cq.filter(r=>r.province==='新疆'))).toBe(112);
+ expect(sum(select('广西体育高等专科学校',2026))).toBe(1433+856);
+ expect(sum(select('保山中医药高等专科学校',2025))).toBe(1540+150);
+ expect([2025,2026].map(y=>sum(select('乐山职业技术学院',y).filter(r=>r.province==='四川')))).toEqual([20,20]);
+});
+it('checks the separate provincial entrance examinations in Shaanxi and Shanxi',()=>{
+ const xy=select('咸阳职业技术学院',2026),tc=select('铜川职业技术学院',2026);
+ expect(sum(xy)).toBe(4800);expect(sum(xy.filter(r=>r.majorName==='护理'))).toBe(380);
+ expect(sum(tc)).toBe(1500);expect(sum(tc.filter(r=>r.majorName==='数字媒体技术'))).toBe(95);
+ expect([2024,2025].map(y=>sum(select('晋中师范高等专科学校',y)))).toEqual([500,1200]);
+ expect(sum(select('晋中师范高等专科学校',2025).filter(r=>r.majorName==='软件技术'))).toBe(60+100);
+ expect(sum(select('山西财贸职业技术学院',2026))).toBe(100+100);
+});
+it('counts the two unnamed Jilin columns once and distinguishes spring admission routes',()=>{
+ const px=select('广西培贤国际职业学院',2026);
+ expect(sum(px)).toBe(853+1277+30+10+10);
+ expect(sum(px.filter(r=>r.province==='吉林'))).toBe(10);
+ expect(sum(select('玉林职业技术学院',2025))).toBe(450+450);
+ expect(sum(select('清远职业技术学院',2026))).toBe(1382+1170);
 });
