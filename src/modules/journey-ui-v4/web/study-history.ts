@@ -1,5 +1,6 @@
+import {teachingSource} from '../application/study-source';
 import {changedFields} from '../../journey-match-v4';
-import {entries,value,type Atlas,type Entry,type Workspace} from '../contracts';
+import {entries,value,type Atlas,type Career,type Entry,type Workspace} from '../contracts';
 import {facts,item,link,note} from './html';
 
 const labels:Record<string,string>={
@@ -8,6 +9,14 @@ const labels:Record<string,string>={
 };
 export function profileAt(w:Workspace|undefined,key:string){
   return entries(w,'profile').find(x=>!x.hidden&&x.id+'@'+x.version===key);
+}
+
+export function studySource(career:Career|undefined,directionId:string,role:'原'|'目标'|'任务'){
+  const label=role==='任务'?'查看任务依据':role+'方向依据';
+  if(career?.id!=='school-teacher')return link(career?.sourceUrl,label);
+  const source=teachingSource(career,directionId);
+  if(!source)return note((role==='任务'?'当前':role)+'学段依据待核实，请按学段核对教学与见习安排。');
+  return note(source.name+' · '+source.title)+link(source.url,label)+note(source.scope);
 }
 
 // Resolve the two snapshots against the current workspace every time. Holding a
@@ -33,6 +42,12 @@ export function studyHistory(atlas:Atlas,w:Workspace|undefined,before:string,aft
   ])):note('所比较字段相同。');
   const prev=career(a),next=career(b);
   const changed=differences.some(d=>d.key==='careerId'||d.key==='directionId');
+  const prevDirection=value(a,'directionId'),nextDirection=value(b,'directionId');
+  const from=teachingSource(prev,prevDirection),to=teachingSource(next,nextDirection);
+  const practice=from&&to&&from.id!==to.id?facts([
+    ['可参考原教案','对照教学目标、课堂活动和反馈记录，按'+to.name+'学情重新设计试讲。'],
+    ['待补实践','核对'+to.name+'课堂见习、试讲及带教反馈，已有记录须确认适用学段。']
+  ]):'';
   const guidance=changed?facts([
     ['原目标的基础要求',prev?.requirement],
     ['可对照的原有成果类型',prev?.evidence],
@@ -40,7 +55,7 @@ export function studyHistory(atlas:Atlas,w:Workspace|undefined,before:string,aft
     ['新方向需核对的实践',next?.tasks.find(t=>t.phase==='internship')?.action],
     ['新方向的成果要求',next?.evidence],
     ['资格要求',next?.qualification]
-  ])+note('请按新方向逐项核对已有成果和实践经历。能否沿用、补修学分和所需时间待核实。')+
-    link(prev?.sourceUrl,'原方向依据')+' '+link(next?.sourceUrl,'目标方向依据'):'';
+  ])+practice+note('请按新方向逐项核对已有成果和实践经历。能否沿用、补修学分和所需时间待核实。')+
+    studySource(prev,prevDirection,'原')+' '+studySource(next,nextDirection,'目标'):'';
   return item('版本 '+a.version+' → '+b.version,summary+guidance);
 }

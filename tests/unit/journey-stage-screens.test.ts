@@ -138,3 +138,61 @@ it('compares offers with named cities and pay periods while leaving missing term
   for(const expected of ['运维甲','长沙','9800元 · 月薪','通勤补贴','<dt>班次</dt><dd>未明确</dd>','<dt>有效期</dt><dd>未明确</dd>'])expect(a).toContain(expected);
   expect(c.work.career!.records.outcome).toBeUndefined();
 });
+
+const schoolEvidence={
+  'primary-chinese':{name:'小学语文',title:'小学语文教育专业教学标准（高等职业教育专科）',url:'https://www.moe.gov.cn/s78/A07/zcs_ztzl/2017_zt06/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1'},
+  'junior-chinese':{name:'初中语文',title:'303-《语文学科知识与教学能力》（初级中学）',url:'https://ntce.neea.edu.cn/html1/report/1508/345-1.htm'}
+} as const;
+async function compareTeacher(from:string,to:string){
+  const c=context(),screen=studyScreen();
+  c.work.career!.records.profile=[
+    {id:'p',version:2,data:{careerId:'school-teacher',directionId:to,term:'秋'}},
+    {id:'p',version:1,data:{careerId:'school-teacher',directionId:from,term:'春'}}
+  ];
+  await screen.submit!(c,'history-compare',form({before:'p@1',after:'p@2'}));
+  return screen.render(c).split('版本 1 → 2')[1]!.split('机会与提醒')[0]!;
+}
+it.each([
+  ['junior-chinese','primary-chinese'],
+  ['primary-chinese','junior-chinese']
+] as const)('A06/sources: matches each teaching stage, its actual reference and pending practice in %s → %s',async(from,to)=>{
+  const panel=await compareTeacher(from,to);
+  const first=schoolEvidence[from],next=schoolEvidence[to];
+  expect(panel).toContain('href="'+first.url+'">原方向依据</a>');
+  expect(panel).toContain('href="'+next.url+'">目标方向依据</a>');
+  expect(panel).toContain(first.name+' · '+first.title);
+  expect(panel).toContain(next.name+' · '+next.title);
+  expect(panel).toContain('可参考原教案');
+  expect(panel).toContain('待补实践');
+  expect(panel).toContain(next.name+'课堂见习');
+  expect(panel).not.toContain(first.name+'课堂见习');
+  expect(panel).toContain('所需时间待核实');
+});
+it('A06/sources: an uncovered stage never borrows the elementary instruction standard',async()=>{
+  const missing=await compareTeacher('junior-chinese','future-chinese');
+  expect(missing).toContain('目标学段依据待核实');
+  expect(missing).not.toContain('P020250207551935185111.pdf');
+  expect(missing).not.toContain('>目标方向依据</a>');
+  const blank=await compareTeacher('','primary-chinese');
+  expect(blank).toContain('原学段依据待核实');
+  expect(blank).not.toContain('>原方向依据</a>');
+});
+
+it('A06/sources: junior tasks distinguish the academic exam outline from a primary college standard',()=>{
+  const c=context(),screen=studyScreen();
+  c.work.career!.records.profile=[{id:'p',version:1,data:{careerId:'school-teacher',directionId:'junior-chinese',term:'秋'}}];
+  const tasks=screen.render(c).split('aria-label="学期任务"')[1]!.split('历次已确认任务')[0]!;
+  expect(tasks).toContain(schoolEvidence['junior-chinese'].url);
+  expect(tasks).toContain(schoolEvidence['junior-chinese'].title);
+  expect(tasks).not.toContain('P020250207551935185111.pdf');
+});
+
+it.each(['junior-chinese','primary-chinese','future-chinese'] as const)('A06/sources: study readiness cites the current %s stage for both task factors',directionId=>{
+  const c=context(),screen=studyScreen();
+  c.work.career!.records.profile=[{id:'p',version:1,data:{careerId:'school-teacher',directionId,term:'秋'}}];
+  const details=screen.render(c).split('<h3>在校准备度</h3>')[1]!.split('</details>')[0]!;
+  for(const [stage,source] of Object.entries(schoolEvidence)){
+    expect(details.split('href="'+source.url+'">查阅依据</a>').length-1).toBe(stage===directionId?2:0);
+  }
+  if(directionId==='future-chinese')expect(details).toContain('学段依据待核实');
+});

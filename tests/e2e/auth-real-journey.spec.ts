@@ -135,6 +135,17 @@ test('A08 高职电气自动化 grant and 长沙语文教师 grant contribute to
   }
   await verifyOperations(request,service);
 });
+const junior='https://ntce.neea.edu.cn/html1/report/1508/345-1.htm';
+const primary='https://www.moe.gov.cn/s78/A07/zcs_ztzl/2017_zt06/17zt06_bznr/bznr_zyjyzyjxbz/gdzyjy_zk/zk_jyytydl/jyytydl_jyl/202502/P020250207551935185111.pdf#page=1';
+async function checkTeachingLinks(page:Page,expected:string,other:string){
+  const tasks=page.getByRole('region',{name:'学期任务'});
+  await expect(tasks.getByRole('link',{name:'查看任务依据'}).first()).toHaveAttribute('href',expected);
+  await expect(tasks.locator('a[href="'+other+'"]')).toHaveCount(0);
+  const readiness=page.getByRole('heading',{name:'在校准备度',exact:true}).locator('..');
+  await expect(readiness.locator('a[href="'+expected+'"]')).toHaveText(['查阅依据','查阅依据']);
+  await expect(readiness.locator('a[href="'+other+'"]')).toHaveCount(0);
+}
+
 async function completeStory(page:Page,request:APIRequestContext,teacher:boolean,choice:'decline'|'grant'|'revoke'){
     const accepts=choice!=='decline',name=teacher?'长沙语文教师':'高职电气自动化';
     const career=teacher?'school-teacher':'electrical-automation',major=teacher?'汉语言文学':'电气自动化技术',category=teacher?'历史类':'物理类';
@@ -202,6 +213,7 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await page.getByRole('button',{name:'保存学期目标'}).click();
     await expect.poll(async()=>(await records(page)).profile?.[0]?.version).toBe(4);
     const prior=(await records(page)).profile[0];
+    if(teacher)await checkTeachingLinks(page,junior,primary);
     if(accepts){
       await page.getByRole('button',{name:'查看本人高考版本'}).click();
       for(const field of ['专业','意向城市'])await page.getByRole('checkbox',{name:field,exact:true}).check();
@@ -214,6 +226,7 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await page.getByRole('button',{name:'保存学期目标'}).click();
     await expect.poll(async()=>(await records(page)).profile?.[0]?.version).toBe(5);
     const changed=await records(page);
+    if(teacher)await checkTeachingLinks(page,primary,junior);
     expect(changed.profile[0].data.evidenceRefs).toEqual([]);
     expect(changed.profile[1]).toEqual(prior);
     expect(changed.plan[0].data).toMatchObject({term:'2027年春季',careerId:career,status:'done'});
@@ -229,7 +242,25 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     await expect(comparison).toContainText(teacher?'跟岗观察真实课堂并匿名整理反馈':'观察电站带教巡检及许可条件');
     await expect(comparison.getByRole('link',{name:'目标方向依据',exact:true})).toHaveAttribute('href',/^https:\/\/www\.moe\.gov\.cn\//);
     await expect(comparison).toContainText('所需时间待核实');
-    if(teacher)await teacherNotices(page,request,choice);
+    if(teacher){
+      const from=comparison.getByRole('link',{name:'原方向依据',exact:true});
+      const to=comparison.getByRole('link',{name:'目标方向依据',exact:true});
+      await expect(from).toHaveAttribute('href',junior);
+      await expect(to).toHaveAttribute('href',primary);
+      await expect(comparison).toContainText('初中语文 · 303-《语文学科知识与教学能力》（初级中学）');
+      await expect(comparison).toContainText('小学语文 · 小学语文教育专业教学标准（高等职业教育专科）');
+      await expect(comparison).toContainText('可参考原教案');
+      await expect(comparison).toContainText('小学语文课堂见习');
+      await page.getByLabel('前一个版本').selectOption(prior.id+'@5');
+      await page.getByLabel('后一个版本').selectOption(prior.id+'@4');
+      await page.getByRole('button',{name:'对照两版画像'}).click();
+      await expect(comparison).toContainText('小学语文 → 初中语文');
+      await expect(from).toHaveAttribute('href',primary);
+      await expect(to).toHaveAttribute('href',junior);
+      await expect(comparison).toContainText('初中语文课堂见习');
+      await expect(comparison).not.toContainText('小学语文课堂见习');
+      await teacherNotices(page,request,choice);
+    }
     const frozenDecision=(await records(page,'admissions')).decision;
     const evaluate=choice==='grant'?await prepareCalibration(request,service,student,career):undefined;
     await page.getByRole('button',{name:'求职与录用',exact:true}).click();
@@ -252,6 +283,9 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
       await detail.getByLabel('允许带入该版本关联的成果标题和本人分工').check();
       await detail.getByRole('button',{name:'使用所选成长版本'}).click();
       await expect.poll(async()=>(await records(page)).jobGrowth?.[0]?.data.evidence?.[0]?.title).toBe(evidence);
+      const grant=(await records(page)).jobGrowth[0].data;
+      expect(Object.keys(grant.evidence[0]).sort()).toEqual(['contribution','id','title','version']);
+      expect(Object.keys(grant.evidenceRefs[0]).sort()).toEqual(['id','version']);
     }
     await detail.getByRole('combobox',{name:teacher?'报名须持对应学段语文教师资格':'入职前需补有效作业证',exact:true}).selectOption('false');
     await detail.getByRole('button',{name:'重新核对这些条件'}).click();
@@ -277,7 +311,11 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
     const app=(await records(page)).application[0].data;
     expect(app.applicationSnapshot.terms.location).toBe('长沙实际工作地');
     if(teacher)expect(app.applicationSnapshot.batch).toContain('岗位代码 HN2030-07');
-    if(accepts)expect(app.growthSource.profileVersion).toBe(4);
+    if(accepts){
+      expect(app.growthSource.profileVersion).toBe(4);
+      expect(Object.keys(app.growthSource.evidence[0]).sort()).toEqual(['contribution','id','title','version']);
+      expect(Object.keys(app.growthSource.evidenceRefs[0]).sort()).toEqual(['id','version']);
+    }
     else expect(app.growthSource).toBeUndefined();
     if(!teacher){
       revision=2;await page.reload();
@@ -367,6 +405,7 @@ async function completeStory(page:Page,request:APIRequestContext,teacher:boolean
       await expect(page.getByRole('region',{name:'反馈与纠错'})).toContainText('纠错回执');
     }
     const saved=await records(page);expect(saved.profile[0].data.region).toBe('430100');expect(saved.evidence[0].data.verification).toBe('self');
+    expect(saved.evidence[0].data.verificationMethod).toBe('由指导老师复核，待核实');
     expect(saved.application).toHaveLength(2);
     if(choice==='revoke')for(const a of saved.application)expect(a.data.growthSource).toBeUndefined();
     expect(saved.outcome??[]).toHaveLength(choice==='revoke'?0:1);

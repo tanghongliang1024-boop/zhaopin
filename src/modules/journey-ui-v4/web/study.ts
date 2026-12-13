@@ -1,6 +1,6 @@
 import {studyMatch,type StagePreference} from '../application/stage-matching';
 import {readStagePreference,stageResult} from './stage-result';
-import {profileAt,studyHistory} from './study-history';
+import {profileAt,studyHistory,studySource} from './study-history';
 import {entries,latest,value,type Entry,type Fields} from '../contracts';
 import {careerOptions,educationOptions,phaseNames,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
@@ -30,7 +30,7 @@ export function studyScreen():Screen{
       const plans=latest(w,'plan');
       const tasks=panel('学期任务',!p?note('先保存学期目标，再确认目录中适用的任务。'):
         '<h3>本阶段建议</h3>'+note('任务完成会保留记录。独立执业、资格证及单位授权须另行核对。')+
-        (career?.tasks.filter(t=>t.phase===stage).slice(0,5).map(t=>item(t.action,note('交付物　'+t.deliverable)+link(career.sourceUrl,'查看任务依据')+' '+
+        (career?.tasks.filter(t=>t.phase===stage).slice(0,5).map(t=>item(t.action,note('交付物　'+t.deliverable)+studySource(career,value(p,'directionId'),'任务')+' '+
           (plans.some(r=>value(r,'taskId')===t.id&&value(r,'term')===activeTerm&&value(r,'directionId')===value(p,'directionId'))?note('本学期已确认'):btn('确认加入本学期','confirm-task',t.id)))).join('')||note('该方向暂无已核对的阶段任务。'))+
         '<h3>历次已确认任务</h3>'+plans.map(r=>'<form data-form="study-task"><input type="hidden" name="id" value="'+esc(r.id)+'"><h4>'+esc(value(r,'title'))+'</h4>'+note(value(r,'term')+' · '+(atlas.careers.find(x=>x.id===value(r,'careerId'))?.name??value(r,'careerId')))+grid(select('status','任务状态',statuses,value(r,'status'))+field('dueDate','任务截止日期',value(r,'dueDate'),'date')+field('note','任务备注',value(r,'note')))+save('保存任务进度')+btn('移除任务','remove-plan',r.id)+'</form>').join(''));
       const sameTarget=(r:Entry)=>!!p&&value(r,'careerId')===value(p,'careerId')&&value(r,'directionId')===value(p,'directionId')&&value(r,'term')===value(p,'term');
