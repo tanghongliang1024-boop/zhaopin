@@ -1,5 +1,5 @@
-import {careers,nationalRegions,atlasJobs,queryAtlasJobs,fieldDeployment} from '../../career-atlas-v4';
-import {reviewedWindow,assessRequirements,careers as archivedCareers} from '../../graduation';
+import {careers,nationalRegions,atlasJobs,queryAtlasJobs,fieldDeployment,recruitmentRule,pilotSources} from '../../career-atlas-v4';
+import {reviewedWindow,careers as archivedCareers} from '../../graduation';
 import type {Condition,Facts,Fact,Job,RecruitmentKind} from '../../graduation';
 import {esc,option,external,statusNames,kindNames,textFor} from './html';
 export interface EvidenceSelection {facts:Facts; evidence:readonly string[]; tasks:readonly {key:string;label:string;requirementId:string}[]; careerId:string}
@@ -96,7 +96,8 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const j=chosen&&reviewedWindow(chosen,instant.getTime());detail.hidden=!j;if(!j){detail.replaceChildren();return;}
     const matched=evidence&&j.careerIds.includes(evidence.careerId)?evidence:null;
     const facts={...matched?.facts,...ownFacts};
-    const assessment=assessRequirements(j.requirements,facts);
+    const rule=recruitmentRule(j,pilotSources),basis=rule.basis;
+    const assessment=rule.assess(facts);
     const mapping=j.learningTask?actions.taskRequirement(j.learningTask):undefined;
     const gap=mapping&&assessment.items.some(i=>i.requirement.id===mapping.requirementId&&i.label==='明确缺口');
     const suggestion=mapping&&gap&&matched?.careerId===mapping.careerId
@@ -106,6 +107,7 @@ export function mountPublic(doc:Document,actions:PublicActions,now:()=>Date){
     const note=current?statusNames[current.status]:'当前版本待核实';
     detail.innerHTML=`<small>${esc(j.company)} · ${esc(j.batch)}</small><h2>${esc(j.title)}</h2><p>${esc(note)} · ${esc(j.timingEvidence)}</p>
     <dl>${(Object.entries(fields) as [keyof typeof fields,string][]).map(([k,label])=>`<dt>${label}</dt><dd>${esc(textFor(j[k]))}</dd>`).join('')}<dt>招聘人数</dt><dd>${esc(j.headcount??'未列明')}</dd><dt>报名期间</dt><dd>${esc(j.opensAt||'未列明')} 至 ${esc(j.closesAt||'未列明')}</dd></dl>
+    ${basis?`<p>${esc(basis.publisher)} · ${esc(basis.publishedAt)} · 岗位代码 ${esc(basis.jobCode)} · ${external(basis.directoryUrl,basis.professionalDirectory)}</p>`:''}
     ${j.classificationEvidence?`<p><b>职业归类依据</b> · ${esc(j.classificationEvidence)}</p>`:''}
     <p>${external(j.sourceUrl,'查看招聘原文')} · 核验 ${esc(j.verifiedAt)} · 版本 ${esc(j.version)}</p>
     ${j.training?`<p>培养方式 · ${esc(j.training)}</p>`:''}${j.onsite?`<p>现场职责 · ${esc(j.onsite)}</p>`:''}<h3>个人条件核对</h3><p>${esc(j.reviewNote&&assessment.summary!=='有明确缺口'?'需要核实':assessment.summary)}</p>

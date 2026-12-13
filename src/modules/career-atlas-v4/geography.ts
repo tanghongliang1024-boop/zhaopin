@@ -8,6 +8,8 @@ import rawPilots from './data/pilots.json';
 import type {AtlasCity, PilotSource} from './types';
 import {fieldDeployment} from './linked-direction';
 
+import {careerLookup} from './domain/identity';
+const resolveId=careerLookup(paths);
 const previousVersion='career-atlas-2026-12-03.1';
 const reviewDay=boardReviewInstant.slice(0,10);
 const reviewTime=Date.parse(boardReviewInstant);
@@ -64,7 +66,9 @@ function directoryAt(input:Query) {
   const release=Date.parse(input.at)>=reviewTime?directory:previousDirectory;
   return input.careerId===fieldDeployment.id?{...release,cells:directionCoverage}:release;
 }
-export function queryAtlasJobs(input:Query) {
+export function queryAtlasJobs(raw:Query) {
+  const id=raw.careerId&&resolveId(raw.careerId)?.id;
+  const input=id?{...raw,careerId:id}:raw;
   const catalog=directoryAt(input);
   if(catalog.version===previousVersion)return selectJobs(input,catalog);
   // Keep reference postings visible. Only sourced graduate positions for this cohort and a

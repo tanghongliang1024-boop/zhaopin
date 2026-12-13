@@ -9,6 +9,21 @@ import {primaryJobSummary} from './primary-job';
 import {careerOptions,regionOptions} from './explore';
 import {btn,check,esc,facts,field,grid,item,link,note,panel,save,select,str,strings} from './html';
 import type {JobOption,Screen} from './controller';
+function directory(basis:unknown){
+  if(!basis||typeof basis!=='object'||!('professionalDirectory' in basis))return '';
+  const record=basis as Record<string,unknown>;
+  return facts([['招考批次',record.batch],['岗位代码',record.jobCode],['发布机关',record.publisher],
+    ['公告日期',record.publishedAt],['适用专业目录',record.professionalDirectory]])+
+    link(typeof record.directoryUrl==='string'?record.directoryUrl:undefined,'核对该批专业目录');
+}
+function originalNotice(snapshot:Fields[string]|undefined,fallback:string){
+  if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return link(fallback,'当时公告来源');
+  const terms=snapshot.terms;
+  const major=terms&&typeof terms==='object'&&!Array.isArray(terms)?terms.major:null;
+  return link(typeof snapshot.sourceUrl==='string'?snapshot.sourceUrl:undefined,'当时公告来源')+
+    (typeof major==='string'?facts([['申请时专业要求',major]]):'')+
+    (snapshot.provenance==='published-job-revision'?directory(snapshot.recruitmentBasis):note('本人确认的预览，尚未核验公告版本。'));
+}
 const excerpts=(j:JobOption)=>j.keywords??j.quotes.map(quote=>({term:quote,quote,source:j.sourceUrl}));
 const stages=['待投递','已投递','笔试','面试','已获录用','已结束'];
 const stageOptions=stages.map(v=>[v,v] as [string,string]);
@@ -33,7 +48,7 @@ export function jobsScreen():Screen{
       const currentGrant=latest(w,'jobGrowth')[0],grant=c.features.transfer?matchingGrant(currentGrant,chosenProfile):undefined,grantKey=grant?grant.id+'@'+grant.version:'';
       if(activeGrant&&activeGrant!==grantKey){answers={};resume='';}activeGrant=grantKey;
       const materials=authorizedMaterials(grant);
-      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业要求',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资信息',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+(selected.timingEvidence?note(selected.timingEvidence):'')+link(selected.sourceUrl,'当前公告原文'))+
+      const job=selected?panel('所选岗位',item(selected.title,facts([['工作地',selected.location],['公告条款版本',selected.version],['专业要求',selected.major],['证书',selected.certificate],['班次',selected.shift],['薪资信息',selected.salary],['竞争口径','如缺少同一批次申请人数和名额，保留待核实']])+(selected.timingEvidence?note(selected.timingEvidence):'')+link(selected.sourceUrl,'当前公告原文')+directory(selected.recruitmentBasis))+
         (c.owner&&c.features.transfer?select('job-profile','本人选择带入的职业档案版本',[['','手工核对，不带入'],...profiles.filter(p=>value(p,'careerId')===selected?.careerId).map(p=>[p.id+'@'+p.version,'版本 '+p.version+' · '+value(p,'term')] as [string,string])],profileKey):'')+
         (c.owner&&chosenProfile&&c.features.transfer&&!grant?'<form data-form="growth-use">'+note('按此职业和版本带入本人填写的学历、专业、届别，成果可单独选择。改用其他职业或版本时，以前申请里的授权材料将同时移除。')+check('include','允许带入该版本关联的成果标题和本人分工')+save('使用所选成长版本')+'</form>':'')+
         (currentGrant?note('求职已授权的成长版本　'+value(currentGrant,'profileVersion'))+btn('撤回成长授权','revoke-growth'):'')+
@@ -46,7 +61,7 @@ export function jobsScreen():Screen{
       const primary=latest(w,'primary')[0];
       const submittedOptions=applications.filter(r=>stages.slice(1).includes(value(r,'stage'))).map(r=>[r.id,value(r,'title')+' · '+value(r,'stage')] as [string,string]);
       const external=panel('站外申请','<form data-form="external-apply">'+grid(field('title','本人实际申请的岗位','','text',true)+select('careerId','站外申请职业',careerOptions(catalog),career||c.view.careerId)+select('region','申请时意向城市',[['','未知'],...regionOptions(catalog)])+field('sourceUrl','站外公告链接','','url')+field('batch','公告批次（若已知）')+select('stage','站外申请进度',stageOptions,'已投递'))+save('确认本人站外申请')+'</form>');
-      const tracking=panel('申请进度与主求职岗位',applications.map(r=>item(value(r,'title'),facts([['申请时公告',value(r,'version')||'历史条款未留存'],['申请意向地',value(r,'region')],['确认理由',value(r,'reason')],['本人采用的成长版本',r.data.profileVersion??'未带入']])+link(value(r,'sourceUrl'),'当时公告来源')+
+      const tracking=panel('申请进度与主求职岗位',applications.map(r=>item(value(r,'title'),facts([['申请时公告',value(r,'version')||'历史条款未留存'],['申请意向地',value(r,'region')],['确认理由',value(r,'reason')],['本人采用的成长版本',r.data.profileVersion??'未带入']])+originalNotice(r.data.applicationSnapshot,value(r,'sourceUrl'))+
         '<form data-form="update-application"><input type="hidden" name="id" value="'+esc(r.id)+'">'+select('stage','调整此申请进度',stageOptions,value(r,'stage'))+save('保存申请进度')+'</form>')).join('')+
         '<form data-form="primary">'+select('applicationId','本人指定的主求职岗位',[['','暂不指定'],...submittedOptions],value(primary,'applicationId'))+save('保存主求职岗位')+'</form>');
       const offers=latest(w,'offer');

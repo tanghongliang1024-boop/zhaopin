@@ -255,3 +255,28 @@ it('keeps a non-aligned student’s missing teacher qualification and rejects ev
   const checks=assessRequirements(batch.job.requirements,{'teacher-certificate':{value:'无',source:'self'},'subject-62024':{value:false,source:'self'}});
   expect(checks.items.filter(r=>['subject','teacher-certificate'].includes(r.requirement.id)).map(r=>r.label)).toEqual(['明确缺口','明确缺口']);
 });
+
+
+it('A04 freezes the authoritative public batch and directory when a student later applies under a different edition',async()=>{
+  const session=await careerSession(graduate);
+  const id=randomUUID(),second=randomUUID();
+  const old={title:'中学语文',careerId:'school-teacher',stage:'已投递',origin:'internal',
+    jobId:'cs-yali-chinese-62024',batch:'2026年长沙市教育局所属事业单位公开招聘／高校毕业研究生',version:'2026-12-03.1',
+    terms:{professionalDirectory:'伪造目录'},sourceUrl:'https://example.org/forgery'};
+  const saved=await session.save({type:'application.save',id,data:old});
+  const snapshot=saved.records.application!.find(r=>r.id===id)!.data.applicationSnapshot;
+  expect(snapshot).toMatchObject({provenance:'published-job-revision',batch:old.batch,version:old.version,
+    sourceUrl:'https://rsj.changsha.gov.cn/rszc/rsrc_131369/gkzk_131379/sydwzk_131381/202510/t20251016_12024268.html',
+    recruitmentBasis:{jobCode:'62024',professionalDirectory:'该批公告附件5《学科专业目录汇编》',publishedAt:'2025-10-16',
+      directoryUrl:'https://rsj.changsha.gov.cn/rszc/rsrc_131369/gkzk_131379/sydwzk_131381/202510/P020251016582919149494.pdf'},
+    terms:{major:'毕业专业、教师资格学科或职称学科须与岗位相符，按该批附件核对。'}});
+  const next={...old,batch:'2027 合成第二批',version:'v2',terms:{professionalDirectory:'合成新版附件二',major:'新批要求'}};
+  await session.reject({type:'application.save',id,data:next});
+  await session.save({type:'application.save',id:second,data:next});
+  await session.save({type:'application.save',id,data:{...old,stage:'面试',terms:next.terms}});
+  const result=await accepted(graduate,{op:'read',domain:'career'});
+  expect(result.records.application!.find(r=>r.id===id)!.data.applicationSnapshot).toEqual(snapshot);
+  const later=result.records.application!.find(r=>r.id===second)!.data.applicationSnapshot;
+  expect(later).toMatchObject({batch:next.batch,version:'v2',terms:next.terms,provenance:'student-confirmed-preview'});
+  expect(later).not.toHaveProperty('recruitmentBasis');
+});

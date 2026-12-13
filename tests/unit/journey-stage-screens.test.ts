@@ -66,3 +66,25 @@ it('keeps the saved study score identifiable and never shows it under an unsaved
   expect(screen.render(c)).not.toContain('<dt>匹配总分</dt><dd>92.5</dd>');
   expect(screen.render(c)).toContain('保存新目标后可查看对应的准备度');
 });
+
+it('A04 shows the current notice and the original application directory separately, with no lookup from another batch',async()=>{
+  const c=context(),screen=jobsScreen();
+  const notice=catalog.pilotJobs.find(j=>j.id==='cs-yali-chinese-62024')!;
+  c.view.careerId='school-teacher';
+  c.svc.jobs=publicReads(atlas,()=>catalog.queryAtlasJobs({at:'2026-12-06T10:00:00Z',cohort:2026,careerId:'school-teacher'})).jobs;
+  const sourceUrl='https://example.org/archive';
+  c.work.career!.records.application=[{id:'old',version:2,data:{title:'测试申请',stage:'面试',
+    sourceUrl:'https://example.org/changed',applicationSnapshot:{sourceUrl,provenance:'published-job-revision',
+      recruitmentBasis:{jobCode:'6001',version:'v1',batch:'测试旧批次',publisher:'历史发布单位',professionalDirectory:'原附件甲',
+        directoryUrl:'https://example.org/old.pdf',publishedAt:'2024-03-01'}}}}];
+  const old=screen.render(c);
+  expect(old).toContain('原附件甲');expect(old).toContain('https://example.org/old.pdf');
+  expect(old).toContain('href="https://example.org/archive"');expect(old).not.toContain('https://example.org/changed');
+  expect(old).not.toContain('附件5《学科专业目录汇编》');
+  await screen.click!(c,'choose-job',JSON.stringify([notice.id,notice.batch,notice.version]));
+  const both=screen.render(c);
+  expect(both).toContain('附件5《学科专业目录汇编》');
+  expect(both).toContain('P020251016582919149494.pdf');
+  expect(both).toContain('原附件甲');
+  expect(both).toContain('测试旧批次');
+});

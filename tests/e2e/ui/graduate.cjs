@@ -59,6 +59,8 @@ async function run() {
     await expect(page.locator('[data-job-id="cs-yali-chinese-62024"]')).toContainText('已截止');
     await page.locator('[data-job-id="cs-yali-chinese-62024"]').getByRole('button',{name:'查看岗位'}).click();
     await expect(page.locator('#v3-detail')).toContainText('教师资格');
+    await expect(page.locator('#v3-detail')).toContainText('附件5《学科专业目录汇编》');
+    await expect(page.locator('#v3-detail a[href$="P020251016582919149494.pdf"]')).toHaveCount(1);
     await page.locator('#v3-cohort').selectOption('2027');
     await page.locator('#v3-career').selectOption('');
     await page.getByLabel('工作省份').selectOption({label:'湖北'});

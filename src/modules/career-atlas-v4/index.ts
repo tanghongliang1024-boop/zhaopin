@@ -20,14 +20,9 @@ export const careers:readonly AtlasCareer[]=rawPaths.map(p=>{
     qualificationSources:qualificationResources.filter(row=>row.careers.includes(p.id)).map(({careers:_,...source})=>source),
     sourceUrl:standard.url,sourceTitle:standard.title};
 });
-function normalize(term:string) {return term.normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
-const lookup=new Map<string,AtlasCareer>();
-for(const c of careers) {
-  for(const key of [c.id,c.name,...c.name.split('／')])lookup.set(normalize(key),c);
-}
-/** Exact accepted names and aliases only. General keywords are for human browsing. */
-export function resolveCareer(term:string) {return lookup.get(normalize(term));}
-
+import {careerLookup,normalizedTerm as normalize} from './domain/identity';
+export const resolveCareer=careerLookup(careers);
+export {recruitmentRule,type RecruitmentFields,type RecruitmentBasis} from './domain/recruitment';
 
 export {atlasCityCoverage,atlasMarketPostings} from './geography';
 /** Find careers by an actual duty, task or student evidence item. Never publishes a job qualification. */

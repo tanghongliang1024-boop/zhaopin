@@ -46,6 +46,8 @@ const {chromium,expect}=require('@playwright/test');
     await expect(job).toContainText('已截止');
     await job.getByRole('button',{name:'核对岗位及条款'}).click();
     await expect(page.getByRole('region',{name:'所选岗位'})).toContainText('高级中学或中等职业学校教师资格');
+    await expect(page.getByRole('region',{name:'所选岗位'})).toContainText('附件5《学科专业目录汇编》');
+    await expect(page.getByRole('link',{name:'核对该批专业目录'})).toHaveAttribute('href',/P020251016582919149494\.pdf$/);
     await page.clock.setFixedTime(new Date('2026-12-12T20:27:00+08:00'));
     await page.getByLabel('毕业届别',{exact:true}).fill('2027');
     await page.getByLabel('毕业届别',{exact:true}).press('Tab');
