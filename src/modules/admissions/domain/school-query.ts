@@ -1,5 +1,6 @@
 import {bnuFujian,groupedFujian,szuFujian} from '../plan-sources';
 import tableLabels from '../fujian-school-labels.json';
+import printedNames from '../published-school-names.json';
 
 // A local code identifies a printed heading within this publication only.
 // Entries pair the ministry ID with the complete admissions-track suffix.
@@ -31,6 +32,15 @@ function publishedSuffix(suffix:string,school:DirectoryEntry,row:Origin){
   return year===2026&&groupedFujian.has(sourceId)&&/^\(组[1-9]\d*\)$/.test(suffix);
 }
 
+// Each heading was checked against the original publication and the ministry
+// directory for that year. Retain the old school label for display and history.
+const headings:Readonly<Record<string,Readonly<Record<string,readonly (string|number)[]>>>>=printedNames;
+function samePublishedSchool(raw:string,school:DirectoryEntry,row:Origin){
+  if(row.type!=='plan'||!row.schoolCode||!row.sourceId||!/^\d{4}$/.test(row.schoolCode))return false;
+  const entry=headings[row.sourceId]?.[row.schoolCode];
+  return !!entry&&entry[0]===school.code&&entry[1]===raw&&entry[2]===row.province&&entry[3]===row.year;
+}
+
 // The provincial application number isn't a national school identifier.
 export function schoolNameFilter(name:string,schools:readonly DirectoryEntry[]){
   const key=comparable(name);
@@ -40,6 +50,7 @@ export function schoolNameFilter(name:string,schools:readonly DirectoryEntry[]){
     if(raw===name)return true;
     if(!school||!raw)return false;
     const full=comparable(raw);
-    return full===key||!!row&&full.startsWith(key)&&publishedSuffix(full.slice(key.length),school,row);
+    return full===key||!!row&&(samePublishedSchool(raw,school,row)||
+      full.startsWith(key)&&publishedSuffix(full.slice(key.length),school,row));
   };
 }

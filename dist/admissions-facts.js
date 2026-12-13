@@ -94,7 +94,7 @@
     const type=Object.hasOwn(types,query.get('type'))?query.get('type'):'';
     const major=['rank','cutoff','rule'].includes(type)?'':query.get('major')||'';
     const subject=major?(window.GaojiuAdmissionsData?.majors||[]).find(m=>m.code===major):null;
-    if(major&&(!subject||!window.GaojiuMajorQuery))throw Error('专业目录或查询工具不可用，请返回查专业重新选择。');
+    if(major&&(!subject||!window.GaojiuMajorQuery?.majorCodeLookup))throw Error('专业目录或查询工具不可用，请返回查专业重新选择。');
     return {province,type,major,subject,year:query.get('year')||'',category:query.get('category')||'',q:query.get('q')||query.get('search')||'',school:query.get('school')||'',page:Math.max(1,parseInt(query.get('page'),10)||1)};
   }
   function navigate(state,changes={}){
@@ -138,8 +138,9 @@
   function filterRecords(records,state){
     const query=state.q.trim().toLowerCase();
     const namedQuery=query&&window.GaojiuMajorQuery?.schoolNameFilter?.(state.q.trim(),window.GaojiuAdmissionsData?.schools||[]);
+    const lookup=state.major&&window.GaojiuMajorQuery.majorCodeLookup(window.GaojiuAdmissionsData.majors,window.GaojiuAdmissionsData.schools);
     const matchesSchool=state.school&&window.GaojiuMajorQuery?.schoolNameFilter?.(state.school,window.GaojiuAdmissionsData?.schools||[]);
-    return records.filter(r=>(!state.major||window.GaojiuMajorQuery.directMajorName(r)===state.subject.name)&&(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||(matchesSchool?matchesSchool(r.schoolName,r):r.schoolName===state.school))&&(!query||namedQuery?.(r.schoolName,r)||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
+    return records.filter(r=>(!state.major||lookup(r)===state.major)&&(!state.year||String(r.year)===state.year)&&(!state.type||r.type===state.type)&&(!state.category||r.category===state.category)&&(!state.school||(matchesSchool?matchesSchool(r.schoolName,r):r.schoolName===state.school))&&(!query||namedQuery?.(r.schoolName,r)||[r.schoolName,r.schoolCode,r.groupCode,r.majorName,r.majorCode,r.category,r.batch,r.round,r.admissionType,r.subjectRequirements,r.text,r.score].join(' ').toLowerCase().includes(query)));
   }
   async function otherPlans(state,manifest){
     if(!state.major)return null;
@@ -148,12 +149,20 @@
       if(index.version!==manifest.version||!index.byCode)return null;
       if(typeof index.byCode!=='object'||Array.isArray(index.byCode))return null;
       const rows=Object.hasOwn(index.byCode,state.major)?index.byCode[state.major]:[];
-      return window.GaojiuMajorQuery.validSummaries(rows,provinces)?rows:null;
+      const pending=index.unresolved?.[state.major]??[];
+      const valid=window.GaojiuMajorQuery.validSummaries;
+      return valid(rows,provinces)&&valid(pending,provinces)?{rows,pending}:null;
     }catch{return null;}
   }
-  function majorMarkup(state,entries,profile){
+  function majorMarkup(state,summaries,profile){
+    const entries=summaries?.rows??null;
+    const pending=(summaries?.pending||[]).map(([province,year,,schools])=>{
+      const school=schools[0],params=new URLSearchParams({province,year,type:'plan',school,q:state.subject.name});
+      return '<li><a class="ad-link" href="#admissions/data?'+esc(params)+'">'+esc(province)+' · '+esc(year)+' 年 · '+esc(school)+'</a></li>';
+    });
+    const clues=pending.length?'<div data-unresolved-level><strong>同名计划，层次待核</strong><p>原表只标明本科，无法区分普通本科与职业本科。以下线索未计入本专业结果，可查看原表核实。</p><ul>'+pending.join('')+'</ul></div>':'';
     if(!state.major)return '';
-    const title=esc(state.subject.name)+' · '+esc(state.major);
+    const title=esc(state.subject.name)+' · '+esc(state.major)+' · '+esc(state.subject.levelLabel);
     const scope=esc(state.province)+'生源 · '+(state.year?esc(state.year)+' 年':'全部已收录年份');
     const fallback=!provinces.includes(profile.province)&&!new URLSearchParams(location.hash.split('?')[1]).has('province');
     const keyword=new URLSearchParams({province:state.province,type:'plan',q:state.subject.name});
@@ -168,8 +177,8 @@
         (links.length>4?'<details><summary>更多生源地与年份</summary><ul>'+links.slice(4).join('')+'</ul></details>':''):
         '<p class="ad-muted">未找到其他省份或年份的同名计划。未收录不代表不招生。</p>';
     return '<section class="ad-panel" data-major-scope><div class="ad-section-heading"><h3>'+title+'</h3><button type="button" class="ad-link" data-clear-major>取消专业限定</button></div>'+
-      '<p>'+scope+(fallback?'（未选择生源地，默认湖南）':'')+'</p><p class="ad-muted">按原表专业名称匹配，含名称后的班型等注释。目录代码不等于当地报名代码，学段和报考条件请查原文。</p>'+
-      '<a class="ad-link" href="#admissions/data?'+esc(keyword)+'">用关键词另查大类、方向和备注</a>'+nav+'</section>';
+      '<p>'+scope+(fallback?'（未选择生源地，默认湖南）':'')+'</p><p class="ad-muted">按原表专业名称、招生层次和院校目录筛选。可能包含班型等附注，同名结果仅供核对。目录代码不等于当地报名代码，请以招生原文为准。</p>'+
+      '<a class="ad-link" href="#admissions/data?'+esc(keyword)+'">用关键词另查大类、方向和备注</a>'+clues+nav+'</section>';
   }
   function resultsMarkup(records,state,manifest){
     const filtered=filterRecords(records,state),pageCount=Math.max(1,Math.ceil(filtered.length/pageSize)),page=Math.min(state.page,pageCount),start=(page-1)*pageSize,sources=sourceMap(manifest);
