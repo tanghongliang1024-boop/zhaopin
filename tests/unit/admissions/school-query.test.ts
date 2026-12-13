@@ -31,3 +31,24 @@ it('matches eight independently counted school spellings in the 2024–2026 plan
     expect(hits).toEqual([[title.replace('（','(').replace('）',')'),count]]);
   }
 },15000);
+
+it('includes only the verified BNU Beijing-campus alternative labels in Fujian and Tibet',()=>{
+  const bnu={name:'北京师范大学',code:'4111010027'};
+  const match=schoolNameFilter(bnu.name,[bnu]);
+  const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
+  const checks=[['福建',2024,'(其他类)',3,6],['福建',2025,'(其他类)',3,6],['福建',2026,'(其他类)',4,8],
+    ['西藏',2024,'(公费)',1,3],['西藏',2025,'(公费)',2,3]] as const;
+  for(const [province,year,suffix,lines,seats] of checks){
+    const table=db('manifest.json').provinces.find((p:{province:string})=>p.province===province);
+    const hits=[];
+    for(const f of table.files)if(f.year===year&&f.type==='plan')for(const row of db(f.file).records)
+      if(row.schoolName===bnu.name+suffix&&match(row.schoolName,row)){
+        hits.push(row.planCount);
+        expect(match(bnu.name+'(珠海校区)'+suffix,row)).toBe(false);
+        expect(match(row.schoolName,{...row,sourceId:'other'})).toBe(false);
+        expect(match(row.schoolName,{...row,type:'admission'})).toBe(false);
+      }
+    expect(hits.length).toBe(lines);
+    expect(hits.reduce((a,b)=>a+b,0)).toBe(seats);
+  }
+});

@@ -1,4 +1,4 @@
-import {groupedFujian,szuFujian} from '../plan-sources';
+import {bnuFujian,groupedFujian,szuFujian} from '../plan-sources';
 const comparable=(name:string)=>name.replaceAll('（','(').replaceAll('）',')');
 type DirectoryEntry={name:string;code:string;ownership?:string};
 type Origin={province?:string;sourceId?:string|null;year?:number;type?:string};
@@ -11,6 +11,10 @@ function publishedSuffix(suffix:string,school:DirectoryEntry,row:Origin){
     return school.ownership==='民办'&&(suffix==='[民办]'||suffix==='[独立学院]');
   }
   if(type!=='plan')return false;
+  if(school.code==='4111010027'){
+    if(province==='福建'&&suffix==='(其他类)')return bnuFujian.get(year)===sourceId;
+    if(province==='西藏'&&suffix==='(公费)')return (year===2024||year===2025)&&sourceId==='pubprov-xizang-initial-'+year;
+  }
   if(province==='西藏'&&year>=2024&&year<=2026&&sourceId==='pubprov-xizang-initial-'+year)
     return school.ownership==='民办'&&(suffix==='(民办)'||suffix==='(独立学院)');
   if(province!=='福建')return false;
