@@ -1,7 +1,7 @@
 import {directMajorName} from '../../../src/modules/admissions/domain/major-query';
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
-type Plan={educationLevel?:string;admissionType?:string;id:string;province:string;schoolName:string;year:number;sourceId:string;sourceLocator:string;majorName:string;planCount:number;subjectRequirements?:string};
+type Plan={category?:string;batch?:string;educationLevel?:string;admissionType?:string;id:string;province:string;schoolName:string;year:number;sourceId:string;sourceLocator:string;majorName:string;planCount:number;subjectRequirements?:string};
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
 const all:Plan[]=[];
@@ -79,4 +79,23 @@ it('separates the Hunan University preparatory year from direct undergraduate en
   expect(prep).toHaveLength(24);
   expect(prep.filter(r=>r.educationLevel==='预科'&&r.admissionType?.startsWith('少数民族预科'))).toHaveLength(24);
   expect(rows.filter(r=>r.educationLevel==='普通本科')).toHaveLength(1081);
+});
+
+it('preserves all nine historical-track majors of the ordinary Shanxi batch across the merged PDF cells',()=>{
+  const rows=all.filter(r=>r.sourceId==='bnu-beijing-2026-14');
+  const names=['法学','人文科学试验班','教育学','教育学类','国际经济与贸易','历史学类','汉语言文学','哲学','公共管理类'];
+  expect(rows.slice(0,9).map(r=>r.majorName.split('（')[0])).toEqual(names);
+  expect(rows.slice(0,9).filter(r=>r.category==='历史类'&&r.subjectRequirements==='不限'&&
+    r.admissionType==='普通类'&&r.batch==='普通本科批'&&r.planCount===2)).toHaveLength(9);
+  expect(rows[9]?.category).toBe('物理类');
+});
+
+it('keeps the HNU early batch and art filter when the original artwork has no separate subject column',()=>{
+  const rows=all.filter(r=>r.sourceId.startsWith('pubuni-hnu2026-'));
+  const early=rows.filter(r=>r.subjectRequirements?.startsWith('提前批：'));
+  expect(early).toHaveLength(11);
+  expect(early.filter(r=>r.majorName==='马克思主义理论'&&r.batch==='提前批')).toHaveLength(11);
+  const art=rows.filter(r=>r.admissionType==='艺术类');
+  expect(art.filter(r=>r.category==='艺术类'&&!r.subjectRequirements)).toHaveLength(24);
+  expect(art.filter(r=>r.category==='历史类'&&r.subjectRequirements==='首选历史，再选不限')).toHaveLength(2);
 });
