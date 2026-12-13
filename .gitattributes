@@ -51,3 +51,7 @@
 /dist/account-config.js text eol=lf
 /site-shell.js text eol=lf
 /dist/site-shell.js text eol=lf
+/major-query.js text eol=lf
+/dist/major-query.js text eol=lf
+/major-coverage.json text eol=lf
+/dist/major-coverage.json text eol=lf
