@@ -25,12 +25,19 @@ describe('admission release acceptance',()=>{
     expect(screen.references).toHaveLength(5);
     expect(screen.summary.mappedPlans+screen.summary.unlinkedPlans+screen.summary.nonMajorPlans).toBe(report.metrics.rowsByType.plan);
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
-    if(['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){
+    if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-12'?86:0));
+      expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-11'?0:86)+(report.metrics.version==='20261214-official-13'?168:0));
       expect(screen.summary.unlinkedAdmissions).toBe(12224);
       expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
+      if(!['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){
+        for(const [code,plans] of [['4114014954',13],['4114014955',15]] as const){
+          expect(screen.noPlanSchools.some(s=>s.code===code)).toBe(false);
+          const cell=screen.observed.find(c=>c.code===code&&c.year===2026&&c.province==='山西');
+          expect(cell?.plans).toBe(plans);
+        }
+      }
       // Group results cannot certify the individual programs or the full set of channels.
       for(const [name,province,year,count] of [
         ['宜春学院','江西',2025,68],['宜春学院','湖南',2026,53],
