@@ -113,10 +113,10 @@ checkLinks(root);
   assert.deepEqual(await rowYears.allTextContents(),Array(34).fill('2026 年'));
   for(const school of ['河北工程技术学院','武昌理工学院']){
     const added=results.locator('tbody tr').filter({hasText:school});
-    assert.match(await added.innerText(),/2 人/);
+    assert.match(await added.innerText(),/(?:^|[^0-9])2 人/);
   }
   const normal=results.locator('tbody tr').filter({hasText:'天津师范大学'}).filter({hasText:'人工智能（师范）'});
-  assert.match(await normal.innerText(),/18 人/);
+  assert.match(await normal.innerText(),/(?:^|[^0-9])18 人/);
   await yearFilter.selectOption('');
   await status.filter({hasText:'共 65 条'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1'))),profile);
