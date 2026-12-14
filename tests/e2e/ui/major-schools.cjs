@@ -269,7 +269,15 @@ checkLinks(root);
     await results.getByText('湖北三峡职业技术学院',{exact:true}).first().waitFor({timeout:6000});
     assert.equal(await results.locator('tbody tr').count(),count);
   }
-  for(const query of ['province=福建&type=plan&year=2026','province=湖南&type=plan&year=2023']){
+  await page.goto(base+'#admissions/data?province=湖南&type=plan&school=湖北三峡职业技术大学');
+  await predecessor.locator('summary').waitFor({timeout:5000});
+  assert.equal(await predecessor.evaluate(el=>el.open),true);
+  const localHistory=await predecessor.getByRole('link').allTextContents();
+  assert.deepEqual(localHistory.slice(0,2).sort(),[
+    '湖北三峡职业技术学院 · 湖南 · 2024 年 · 25 条',
+    '湖北三峡职业技术学院 · 湖南 · 2025 年 · 13 条'
+  ]);
+  for(const query of ['province=福建&type=plan&year=2026','province=湖南&type=plan&year=2023','province=北京&type=plan&year=2025']){
     await page.goto(base+'#admissions/data?'+query+'&school=湖北三峡职业技术大学');
     await predecessor.locator('summary').waitFor({timeout:5000});
     assert.equal(await predecessor.evaluate(el=>el.open),false);
