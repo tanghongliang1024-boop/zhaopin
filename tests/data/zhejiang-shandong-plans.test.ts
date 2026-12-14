@@ -121,3 +121,19 @@ it('哈医大独立校区入口和校本部区分年份、选科与护理学双�
   expect(main.reduce((a,r)=>a+Number(r.planCount),0)).toBe(35);
   expect(main.find(r=>r.majorName==='护理学（双学士学位培养项目）')).toMatchObject({planCount:1,text:expect.stringContaining('公共事业管理')});
 });
+it('哈医大2025校本部保留静态校表与同年查询的双来源，不为补充选科重复计数',()=>{
+  const rows=['浙江','山东'].flatMap(p=>find('哈尔滨医科大学',2025,p)).filter(r=>'campus'in r&&r.campus==='校本部');
+  expect(rows).toHaveLength(43);
+  expect(rows.filter(r=>r.subjectRequirements&&r.category==='综合改革'&&r.sourceLocator?.includes('data.zsjhList['))).toHaveLength(43);
+  expect(rows.filter(r=>'text'in r&&String(r.text).includes('不招色盲、色弱'))).toHaveLength(41);
+  const sd=rows.filter(r=>r.province==='山东');
+  expect(sd.find(r=>r.majorName==='护理学（护理学与公共事业管理双学位）')).toMatchObject({planCount:3,subjectRequirements:'生物(1门科目考生必须选考方可报考)',universityMajorCode:'01'});
+  expect(sd.filter(r=>r.majorName==='公共事业管理'||r.majorName==='法学').filter(r=>r.subjectRequirements?.includes('历史')&&!('text'in r&&String(r.text).includes('色盲')))).toHaveLength(2);
+  const sources=read('manifest.json').sources as {id:string;url:string;assetUrl?:string;assetSha256?:string}[];
+  for(const id of new Set(rows.map(r=>r.sourceId))){
+    const source=sources.find(s=>s.id===id);
+    expect(source?.url).toContain('hrbmu.edu.cn/zhaosheng/');
+    expect(source?.assetUrl).toContain('zscx.hrbmu.edu.cn/');
+    expect(source?.assetSha256).toMatch(/^[a-f0-9]{64}$/);
+  }
+});
