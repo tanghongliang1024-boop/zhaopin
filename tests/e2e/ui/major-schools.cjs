@@ -96,7 +96,7 @@ checkLinks(root);
   assert.equal(await yearFilter.locator('option:checked').innerText(),'全部已收录年份');
   assert.match(await scope.innerText(),/人工智能.*080717T/);
   const status=results.getByRole('status');
-  assert.match(await status.innerText(),/共 61 条/);
+  assert.match(await status.innerText(),/共 65 条/);
   const rowYears=results.locator('tbody tr td:first-child strong');
   const years=await rowYears.allTextContents();
   await results.getByRole('button',{name:'下一页'}).click();
@@ -104,17 +104,21 @@ checkLinks(root);
   years.push(...await rowYears.allTextContents());
   const counts={};
   for(const year of years)counts[year]=(counts[year]||0)+1;
-  assert.deepEqual(counts,{'2024 年':9,'2025 年':20,'2026 年':32});
+  assert.deepEqual(counts,{'2024 年':10,'2025 年':21,'2026 年':34});
   await yearFilter.selectOption('2026');
-  await status.filter({hasText:'共 32 条'}).waitFor();
+  await status.filter({hasText:'共 34 条'}).waitFor();
   await page.reload();
   await scope.waitFor({timeout:6500});
   assert.equal(await yearFilter.inputValue(),'2026');
-  assert.deepEqual(await rowYears.allTextContents(),Array(32).fill('2026 年'));
+  assert.deepEqual(await rowYears.allTextContents(),Array(34).fill('2026 年'));
+  for(const school of ['河北工程技术学院','武昌理工学院']){
+    const added=results.locator('tbody tr').filter({hasText:school});
+    assert.match(await added.innerText(),/2 人/);
+  }
   const normal=results.locator('tbody tr').filter({hasText:'天津师范大学'}).filter({hasText:'人工智能（师范）'});
   assert.match(await normal.innerText(),/18 人/);
   await yearFilter.selectOption('');
-  await status.filter({hasText:'共 61 条'}).waitFor();
+  await status.filter({hasText:'共 65 条'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1'))),profile);
 
   // Explicit year links still select that year, including a year with no data.
