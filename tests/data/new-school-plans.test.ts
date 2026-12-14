@@ -195,3 +195,27 @@ it('宁夏工商原件的定向条件与代码依据同时可见，逐省保留�
   expect(r.planCount).toBe(10);
  }
 });
+
+it.each([
+ ['4d107e2bc4d28733','1274','1262',false],
+ ['b120e445708c0323','1262','1274',true]
+] as const)('广东工程 2025 %s 表只引用本渠道章程，不把广东春季报名条件展示给省外考生',(hash,right,wrong,spring)=>{
+ const group=rows('广东工程职业技术学院',2025,hash);
+ expect(group.every(r=>(r.province==='广东')===spring)).toBe(true);
+ const note=manifest.sources.find((s:{id:string})=>s.id===group[0]!.sourceId).notes;
+ expect(note).toContain('http://www.gpc.net.cn/zs/info/1038/'+right+'.htm');
+ expect(note).not.toContain('/'+wrong+'.htm');
+ expect(note.includes('参加广东省2025年普通高考报名')).toBe(spring);
+});
+
+it.each([
+ ['普通高考','1182',72],['对口招生','1178',31],['高职单招','1171',18]
+] as const)('宁夏工商 2024 %s 只用适用于该渠道的章程第二条佐证层次',(type,doc,count)=>{
+ const group=(byName.get('宁夏工商职业技术学院')??[]).filter(r=>r.year===2024&&r.admissionType===type);
+ expect(group).toHaveLength(count);
+ for(const id of new Set(group.map(r=>r.sourceId))){
+  const note=manifest.sources.find((s:{id:string})=>s.id===id).notes as string;
+  expect(note).toContain('第一章第二条 http://zsw.nxgs.edu.cn/info/1003/'+doc+'.htm');
+  expect(note.match(/\/1003\/11\d\d\.htm/g)).toEqual(['/1003/'+doc+'.htm']);
+ }
+});
