@@ -53,13 +53,13 @@ it('按原件审计清单复核新分片，没有将投档行改作计划或跨�
   const manifest=read('manifest.json');
   const refs=new Map<string,{url:string;years:number[];sha256:string;type:string;retrievedAt:string}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
   const rows=plans.filter(p=>/^(?:zj-sd-school|invzjsd|zjpub49|sdpub49)-/.test(p.sourceId));
-  expect(rows).toHaveLength(3392);
+  expect(rows).toHaveLength(3434);
   expect(new Set(rows.map(r=>r.schoolName)).size).toBe(79);
-  expect(new Set(rows.map(r=>[r.schoolName,r.year,r.province].join('/'))).size).toBe(127);
-  expect(new Set(rows.map(r=>r.sourceId)).size).toBe(122);
+  expect(new Set(rows.map(r=>[r.schoolName,r.year,r.province].join('/'))).size).toBe(128);
+  expect(new Set(rows.map(r=>r.sourceId)).size).toBe(126);
   expect(new Set(rows.map(r=>r.id)).size).toBe(rows.length);
-  expect(rows.reduce((n,r)=>n+Number(r.planCount),0)).toBe(95655);
-  for(const [province,year,n]of [['浙江',2025,1031],['浙江',2026,890],['山东',2025,1471]] as const)
+  expect(rows.reduce((n,r)=>n+Number(r.planCount),0)).toBe(95746);
+  for(const [province,year,n]of [['浙江',2025,1034],['浙江',2026,915],['山东',2025,1485]] as const)
     expect(rows.filter(r=>r.province===province&&r.year===year)).toHaveLength(n);
   const invalid=rows.filter(r=>{
     const source=refs.get(r.sourceId);
@@ -106,4 +106,18 @@ it('浙江越秀外国语学院翻译专业的建设点标记与外语限制同�
   const rows=find('浙江越秀外国语学院',2026);
   expect(rows.find(r=>r.majorName==='翻译')).toMatchObject({planCount:95,text:'外语语种要求为英语。国家一流专业建设点'});
   expect(rows.find(r=>r.majorName==='日语')).toMatchObject({text:'国家一流专业建设点'});
+});
+it('哈医大独立校区入口和校本部区分年份、选科与护理学双学士项目',()=>{
+  for(const [province,year,n,quota,nursing]of [['浙江',2025,3,7,3],['浙江',2026,5,11,3],['山东',2025,14,38,8]] as const){
+    const entry=find('哈尔滨医科大学',year,province);
+    const rows=entry.filter(r=>'campus'in r&&r.campus==='大庆校区');
+    expect(rows).toHaveLength(n);
+    expect(rows.reduce((a,r)=>a+Number(r.planCount),0)).toBe(quota);
+    expect(rows.find(r=>r.majorName==='护理学')).toMatchObject({planCount:nursing,subjectRequirements:expect.stringContaining('生物'),text:expect.stringContaining('不招色盲、色弱')});
+    expect(entry.filter(r=>r.majorName?.startsWith('护理学'))).toHaveLength(2);
+  }
+  const main=find('哈尔滨医科大学',2026).filter(r=>'campus'in r&&r.campus==='校本部');
+  expect(main).toHaveLength(20);
+  expect(main.reduce((a,r)=>a+Number(r.planCount),0)).toBe(35);
+  expect(main.find(r=>r.majorName==='护理学（双学士学位培养项目）')).toMatchObject({planCount:1,text:expect.stringContaining('公共事业管理')});
 });
