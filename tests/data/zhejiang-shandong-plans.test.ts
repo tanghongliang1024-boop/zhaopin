@@ -95,3 +95,15 @@ it('校表注明普通类时保留专业名含体育、设计的校方计划',()
   expect(find('江西科技学院',2025).find(r=>r.majorName==='休闲体育')).toMatchObject({batch:'普通类',planCount:2});
   expect(plans.find(r=>r.schoolName==='温州商学院'&&r.majorName==='视觉传达设计'&&r.admissionType==='普通类')).toMatchObject({planCount:80});
 });
+it('浙江外国语学院校表分年保留方向差异，2026三位一体25人与普通12人分开',()=>{
+  const joint=(year:number)=>find('浙江外国语学院',year).filter(r=>r.majorName?.startsWith('西班牙语（中外合作办学）')).map(r=>[r.majorName,r.planCount]);
+  expect(joint(2025)).toEqual([['西班牙语（中外合作办学）（旅游方向）',15]]);
+  expect(joint(2026)).toEqual([['西班牙语（中外合作办学）',12]]);
+  const filed=files.filter(f=>f.startsWith('province-33-admission-2026-')).flatMap(f=>read(f).records as Entry[]);
+  expect(filed.find(r=>r.id==='national-zj2026-18903')).toMatchObject({majorName:'西班牙语(中外合作办学)(旅游方向)',planCount:12});
+});
+it('浙江越秀外国语学院翻译专业的建设点标记与外语限制同时存在',()=>{
+  const rows=find('浙江越秀外国语学院',2026);
+  expect(rows.find(r=>r.majorName==='翻译')).toMatchObject({planCount:95,text:'外语语种要求为英语。国家一流专业建设点'});
+  expect(rows.find(r=>r.majorName==='日语')).toMatchObject({text:'国家一流专业建设点'});
+});
