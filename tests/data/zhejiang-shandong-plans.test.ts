@@ -53,13 +53,13 @@ it('按原件审计清单复核新分片，没有将投档行改作计划或跨�
   const manifest=read('manifest.json');
   const refs=new Map<string,{url:string;years:number[];sha256:string;type:string;retrievedAt:string}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
   const rows=plans.filter(p=>/^(?:zj-sd-school|invzjsd|zjpub49|sdpub49)-/.test(p.sourceId));
-  expect(rows).toHaveLength(3434);
+  expect(rows).toHaveLength(3446);
   expect(new Set(rows.map(r=>r.schoolName)).size).toBe(79);
-  expect(new Set(rows.map(r=>[r.schoolName,r.year,r.province].join('/'))).size).toBe(128);
-  expect(new Set(rows.map(r=>r.sourceId)).size).toBe(126);
+  expect(new Set(rows.map(r=>[r.schoolName,r.year,r.province].join('/'))).size).toBe(129);
+  expect(new Set(rows.map(r=>r.sourceId)).size).toBe(127);
   expect(new Set(rows.map(r=>r.id)).size).toBe(rows.length);
-  expect(rows.reduce((n,r)=>n+Number(r.planCount),0)).toBe(95746);
-  for(const [province,year,n]of [['浙江',2025,1034],['浙江',2026,915],['山东',2025,1485]] as const)
+  expect(rows.reduce((n,r)=>n+Number(r.planCount),0)).toBe(95782);
+  for(const [province,year,n]of [['浙江',2025,1034],['浙江',2026,915],['山东',2025,1497]] as const)
     expect(rows.filter(r=>r.province===province&&r.year===year)).toHaveLength(n);
   const invalid=rows.filter(r=>{
     const source=refs.get(r.sourceId);
@@ -136,4 +136,13 @@ it('哈医大2025校本部保留静态校表与同年查询的双来源，不为
     expect(source?.assetUrl).toContain('zscx.hrbmu.edu.cn/');
     expect(source?.assetSha256).toMatch(/^[a-f0-9]{64}$/);
   }
+});
+it('浙江外国语学院山东计划取首发分省表，独立于录取统计中不同的金融与波兰语列',()=>{
+  const rows=find('浙江外国语学院',2025,'山东');
+  expect(rows).toHaveLength(12);
+  expect(rows.reduce((a,r)=>a+Number(r.planCount),0)).toBe(36);
+  expect(rows.find(r=>r.majorName==='金融工程')).toMatchObject({planCount:4,category:'综合改革',sourceLocator:expect.stringContaining('第30行')});
+  expect(rows.find(r=>r.majorName==='波兰语')).toMatchObject({planCount:2});
+  expect(rows.some(r=>r.majorName==='音乐学（师范）'||r.majorName==='艺术与科技'||r.majorName==='美术学（师范）')).toBe(false);
+  expect(rows.find(r=>r.majorName==='数学与应用数学（师范）')?.planCount).toBe(6);
 });

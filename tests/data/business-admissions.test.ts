@@ -28,7 +28,7 @@ describe('admission release acceptance',()=>{
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
       if(['20261214-official-14','20261214-official-15'].includes(report.metrics.version)){
-        const added=report.metrics.version==='20261214-official-15'?3434:0;
+        const added=report.metrics.version==='20261214-official-15'?3446:0;
         expect(screen.summary).toMatchObject({mappedPlans:397113+added,unlinkedPlans:6163,mappedAdmissions:115438,unlinkedAdmissions:12227});
         // The three recovered campus rows must remain individually discoverable without a parent link.
         expect(screen.unlinked.filter(r=>r.sourceId==='national-nx2025'&&r.schoolCode==='6513').map(r=>r.groupCode).sort())
