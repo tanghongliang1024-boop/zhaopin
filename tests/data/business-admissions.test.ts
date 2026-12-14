@@ -27,8 +27,9 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      if(['20261214-official-14','20261214-official-15','20261214-official-16'].includes(report.metrics.version)){
-        const added=report.metrics.version==='20261214-official-16'?3446+1286:
+      if(['20261214-official-14','20261214-official-15','20261214-official-16','20261214-official-17'].includes(report.metrics.version)){
+        const added=report.metrics.version==='20261214-official-17'?3446+1286+1133:
+          report.metrics.version==='20261214-official-16'?3446+1286:
           report.metrics.version==='20261214-official-15'?3446:0;
         expect(screen.summary).toMatchObject({mappedPlans:397113+added,unlinkedPlans:6163,mappedAdmissions:115438,unlinkedAdmissions:12227});
         // The three recovered campus rows must remain individually discoverable without a parent link.
