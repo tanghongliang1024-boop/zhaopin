@@ -96,7 +96,7 @@ checkLinks(root);
   assert.equal(await yearFilter.locator('option:checked').innerText(),'全部已收录年份');
   assert.match(await scope.innerText(),/人工智能.*080717T/);
   const status=results.getByRole('status');
-  assert.match(await status.innerText(),/共 67 条/);
+  assert.match(await status.innerText(),/共 71 条/);
   const rowYears=results.locator('tbody tr td:first-child strong');
   const years=await rowYears.allTextContents();
   await results.getByRole('button',{name:'下一页'}).click();
@@ -104,24 +104,41 @@ checkLinks(root);
   years.push(...await rowYears.allTextContents());
   const counts={};
   for(const year of years)counts[year]=(counts[year]||0)+1;
-  assert.deepEqual(counts,{'2024 年':10,'2025 年':22,'2026 年':35});
+  assert.deepEqual(counts,{'2024 年':11,'2025 年':23,'2026 年':37});
+  await yearFilter.selectOption('2024');
+  await status.filter({hasText:'共 11 条'}).waitFor();
+  const bjut=results.locator('tbody tr').filter({hasText:'北京工业大学'}).filter({hasText:'人工智能'});
+  assert.match(await bjut.innerText(),/(?:^|[^0-9])3 人/);
+  await yearFilter.selectOption('2025');
+  await status.filter({hasText:'共 23 条'}).waitFor();
+  assert.match(await bjut.innerText(),/(?:^|[^0-9])3 人/);
   await yearFilter.selectOption('2026');
-  await status.filter({hasText:'共 35 条'}).waitFor();
+  await status.filter({hasText:'共 37 条'}).waitFor();
   await page.reload();
   await scope.waitFor({timeout:6500});
   assert.equal(await yearFilter.inputValue(),'2026');
-  assert.deepEqual(await rowYears.allTextContents(),Array(35).fill('2026 年'));
+  assert.deepEqual(await rowYears.allTextContents(),Array(37).fill('2026 年'));
+  assert.match(await bjut.innerText(),/(?:^|[^0-9])3 人/);
   const pilot=results.locator('tbody tr').filter({hasText:'北京航空航天大学'}).filter({hasText:'人工智能（卓越人才培养试验班）'});
   assert.match(await pilot.innerText(),/(?:^|[^0-9])3 人/);
-  for(const school of ['河北工程技术学院','武昌理工学院']){
+  for(const school of ['河北工程技术学院','武昌理工学院','曲靖师范学院']){
     const added=results.locator('tbody tr').filter({hasText:school});
     assert.match(await added.innerText(),/(?:^|[^0-9])2 人/);
   }
   const normal=results.locator('tbody tr').filter({hasText:'天津师范大学'}).filter({hasText:'人工智能（师范）'});
   assert.match(await normal.innerText(),/(?:^|[^0-9])18 人/);
   await yearFilter.selectOption('');
-  await status.filter({hasText:'共 67 条'}).waitFor();
+  await status.filter({hasText:'共 71 条'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1'))),profile);
+
+  for(const [code,n] of [['340102',1],['120902',2]]){
+    await page.goto(base+'#admissions/data?province=云南&type=plan&year=2026&school=曲靖师范学院&major='+code);
+    await status.filter({hasText:'共 '+n+' 条'}).waitFor({timeout:7000});
+    const rows=results.locator('tbody tr').filter({hasText:'曲靖师范学院'}).filter({hasText:'酒店管理'});
+    assert.equal(await rows.count(),n);
+    assert.equal(await rows.filter({hasText:'单独考试'}).count(),code==='340102'?1:0);
+    if(code==='340102')assert.match(await rows.innerText(),/59 人/);
+  }
 
   // Explicit year links still select that year, including a year with no data.
   await page.evaluate(()=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'广东',year:'2027'})));

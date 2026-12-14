@@ -79,3 +79,68 @@ it('第二批按 14 份章程恢复五校专业查询，预科、混合层次和
     }
   }
 });
+
+it('曲靖师范学院单独考试原件专业代码单列，酒店管理与普通本科不得串查',()=>{
+ const a=plan.filter(r=>r.year===2026&&r.province==='云南'&&r.schoolName==='曲靖师范学院');
+ for(const [code,name,seats] of [['340102','酒店管理',59],['240302','智能建造工程',51]] as const){
+  const group=a.filter(r=>r.majorCode===code);
+  expect(group).toMatchObject([{majorName:name,planCount:seats,category:'单独考试',educationLevel:'职业本科'}]);
+  expect(lookup(group[0]!)).toBe(code);
+ }
+ const normal=a.filter(r=>r.majorCode==='120902');
+ expect(normal).toHaveLength(2);
+ expect(a.filter(r=>lookup(r)==='120902')).toEqual(normal);
+});
+
+it.each([
+ ['天津滨海汽车工程职业学院',2025,'49b5d503347c8f',310,'专科','汽车检测与维修技术','500211'],
+ ['重庆资源与环境保护职业学院',2026,'2145072f594911',396,'专科','大数据与会计','530302'],
+ ['哈尔滨幼儿师范高等专科学校',2025,'0651bc949ad85e',126,'专科','学前教育','570102K'],
+ ['河北工艺美术职业学院',2026,'b7e6c249399bbe',77,'专科','视觉传达设计','550102'],
+ ['山东旅游职业学院',2025,'b1a2be22b810e2',72,'专科','酒店管理与数字化运营','540106'],
+ ['保定电力职业技术学院',2026,'da93441f179d65',2,'专科','供用电技术','430108'],
+ ['安康学院',2024,'85736c650d6176',247,'本科','思想政治教育','030503']
+] as const)('%s %i 以当年章程补证招生层次，仅覆盖有依据的渠道',(name,year,hash,n,level,major,code)=>{
+ const a=plan.filter(r=>r.schoolName===name&&r.year===year&&r.educationLevelSource==='attachment-charter');
+ expect(a).toHaveLength(n);
+ const sources=new Set(a.map(r=>r.sourceId));
+ expect(sources.size).toBe(1);
+ const proof=m.sources.find((r:{id:string})=>sources.has(r.id))?.levelEvidence;
+ expect(proof).toMatchObject({schoolName:name,year,educationLevel:level,type:'章程'});
+ expect(proof.sha256.startsWith(hash)).toBe(true);
+ expect(proof.url).toMatch(/^https?:\/\//);
+ expect(proof.locator).toBeTruthy();
+ expect(proof.levelQuote).toBeTruthy();
+ expect(a.every(r=>r.educationLevel===level&&(!r.admissionType||['秋季','夏季高考'].includes(r.admissionType)))).toBe(true);
+ const sample=a.find(r=>r.majorName===major);
+ expect(sample).toBeDefined();
+ expect(lookup(sample!)).toBe(code);
+ if(name==='山东旅游职业学院'){
+   const bridge=a.find(r=>r.universityMajorCode==='S1');
+   expect(bridge?.text).toContain('3+2专本贯通，衔接山东女子学院');
+   expect(lookup(bridge!)).toBe('540101');
+ }
+});
+
+it('河北单招、天津高中与安康三校生限定适用范围，专门依据不外推',()=>{
+ const t=plan.filter(r=>r.sourceId==='invschool-c8bd8e8063b3d683');
+ const a=plan.filter(r=>r.sourceId==='invschool-ab47e0f7b2131273'&&r.admissionType==='三校生');
+ expect(a).toHaveLength(3);
+ expect(a.map(r=>[r.majorName,r.planCount,r.educationLevel])).toEqual([['学前教育',50,'本科'],['旅游管理',50,'本科'],['电子商务',80,'本科']]);
+ const high=t.filter(r=>r.province==='天津'&&r.admissionType==='春季'&&r.category==='高中');
+ const single=t.filter(r=>r.province==='河北'&&r.admissionType==='单招');
+ expect(high).toHaveLength(8);
+ expect(single).toHaveLength(32);
+ for(const [group,hash] of [[a,'8e126b612aa175c'],[high,'d4eed3e6235ef0b'],[single,'cbfff91a58907de']] as const){
+  const ref=m.sources.find((s:{id:string})=>s.id===group[0]!.sourceId).channelEvidence.find((p:{sha256:string})=>p.sha256.startsWith(hash));
+  expect(ref.url).toMatch(/^https:\/\//);
+  expect(ref.locator).toBeTruthy();
+  for(const r of group){
+   expect(r.educationLevelSource).toBe('scope-'+ref.sha256.slice(0,16));
+   expect(r.educationLevel).toBe(r.admissionType==='三校生'?'本科':'专科');
+  }
+ }
+ const disputed=t.filter(r=>r.admissionType==='春季'&&['工程类','管理类'].includes(r.category??''));
+ expect(disputed).toHaveLength(50);
+ expect(disputed.every(r=>!r.educationLevel&&!r.educationLevelSource)).toBe(true);
+});

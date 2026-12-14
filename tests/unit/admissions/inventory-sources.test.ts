@@ -1,5 +1,6 @@
 import {majorCodeLookup} from '../../../src/modules/admissions/domain/major-query';
 import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
 import {expect,it} from 'vitest';
 type Row={schoolName:string;year:number;province:string;id:string;sourceId:string;majorName:string;category:string;planCount:number;sourceLocator:string;level:string;educationLevel:string;admissionType?:string;studyLength?:string;subjectRequirements?:string;text?:string};
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
@@ -28,27 +29,48 @@ it('requires traceable, positive disaggregated quotas and rejects overlap with e
  expect(new Set(inventory.map(r=>r.id)).size).toBe(inventory.length);
  const prior=new Set([...old,...added.map(key)]);
  const overlaps:Record<string,number>={};
+ const nanchang:Record<string,number>={};
+ const priorBachelor=new Set(added.filter(r=>r.schoolName==='南昌职业大学'&&r.educationLevel==='职业本科').map(key));
  for(const r of inventory){
    const s=sources.get(r.sourceId);
-   expect(s?.sha256).toMatch(/^[0-9a-f]{64}$/);
-   expect(s?.url).toMatch(/^https?:\/\//);
-   expect(s?.years).toContain(r.year);
-   expect(r.sourceLocator).toBeTruthy();
-   expect([r.level,Number.isSafeInteger(r.planCount)&&r.planCount>0,!!r.category]).toEqual(['major',true,true]);
-   expect(r.majorName).not.toMatch(/合计|小计|总计/);
+   // Keep every row in scope without constructing hundreds of thousands of matcher objects.
+   assert.ok(s,r.sourceId);
+   assert.match(s.sha256,/^[0-9a-f]{64}$/,r.sourceId);
+   assert.match(s.url,/^https?:\/\//,r.sourceId);
+   assert.ok(s.years.includes(r.year),r.id);
+   assert.ok(r.sourceLocator,r.id);
+   assert.equal(r.level,'major',r.id);
+   assert.ok(Number.isSafeInteger(r.planCount)&&r.planCount>0,r.id);
+   assert.ok(r.category,r.id);
+   assert.doesNotMatch(r.majorName,/合计|小计|总计/,r.id);
    if(s?.retrievedAt==='2026-12-13'){
-     expect(r.educationLevel).toBeTruthy();
-     expect(old.has(key(r)),key(r)).toBe(false);
+     assert.ok(r.educationLevel,r.id);
+     assert.equal(old.has(key(r)),false,key(r));
    }else{
      // Leave education level unknown if the school's own table does not specify it.
-     expect(s?.retrievedAt).toBe('2026-12-14');
-     if(r.educationLevel!==undefined)expect(['本科','专科','职业本科','普通本科']).toContain(r.educationLevel);
+     assert.equal(s.retrievedAt,'2026-12-14',r.sourceId);
+     if(r.educationLevel!==undefined)assert.ok(['本科','专科','职业本科','普通本科'].includes(r.educationLevel),r.id);
      if(prior.has(key(r))){
-       const channel=r.province==='上海'?r.admissionType:r.schoolName+'/'+r.province+'/'+r.admissionType;
-       overlaps[String(channel)]=(overlaps[String(channel)]??0)+1;
+       if(r.schoolName==='哈尔滨幼儿师范高等专科学校'){
+         expect([r.province,r.year,r.sourceId]).toEqual(['黑龙江',2025,'invschool-2aef7e6984c82fdd']);
+         expect(['单招考试','中高职贯通','职教高考','单独招生']).toContain(r.admissionType);
+       }else if(r.schoolName==='南昌职业大学'){
+         expect(old.has(key(r))).toBe(false);
+         expect(priorBachelor.has(key(r))).toBe(true);
+         expect(r.educationLevel).toBe('专科');
+         const pair=r.province+r.year;
+         nanchang[pair]=(nanchang[pair]??0)+1;
+       }else{
+         const channel=r.province==='上海'?r.admissionType:r.schoolName+'/'+r.province+'/'+r.admissionType;
+         overlaps[String(channel)]=(overlaps[String(channel)]??0)+1;
+       }
      }
    }
  }
+ expect(nanchang).toEqual({
+   山西2024:13,浙江2024:17,安徽2024:27,江西2024:31,河南2024:19,湖北2024:15,广东2024:15,海南2024:23,重庆2024:25,四川2024:27,
+   河北2026:8,浙江2026:10,安徽2026:8,江西2026:10,河南2026:8
+ });
  expect(overlaps).toEqual({'专科自主招生':433,'三校生高考':277,'宜春学院/福建/运动训练单招 / 非定向':4,'宜春学院/黑龙江/运动训练单招 / 非定向':1});
 });
 // Annual column subtotals printed at the head of the school's three public tables.
