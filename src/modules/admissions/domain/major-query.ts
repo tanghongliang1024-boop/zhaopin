@@ -173,9 +173,10 @@ export function hasFilingTable(province:string,year:string):boolean{
 export function publishedQuota(r:MajorRow & {round?:string|null;rawRow?:number}):boolean{
   if(r.type!=='admission'||r.level!=='major'||!r.schoolName?.trim()||!r.majorName?.trim()||
     !r.schoolCode?.trim()||!r.majorCode?.trim()||r.category!=='综合改革'||
-    !Number.isSafeInteger(r.planCount)||Number(r.planCount)<=0||!Number.isSafeInteger(r.rawRow))return false;
+    !Number.isSafeInteger(r.planCount)||Number(r.planCount)<=0||r.rawRow===undefined||!Number.isSafeInteger(r.rawRow))return false;
+  // One-based data rows in the three published workbooks. 浙江 2026 ends with a blank and a note.
   if(r.province==='山东'&&r.year===2025)
-    return r.sourceId==='national-sd2025'&&r.batch==='普通类常规批'&&r.round==='第1次志愿'&&r.rawRow!>=3;
+    return r.sourceId==='national-sd2025'&&r.batch==='普通类常规批'&&r.round==='第1次志愿'&&r.rawRow>=3&&r.rawRow<=21383;
   return r.province==='浙江'&&(r.year===2025||r.year===2026)&&r.sourceId==='national-zj'+r.year&&
-    r.batch==='普通类第一段'&&r.round==='平行志愿'&&r.rawRow!>=2;
+    r.batch==='普通类第一段'&&r.round==='平行志愿'&&r.rawRow>=2&&r.rawRow<=(r.year===2025?17891:18544);
 }
