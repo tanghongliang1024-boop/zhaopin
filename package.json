@@ -15,6 +15,7 @@
     "build": "node scripts/build/growth.mjs && node scripts/build/school-profile.mjs dist && node --import tsx scripts/build/major-query.mjs && node scripts/build/job-snapshot-client.mjs && node scripts/build/graduation.mjs && node scripts/build/journey.mjs",
     "check:fast": "npm run typecheck && npm run lint:architecture && npm run test:unit && npm run build",
     "check:release": "node scripts/test/release.mjs",
+    "audit:admissions": "node --import tsx scripts/test/business-acceptance.ts --require-clean-screen",
     "audit:business": "node --import tsx scripts/test/business-acceptance.ts",
     "check:release:full": "node scripts/test/release.mjs --full",
     "build:school-profile": "node scripts/build/school-profile.mjs dist",

@@ -52,7 +52,9 @@ jobs:
         if: always()
         with:
           name: business-acceptance
-          path: .test-artifacts/business/report.json
+          path: |
+            .test-artifacts/business/report.json
+            .test-artifacts/business/admissions-gaps.json
           if-no-files-found: error
           include-hidden-files: true
       - uses: actions/upload-artifact@v4

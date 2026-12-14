@@ -2,6 +2,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {runInNewContext} from 'node:vm';
+import {createPlanScreen, type PlanRow} from './admissions-screening';
+import {officialChecks} from './admissions-references';
 import {inspectSzuSources} from './szu-sources';
 import {makeAdmissionOptions, type AdmissionRecord, type AdmissionSource} from '../../../src/modules/journey-match-v4/domain/admissions';
 
@@ -48,6 +50,7 @@ export function auditAdmissions(){
   const issues:string[]=[], gaps:string[]=[];
   const metrics={year,version:'',records:0,plans:0,bandReady:0,catalogMapped:0,withHistory:0,
     rowsByType:{} as Record<string,number>,provinces:[] as ProvinceCoverage[]};
+  let screening:ReturnType<ReturnType<typeof createPlanScreen>['finish']>|undefined;
   try {
     const manifest:Manifest=JSON.parse(readFileSync(join(db,'manifest.json'),'utf8'));
     metrics.version=manifest.version;
@@ -58,13 +61,16 @@ export function auditAdmissions(){
     const sourceIds=new Set(manifest.sources.map(s=>s.id));
     const szuRows:AdmissionRecord[]=[];
     if(sourceIds.size!==manifest.sources.length||manifest.sources.some(s=>!s.id||!/^https?:\/\//.test(s.url))) issues.push('来源注册缺失、重复或地址无效');
-    const context={window:{} as {GaojiuAdmissionsData?:{schools:{name:string}[]}}};
+    const context={window:{} as {GaojiuAdmissionsData?:{schools:{name:string;code:string;ownership?:string}[]}}};
     runInNewContext(readFileSync(join(dist,'admissions-data.js'),'utf8'),context,{timeout:5000});
-    const schools=new Set(context.window.GaojiuAdmissionsData!.schools.map(s=>s.name));
+    const directory=context.window.GaojiuAdmissionsData!.schools;
+    const schools=new Set(directory.map(s=>s.name));
+    const screen=createPlanScreen(directory,expectedProvinces,[2024,2025,2026],officialChecks);
     const ids=new Set<string>(), files=new Set<string>(), digests=new Map<string,Buffer>();
     const sha=(input:string)=>createHash('sha256').update(input.replace(/\r\n/g,'\n')).digest();
     digests.set('manifest.json',sha(readFileSync(join(db,'manifest.json'),'utf8')));
     for(const entry of entries){
+      const forScreen:PlanRow[]=[];
       const result:ProvinceCoverage={province:entry.province,plans:0,exactSchools:0,bandReady:0,withHistory:0,catalogMapped:0,years:{}};
       const exact=new Set<string>(),groups=new Map<string,AdmissionRecord[]>();
       for(const file of entry.files){
@@ -84,6 +90,7 @@ export function auditAdmissions(){
         metrics.rowsByType[file.type]=(metrics.rowsByType[file.type]??0)+records.length;
         const counts=result.years[file.year]??={plan:0,admission:0,rank:0};
         if(file.type==='rank'||file.type==='admission'||file.type==='plan')counts[file.type]+=records.length;
+        if(file.type==='plan'||file.type==='admission')for(const row of records)forScreen.push(row);
         // Match the production adapter's five prior years and target-year plans.
         const useShard=file.type==='plan'?file.year===year:
           (file.type==='admission'||file.type==='rank')&&file.year<year&&file.year>=year-5;
@@ -98,6 +105,7 @@ export function auditAdmissions(){
           const group=groups.get(row.category)??[];group.push(row);groups.set(row.category,group);
         }
       }
+      screen.province(entry.province,forScreen);
       for(const [subjectGroup,rows] of groups){
         // Supply all applicable prior ranks so missing user inputs cannot manufacture a data gap.
         const options=makeAdmissionOptions({province:entry.province,year,subjectGroup,majorQuery:'',studentRank:10000,
@@ -115,6 +123,7 @@ export function auditAdmissions(){
       result.exactSchools=exact.size;metrics.provinces.push(result);
       metrics.plans+=result.plans;metrics.bandReady+=result.bandReady;metrics.withHistory+=result.withHistory;metrics.catalogMapped+=result.catalogMapped;
     }
+    screening=screen.finish();
     issues.push(...inspectSzuSources(szuRows,manifest.sources));
     for(const key of ['plan','admission','rank','cutoff','rule']){
       if((metrics.rowsByType[key]??0)!==manifest.totals[key])issues.push(`${key} 总数与清单不符`);
@@ -130,5 +139,5 @@ export function auditAdmissions(){
     if(metrics.bandReady<metrics.plans)gaps.push(`${year}年三年可比分层 ${metrics.bandReady}/${metrics.plans} 条计划，至少关联过一年历史资料的有 ${metrics.withHistory} 条`);
     if(metrics.catalogMapped<metrics.plans)gaps.push(`${year}年已关联国家目录专业代码 ${metrics.catalogMapped}/${metrics.plans} 条计划`);
   } catch(error){issues.push(`发布数据无法审计：${error instanceof Error?error.message:String(error)}`);}
-  return {issues,gaps,metrics};
+  return {issues,gaps,metrics,screening};
 }
