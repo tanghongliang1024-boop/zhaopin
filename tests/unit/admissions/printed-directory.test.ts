@@ -7,6 +7,13 @@ type Link={raw:string;scope:string;related:string;province:string;year:number;co
 const page={window:{} as {GaojiuMajorQuery:{printedPlans:(q:string,exact?:boolean)=>Link[]}}};
 runInNewContext(readFileSync('dist/major-query.js','utf8'),page);
 const {printedPlans}=page.window.GaojiuMajorQuery;
+it('宁夏工商按年度列出前身，2024 七省不混入现校',()=>{
+ const related=printedPlans('宁夏工商职业技术大学',true);
+ expect(related.filter(r=>r.year===2025)).toEqual([{raw:'宁夏工商职业技术学院',scope:'历史前身',related:'宁夏工商职业技术大学',province:'宁夏',year:2025,count:47}]);
+ const a=related.filter(r=>r.year===2024);
+ expect(a.map(r=>[r.province,r.count]).sort()).toEqual([['宁夏',82],['新疆',15],['甘肃',10],['河北',6],['河南',4],['四川',3],['山东',1]].sort());
+ expect(a.every(r=>r.raw==='宁夏工商职业技术学院'&&r.year===2024&&r.scope==='历史前身')).toBe(true);
+});
 it('preserves conflicting names, brackets and history without attaching them to the main school',()=>{
  const old=printedPlans('昆明科技职业大学',true);
  expect(old.filter(r=>r.raw==='云南经贸外事职业学院'&&r.province==='黑龙江')).toEqual([
@@ -20,11 +27,11 @@ it('preserves conflicting names, brackets and history without attaching them to 
  expect(printedPlans('香港城市大学',true)).toContainEqual(expect.objectContaining({province:'福建',year:2025,count:7,related:''}));
  expect(printedPlans('不存在的院校')).toEqual([]);
 });
-it('reconciles 629 exact province-year selections with the published records, separately from catalogue rows',()=>{
+it('reconciles 637 exact province-year selections with the published records, separately from catalogue rows',()=>{
  const directory=printedPlans('');
  const names=new Set(directory.map(r=>r.raw));
- expect(names.size).toBe(213);
- expect(directory.length).toBe(571+50+8);
+ expect(names.size).toBe(214);
+ expect(directory.length).toBe(571+50+8+8);
  const key=(name:string,province:string,year:number)=>JSON.stringify([name,province,year]);
  const counts=new Map<string,number>(),scopes:Record<string,number>={};
  const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
@@ -48,5 +55,5 @@ it('reconciles 629 exact province-year selections with the published records, se
     scopes[a.scope]=(scopes[a.scope]??0)+a.count;
  }
  expect(counts.size).toBe(0);
- expect(scopes).toEqual({'历史前身':1406+1151+86,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
+ expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
 });
