@@ -103,17 +103,25 @@ test('the minimum WebView fallback is present offline and uses no scripts', asyn
 test('Android delivers every SZU origin/year and all currently named AI education plan rows', async () => {
   const { provinces } = await bundledJson('admissions-db/manifest.json');
   const { byCode } = await bundledJson('major-coverage.json');
-  assert.equal(byCode['040117TK'].filter(r => r[1] === 2026).length, 15);
-  assert.equal(byCode['040117TK'].reduce((n,r) => n + r[2], 0), 26);
+  assert.equal(byCode['040117TK'].filter(r => r[1] === 2026).length, 16);
+  assert.equal(byCode['040117TK'].reduce((n,r) => n + r[2], 0), 29);
+  const shangqiu = [];
+  assert.deepEqual(byCode['040117TK'].filter(r=>r[3].includes('商丘工学院')).map(r=>r.slice(0,3)), [['河南',2026,4],['新疆',2026,1]]);
   let count = 0;
   for (const { province, files } of provinces) {
     for (const year of [2024,2025,2026]) {
       const plans = files.filter(f => f.type === 'plan' && f.year === year);
       const pages = await Promise.all(plans.map(f => bundledJson('admissions-db/' + f.file)));
-      const rows = pages.flatMap(p => p.records).filter(r => r.schoolName === '深圳大学');
+      const records = pages.flatMap(p => p.records);
+      const rows = records.filter(r => r.schoolName === '深圳大学');
+      for(const r of records)if(r.schoolName==='商丘工学院' && r.majorName==='人工智能教育'){
+        shangqiu.push([province,year,r.category,r.planCount]);
+      }
       assert.ok(rows.some(r => r.majorName && r.planCount > 0 && r.sourceLocator), province + year);
       count++;
     }
   }
   assert.equal(count, 93);
+  // 2026 school prospectus, rows 51, 52, 113, including the new Xinjiang entry.
+  assert.deepEqual(shangqiu.sort(), [['河南',2026,'历史类',100],['河南',2026,'物理类',16],['新疆',2026,'文史',8]].sort());
 });
