@@ -214,6 +214,15 @@
     };
     field.value=related.length?state.school:state.q;
     let ready=false;
+    // Keep predecessor records under their printed names. Surface direct links
+    // for this origin and year without merging them into the present school.
+    const historical=related.filter(item=>item.scope==='历史前身'&&item.related===state.school&&
+      item.province===state.province&&(!state.year||String(item.year)===state.year));
+    if(historical.length){
+      show([...historical,...related.filter(item=>!historical.includes(item))]);
+      ready=true;
+      panel.open=true;
+    }
     panel.addEventListener('toggle',()=>{
       if(panel.open&&!ready){show(related.length?related:search(field.value));ready=true;}
     });

@@ -64,3 +64,33 @@ it('checks published headings and provincial codes against the original source a
  }
  expect(total).toEqual({福建:1463,西藏:1097,黑龙江:271});
 });
+it('前身四组历史计划保留省表原名，不能作为新校的当年计划',()=>{
+  const name='湖北三峡职业技术大学',match=query(name),printed=query('湖北三峡职业技术学院');
+  const manifest=db('manifest.json');
+  for(const [province,year,count] of [['黑龙江',2024,5],['黑龙江',2025,3],['福建',2024,5],['福建',2025,3]] as const){
+    const files=manifest.provinces.find((p:{province:string})=>p.province===province).files;
+    const rows=[];
+    for(const f of files)if(f.type==='plan'&&f.year===year){
+      for(const r of db(f.file).records)if(printed(r.schoolName,r))rows.push(r);
+    }
+    expect(rows).toHaveLength(count);
+    expect(rows.every(r=>r.schoolName==='湖北三峡职业技术学院'&&!match(r.schoolName,r))).toBe(true);
+    expect(rows.reduce((n,r)=>n+r.planCount,0)).toBe(10);
+    for(const r of rows)for(const wrong of [{sourceId:'other'},{type:'admission'},{year:2026},{schoolCode:'0000'},{province:'湖南'}]){
+      expect(match(r.schoolName,{...r,...wrong})).toBe(false);
+    }
+  }
+});
+it('湖北三峡升格前各省只能由前身原名查询，不能把 2024、2025 的专科改为新校招生',()=>{
+  const counts:Record<number,number>={2024:0,2025:0};
+  const current=query('湖北三峡职业技术大学'),historical=query('湖北三峡职业技术学院');
+  for(const p of db('manifest.json').provinces)for(const f of p.files)if(f.type==='plan'&&f.year<2026){
+    for(const r of db(f.file).records)if(r.schoolName.startsWith('湖北三峡职业技术')){
+      expect(current(r.schoolName,r),r.id).toBe(false);
+      expect(historical(r.schoolName,r)).toBe(true);
+      expect(r.educationLevel).toBe('专科');
+      counts[r.year]=(counts[r.year]??0)+1;
+    }
+  }
+  expect(counts).toEqual({2024:699+5+5,2025:452+3+3});
+});
