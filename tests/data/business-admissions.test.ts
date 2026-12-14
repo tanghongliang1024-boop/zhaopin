@@ -25,6 +25,22 @@ describe('admission release acceptance',()=>{
     expect(screen.references).toHaveLength(5);
     expect(screen.summary.mappedPlans+screen.summary.unlinkedPlans+screen.summary.nonMajorPlans).toBe(report.metrics.rowsByType.plan);
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
+    if(report.metrics.version==='20261214-official-10'){
+      expect(screen.summary.referenceGaps).toBe(0);
+      expect(screen.summary.unlinkedPlans).toBe(4758);
+      expect(screen.summary.unlinkedAdmissions).toBe(12224);
+      expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
+      expect(screen.summary.blocked).toBe(true);
+      // Group results cannot certify the individual programs or the full set of channels.
+      for(const [name,province,year,count] of [
+        ['宜春学院','江西',2025,68],['宜春学院','湖南',2026,53],
+        ['萍乡学院','江西',2025,48],['萍乡学院','湖南',2026,20]
+      ] as const){
+        const gap=screen.queue.find(c=>c.name===name&&c.province===province&&c.year===year);
+        expect(gap?.plans).toBe(count);
+        expect(gap?.unmatched.length).toBeGreaterThan(0);
+      }
+    }
     // Cross-checked independently on the December snapshot. Do not pin omissions on later releases.
     if(report.metrics.version==='20261213-official-9'){
       expect(screen.summary).toMatchObject({status:'待补录核查',mappedPlans:343984,unlinkedPlans:4758,
