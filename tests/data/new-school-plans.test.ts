@@ -298,3 +298,40 @@ it('苏州大学应用技术学院 2026 省外 PDF 与江苏独立，按 14 省 
  expect(a.find(r=>r.sourceLocator==='PDF第1页第3行第22列（序号1）')).toMatchObject({majorName:'电气工程及其自动化',province:'江西',category:'物理',planCount:4});
  expect(manifest.sources.find((s:{id:string})=>s.id===a[0]!.sourceId).notes).toContain('/1105/4997.htm');
 });
+
+it('郑州工商两年专科单招按章程第六条定位河南，2025 分三类，2026 不擅分',()=>{
+ const a=rows('郑州工商学院',2025,'112d8acf0b460526');
+ const b=rows('郑州工商学院',2026,'4e7afdbb1c34ddbb');
+ expect(a).toHaveLength(9);expect(total(a)).toBe(120);
+ expect(b).toHaveLength(21);expect(total(b)).toBe(470);
+ expect([...a,...b].every(r=>r.province==='河南'&&r.educationLevel==='专科'&&r.admissionType==='专科单招'&&r.studyLength==='3年')).toBe(true);
+ expect(['文科','理科','对口'].map(c=>total(a.filter(r=>r.category===c)))).toEqual([68,34,18]);
+ const flight=a.filter(r=>r.majorName==='空中乘务');
+ expect(total(flight)).toBe(15);
+ expect(flight.every(r=>!r.majorCode&&r.text?.includes('550405'))).toBe(true);
+ expect(b.every(r=>r.category==='原表未分科类')).toBe(true);
+ expect(b.find(r=>r.majorName==='空中乘务')).toMatchObject({planCount:20,majorCode:'500405'});
+ expect(b.find(r=>r.majorCode==='510209')).toMatchObject({majorName:'人工智能技术应用',planCount:20});
+ for(const [data,part]of [[a,'61623'],[b,'70138']]as const){
+  const note=manifest.sources.find((s:{id:string})=>s.id===data[0]!.sourceId).notes;
+  expect(note).toContain('第六条');expect(note).toContain('content-'+part+'.html');
+ }
+});
+it('淮南师范 2025 分省表保留明确的科类和定向性质，不把不分省列分给安徽',()=>{
+ const a=rows('淮南师范学院',2025,'094fb252105dc78b');
+ expect(a).toHaveLength(313);expect(total(a)).toBe(2587);
+ expect(new Set(a.map(r=>r.sourceLocator)).size).toBe(313);
+ for(const [province,n] of Object.entries({上海:20,云南:23,内蒙古:15,四川:45,宁夏:52,安徽:1724,山东:80,山西:30,广西:25,新疆:51,江苏:50,江西:155,河北:44,河南:85,浙江:32,湖北:50,甘肃:61,贵州:25,重庆:20})){
+  expect(total(a.filter(r=>r.province===province))).toBe(n);
+ }
+ expect(a.filter(r=>r.admissionType==='普通类（定向）')).toHaveLength(8);
+ expect(a.filter(r=>r.admissionType==='民族班（非定向）')).toHaveLength(3);
+ expect(a.every(r=>r.educationLevel==='本科'&&['理工/物理类','文史/历史类','综合改革'].includes(r.category!))).toBe(true);
+ const mechanical=a.filter(r=>r.majorName==='机械设计制造及其自动化');
+ expect(total(mechanical)).toBe(80);
+ expect(mechanical.every(r=>r.text?.includes('机械设计制造及其自动')&&r.subjectRequirements==='物理+化学')).toBe(true);
+ expect(a.some(r=>r.province==='安徽'&&r.category==='文史/历史类'&&r.majorName==='小学教育'&&r.planCount===32)).toBe(true);
+ expect(a.filter(r=>r.province==='江西'&&r.majorName==='汉语言文学'&&r.category==='文史/历史类')).toMatchObject([{planCount:4}]);
+ expect(a.filter(r=>r.province==='新疆'&&r.majorName==='汉语言文学'&&r.planCount===2)).toHaveLength(2);
+ expect(a.every(r=>r.province!=='不分省')).toBe(true);
+});
