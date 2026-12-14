@@ -30,10 +30,13 @@ it('不同平台的选科、科类、口试和专业代号不串列',()=>{
   expect(published('烟台大学','江西',2025)).toContainEqual(expect.objectContaining({majorName:'法学',category:'历史类',planCount:2}));
   expect(published('伊春职业学院','江西',2025)).toContainEqual(expect.objectContaining({majorName:'药学',category:'历史类',educationLevel:'专科',planCount:2}));
 });
-it('未知层次不推断，无法区分的同名音乐学待核',()=>{
+it('按章程补层次，未注明的批次和未取证层次仍留空，同名音乐学待核',()=>{
   const a=published('长沙学院','湖南',2026).find(r=>r.majorName==='思想政治教育'&&r.category==='历史类');
   expect(a?.planCount).toBe(41);
-  expect(a?.educationLevel).toBeUndefined();
+  expect(a?.educationLevel).toBe('本科');
+  const other=published('北京航空航天大学','北京',2026).find(r=>r.majorName==='计算机科学与技术（拔尖学生培养计划）');
+  expect(other?.planCount).toBe(3);
+  expect(other?.educationLevel).toBeUndefined();
   expect(a?.batch).toBeUndefined();
   const b=published('广西大学','湖南',2026);
   expect(b).toContainEqual(expect.objectContaining({majorName:'汉语言文学',category:'历史类',planCount:5}));

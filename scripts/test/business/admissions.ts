@@ -19,7 +19,7 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Source reconciliation and exclusions: docs/testing/全国分省原件补录复验.md and 全国招生扩充及查重复验.md
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
-const snapshot={version:'20261214-official-10',sha256:'7f972f71bb74302ecc582cd02fb8c92b95407af020827e9fbf7d3e9dfdcd0181'};
+const snapshot={version:'20261214-official-11',sha256:'b4e88d0f2ad6432c0dc5518822d2b7a935225740eddeb4f5389b0d68d1d7b990'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];

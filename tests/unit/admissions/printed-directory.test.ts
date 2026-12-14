@@ -20,11 +20,11 @@ it('preserves conflicting names, brackets and history without attaching them to 
  expect(printedPlans('香港城市大学',true)).toContainEqual(expect.objectContaining({province:'福建',year:2025,count:7,related:''}));
  expect(printedPlans('不存在的院校')).toEqual([]);
 });
-it('reconciles 571 exact province-year selections with the published records, separately from catalogue rows',()=>{
+it('reconciles 621 exact province-year selections with the published records, separately from catalogue rows',()=>{
  const directory=printedPlans('');
  const names=new Set(directory.map(r=>r.raw));
  expect(names.size).toBe(213);
- expect(directory.length).toBe(571);
+ expect(directory.length).toBe(571+50);
  const key=(name:string,province:string,year:number)=>JSON.stringify([name,province,year]);
  const counts=new Map<string,number>(),scopes:Record<string,number>={};
  const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
@@ -48,5 +48,5 @@ it('reconciles 571 exact province-year selections with the published records, se
     scopes[a.scope]=(scopes[a.scope]??0)+a.count;
  }
  expect(counts.size).toBe(0);
- expect(scopes).toEqual({'历史前身':1406,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
+ expect(scopes).toEqual({'历史前身':1406+1151,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
 });
