@@ -20,11 +20,32 @@ describe('admission release acceptance',()=>{
   it('replays published 2026 plans and distinguishes the PRD three-year gap from damaged files',()=>{
     const report=auditAdmissions();
     expect(report.issues).toEqual([]);
+    expect(report).toHaveProperty('screening.summary.cells',2952*31*3);
+    const screen=report.screening!;
+    expect(screen.references).toHaveLength(5);
+    expect(screen.summary.mappedPlans+screen.summary.unlinkedPlans+screen.summary.nonMajorPlans).toBe(report.metrics.rowsByType.plan);
+    expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
+    // Cross-checked independently on the December snapshot. Do not pin omissions on later releases.
+    if(report.metrics.version==='20261213-official-9'){
+      expect(screen.summary).toMatchObject({status:'待补录核查',mappedPlans:343984,unlinkedPlans:4758,
+        mappedAdmissions:115438,unlinkedAdmissions:12224,resultsWithoutPlan:11723,partialSchools:1856});
+      expect(screen.noPlanSchools).toHaveLength(692);
+      expect(screen.referenceGaps).toHaveLength(5);
+      for(const [name,jiangxi,hunan] of [['萍乡学院',6,5],['宜春学院',10,11]] as const){
+        expect(screen.queue).toEqual(expect.arrayContaining([
+          expect.objectContaining({name,province:'江西',year:2025,plans:0,admissions:jiangxi}),
+          expect.objectContaining({name,province:'湖南',year:2026,plans:0,admissions:hunan})
+        ]));
+      }
+      const xtu=screen.queue.find(c=>c.name==='湘潭大学'&&c.province==='河北'&&c.year===2026);
+      expect(xtu?.plans).toBe(3);
+      expect(xtu?.unmatched).toHaveLength(77);
+    }
     expect(report.metrics.provinces).toHaveLength(31);
     expect(report.metrics.plans).toBeGreaterThanOrEqual(82102);
     expect(report.metrics.provinces.find(p=>p.province==='湖南')?.plans).toBeGreaterThanOrEqual(902);
     expect(report.metrics.provinces.reduce((sum,p)=>sum+p.plans,0)).toBe(report.metrics.plans);
     expect(report.metrics.provinces.reduce((sum,p)=>sum+p.bandReady,0)).toBe(report.metrics.bandReady);
     expect(report.gaps.some(g=>g.includes('三年'))).toBe(report.metrics.bandReady<report.metrics.plans);
-  },30000);
+  },120000); // All plan and result headings are now evaluated against the entire school directory.
 });
