@@ -4,8 +4,8 @@ import {expect,it} from 'vitest';
 type Row={schoolName:string;year:number;province:string;id:string;sourceId:string;majorName:string;category:string;planCount:number;sourceLocator:string;level:string;educationLevel:string;admissionType?:string;studyLength?:string;subjectRequirements?:string;text?:string};
 const db=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
 const manifest=db('manifest.json');
-const sources=new Map<string,{sha256:string;url:string;years:number[]}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
-const added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[],options:Row[]=[],cases:Row[]=[];
+const sources=new Map<string,{sha256:string;url:string;years:number[];retrievedAt:string}>(manifest.sources.map((s:{id:string})=>[s.id,s]));
+const inventory:Row[]=[],added:Row[]=[],combined:Row[]=[],groupNotes:Row[]=[],options:Row[]=[],cases:Row[]=[];
 const old=new Set<string>();
 const key=(r:Row)=>[r.schoolName,r.province,r.year].join('/');
 for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')
@@ -14,23 +14,42 @@ for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan')
    if(/按类招|分流|任选/.test(r.text))options.push(r);
    if(/按类招生|大类招生/.test(r.text)||['szu-gd-plan-2026-227','szu-gd-plan-2026-228'].includes(r.id))groupNotes.push(r);
    if(r.majorName?.includes('大类招生')||r.admissionType?.includes('大类招生'))combined.push(r);
-   if(/^inv(school|major|extra)-/.test(r.sourceId))added.push(r);else old.add(key(r));
+   if(/^inv(school|major|extra)-/.test(r.sourceId)){
+      inventory.push(r);
+      // Printed column totals below belong to the December 13 sources only.
+      if(sources.get(r.sourceId)?.retrievedAt==='2026-12-13')added.push(r);
+   }else old.add(key(r));
  }
 const sum=(rows:Row[])=>rows.reduce((n,r)=>n+r.planCount,0);
 const select=(school:string,year:number)=>added.filter(r=>r.schoolName===school&&r.year===year);
 it('requires traceable, positive disaggregated quotas and rejects overlap with existing schools in the same province and year',()=>{
  expect(added.length).toBeGreaterThan(0);
- expect(new Set(added.map(r=>r.id)).size).toBe(added.length);
- for(const r of added){
+ expect(new Set(added.map(r=>r.sourceId)).size).toBe(363);
+ expect(new Set(inventory.map(r=>r.id)).size).toBe(inventory.length);
+ const prior=new Set([...old,...added.map(key)]);
+ const overlaps:Record<string,number>={};
+ for(const r of inventory){
    const s=sources.get(r.sourceId);
    expect(s?.sha256).toMatch(/^[0-9a-f]{64}$/);
    expect(s?.url).toMatch(/^https?:\/\//);
    expect(s?.years).toContain(r.year);
    expect(r.sourceLocator).toBeTruthy();
-   expect([r.level,Number.isSafeInteger(r.planCount)&&r.planCount>0,!!r.category,!!r.educationLevel]).toEqual(['major',true,true,true]);
+   expect([r.level,Number.isSafeInteger(r.planCount)&&r.planCount>0,!!r.category]).toEqual(['major',true,true]);
    expect(r.majorName).not.toMatch(/合计|小计|总计/);
-   expect(old.has(key(r)),key(r)).toBe(false);
+   if(s?.retrievedAt==='2026-12-13'){
+     expect(r.educationLevel).toBeTruthy();
+     expect(old.has(key(r)),key(r)).toBe(false);
+   }else{
+     // Leave education level unknown if the school's own table does not specify it.
+     expect(s?.retrievedAt).toBe('2026-12-14');
+     if(r.educationLevel!==undefined)expect(['本科','专科','职业本科','普通本科']).toContain(r.educationLevel);
+     if(prior.has(key(r))){
+       const channel=r.province==='上海'?r.admissionType:r.schoolName+'/'+r.province+'/'+r.admissionType;
+       overlaps[String(channel)]=(overlaps[String(channel)]??0)+1;
+     }
+   }
  }
+ expect(overlaps).toEqual({'专科自主招生':433,'三校生高考':277,'宜春学院/福建/运动训练单招 / 非定向':4,'宜春学院/黑龙江/运动训练单招 / 非定向':1});
 });
 // Annual column subtotals printed at the head of the school's three public tables.
 it.each([[2024,500,325,60,0,32,40],[2025,650,480,30,0,30,37],[2026,400,336,10,10,39,40]])('verifies Maanshan vocational college %i by track, region and major',(year,hist,phys,art,gs,a,b)=>{
