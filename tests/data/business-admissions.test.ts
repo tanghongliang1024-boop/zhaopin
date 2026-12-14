@@ -27,8 +27,15 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-11'?0:86)+(report.metrics.version==='20261214-official-13'?168:0));
-      expect(screen.summary.unlinkedAdmissions).toBe(12224);
+      if(report.metrics.version==='20261214-official-14'){
+        expect(screen.summary).toMatchObject({mappedPlans:397113,unlinkedPlans:6163,mappedAdmissions:115438,unlinkedAdmissions:12227});
+        // The three recovered campus rows must remain individually discoverable without a parent link.
+        expect(screen.unlinked.filter(r=>r.sourceId==='national-nx2025'&&r.schoolCode==='6513').map(r=>r.groupCode).sort())
+          .toEqual(['0A1','502','5A3']);
+      }else{
+        expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-11'?0:86)+(report.metrics.version==='20261214-official-13'?168:0));
+        expect(screen.summary.unlinkedAdmissions).toBe(12224);
+      }
       expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
       if(!['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){
