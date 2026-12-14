@@ -25,9 +25,9 @@ describe('admission release acceptance',()=>{
     expect(screen.references).toHaveLength(5);
     expect(screen.summary.mappedPlans+screen.summary.unlinkedPlans+screen.summary.nonMajorPlans).toBe(report.metrics.rowsByType.plan);
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
-    if(['20261214-official-10','20261214-official-11'].includes(report.metrics.version)){
+    if(['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){
       expect(screen.summary.referenceGaps).toBe(0);
-      expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151);
+      expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-12'?86:0));
       expect(screen.summary.unlinkedAdmissions).toBe(12224);
       expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
