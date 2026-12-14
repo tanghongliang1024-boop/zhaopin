@@ -10,7 +10,7 @@ const context={window:{} as {GaojiuAdmissionsData:{majors:{name:string,level:str
 runInNewContext(readFileSync('dist/admissions-data.js','utf8'),context);
 const {schools,majors}=context.window.GaojiuAdmissionsData;
 const lookup=majorCodeLookup(majors,schools);
-type Row=PlanRow&{sourceLocator?:string};
+type Row=PlanRow&{sourceLocator?:string;studyLength?:string};
 const byName=new Map<string,Row[]>();
 for(const p of manifest.provinces)for(const f of p.files)if(f.type==='plan'){
  for(const r of read(f.file).records){
@@ -218,4 +218,83 @@ it.each([
   expect(note).toContain('第一章第二条 http://zsw.nxgs.edu.cn/info/1003/'+doc+'.htm');
   expect(note.match(/\/1003\/11\d\d\.htm/g)).toEqual(['/1003/'+doc+'.htm']);
  }
+});
+
+it.each([
+ [2025,'9a28f9eda50d1291',242,8440,7865,6,1600,5,3],
+ [2026,'1362b7227ed42c34',247,7300,6686,4,400,8,10]
+] as const)('河南牧业经济学院 %i 校方查询页按全年、各省、层次和新疆班别复核',(year,hash,count,places,henan,vc,quota,ethnic,ordinary)=>{
+ const a=rows('河南牧业经济学院',year,hash);
+ expect(a).toHaveLength(count);
+ expect(total(a)).toBe(places);
+ expect(new Set(a.map(r=>r.sourceLocator)).size).toBe(count);
+ const expected:Record<string,number>={河南:henan,安徽:80,四川:75,河北:75,山东:53,甘肃:35,陕西:30,云南:30,江西:25,吉林:25,山西:25,贵州:20,内蒙古:19,湖南:14,重庆:14,湖北:12,浙江:10,
+  ...year===2025?{天津:5,广西:20,新疆:8}:{天津:14,广西:40,新疆:18}};
+ expect(new Set(a.map(r=>r.province))).toEqual(new Set(Object.keys(expected)));
+ for(const [p,n]of Object.entries(expected))expect(total(a.filter(r=>r.province===p))).toBe(n);
+ const vocational=a.filter(r=>r.educationLevel==='专科');
+ expect(vocational).toHaveLength(vc);expect(total(vocational)).toBe(quota);
+ expect(vocational.every(r=>r.province==='河南'&&r.batch?.includes('专科'))).toBe(true);
+ expect(a.filter(r=>r.educationLevel==='本科')).toHaveLength(count-vc);
+ const xinjiang=a.filter(r=>r.province==='新疆');
+ expect(xinjiang.every(r=>!r.subjectRequirements)).toBe(true);
+ expect(total(xinjiang.filter(r=>r.admissionType==='民族班'))).toBe(ethnic);
+ expect(total(xinjiang.filter(r=>r.admissionType==='普通类'))).toBe(ordinary);
+ expect(a.filter(r=>r.province==='河南'&&r.majorName==='大数据与会计'&&r.category==='历史类')).toContainEqual(expect.objectContaining({schoolCode:'6047',educationLevel:'专科',groupCode:'204',planCount:120,subjectRequirements:'历史+不限',campus:'英才',studyLength:'3年'}));
+ expect(a.find(r=>r.province==='湖南'&&r.majorName==='审计学'&&r.category==='历史类')).toMatchObject({planCount:1,educationLevel:'本科',subjectRequirements:'不提科目要求'});
+});
+
+it.each([
+ [2024,'aef01287c4159df7',223,6989,17,6373,18,14],
+ [2025,'d12dd67ae325b2b9',237,5143,18,4369,25,20]
+] as const)('郑州工商学院 %i 按列核对表格，保留原表校区及河南组号范围',(year,hash,n,quota,provs,local,jx,hn)=>{
+ const a=rows('郑州工商学院',year,hash);
+ expect(a).toHaveLength(n);expect(total(a)).toBe(quota);
+ expect(new Set(a.map(r=>r.province)).size).toBe(provs);
+ expect(total(a.filter(r=>r.province==='河南'))).toBe(local);
+ expect(total(a.filter(r=>r.province==='江西'))).toBe(jx);
+ expect(total(a.filter(r=>r.province==='湖南'))).toBe(hn);
+ expect(a.some(r=>r.province!=='河南'&&r.groupCode)).toBe(false);
+ const notes=manifest.sources.find((s:{id:string})=>s.id===a[0]!.sourceId).notes;
+ expect(notes).toContain('兰考校区');expect(notes).toContain('第二学年迁回郑州校区');
+ if(year===2024){
+  expect(a.some(r=>/^原表第(18|42)行/.test(r.sourceLocator!))).toBe(false);
+  expect(a.filter(r=>r.admissionType==='专科单招')).toHaveLength(12);
+  expect(a.some(r=>r.groupCode||r.subjectRequirements)).toBe(false);
+ }else{
+  expect(a.find(r=>r.sourceLocator==='原表第3行第18列')).toMatchObject({groupCode:'101',majorName:'电气工程及其自动化',subjectRequirements:'物理化学',province:'河南',planCount:148});
+  expect(a.find(r=>r.sourceLocator==='原表第4行第9列')).toMatchObject({category:'综合改革',province:'天津',planCount:1});
+  expect(notes).toContain('艺术本科录取规则');
+ }
+});
+it('苏州大学应用技术学院江苏两图按十组核对，保留艺术批、合作办学国外学费条件',()=>{
+ const a=[...rows('苏州大学应用技术学院',2026,'827c81af9db67289'),...rows('苏州大学应用技术学院',2026,'c09ad3e728c6ceb7')];
+ expect(a).toHaveLength(33);expect(total(a)).toBe(1195);
+ expect(a.every(r=>r.province==='江苏'&&r.educationLevel==='本科')).toBe(true);
+ for(const [i,n]of [141,78,71,68,283,162,152,80,156,4].entries())expect(total(a.filter(r=>r.groupCode===String(183401+i)))).toBe(n);
+ const abroad=a.find(r=>r.universityMajorCode==='29')!;
+ expect(abroad).toMatchObject({planCount:80,groupCode:'183408',tuition:'27600',subjectRequirements:'化学'});
+ expect(abroad.text).toContain('学费按美方的标准收取');
+ expect(a.find(r=>r.universityMajorCode==='33')?.batch).toContain('艺术类提前录取');
+});
+it('淮南师范学院 2026 暂缓安徽、不分省与原表间名额冲突的两专业，不推算科类',()=>{
+ const a=rows('淮南师范学院',2026,'26dba393e64ec0c3');
+ expect(a).toHaveLength(320);
+ expect(total(a)).toBe(973);
+ expect(new Set(a.map(r=>r.province)).size).toBe(19);
+ expect(a.every(r=>r.category==='原表未分科类'&&!['安徽','不分省'].includes(r.province!)&&!['法学','汉语言文学'].includes(r.majorName!))).toBe(true);
+ expect(total(a.filter(r=>r.province==='江西'))).toBe(152);
+ expect(a.find(r=>r.sourceLocator==='分省分专业计划表第3行第5列')).toMatchObject({majorName:'数字经济',province:'河北',planCount:3});
+});
+
+it('苏州大学应用技术学院 2026 省外 PDF 与江苏独立，按 14 省 25 个科类列复核',()=>{
+ const a=rows('苏州大学应用技术学院',2026,'c08a3eddcc267c5b');
+ expect(a).toHaveLength(235);expect(total(a)).toBe(815);
+ expect(a.every(r=>r.educationLevel==='本科'&&r.studyLength==='4年'&&r.province!=='江苏')).toBe(true);
+ expect(new Set(a.map(r=>r.province+'-'+r.category)).size).toBe(25);
+ for(const [province,n]of Object.entries({上海:30,云南:13,四川:141,安徽:45,山西:50,广东:30,广西:75,新疆:34,江西:65,河北:10,河南:100,浙江:58,贵州:131,重庆:33})){
+  expect(total(a.filter(r=>r.province===province))).toBe(n);
+ }
+ expect(a.find(r=>r.sourceLocator==='PDF第1页第3行第22列（序号1）')).toMatchObject({majorName:'电气工程及其自动化',province:'江西',category:'物理',planCount:4});
+ expect(manifest.sources.find((s:{id:string})=>s.id===a[0]!.sourceId).notes).toContain('/1105/4997.htm');
 });
