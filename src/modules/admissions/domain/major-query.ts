@@ -164,3 +164,18 @@ export function majorPlanIndex(majors:readonly CatalogueEntry[],plans:Iterable<P
 export function summarizeMajorPlans(majors:readonly CatalogueEntry[],plans:Iterable<Plan>,schools:readonly SchoolEntry[]=[]){
   return majorPlanIndex(majors,plans,schools).byCode;
 }
+
+// A filing table is a later snapshot. Never feed this view into the independent plan index.
+export function hasFilingTable(province:string,year:string):boolean{
+  return province==='浙江'&&['','2025','2026'].includes(year)||
+    province==='山东'&&['','2025'].includes(year);
+}
+export function publishedQuota(r:MajorRow & {round?:string|null;rawRow?:number}):boolean{
+  if(r.type!=='admission'||r.level!=='major'||!r.schoolName?.trim()||!r.majorName?.trim()||
+    !r.schoolCode?.trim()||!r.majorCode?.trim()||r.category!=='综合改革'||
+    !Number.isSafeInteger(r.planCount)||Number(r.planCount)<=0||!Number.isSafeInteger(r.rawRow))return false;
+  if(r.province==='山东'&&r.year===2025)
+    return r.sourceId==='national-sd2025'&&r.batch==='普通类常规批'&&r.round==='第1次志愿'&&r.rawRow!>=3;
+  return r.province==='浙江'&&(r.year===2025||r.year===2026)&&r.sourceId==='national-zj'+r.year&&
+    r.batch==='普通类第一段'&&r.round==='平行志愿'&&r.rawRow!>=2;
+}
