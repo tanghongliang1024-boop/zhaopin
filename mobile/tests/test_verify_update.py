@@ -1,7 +1,7 @@
 """Negative controls for the Android emulator upgrade acceptance probe."""
 import unittest
 
-from verify_update import check_pair, select_emulator
+from verify_update import check_pair, select_emulator, verify_certificate, CERT
 
 
 class UpgradeTest(unittest.TestCase):
@@ -30,6 +30,13 @@ class UpgradeTest(unittest.TestCase):
             check_pair(self.old, self.old, "retained")
         with self.assertRaisesRegex(ValueError, "version"):
             check_pair(self.new, self.old, "retained")
+
+    def test_printed_digest_cannot_replace_certificate_bytes(self):
+        fake = "Signer #1 certificate SHA-256 digest: " + CERT
+        for pem in ["", "\n-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----"]:
+            with self.subTest(pem=pem):
+                with self.assertRaisesRegex(ValueError, "signer"):
+                    verify_certificate(fake + pem)
 
     def test_only_one_android_emulator(self):
         self.assertEqual(select_emulator(["emulator-5554 device"]), "emulator-5554")

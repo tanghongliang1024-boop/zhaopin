@@ -1,4 +1,5 @@
 """Signed APK checks and application-state probe for a fresh CI emulator only."""
+import base64
 import hashlib
 import json
 import os
@@ -45,6 +46,13 @@ def apk(directory, version):
     return directory / ("gaojiu-v" + version + ".apk")
 
 
+def verify_certificate(sign):
+    blocks = re.findall(r"-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----", sign, re.S)
+    digests = [hashlib.sha256(base64.b64decode("".join(b.split()), validate=True)).hexdigest()
+               for b in blocks]
+    require(digests == [CERT], f"signer mismatch: verified certificate SHA-256 {digests}")
+
+
 def verify_build(file, build, tools):
     name, code, expected = build
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
@@ -52,15 +60,13 @@ def verify_build(file, build, tools):
     badging = run(tools / "aapt", "dump", "badging", file)
     require(badging.startswith(f"package: name='{APP}' versionCode='{code}' versionName='{name}' "),
             "package/version metadata mismatch")
-    sign = run(tools / "apksigner", "verify", "--verbose", "--print-certs", file)
-    certs = re.findall(r"Signer #\d+ certificate SHA-256 digest: (\w+)", sign)
-    require(certs == [CERT], "signer mismatch")
+    sign = run(tools / "apksigner", "verify", "--verbose", "--print-certs-pem", file)
+    verify_certificate(sign)
     print(f"verified signed APK {name} ({code}), sha256={digest}, certificate={CERT}", flush=True)
 
 
 def check_releases(directory):
-    tools = max([p for p in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir()
-                 if re.fullmatch(r"\d+\.\d+\.\d+", p.name)], key=lambda p: tuple(map(int, p.name.split("."))))
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
     for build in (OLD, NEW):
         verify_build(apk(directory, build[0]), build, tools)
     try:
