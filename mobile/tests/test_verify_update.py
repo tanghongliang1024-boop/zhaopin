@@ -1,0 +1,45 @@
+"""Negative controls for the Android emulator upgrade acceptance probe."""
+import unittest
+
+from verify_update import check_pair, select_emulator
+
+
+class UpgradeTest(unittest.TestCase):
+    def setUp(self):
+        self.old = dict(version="4.1.12", code=14, uid=10147, first="2026-12-15 08:01:02", marker="retained")
+        self.new = dict(self.old, version="4.1.13", code=15)
+
+    def test_same_application_with_new_version(self):
+        check_pair(self.old, self.new, "retained")
+
+    def test_wrong_candidates_must_fail(self):
+        for field, wrong in (("version", "4.1.12"), ("code", 14), ("uid", 10888),
+                             ("first", "2026-12-15 08:02:30"), ("marker", ""), ("marker", "wrong")):
+            with self.subTest(field=field, wrong=wrong):
+                with self.assertRaisesRegex(ValueError, field):
+                    check_pair(self.old, dict(self.new, **{field: wrong}), "retained")
+
+    def test_reject_matching_empty_markers_and_first_times(self):
+        for field in ["marker", "first"]:
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, field):
+                    check_pair(dict(self.old, **{field: ""}), dict(self.new, **{field: ""}), "retained")
+
+    def test_reject_previous_apk_as_target_and_reverse_upgrade(self):
+        with self.assertRaisesRegex(ValueError, "version"):
+            check_pair(self.old, self.old, "retained")
+        with self.assertRaisesRegex(ValueError, "version"):
+            check_pair(self.new, self.old, "retained")
+
+    def test_only_one_android_emulator(self):
+        self.assertEqual(select_emulator(["emulator-5554 device"]), "emulator-5554")
+        for listing in [[], ["USB-device device"], ["emulator-5554 offline"],
+                        ["emulator-5554 device", "USB-device device"],
+                        ["emulator-5554 device", "emulator-5556 device"]]:
+            with self.subTest(listing=listing):
+                with self.assertRaisesRegex(ValueError, "emulator"):
+                    select_emulator(listing)
+
+
+if __name__ == "__main__":
+    unittest.main()
