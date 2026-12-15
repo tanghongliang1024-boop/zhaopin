@@ -84,6 +84,14 @@ def capture(pattern, value):
     return found.group(1)
 
 
+def package_path(output):
+    # Android 15 uses a randomized ~~.../ prefix above the package directory.
+    match = re.fullmatch(r"package:(/data/app/(?:~~[-\w=+]+/)?" + re.escape(APP)
+                         + r"-[-\w=+]+/base\.apk)", output, re.ASCII)
+    require(match, "expected one base APK in target package path")
+    return match.group(1)
+
+
 def test_emulator(directory):
     require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
             and os.environ.get("GITHUB_REPOSITORY") == "tanghongliang1024-boop/zhaopin", "hosted CI only")
@@ -119,7 +127,7 @@ def test_emulator(directory):
         print("install", "-r" if replace else "fresh", name, flush=True)
         output = adb("install", *(["-r"] if replace else []), source)
         require("Success" in output.splitlines(), "install failed: " + output)
-        path = capture(r"^package:(/data/app/[-a-zA-Z0-9/=_.+]+/base\.apk)$", shell("pm", "path", APP))
+        path = package_path(shell("pm", "path", APP))
         require(shell("sha256sum", path).split()[0] == digest, "installed APK digest mismatch")
         info = shell("dumpsys", "package", APP)
         uid = capture(r"^package:com\.gaojiu\.career uid:(\d+)$", shell("pm", "list", "packages", "-U", APP))
@@ -131,6 +139,7 @@ def test_emulator(directory):
         require((state["version"], state["code"]) == (name, code), "installed version mismatch")
         if replace:
             require(shell("cat", marker_file) == marker, "marker lost during install")
+        print("installed package", json.dumps(state, sort_keys=True), flush=True)
         result = shell("am", "start", "-W", "-n", APP + "/.MainActivity")
         require("Status: ok" in result.splitlines(), "activity failed to launch")
         pid = shell("pidof", APP)
@@ -145,6 +154,7 @@ def test_emulator(directory):
             if "登录" in visible and "注册" in visible:
                 break
         else:
+            (evidence / (name + "-failed.png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
             raise ValueError("no login/register UI from target WebView")
         (evidence / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
         require(shell("pidof", APP) == pid, "process died or restarted")

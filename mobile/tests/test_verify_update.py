@@ -1,7 +1,7 @@
 """Negative controls for the Android emulator upgrade acceptance probe."""
 import unittest
 
-from verify_update import check_pair, select_emulator, verify_certificate, CERT
+from verify_update import check_pair, select_emulator, verify_certificate, CERT, package_path
 
 
 class UpgradeTest(unittest.TestCase):
@@ -37,6 +37,15 @@ class UpgradeTest(unittest.TestCase):
             with self.subTest(pem=pem):
                 with self.assertRaisesRegex(ValueError, "signer"):
                     verify_certificate(fake + pem)
+
+    def test_modern_staged_package_path(self):
+        path = "/data/app/~~0a-ABC_123==/com.gaojiu.career-xyZ_09-abc==/base.apk"
+        self.assertEqual(package_path("package:" + path), path)
+        for path in ["/data/app/../base.apk", "/data/app/com.other-xyz/base.apk",
+                     "/data/app/com.gaojiu.career-x/other.apk"]:
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(ValueError, "package path"):
+                    package_path("package:" + path)
 
     def test_only_one_android_emulator(self):
         self.assertEqual(select_emulator(["emulator-5554 device"]), "emulator-5554")
