@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "runId": "e915c26e80e64a4bb5f1f8bc052ccd1b",
-  "startedAt": "2026-12-14T14:47:59.420747+08:00",
-  "finishedAt": "2026-12-14T14:51:11.309427+08:00",
+  "runId": "ade558067c6c4c398eb1ef1d2b156021",
+  "startedAt": "2026-12-15T20:41:09.171892+08:00",
+  "finishedAt": "2026-12-15T20:44:20.894232+08:00",
   "status": "failed",
   "staticDirectory": "dist",
   "requests": 60,
   "beforeVersion": "618a70b0e6c926d8",
-  "afterVersion": "4235bbf9cad9fae0",
+  "afterVersion": "48abeaf239f74522",
   "snapshotSaved": true,
   "stateSaved": true,
   "changes": {
-    "added": 448,
-    "updated": 999,
+    "added": 409,
+    "updated": 992,
     "closed": 0,
     "reopened": 0
   },
   "cumulative": {
-    "new": 519,
-    "changedExisting": 3670
+    "new": 480,
+    "changedExisting": 3663
   },
   "errors": [
     "hbjttz: URLError <urlopen error timed out>"
