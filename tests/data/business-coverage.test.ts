@@ -30,5 +30,6 @@ it('rejects an 80th role outside the PRD and duplicate cells with unchanged coun
 it('reconciles all source-backed labels, national lists, approved roles and region pairs', () => {
   const result = auditCoverage();
   expect(result.issues).toEqual([]);
-  expect(result.metrics).toMatchObject({schools:2952, labelled:319, roles:80, regions:42, cells:3360});
+  // Issue 89: 319 + 68 first entries, 345 + 205 new claims + 3 additional Shandong projects. Four replacements are count-neutral.
+  expect(result.metrics).toMatchObject({schools:2952, labelled:387, claims:553, unconfirmed:2565, roles:80, regions:42, cells:3360});
 });

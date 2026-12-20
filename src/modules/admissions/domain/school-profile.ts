@@ -12,7 +12,7 @@ export interface SchoolProfileSchool {
 }
 export interface ProfileSource { id: string; title: string; url: string; year: number; }
 export interface DesignationList { complete: boolean; sourceIds: readonly string[]; schoolCodes: readonly string[]; edition?: string; }
-export interface ProvincialDesignation { labels: readonly string[]; sourceIds: readonly string[]; }
+export interface ProvincialDesignation { verifiedAt?: string; labels: readonly string[]; sourceIds: readonly string[]; }
 export interface SchoolRegistry {
   verifiedAt: string;
   provincialVerifiedAt?: string;
@@ -85,6 +85,8 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
     return {key,label,status,statusLabel:statusLabels[status],scope:kind+(years?'（'+years+' 年来源）':'；来源待补充'),sources};
   });
   const regional=code?registry?.provincial?.[code]:undefined;
+  // A partial review must not change the date on untouched institutions.
+  const regionalDate=regional?.verifiedAt??registry?.provincialVerifiedAt;
   const regionalSources=regional?evidence(regional.sourceIds,availableSources):[];
   const provincialLabels=regionalSources.length?[...new Set(regional!.labels.map(label=>label.trim()).filter(Boolean))]:[];
   const name=supplied(school.name)||'该院校';
@@ -115,7 +117,7 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
     name,summary,facts,designations,confirmedTypes,basicTags,featureTags,
     priorityStatus:confirmedTypes.length?'yes':'unknown',
     provincialStatus:provincialLabels.length||priorityLabels.includes('省重点')?'yes':'unknown',provincialLabels,sources,
-    provincialVerifiedAt:provincialLabels.length && registry?.provincialVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(registry.provincialVerifiedAt)?registry.provincialVerifiedAt:'',
+    provincialVerifiedAt:provincialLabels.length && regionalDate && /^\d{4}-\d{2}-\d{2}$/.test(regionalDate)?regionalDate:'',
     verifiedAt:registry?.verifiedAt&&/^\d{4}-\d{2}-\d{2}$/.test(registry.verifiedAt)?registry.verifiedAt:''
   };
 }
