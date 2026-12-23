@@ -1,0 +1,402 @@
+{
+  "url": "https://jwc.jxufe.edu.cn/uploadfile/186/Attachment/5396d40a66.pdf",
+  "sha256": "80d1c81a7f95361925f198acb6968c650ed1fc1b45c535d6ebf07408e65a81e5",
+  "notice": "https://jwc.jxufe.edu.cn/news-show-2019.html",
+  "noticeSha256": "e5faa644b83fe73b873d8fb2233c484f001bd08b71780e8319c5e1856faafc61",
+  "report": "https://news.jxufe.edu.cn/news-show-134431.html",
+  "reportSha256": "d17311336836a5899001a3ea020c17ff9523c2111012524026c5237466c9754c",
+  "publishedAt": "2025-05-19",
+  "checkedAt": "2026-12-21",
+  "rows": [
+    {
+      "name": "经济学(数理经济)",
+      "position": 1,
+      "page": 4
+    },
+    {
+      "name": "经济学(拔尖基地班)",
+      "position": 2,
+      "page": 4
+    },
+    {
+      "name": "数字经济(中外合作办学)",
+      "position": 3,
+      "page": 4
+    },
+    {
+      "name": "数字经济",
+      "position": 4,
+      "page": 4
+    },
+    {
+      "name": "数字经济(低空大数据分析)",
+      "position": 5,
+      "page": 4
+    },
+    {
+      "name": "资源与环境经济学",
+      "position": 6,
+      "page": 4
+    },
+    {
+      "name": "财政学",
+      "position": 7,
+      "page": 4
+    },
+    {
+      "name": "财政学(智慧财税)",
+      "position": 8,
+      "page": 4
+    },
+    {
+      "name": "税收学",
+      "position": 9,
+      "page": 4
+    },
+    {
+      "name": "金融学",
+      "position": 10,
+      "page": 5
+    },
+    {
+      "name": "保险学(精算方向)",
+      "position": 11,
+      "page": 5
+    },
+    {
+      "name": "金融学(FRM方向)",
+      "position": 12,
+      "page": 5
+    },
+    {
+      "name": "金融工程",
+      "position": 13,
+      "page": 5
+    },
+    {
+      "name": "金融科技",
+      "position": 14,
+      "page": 5
+    },
+    {
+      "name": "国际经济与贸易",
+      "position": 15,
+      "page": 5
+    },
+    {
+      "name": "国际商务",
+      "position": 16,
+      "page": 5
+    },
+    {
+      "name": "电子商务",
+      "position": 17,
+      "page": 5
+    },
+    {
+      "name": "国际经济发展合作",
+      "position": 18,
+      "page": 5
+    },
+    {
+      "name": "经济统计学",
+      "position": 19,
+      "page": 5
+    },
+    {
+      "name": "经济统计学(拔尖实验班)",
+      "position": 20,
+      "page": 5
+    },
+    {
+      "name": "精算学",
+      "position": 21,
+      "page": 5
+    },
+    {
+      "name": "应用统计学",
+      "position": 22,
+      "page": 5
+    },
+    {
+      "name": "数据科学",
+      "position": 23,
+      "page": 5
+    },
+    {
+      "name": "工商管理(智能商务)",
+      "position": 24,
+      "page": 5
+    },
+    {
+      "name": "市场营销(数字营销)",
+      "position": 25,
+      "page": 5
+    },
+    {
+      "name": "人力资源管理(数智人力)",
+      "position": 26,
+      "page": 5
+    },
+    {
+      "name": "物流管理(智慧供应链)",
+      "position": 27,
+      "page": 6
+    },
+    {
+      "name": "旅游管理(低空数智文旅)",
+      "position": 28,
+      "page": 6
+    },
+    {
+      "name": "工商管理(工商和大数据双学士学位)",
+      "position": 29,
+      "page": 6
+    },
+    {
+      "name": "财务管理",
+      "position": 30,
+      "page": 6
+    },
+    {
+      "name": "会计学",
+      "position": 31,
+      "page": 6
+    },
+    {
+      "name": "会计学(智能会计)",
+      "position": 32,
+      "page": 6
+    },
+    {
+      "name": "会计学(注册会计师)",
+      "position": 33,
+      "page": 6
+    },
+    {
+      "name": "会计学(CIMA方向)",
+      "position": 34,
+      "page": 6
+    },
+    {
+      "name": "会计学(ACCA方向)",
+      "position": 35,
+      "page": 6
+    },
+    {
+      "name": "信息管理与信息系统(金融智能)",
+      "position": 36,
+      "page": 6
+    },
+    {
+      "name": "数据科学与大数据技术",
+      "position": 37,
+      "page": 6
+    },
+    {
+      "name": "数据科学与大数据技术(智能量化投资)",
+      "position": 38,
+      "page": 6
+    },
+    {
+      "name": "信息与计算科学",
+      "position": 39,
+      "page": 6
+    },
+    {
+      "name": "工程管理",
+      "position": 40,
+      "page": 7
+    },
+    {
+      "name": "劳动与社会保障(康养金融)",
+      "position": 41,
+      "page": 7
+    },
+    {
+      "name": "行政管理(数字政务)",
+      "position": 42,
+      "page": 7
+    },
+    {
+      "name": "法学",
+      "position": 43,
+      "page": 7
+    },
+    {
+      "name": "法学(法务会计)",
+      "position": 44,
+      "page": 7
+    },
+    {
+      "name": "法学(数据法学)",
+      "position": 45,
+      "page": 7
+    },
+    {
+      "name": "法学(涉外法治)",
+      "position": 46,
+      "page": 7
+    },
+    {
+      "name": "法学(法学和金融学双学士学位)",
+      "position": 47,
+      "page": 7
+    },
+    {
+      "name": "社会工作",
+      "position": 48,
+      "page": 7
+    },
+    {
+      "name": "新闻学",
+      "position": 49,
+      "page": 7
+    },
+    {
+      "name": "计算机科学与技术",
+      "position": 50,
+      "page": 7
+    },
+    {
+      "name": "计算机科学与技术(拔尖实验班)",
+      "position": 51,
+      "page": 7
+    },
+    {
+      "name": "网络空间安全",
+      "position": 52,
+      "page": 7
+    },
+    {
+      "name": "网络空间安全(低空数据管理与安全)",
+      "position": 53,
+      "page": 7
+    },
+    {
+      "name": "人工智能",
+      "position": 54,
+      "page": 7
+    },
+    {
+      "name": "信息管理与信息系统(中外合作办学)",
+      "position": 55,
+      "page": 8
+    },
+    {
+      "name": "数据科学与大数据技术(中外合作办学)",
+      "position": 56,
+      "page": 8
+    },
+    {
+      "name": "虚拟现实技术(中外合作办学)",
+      "position": 57,
+      "page": 8
+    },
+    {
+      "name": "软件工程",
+      "position": 58,
+      "page": 8
+    },
+    {
+      "name": "软件工程(中外合作办学)",
+      "position": 59,
+      "page": 8
+    },
+    {
+      "name": "物联网工程",
+      "position": 60,
+      "page": 8
+    },
+    {
+      "name": "物联网工程(低空应用技术)",
+      "position": 61,
+      "page": 8
+    },
+    {
+      "name": "虚拟现实技术",
+      "position": 62,
+      "page": 8
+    },
+    {
+      "name": "软件工程(VR软件开发)",
+      "position": 63,
+      "page": 8
+    },
+    {
+      "name": "数字媒体艺术(VR艺术设计)",
+      "position": 64,
+      "page": 8
+    },
+    {
+      "name": "环境设计",
+      "position": 65,
+      "page": 8
+    },
+    {
+      "name": "数字媒体艺术",
+      "position": 66,
+      "page": 8
+    },
+    {
+      "name": "音乐学",
+      "position": 67,
+      "page": 9
+    },
+    {
+      "name": "音乐学(声乐)",
+      "position": 68,
+      "page": 9
+    },
+    {
+      "name": "音乐学(器乐)",
+      "position": 69,
+      "page": 9
+    },
+    {
+      "name": "产品设计",
+      "position": 70,
+      "page": 9
+    },
+    {
+      "name": "舞蹈表演",
+      "position": 71,
+      "page": 9
+    },
+    {
+      "name": "社会体育指导与管理",
+      "position": 72,
+      "page": 9
+    },
+    {
+      "name": "运动训练",
+      "position": 73,
+      "page": 9
+    },
+    {
+      "name": "商务英语",
+      "position": 74,
+      "page": 9
+    },
+    {
+      "name": "金融学(CFA方向)",
+      "position": 75,
+      "page": 9
+    },
+    {
+      "name": "国际经济与贸易(BA方向)",
+      "position": 76,
+      "page": 9
+    },
+    {
+      "name": "会计学(国际会计)",
+      "position": 77,
+      "page": 9
+    },
+    {
+      "name": "金融学(国际投资与金融)",
+      "position": 78,
+      "page": 9
+    }
+  ]
+}

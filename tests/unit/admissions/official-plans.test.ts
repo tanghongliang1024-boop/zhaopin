@@ -29,7 +29,13 @@ it('compares each missing university matrix against the original annual controls
   check('湘潭大学',2026,'zsb.xtu.edu.cn',918,7057,16);
 });
 it('checks all six independently listed BNU plans, including pre-existing Fujian, excluding broad enrolment groups',()=>{
-  check('北京师范大学',2026,'admission.bnu.edu.cn',750,1941,28);
+  // 原 28 地北京校区校表之外，另有西藏班和新疆班单列表。不能混入珠海校区或按原表重复加总。
+  const allBnu=check('北京师范大学',2026,'admission.bnu.edu.cn',750+6,1941+10,29);
+  const old=allBnu.filter(r=>!r.sourceId.startsWith('bnu-classes-'));
+  expect([old.length,old.reduce((n,r)=>n+r.planCount,0),new Set(old.map(r=>r.province)).size]).toEqual([750,1941,28]);
+  expect(allBnu.filter(r=>r.sourceId.startsWith('bnu-classes-')).map(r=>r.province+'/'+r.majorName+'/'+r.planCount).sort()).toEqual([
+    '西藏/心理学/2','西藏/计算机科学与技术/1','新疆/汉语言文学/2','新疆/历史学类(含历史学、考古学)/1','新疆/物理学类（含物理学、天文学）/2','新疆/化学/2'
+  ].sort());
   const index=db('../major-coverage.json').byCode['040117TK'];
   for(const p of ['北京','天津','吉林','福建','河南','四川']){
     const rows=all.filter(r=>r.province===p&&r.schoolName==='北京师范大学'&&r.year===2026&&r.majorName.startsWith('人工智能教育'));

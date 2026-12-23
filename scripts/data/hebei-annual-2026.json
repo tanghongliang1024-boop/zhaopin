@@ -1,0 +1,694 @@
+[
+  {
+    "name": "河北农业大学现代科技学院",
+    "code": "4113013595",
+    "title": "2026年普通本科分专业招生计划",
+    "year": 2026,
+    "province": "河北",
+    "type": "plan",
+    "url": "https://xianke.hebau.edu.cn/zsgz/info/1005/1402.htm",
+    "sha256": "f08a9ebee200cc68b785d0bad6c2b1b92760c100ac56c024a2152fdb1f74e92b",
+    "received": "2026-12-21",
+    "expectedRows": 14,
+    "expectedSeats": 1770,
+    "rows": [
+      {
+        "locator": "分专业表第1项/物理科列",
+        "name": "制药工程",
+        "count": 150,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第2项/物理科列",
+        "name": "化学工程与工艺",
+        "count": 150,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第3项/物理科列",
+        "name": "环境科学",
+        "count": 90,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第4项/物理科列",
+        "name": "食品质量与安全",
+        "count": 150,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第5项/物理科列",
+        "name": "食品科学与工程",
+        "count": 120,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第6项/物理科列",
+        "name": "计算机科学与技术",
+        "count": 300,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第7项/物理科列",
+        "name": "水利水电工程",
+        "count": 150,
+        "category": "物理类",
+        "requirements": "仅物理、必选化学"
+      },
+      {
+        "locator": "分专业表第8项/物理科列",
+        "name": "工程管理",
+        "count": 150,
+        "category": "物理类",
+        "requirements": "仅物理、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第9项/历史科列",
+        "name": "工商管理",
+        "count": 130,
+        "category": "历史类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第9项/物理科列",
+        "name": "工商管理",
+        "count": 20,
+        "category": "物理类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第10项/历史科列",
+        "name": "财务管理",
+        "count": 160,
+        "category": "历史类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第10项/物理科列",
+        "name": "财务管理",
+        "count": 20,
+        "category": "物理类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第11项/历史科列",
+        "name": "物流管理",
+        "count": 90,
+        "category": "历史类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      },
+      {
+        "locator": "分专业表第11项/物理科列",
+        "name": "物流管理",
+        "count": 90,
+        "category": "物理类",
+        "requirements": "历史或物理均可、不提再选科目要求"
+      }
+    ],
+    "note": "招生章程第八条仅面向河北省，第九条不预留计划，第十一条说明投档前可能调整。",
+    "charterUrl": "https://xianke.hebau.edu.cn/zsgz/info/1004/1394.htm",
+    "charterSha": "14d516ce356a7d53f5b55e39b4dbebbb42a789e0c09bd35e58dec1cf2ce78828",
+    "assetUrl": "https://xianke.hebau.edu.cn/__local/8/55/8E/042CF42DF9FEECC9D60FD5343B7_644534D4_473F.png"
+  },
+  {
+    "name": "浙江工业大学之江学院",
+    "code": "4133013275",
+    "title": "2026年河北省普通本科招生计划一览表",
+    "year": 2026,
+    "province": "河北",
+    "type": "plan",
+    "url": "https://zs.zzjc.edu.cn/info/1020/1679.htm",
+    "sha256": "8d30c35f428d21d23a5db67bf3fe5926a0f3de2eb5c71d27314492f9959abd89",
+    "received": "2026-12-21",
+    "expectedRows": 4,
+    "expectedSeats": 25,
+    "rows": [
+      {
+        "locator": "河北省普通本科表序号1/招生计划列",
+        "name": "软件工程",
+        "count": 2,
+        "category": "物理类"
+      },
+      {
+        "locator": "河北省普通本科表序号2/招生计划列",
+        "name": "电子信息工程",
+        "count": 8,
+        "category": "物理类"
+      },
+      {
+        "locator": "河北省普通本科表序号3/招生计划列",
+        "name": "电气工程与智能控制",
+        "count": 5,
+        "category": "物理类"
+      },
+      {
+        "locator": "河北省普通本科表序号4/招生计划列",
+        "name": "机械工程",
+        "count": 10,
+        "category": "物理类"
+      }
+    ],
+    "note": "校表只列科类和专业。电子信息工程、机械工程在投档表另含方向，二者对应关系待核。",
+    "assetUrl": "https://zs.zzjc.edu.cn/__local/2/2E/91/B432C8A3ABB4CA6EDEB78A3406F_1C24BCBC_3095.png"
+  },
+  {
+    "name": "安徽科技工程大学",
+    "code": "4134010879",
+    "title": "2026年分省招生计划表（安徽省外）",
+    "year": 2026,
+    "province": "河北",
+    "type": "plan",
+    "url": "https://www.ahstu.edu.cn/zsc/info/1061/7195.htm",
+    "sha256": "73ec97a5d582379270325ee6da21c50243cce1b7a73030fdfd483016ce09be54",
+    "received": "2026-12-21",
+    "expectedRows": 16,
+    "expectedSeats": 40,
+    "rows": [
+      {
+        "locator": "图2安徽省外第2项/湖南与重庆之间河北列",
+        "name": "智慧农业",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第3项/湖南与重庆之间河北列",
+        "name": "农学",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第4项/湖南与重庆之间河北列",
+        "name": "动物科学",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第5项/湖南与重庆之间河北列",
+        "name": "环境工程",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第6项/湖南与重庆之间河北列",
+        "name": "生物工程",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第11项/湖南与重庆之间河北列",
+        "name": "食品营养与健康",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "滁州",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第12项/湖南与重庆之间河北列",
+        "name": "食品科学与工程",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "滁州",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第13项/湖南与重庆之间河北列",
+        "name": "食品质量与安全",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+化学",
+        "campus": "滁州",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第14项/湖南与重庆之间河北列",
+        "name": "国际经济与贸易",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+不限",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第16项/湖南与重庆之间河北列",
+        "name": "大数据管理与应用",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+不限",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第18项/湖南与重庆之间河北列",
+        "name": "财务管理",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+不限",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第19项/湖南与重庆之间河北列",
+        "name": "物流管理",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理+不限",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第20项/湖南与重庆之间河北列",
+        "name": "质量管理工程",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+不限",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第21项/湖南与重庆之间河北列",
+        "name": "城乡规划",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理+地理",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第23项/湖南与重庆之间河北列",
+        "name": "建筑学",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理+地理",
+        "campus": "龙湖",
+        "kind": "普通高考"
+      },
+      {
+        "locator": "图2安徽省外第24项/湖南与重庆之间河北列",
+        "name": "地理信息科学",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理+地理",
+        "campus": "凤阳",
+        "kind": "普通高考"
+      }
+    ],
+    "note": "见校方普通高考招生计划第二张图的河北列。外省选科例外不套用河北。"
+  },
+  {
+    "name": "中国计量大学现代科技学院",
+    "code": "4133013292",
+    "title": "2026年招生来源计划（省外3+1+2高考改革）",
+    "year": 2026,
+    "province": "河北",
+    "type": "plan",
+    "url": "https://zs.ldxk.edu.cn/news/view?aid=87665&tag=zsjh",
+    "sha256": "c2aa3f0b210a3dc795aec6279a33de45b72d8ed2fbe7f612a5e1dad96d08b0fa",
+    "received": "2026-12-21",
+    "expectedRows": 14,
+    "expectedSeats": 48,
+    "rows": [
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第1项/河北列",
+        "name": "自动化",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第2项/河北列",
+        "name": "电气工程及其自动化",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第3项/河北列",
+        "name": "质量管理工程",
+        "count": 1,
+        "category": "物理类",
+        "requirements": "物理、不提科目要求"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第4项/河北列",
+        "name": "机械设计制造及其自动化",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第5项/河北列",
+        "name": "机械电子工程",
+        "count": 3,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第6项/河北列",
+        "name": "人工智能",
+        "count": 1,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第7项/河北列",
+        "name": "安全工程",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第8项/河北列",
+        "name": "测控技术与仪器",
+        "count": 5,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第9项/河北列",
+        "name": "生物工程",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第11项/河北列",
+        "name": "通信工程",
+        "count": 4,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第12项/河北列",
+        "name": "计算机科学与技术",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第17项/河北列",
+        "name": "金融工程",
+        "count": 7,
+        "category": "物理类",
+        "requirements": "物理、不提科目要求"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第18项/河北列",
+        "name": "标准化工程",
+        "count": 6,
+        "category": "物理类",
+        "requirements": "物理、不提科目要求"
+      },
+      {
+        "locator": "PDF第1页右侧印刷页06/省外3+1+2第19项/河北列",
+        "name": "工业设计",
+        "count": 2,
+        "category": "物理类",
+        "requirements": "物理、化学"
+      }
+    ],
+    "note": "附件第1页右表，河北列在辽宁列左侧。第2页往年录取情况未用作计划。",
+    "assetUrl": "https://zs.ldxk.edu.cn/attachment/www/ueditor/file/20260624/1782264329277529.pdf"
+  },
+  {
+    "name": "宁波诺丁汉大学",
+    "code": "4133016301",
+    "title": "2026年全国28省（区、市）高考统招招生计划表",
+    "year": 2026,
+    "province": "河北",
+    "type": "plan",
+    "url": "https://www.nottingham.edu.cn/cn/study-with-us/undergraduate/entry-requirements/plan.aspx",
+    "sha256": "ad3d43a152211098d3856cbb84ff269b1f0e180960014cc4c19fd1d7ee2c2168",
+    "received": "2026-12-21",
+    "expectedRows": 16,
+    "expectedSeats": 80,
+    "rows": [
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第1项/理/物",
+        "name": "金融科技",
+        "count": 3,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "金融科技"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第4项/文/历",
+        "name": "国际商务",
+        "count": 4,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "国际商务管理，国际商务经济学，国际商务与国际传播学，国际商务与法语/德语/西班牙语/日语/汉语"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第5项/文/历",
+        "name": "财务管理",
+        "count": 11,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "金融财务与管理"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第5项/理/物",
+        "name": "财务管理",
+        "count": 5,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "金融财务与管理"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第6项/理/物",
+        "name": "国际经济与贸易",
+        "count": 1,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "国际经济与贸易"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第7项/文/历",
+        "name": "经济学",
+        "count": 3,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "经济学"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第7项/理/物",
+        "name": "经济学",
+        "count": 4,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "经济学"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第8项/文/历",
+        "name": "国际事务与国际关系",
+        "count": 4,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "国际学，国际学与法语/德语/西班牙语/日语/汉语"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第9项/文/历",
+        "name": "传播学",
+        "count": 5,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "国际传播学"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第9项/理/物",
+        "name": "传播学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "国际传播学"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第10项/文/历",
+        "name": "英语",
+        "count": 3,
+        "category": "历史类",
+        "kind": "高考统招",
+        "duration": "2+2/4+0",
+        "direction": "英语与应用语言学(2+2/4+0)，英语研究与国际商务(4+0)，英语语言文学(2+2)"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第11项/理/物",
+        "name": "建筑学",
+        "count": 1,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "4+0",
+        "direction": "建筑学"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第12项/理/物",
+        "name": "计算机科学与技术",
+        "count": 9,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "2+2/4+0",
+        "direction": "计算机科学(2+2/4+0)，计算机科学与人工智能(2+2/4+0)"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第13项/理/物",
+        "name": "数学与应用数学",
+        "count": 3,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "2+2/4+0",
+        "direction": "数学与应用数学(2+2/4+0)"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第14项/理/物",
+        "name": "电气类",
+        "count": 20,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "2+2/4+0",
+        "direction": "土木工程、材料成型及控制工程、工业设计、电气工程及其自动化、建筑环境与能源应用工程、航空航天工程、环境工程、化学工程与工艺（各2+2/4+0）"
+      },
+      {
+        "locator": "PDF第1页/江苏和辽宁之间河北列第15项/理/物",
+        "name": "统计学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "高考统招",
+        "duration": "2+2/4+0",
+        "direction": "统计学(2+2/4+0)"
+      }
+    ],
+    "note": "表列河北历史30人、物理50人。校方招生专业目录另标中外合作办学。全英文授课，河北高考外语单科不低于110分（满分150分），报考英语专业的高考英语单科原则上不低于115分。",
+    "catalogueUrl": "https://www.nottingham.edu.cn/cn/study-with-us/undergraduate/entry-requirements/categories.aspx",
+    "catalogueSha": "49a7a9afe78eb86f1afa72df8bb981c74dff4cc722310908a4e3f93812e34b39",
+    "assetUrl": "https://www.nottingham.edu.cn/cn/study-with-us/documents/plan/unnc-gaokao-recruitment-plan-2026.pdf"
+  },
+  {
+    "name": "陕西中医药大学",
+    "code": "4161010716",
+    "title": "2026年河北分专业招生计划",
+    "type": "plan",
+    "year": 2026,
+    "province": "河北",
+    "url": "https://zsdata.sntcm.edu.cn/zsdata/lqxx/#/",
+    "sha256": "eb782a4827982379fca1da23578cb97441dc61be2deb8d4a326a2d891b125f11",
+    "received": "2026-12-21",
+    "expectedRows": 10,
+    "expectedSeats": 19,
+    "rows": [
+      {
+        "locator": "河北/2026/全部/全部 第4表第1行第7列",
+        "name": "中医学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第2行第7列",
+        "name": "临床医学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第3行第7列",
+        "name": "中医康复学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第4行第7列",
+        "name": "医学检验技术",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第5行第7列",
+        "name": "中药学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第6行第7列",
+        "name": "食品卫生与营养学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第7行第7列",
+        "name": "中西医临床医学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第8行第7列",
+        "name": "预防医学",
+        "count": 1,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第9行第7列",
+        "name": "药学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      },
+      {
+        "locator": "河北/2026/全部/全部 第4表第10行第7列",
+        "name": "护理学",
+        "count": 2,
+        "category": "物理类",
+        "kind": "普通类",
+        "batch": "本科批"
+      }
+    ],
+    "note": "学校招生平台选择河北、2026、全部、全部。校方标注仅供参考，须核省级最终公布数据。"
+  }
+]

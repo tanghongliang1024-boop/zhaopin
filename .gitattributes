@@ -55,3 +55,15 @@
 /dist/major-query.js text eol=lf
 /major-coverage.json text eol=lf
 /dist/major-coverage.json text eol=lf
+/scripts/data/bnu-classes-evidence.json text eol=lf
+/scripts/data/bnu-zhuhai-2026.json text eol=lf
+/scripts/data/guc-2026.json text eol=lf
+/scripts/data/hbjx-annual-65.json text eol=lf
+/scripts/data/hbjx-pages-67.json text eol=lf
+/scripts/data/hbjx-tables-67.json text eol=lf
+/scripts/data/hebei-annual-2026.json text eol=lf
+/scripts/data/hebei-review-2026.json text eol=lf
+/scripts/data/henu-2026.json text eol=lf
+/scripts/data/jiangxi-2025-four.json text eol=lf
+/scripts/data/jiangxi-2025-majors.json text eol=lf
+/scripts/data/jiangxi-2025-same-name.json text eol=lf

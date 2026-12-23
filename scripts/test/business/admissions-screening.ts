@@ -28,7 +28,7 @@ export function createPlanScreen(directory:readonly School[],provinces:readonly 
     throw Error('招生初筛范围为空、重复或院校标识无效');
   if(references.some(r=>!codes.has(r.code)||!pending.has(r.province)||!years.includes(r.year)))
     throw Error('官网核对样本超出范围');
-  const matchers=schools.map(s=>({school:s,matches:schoolNameFilter(s.name,directory)}));
+  const matchers=schools.map(s=>({school:s,matches:schoolNameFilter(s.name,directory,'link')}));
   const observed:Cell[]=[],queue:(Cell & {unmatched:PlanRow[]})[]=[];
   const referenceGaps:{reference:Reference;candidates:PlanRow[]}[]=[];
   const unlinked:PlanRow[]=[],nonMajor:PlanRow[]=[];
@@ -41,7 +41,7 @@ export function createPlanScreen(directory:readonly School[],provinces:readonly 
       if(r.province!==province||!years.includes(r.year)||!['plan','admission'].includes(r.type))
         throw Error('分片记录超出招生初筛范围 '+r.id);
       // Include every field used by the production school matcher. Do not guess a parent school.
-      const key=JSON.stringify([r.schoolName,r.schoolCode,r.year,r.type,r.sourceId]);
+      const key=JSON.stringify([r.schoolName,r.schoolCode,r.year,r.type,r.sourceId,r.batch,r.round,r.category]);
       if(!cache.has(key)){
         const hits=matchers.filter(m=>m.matches(r.schoolName,r));
         cache.set(key,hits.length===1?hits[0]!.school:null);

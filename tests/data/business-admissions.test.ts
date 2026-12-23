@@ -2,6 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {verifySnapshot} from '../../scripts/test/business/admissions';
 it('requires a newly sourced snapshot to carry its own independently reviewed baseline',()=>{
   expect(verifySnapshot('unknown-version','')).toMatch(/未核验/);
+  expect(verifySnapshot('20261223-android-415','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -27,7 +28,21 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      if(['20261214-official-14','20261214-official-15','20261214-official-16','20261214-official-17'].includes(report.metrics.version)){
+      if(report.metrics.version==='20261223-android-415'){
+        // 4.1.14 had 409141 plans and 127665 results. The 454 new Zhuhai rows
+        // are searchable from BNU, but are a separate intake for reconciliation.
+        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950,admission:127665+6117,rank:12006});
+        expect(screen.summary).toMatchObject({
+          mappedPlans:402978+1950-454,unlinkedPlans:6163+454,
+          mappedAdmissions:115438+6117+8380,unlinkedAdmissions:12227-8380,nonMajorPlans:0
+        });
+        expect(screen.unlinked.filter(r=>r.sourceId==='national-nx2025'&&r.schoolCode==='6513').map(r=>r.groupCode).sort())
+          .toEqual(['0A1','502','5A3']);
+        expect(screen.unlinked.filter(r=>r.sourceId.startsWith('bnu-zhuhai-2026-'))).toHaveLength(436);
+        expect(screen.observed.find(c=>c.code==='4141010475'&&c.province==='河北'&&c.year===2026))
+          .toMatchObject({plans:46,admissions:48});
+        expect(screen.observed.find(c=>c.code==='4141010475'&&c.province==='江西'&&c.year===2026)?.plans).toBe(22);
+      }else if(['20261214-official-14','20261214-official-15','20261214-official-16','20261214-official-17'].includes(report.metrics.version)){
         const added=report.metrics.version==='20261214-official-17'?3446+1286+1133:
           report.metrics.version==='20261214-official-16'?3446+1286:
           report.metrics.version==='20261214-official-15'?3446:0;

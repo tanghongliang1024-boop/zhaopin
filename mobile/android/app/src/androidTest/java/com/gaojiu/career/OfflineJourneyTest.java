@@ -141,6 +141,35 @@ public class OfflineJourneyTest {
             awaitPage(screen, "document.querySelector('#careerFilter')?.value === 'datacenter-operations'");
         }
     }
+    private void openPlans(ActivityScenario<MainActivity> screen, String province, String school, String keyword) {
+        String route = "admissions/data?year=2026&type=plan&province=" + android.net.Uri.encode(province)
+            + "&school=" + android.net.Uri.encode(school) + "&q=" + android.net.Uri.encode(keyword);
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "location.hash=" + org.json.JSONObject.quote(route), null));
+    }
+
+    @Test public void offlinePlansShowSourceSeatsCampusAndSeparateDirections() throws Exception {
+        try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            restoreFixtureAccount(screen);
+            openPlans(screen, "河北", "河南大学", "人工智能");
+            awaitPage(screen, "(() => { const rows=document.querySelectorAll('.ad-facts-results tbody tr');"
+                + "if(rows.length!==1)return false; const r=rows[0];"
+                + "return r.cells[1].textContent.includes('河南大学') && r.textContent.includes('人工智能')"
+                + " && r.textContent.includes('郑州龙子湖校区') && r.textContent.includes('物理+化学')"
+                + " && r.querySelector('.ad-facts-metrics strong')?.textContent.trim()==='3 人'"
+                + " && r.querySelector('[data-ad-review]')?.textContent.includes('音乐学')"
+                + " && Array.from(r.querySelectorAll('a')).some(a=>a.hostname==='zs.henu.edu.cn'); })()");
+            openPlans(screen, "江西", "河南大学", "软件工程");
+            awaitPage(screen, "(() => { const rows=Array.from(document.querySelectorAll('.ad-facts-results tbody tr'));"
+                + "return rows.length===4 && rows.every(r=>r.cells[1].textContent.includes('河南大学'))"
+                + " && ['工程智能软件','数智空间','科学与工程可视化'].every(t=>rows.some(r=>r.textContent.includes(t))); })()");
+            openPlans(screen, "湖南", "北京师范大学(珠海校区)", "历史学");
+            awaitPage(screen, "(() => { const rows=Array.from(document.querySelectorAll('.ad-facts-results tbody tr'));"
+                + "return rows.length>0 && rows.every(r=>r.cells[1].textContent.includes('北京师范大学(珠海校区)'))"
+                + " && rows.some(r=>r.textContent.includes('历史学') && r.textContent.includes('珠海校区')); })()");
+        }
+    }
+
     @Test public void exportsV4CalendarToChosenDocument() throws Exception {
         android.content.Context context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
         java.io.File file = java.io.File.createTempFile("gaojiu-calendar", ".ics", context.getCacheDir());

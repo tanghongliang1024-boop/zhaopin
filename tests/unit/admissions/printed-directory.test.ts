@@ -27,11 +27,11 @@ it('preserves conflicting names, brackets and history without attaching them to 
  expect(printedPlans('香港城市大学',true)).toContainEqual(expect.objectContaining({province:'福建',year:2025,count:7,related:''}));
  expect(printedPlans('不存在的院校')).toEqual([]);
 });
-it('reconciles 637 exact province-year selections with the published records, separately from catalogue rows',()=>{
+it('reconciles 637 original and 29 newly documented campus province-year selections with the published records, separately from catalogue rows',()=>{
  const directory=printedPlans('');
  const names=new Set(directory.map(r=>r.raw));
  expect(names.size).toBe(214);
- expect(directory.length).toBe(571+50+8+8);
+ expect(directory.length).toBe(571+50+8+8+29);
  const key=(name:string,province:string,year:number)=>JSON.stringify([name,province,year]);
  const counts=new Map<string,number>(),scopes:Record<string,number>={};
  const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
@@ -39,12 +39,17 @@ it('reconciles 637 exact province-year selections with the published records, se
  runInNewContext(readFileSync('dist/admissions-data.js','utf8'),env);
  const schools=env.window.GaojiuAdmissionsData.schools;
  const matches=new Map([...names].map(name=>[name,schoolNameFilter(name,schools)]));
+ const parents=new Map(directory.filter(r=>r.related).map(r=>[r.raw,schoolNameFilter(r.related,schools,'link')]));
+ let campusHits=0;
  const related=new Map(directory.filter(r=>r.related).map(r=>[r.raw,schoolNameFilter(r.related,schools)]));
  for(const p of db('manifest.json').provinces)for(const f of p.files)if(f.type==='plan'){
    for(const r of db(f.file).records)if(names.has(r.schoolName)){
      const k=key(r.schoolName,p.province,f.year);
      expect(matches.get(r.schoolName)!(r.schoolName,r)).toBe(true);
-     expect(related.get(r.schoolName)?.(r.schoolName,r)??false).toBe(false);
+     expect(parents.get(r.schoolName)?.(r.schoolName,r)??false).toBe(false);
+     const isZhuhai=r.schoolName.startsWith('北京师范大学(珠海校区)')&&r.year===2026;
+     expect(related.get(r.schoolName)?.(r.schoolName,r)??false).toBe(isZhuhai);
+     if(isZhuhai)campusHits++;
      counts.set(k,(counts.get(k)??0)+1);
    }
  }
@@ -55,5 +60,39 @@ it('reconciles 637 exact province-year selections with the published records, se
     scopes[a.scope]=(scopes[a.scope]??0)+a.count;
  }
  expect(counts.size).toBe(0);
- expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
+ expect(campusHits).toBe(32+436+18);
+ expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304+454,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
+});
+
+it('原名精确筛选 666 个省年入口，普通校区检索另含专项',()=>{
+ const schools=[{name:'北京师范大学',code:'4111010027'}];
+ const campus='北京师范大学(珠海校区)';
+ const row={type:'plan',year:2026,province:'福建',sourceId:'pubfj-2026-0-document-004',schoolCode:'2314'};
+ const project=campus+'(高校专项)';
+ expect(schoolNameFilter(campus,schools)(project,row)).toBe(true);
+ const exact=schoolNameFilter(campus,schools,'printed');
+ // 未声明的筛选模式不能误入原有括号归一化或代号归并。
+ const qualified='哈尔滨工业大学（深圳）';
+ expect(schoolNameFilter(qualified,[{name:qualified,code:'4123010213'}],'printed')('哈尔滨工业大学(深圳)')).toBe(false);
+ expect(exact(project,row)).toBe(false);
+ expect(exact('北京师范大学（珠海校区）',row)).toBe(false);
+ expect(exact(campus,row)).toBe(true);
+ const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
+ const groups=printedPlans('');
+ let checked=0;
+ for(const p of db('manifest.json').provinces){
+   const byYear=new Map<number,Map<string,number>>();
+   for(const f of p.files)if(f.type==='plan'){
+     if(!byYear.has(f.year))byYear.set(f.year,new Map());
+     const labels=byYear.get(f.year)!;
+     for(const r of db(f.file).records)labels.set(r.schoolName,(labels.get(r.schoolName)??0)+1);
+   }
+   for(const g of groups.filter(g=>g.province===p.province)){
+     const accept=schoolNameFilter(g.raw,schools,'printed');
+     const hits=[...byYear.get(g.year)!].filter(([name])=>accept(name));
+     expect(hits,g.raw+g.province+g.year).toEqual([[g.raw,g.count]]);
+     checked++;
+   }
+ }
+ expect(checked).toBe(666);
 });

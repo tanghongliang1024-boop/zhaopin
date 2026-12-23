@@ -22,6 +22,7 @@
     "test:ui": "node tests/e2e/ui/school-profile.cjs && node tests/e2e/ui/major-schools.cjs"
   },
   "devDependencies": {
+    "@noble/hashes": "1.8.0",
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",

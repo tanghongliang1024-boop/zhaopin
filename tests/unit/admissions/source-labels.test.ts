@@ -7,12 +7,16 @@ const schools=[
   {name:'齐齐哈尔大学',code:'4123010232',ownership:'未标注'},
   {name:'三亚学院',code:'4146013892',ownership:'民办'}
 ];
-const hb={province:'河北',year:2026,type:'admission',sourceId:'national-hb2026-p'};
+const hb={province:'河北',year:2026,type:'admission',sourceId:'national-hb2026-p',schoolCode:'1526',category:'物理类',batch:'本科批',round:'平行志愿'};
 const fj={province:'福建',year:2026,type:'plan',sourceId:'pubfj-2026-0-document-004'};
 const xz={province:'西藏',year:2025,type:'plan',sourceId:'pubprov-xizang-initial-2025'};
 it('uses publisher labels only in their original school, source and plan type',()=>{
   const szu=schoolNameFilter('深圳大学',schools);
+  // 河北考试院本科批物理组合原表，学校代号 1526。只认该表实际题头。
   expect(szu('深圳大学[公办]',hb)).toBe(true);
+  const {schoolCode,...partial}=hb;
+  for(const row of [partial,{...hb,schoolCode:''},{...hb,schoolCode:'1527'},{...hb,category:'历史类'}])
+    expect(szu('深圳大学[公办]',row)).toBe(false);
   expect(szu('深圳大学(中外合作)',fj)).toBe(true);
   expect(schoolNameFilter('齐齐哈尔大学',schools)('齐齐哈尔大学(组2)',fj)).toBe(true);
   expect(schoolNameFilter('三亚学院',schools)('三亚学院(民办)',xz)).toBe(true);
