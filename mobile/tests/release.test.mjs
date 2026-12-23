@@ -5,7 +5,7 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.13 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.14 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -13,8 +13,8 @@ test('the distributed package upgrades the public 4.1.13 APK and matches its dow
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 16, 'versionCode 16 upgrades 4.1.13 (code 15)');
-  assert.equal(version, '4.1.14');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 17, 'versionCode 17 upgrades 4.1.14 (code 16)');
+  assert.equal(version, '4.1.15');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.equal(lock.version, version);
@@ -26,7 +26,7 @@ test('the distributed package upgrades the public 4.1.13 APK and matches its dow
 
 test('the download page explains the new admissions lookup and the limits of coverage', async () => {
   const page = await read('dist/android.html');
-  for (const term of ['江汉大学','省重点建设高校','核对日期','浙江','山东','投档表列计划数','宁夏','黑龙江','前50名','萍乡学院','宜春学院','江西和湖南','全国仍有缺项','按招生原名查计划','高职专科','职业本科','2,033','深圳大学', '湖南', '广东', '31 个生源地', '2024 至 2026 年', '人工智能教育', '查询目标院校','综合评价','高考与录取','渭南职业技术学院', '未收录不等于不招生']) {
+  for (const term of ['河南大学','音乐学','河北','江西','江汉大学','省重点建设高校','核对日期','浙江','山东','投档表列计划数','宁夏','黑龙江','前50名','萍乡学院','宜春学院','江西和湖南','全国仍有缺项','按招生原名查计划','高职专科','职业本科','2,033','深圳大学', '湖南', '广东', '31 个生源地', '2024 至 2026 年', '人工智能教育', '查询目标院校','综合评价','高考与录取','渭南职业技术学院', '未收录不等于不招生']) {
     assert.ok(page.includes(term), term);
   }
 });

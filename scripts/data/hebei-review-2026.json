@@ -1,0 +1,41 @@
+[
+  {
+    "year": 2026,
+    "province": "河北",
+    "school": "西交利物浦大学",
+    "kind": "回顾页计划数",
+    "category": "历史类",
+    "requirements": "历史+不限",
+    "major": "工商管理类",
+    "seats": 40,
+    "locator": "河北省第1行第4列计划数",
+    "url": "https://www.xjtlu.edu.cn/zh/admissions/domestic/ug/2023luqushuju",
+    "sha256": "36f349ec04a7db9360ce235a22d0aaac170727270c4564c62d1d38157ffdb9ff"
+  },
+  {
+    "year": 2026,
+    "province": "河北",
+    "school": "西交利物浦大学",
+    "kind": "回顾页计划数",
+    "category": "物理类",
+    "requirements": "物理+不限",
+    "major": "金融学类",
+    "seats": 24,
+    "locator": "河北省第2行第4列计划数",
+    "url": "https://www.xjtlu.edu.cn/zh/admissions/domestic/ug/2023luqushuju",
+    "sha256": "36f349ec04a7db9360ce235a22d0aaac170727270c4564c62d1d38157ffdb9ff"
+  },
+  {
+    "year": 2026,
+    "province": "河北",
+    "school": "西交利物浦大学",
+    "kind": "回顾页计划数",
+    "category": "物理类",
+    "requirements": "物理+化学",
+    "major": "电子信息类",
+    "seats": 71,
+    "locator": "河北省第3行第4列计划数",
+    "url": "https://www.xjtlu.edu.cn/zh/admissions/domestic/ug/2023luqushuju",
+    "sha256": "36f349ec04a7db9360ce235a22d0aaac170727270c4564c62d1d38157ffdb9ff"
+  }
+]

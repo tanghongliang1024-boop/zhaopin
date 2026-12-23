@@ -134,3 +134,38 @@ test('Android delivers every SZU origin/year and all currently named AI educatio
   // 2026 school prospectus, rows 51, 52, 113, including the new Xinjiang entry.
   assert.deepEqual(shangqiu.sort(), [['河南',2026,'历史类',100],['河南',2026,'物理类',16],['新疆',2026,'文史',8]].sort());
 });
+
+// Verify the shipped files, not a development input. The two indistinguishable
+// 河北音乐学（师范） lines 45 and 46 are not individually attributable.
+test('the Android snapshot retains the reviewed Henan University plan rows and campus details', async () => {
+  const {provinces, sources} = await bundledJson('admissions-db/manifest.json');
+  for (const [name, code, expected, seats] of [['河北',13,46,277],['江西',36,22,140]]) {
+    const scope = provinces.find(p => p.province === name);
+    const rows = [];
+    for (const part of scope.files.filter(f => f.year === 2026 && f.type === 'plan')) {
+      const items = await bundledJson('admissions-db/' + part.file);
+      rows.push(...items.records.filter(r => r.schoolName === '河南大学'));
+    }
+    assert.equal(rows.length, expected, name);
+    assert.equal(rows.reduce((n,r) => n + r.planCount, 0), seats);
+    assert.equal(new Set(rows.map(r => r.id)).size, expected);
+    const source = sources.find(s => s.id === 'henu-2026-' + code);
+    assert.equal(source.url, 'https://zs.henu.edu.cn/app/jhcx/index.html');
+    for (const r of rows) {
+      assert.equal(r.sourceId, source.id);
+      assert.ok(r.campus && r.duration && r.tuition && r.sourceLocator);
+      assert.ok(source.reviewNotes[r.id].text.includes(r.campus));
+      assert.equal(r.majorCode, undefined);
+    }
+    if (name === '河北') {
+      const major = rows.find(r => r.majorName === '人工智能');
+      assert.deepEqual([major.campus,major.planCount,major.subjectRequirements], ['郑州龙子湖校区',3,'物理+化学']);
+      assert.deepEqual(rows.filter(r => r.majorName.startsWith('音乐学')).map(r => r.majorName).sort(),
+        ['音乐学（器乐）（师范）','音乐学（声乐）（师范）'].sort());
+      assert.ok(source.notes.includes('音乐学') && source.notes.includes('暂缓'));
+    } else {
+      assert.deepEqual(rows.filter(r => r.groupCode === '508').map(r => r.majorName).sort(),
+        ['软件工程（工程智能软件）','软件工程（数智空间）'].sort());
+    }
+  }
+});

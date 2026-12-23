@@ -68,7 +68,7 @@ it('matches the complete independently reconciled set of eligible printed subtot
   const extra=new Set(reviewed.filter(r=>r[0]==='福建').map(r=>r[2]+'/'+r[3]));
   const priorIds=new Set<string>(),priorKeys=new Set<string>();
   let priorRecords=0,priorSeats=0,priorCampus=0;
-  let namedCampus=0;
+  let namedCampus=0,zhuhai=0;
   let records=0,seats=0;
   for(const r of plans){
     const raw=r.schoolName.replaceAll('（','(').replaceAll('）',')');
@@ -81,6 +81,14 @@ it('matches the complete independently reconciled set of eligible printed subtot
     if(!filter(raw,r))continue;
     expect(filter(raw,{...r,schoolCode:''})).toBe(false);
     expect(filter(raw,{...r,year:r.year+1})).toBe(false);
+    // 独立分校区入口须按 2026 省表校码查，不能计入本部小计。
+    if(school.name==='北京师范大学'&&raw.startsWith('北京师范大学(珠海校区)')){
+      expect(r.schoolCode).toBe(raw.endsWith('(高校专项)')?'2314':'2313');
+      expect(schoolNameFilter(school.name,[school],'link')(raw,r)).toBe(false);
+      expect(filter(raw,{...r,schoolCode:r.schoolCode==='2313'?'2314':'2313'})).toBe(false);
+      zhuhai++;
+      continue;
+    }
     ids.add(school.code);entries.add(r.sourceId+'/'+r.schoolCode);
     const campus=/[（(]/.test(school.name)&&!raw.includes('综合评价');
     if(campus)namedCampus++;
@@ -91,6 +99,7 @@ it('matches the complete independently reconciled set of eligible printed subtot
     }
     records++;seats+=r.planCount??0;
   }
+  expect(zhuhai).toBe(13);
   expect(priorCampus).toBe(23);
   expect([priorIds.size,priorKeys.size,priorRecords,priorSeats]).toEqual([401,2077,6394,50723]);
   expect(namedCampus).toBe(24);

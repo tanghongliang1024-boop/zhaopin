@@ -27,11 +27,11 @@ it('preserves conflicting names, brackets and history without attaching them to 
  expect(printedPlans('香港城市大学',true)).toContainEqual(expect.objectContaining({province:'福建',year:2025,count:7,related:''}));
  expect(printedPlans('不存在的院校')).toEqual([]);
 });
-it('reconciles 637 exact province-year selections with the published records, separately from catalogue rows',()=>{
+it('reconciles 637 original and 29 newly documented campus province-year selections with the published records, separately from catalogue rows',()=>{
  const directory=printedPlans('');
  const names=new Set(directory.map(r=>r.raw));
  expect(names.size).toBe(214);
- expect(directory.length).toBe(571+50+8+8);
+ expect(directory.length).toBe(571+50+8+8+29);
  const key=(name:string,province:string,year:number)=>JSON.stringify([name,province,year]);
  const counts=new Map<string,number>(),scopes:Record<string,number>={};
  const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
@@ -39,12 +39,17 @@ it('reconciles 637 exact province-year selections with the published records, se
  runInNewContext(readFileSync('dist/admissions-data.js','utf8'),env);
  const schools=env.window.GaojiuAdmissionsData.schools;
  const matches=new Map([...names].map(name=>[name,schoolNameFilter(name,schools)]));
+ const parents=new Map(directory.filter(r=>r.related).map(r=>[r.raw,schoolNameFilter(r.related,schools,'link')]));
+ let campusHits=0;
  const related=new Map(directory.filter(r=>r.related).map(r=>[r.raw,schoolNameFilter(r.related,schools)]));
  for(const p of db('manifest.json').provinces)for(const f of p.files)if(f.type==='plan'){
    for(const r of db(f.file).records)if(names.has(r.schoolName)){
      const k=key(r.schoolName,p.province,f.year);
      expect(matches.get(r.schoolName)!(r.schoolName,r)).toBe(true);
-     expect(related.get(r.schoolName)?.(r.schoolName,r)??false).toBe(false);
+     expect(parents.get(r.schoolName)?.(r.schoolName,r)??false).toBe(false);
+     const isZhuhai=r.schoolName.startsWith('北京师范大学(珠海校区)')&&r.year===2026;
+     expect(related.get(r.schoolName)?.(r.schoolName,r)??false).toBe(isZhuhai);
+     if(isZhuhai)campusHits++;
      counts.set(k,(counts.get(k)??0)+1);
    }
  }
@@ -55,5 +60,6 @@ it('reconciles 637 exact province-year selections with the published records, se
     scopes[a.scope]=(scopes[a.scope]??0)+a.count;
  }
  expect(counts.size).toBe(0);
- expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
+ expect(campusHits).toBe(32+436+18);
+ expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304+454,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
 });

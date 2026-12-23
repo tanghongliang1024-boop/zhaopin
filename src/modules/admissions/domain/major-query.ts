@@ -1,3 +1,5 @@
+import {namedMembers} from './named-members';
+import memberTables from '../reviewed-member-rows.json';
 import {annotatedSources,fujianPhysics2026,fujianRegularPhysics2026,undergraduateTables} from '../plan-sources';
 
 import degreeRows from '../published-major-levels.json';
@@ -20,8 +22,8 @@ export function catalogueMajorName(label:string|null|undefined):string {
   return depth===0?original.slice(0,start).trim():original;
 }
 type MajorRow={
-  id?:string;
-  schoolCode?:string|null;majorCode?:string|null;category?:string|null;planCount?:number|null;
+  id?:string;universityPrintedCode?:string|null;sourceLocator?:string|null;subjectRequirements?:string|null;duration?:string|null;
+  schoolCode?:string|null;groupCode?:string|null;majorCode?:string|null;category?:string|null;planCount?:number|null;
   province?:string;year?:number;
   sourceId?:string|null;type?:string|null;text?:string|null;
   majorName?:string|null;level?:string|null;schoolName?:string|null;
@@ -36,6 +38,21 @@ export function directMajorName(r:MajorRow):string {
     if(r.id===r.sourceId+'-p17-r54'&&r.majorName==='网络空间安全〔网络安全创新应用初级技术军官(实验班)〕')return '网络空间安全';
     if((r.id===r.sourceId+'-p11-r15'||r.id===r.sourceId+'-p11-r17')&&
       /^探测制导与控制技术〔舰艇对[海空]\(枪炮、导弹\)初级指挥军官〕$/.test(r.majorName??''))return '探测制导与控制技术';
+  }
+  // Only these four rows in the 2026 Hebei Normal University prospectus
+  // use square brackets for vocal/instrument tracks. Keep the full label for display.
+  if(r.type==='plan'&&r.schoolName==='河北师范大学'&&r.province==='河北'&&r.year===2026&&
+     r.sourceId==='hbbook57-4113010094-67accc2f242801e0'&&r.schoolCode==='0658'&&
+     r.category==='艺术(不分科目类)'&&r.admissionType==='艺考类(统考)'&&
+     r.batch==='本科提前批B段'&&r.educationLevel==='本科'){
+    const rows=[
+      [5,'音乐学[声乐]（师）',9,'音乐学'],[6,'音乐学[器乐]（师）',4,'音乐学'],
+      [7,'音乐表演（中外合作办学）[声乐]',36,'音乐表演'],[8,'音乐表演（中外合作办学）[器乐]',64,'音乐表演']
+    ] as const;
+    for(const [line,original,seats,major] of rows){
+      if(r.id===r.sourceId+'-r'+line&&r.majorName===original&&r.planCount===seats&&
+         r.sourceLocator==='2026年河北，省内第4图第2表，数据第'+line+'行，2026年计划数列')return major;
+    }
   }
   const bnuMusicSource=r.year===2026 ? /^bnu-beijing-2026-(11|32|33|43|44)$/.test(r.sourceId??'') :
     (r.year===2024||r.year===2025)&&r.sourceId?.startsWith('bnu-beijing-'+r.year+'-')&&
@@ -65,6 +82,27 @@ type SchoolEntry={name:string;level:string};
 type Level='bachelor'|'vocational-bachelor'|'college';
 type Names=Map<string,string>;
 
+// The provincial rules for 2024–26 put 省内公安院校 under 本科提前批.
+// This is the selection round, not the qualification awarded by the college.
+// Only recognise its three-year programmes on the six verified plan tables.
+const earlyCollegePages:Readonly<Record<string,readonly number[]>>={
+  'pubprov-heilongjiang-2024-history':[61,62], 'pubprov-heilongjiang-2024-physics':[81,82,83],
+  'pubprov-heilongjiang-2025-history':[51,52], 'pubprov-heilongjiang-2025-physics':[82,83,84,85],
+  'pubprov-heilongjiang-2026-history':[56,57], 'pubprov-heilongjiang-2026-physics':[66,67,68],
+};
+function isProvincialEarlyCollegePlan(r:MajorRow):boolean{
+  if(r.type!=='plan'||r.province!=='黑龙江'||r.schoolName!=='黑龙江公安警官职业学院'||
+     r.schoolCode!=='4400'||r.batch!=='普通类本科提前批'||r.admissionType!=='省内公安院校'||
+     r.educationLevel!=='专科'||r.duration!=='3'||!r.sourceId||!r.id||
+     !['治安管理','道路交通管理','警务指挥与战术','刑事科学技术','网络安全与执法','刑事侦查'].includes(r.majorName??''))return false;
+  const stream=r.category==='历史类'?'history':r.category==='物理类'?'physics':undefined;
+  if(!stream||r.sourceId!=='pubprov-heilongjiang-'+r.year+'-'+stream||!r.id.startsWith(r.sourceId+'-'))return false;
+  const row=/^p([1-9]\d*)-t1-r[1-9]\d*$/.exec(r.id.slice(r.sourceId.length+1));
+  return !!row&&earlyCollegePages[r.sourceId]?.includes(Number(row[1]))===true;
+}
+
+// Only a reviewed university table can disambiguate levels for a shared name.
+// The provincial application number and the university's internal ID are unrelated.
 // Use the national directory, not a local application number or a name substring.
 // A vocational university can also enroll junior college students in the same year.
 function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEntry[]=[]){
@@ -89,7 +127,7 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
        /按(?:大)?类招(?:生)?[,，。；;]\s*含/u.test(note))return;
     const junior=/专科|^college$/.test(description)||education==='college'||(!/本科/.test(description)&&/高职/.test(description));
     const degree=/本科/.test(description)||education==='bachelor'||education==='vocational-bachelor';
-    if(junior&&degree)return;
+    if(junior&&degree&&!isProvincialEarlyCollegePlan(r))return;
     if(junior)return byLevel.college.get(catalogueMajorName(r.majorName));
     const name=directMajorName(r);
     if(!name)return;
@@ -133,6 +171,40 @@ export function majorCodeLookup(majors:readonly CatalogueEntry[],schools:readonl
   };
 }
 
+// School tables publish one quota and a list of majors. The list is independent
+// of an exact-name match. Only reviewed rows may use this additional route.
+type SchoolTable={school:string;province:string;year:number;sha256:string;rows:Record<string,(string|number)[]>};
+const approved:Readonly<Record<string,SchoolTable>>=memberTables;
+
+export function memberPlanLookup(majors:readonly CatalogueEntry[]){
+  const directory=new Map(majors.map(m=>[m.code,m]));
+  return (r:MajorRow):string[]=>{
+    if(r.type!=='plan'||r.level!=='major'||!r.id)return [];
+    const verified=namedMembers(r,directory);
+    if(verified.length)return verified;
+    if(!r.sourceId?.startsWith('univ-')||
+       !r.id?.startsWith(r.sourceId+'-'))return [];
+    const table=approved[r.sourceId];
+    if(!table||r.schoolName!==table.school||r.province!==table.province||r.year!==table.year)return [];
+    const row=table.rows[r.id.slice(r.sourceId.length+1)];
+    if(!Array.isArray(row))return [];
+    const [name,category,batch,education,count,kind,group,codeInTable,subject,locator]=row;
+    if(r.majorName!==name||r.category!==category||(r.batch??'')!==batch||r.educationLevel!==education||
+       r.sourceLocator!==locator||(r.majorCode??'')!==codeInTable||(r.subjectRequirements??'')!==subject||
+       r.planCount!==count||(r.admissionType??'')!==kind||typeof group!=='string')return [];
+    const parts=(r.text??'').split('；').filter(p=>p.startsWith('包含专业 '));
+    if(parts.length!==1||parts[0]!=='包含专业 '+group)return [];
+    const level=education==='普通本科'?'bachelor':education==='专科'?'college':null;
+    const codes=new Set<string>();
+    for(const entry of group.split(';')){
+      const value=entry.trim(),code=value.slice(0,value.indexOf('-')),major=directory.get(code);
+      if(!level||!major||major.level!==level||value!==code+'-'+major.name||codes.has(code))return [];
+      codes.add(code);
+    }
+    return codes.size>=2?[...codes]:[];
+  };
+}
+
 type Plan=MajorRow & {province:string;year:number;type:string};
 type SummaryIndex=Map<string,Map<string,MajorSummary>>;
 function summarize(index:SummaryIndex) {
@@ -141,24 +213,30 @@ function summarize(index:SummaryIndex) {
 
 export function majorPlanIndex(majors:readonly CatalogueEntry[],plans:Iterable<Plan>,schools:readonly SchoolEntry[]=[]){
   const classify=classifyPlan(majors,schools);
-  const direct:SummaryIndex=new Map(),unresolved:SummaryIndex=new Map();
+  const direct:SummaryIndex=new Map(),unresolved:SummaryIndex=new Map(),members:SummaryIndex=new Map();
+  const findMembers=memberPlanLookup(majors),seen=new Set<string>();
   for(const row of plans){
     if(row.type!=='plan'||!row.schoolName)continue;
     const match=classify(row);
-    if(!match)continue;
     const definite=typeof match==='string';
-    const index=definite?direct:unresolved;
-    for(const code of definite?[match]:match){
+    const index=definite?direct:match?unresolved:members;
+    const codes=definite?[match]:match??findMembers(row);
+    if(!codes.length)continue;
+    if(index===members&&row.id){
+      if(seen.has(row.id))continue;
+      seen.add(row.id);
+    }
+    for(const code of codes){
       const entries=index.get(code)??new Map<string,MajorSummary>();
       index.set(code,entries);
-      const key=row.province+'/'+row.year+(definite?'':'/'+row.schoolName);
+      const key=row.province+'/'+row.year+(index===unresolved?'/'+row.schoolName:'');
       const item:MajorSummary=entries.get(key)??[row.province,row.year,0,[]];
       item[2]++;
       if(item[3].length<3&&!item[3].includes(row.schoolName))item[3].push(row.schoolName);
       entries.set(key,item);
     }
   }
-  return {byCode:summarize(direct),unresolved:summarize(unresolved)};
+  return {byCode:summarize(direct),byMember:summarize(members),unresolved:summarize(unresolved)};
 }
 
 export function summarizeMajorPlans(majors:readonly CatalogueEntry[],plans:Iterable<Plan>,schools:readonly SchoolEntry[]=[]){
