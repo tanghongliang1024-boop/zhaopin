@@ -1,0 +1,60 @@
+name: Signed Android upgrade 4.1.14 to 4.1.15
+on:
+  push:
+    branches: ['test/upgrade-415-1223']
+    paths: ['.github/workflows/verify-signed-upgrade.yml', 'mobile/tests/*verify_update.py']
+permissions:
+  contents: read
+jobs:
+  signed-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile/tests
+      - name: Run acceptance controls
+        run: python3 -B mobile/tests/test_verify_update.py -v
+      - name: Download prior public APK and candidate from the release draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
+            'https://github.com/tanghongliang1024-boop/zhaopin/releases/download/android-v4.1.14/gaojiu-v4.1.14.apk' \
+            -o "$RUNNER_TEMP/gaojiu-v4.1.14.apk"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
+            --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/octet-stream' \
+            'https://api.github.com/repos/tanghongliang1024-boop/zhaopin/releases/assets/928736836' \
+            -o "$RUNNER_TEMP/gaojiu-v4.1.15.apk"
+          cd "$RUNNER_TEMP"
+          echo '4c3005714b373f5ab3b5038008e32e6a76460fc054bb921f5c83905069affb7e  gaojiu-v4.1.14.apk' | sha256sum --check --strict
+          echo 'ed9dd855afe75efeccbf9d6f2c706edff2cb781b770d64fcc00b775a29f763fc  gaojiu-v4.1.15.apk' | sha256sum --check --strict
+      - name: Match the release signing verification tools
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
+      - name: Enable KVM in the hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check signed upgrade on a new emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: true
+          script: python3 -B -u mobile/tests/verify_update.py
+      - name: Save emulator screenshots and redacted metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-upgrade-evidence
+          path: ${{ runner.temp }}/upgrade-proof/
+          if-no-files-found: error
+          retention-days: 7
