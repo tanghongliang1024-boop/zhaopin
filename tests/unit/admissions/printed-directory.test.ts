@@ -63,3 +63,36 @@ it('reconciles 637 original and 29 newly documented campus province-year selecti
  expect(campusHits).toBe(32+436+18);
  expect(scopes).toEqual({'历史前身':1406+1151+86+121+47,'分校区':1304+454,'境外分校':74,'院系':186,'香港院校':106,'独立法人':45,'军警院校':1637});
 });
+
+it('原名精确筛选 666 个省年入口，普通校区检索另含专项',()=>{
+ const schools=[{name:'北京师范大学',code:'4111010027'}];
+ const campus='北京师范大学(珠海校区)';
+ const row={type:'plan',year:2026,province:'福建',sourceId:'pubfj-2026-0-document-004',schoolCode:'2314'};
+ const project=campus+'(高校专项)';
+ expect(schoolNameFilter(campus,schools)(project,row)).toBe(true);
+ const exact=schoolNameFilter(campus,schools,'printed');
+ // 未声明的筛选模式不能误入原有括号归一化或代号归并。
+ const qualified='哈尔滨工业大学（深圳）';
+ expect(schoolNameFilter(qualified,[{name:qualified,code:'4123010213'}],'printed')('哈尔滨工业大学(深圳)')).toBe(false);
+ expect(exact(project,row)).toBe(false);
+ expect(exact('北京师范大学（珠海校区）',row)).toBe(false);
+ expect(exact(campus,row)).toBe(true);
+ const db=(f:string)=>JSON.parse(readFileSync('dist/admissions-db/'+f,'utf8'));
+ const groups=printedPlans('');
+ let checked=0;
+ for(const p of db('manifest.json').provinces){
+   const byYear=new Map<number,Map<string,number>>();
+   for(const f of p.files)if(f.type==='plan'){
+     if(!byYear.has(f.year))byYear.set(f.year,new Map());
+     const labels=byYear.get(f.year)!;
+     for(const r of db(f.file).records)labels.set(r.schoolName,(labels.get(r.schoolName)??0)+1);
+   }
+   for(const g of groups.filter(g=>g.province===p.province)){
+     const accept=schoolNameFilter(g.raw,schools,'printed');
+     const hits=[...byYear.get(g.year)!].filter(([name])=>accept(name));
+     expect(hits,g.raw+g.province+g.year).toEqual([[g.raw,g.count]]);
+     checked++;
+   }
+ }
+ expect(checked).toBe(666);
+});

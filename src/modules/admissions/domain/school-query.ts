@@ -47,7 +47,7 @@ function samePublishedSchool(raw:string,school:DirectoryEntry,row:Origin){
 // the parent's plan. An independent unit has no parent-school alias.
 const regularHeadings:Readonly<Record<string,readonly string[]>>=hebeiRegular;
 const oldCities:Readonly<Record<string,Readonly<Record<string,readonly string[]>>>>=hebeiCities;
-type Purpose='lookup'|'link';
+type Purpose='lookup'|'link'|'printed';
 function regularMatch(raw:string,key:string,school:DirectoryEntry|undefined,standalone:boolean,row:Origin,purpose:Purpose){
   const {sourceId,schoolCode,category,batch,round}=row;
   if(row.type!=='admission'||row.province!=='河北'||row.year!==2026||
@@ -126,6 +126,8 @@ function isBnuZhuhai(raw:string,row:Origin){
 
 // The provincial application number isn't a national school identifier.
 export function schoolNameFilter(name:string,schools:readonly DirectoryEntry[],purpose:Purpose='lookup'){
+  // 原名目录按原表完整题头计数。点击后也只允许该题头，校区汇总走普通查询。
+  if(purpose==='printed')return (raw:string|null|undefined,_row?:Origin)=>!!raw&&raw===name;
   const key=comparable(name);
   const candidates=schools.filter(s=>comparable(s.name)===key);
   const school=candidates.length===1&&/^\d{10}$/.test(candidates[0]!.code)?candidates[0]:undefined;

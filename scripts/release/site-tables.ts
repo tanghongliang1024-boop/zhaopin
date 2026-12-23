@@ -36,3 +36,15 @@ export function decodeTable(input:unknown):unknown{
     return Object.fromEntries(names.map((n,i)=>[n,row[i+1]]));
   })};
 }
+
+// The table reader has its own browser cache entry. Preserve the release tag
+// of each page so rebuilding the APK and static mirror cannot stale the reader.
+export function siteTablePage(html:string,page:'index'|'journey'):string{
+  const pattern=page==='index'
+    ? /<script\b[^>]*\ssrc="\.\/admissions-facts\.js\?v=([A-Za-z0-9._-]+)"/g
+    : /<script\b[^>]*\ssrc="\.\/journey-v4\.js\?v=([A-Za-z0-9._-]+)"/g;
+  const matches=[...html.matchAll(pattern)];
+  if(matches.length!==1||matches[0]![1]!.endsWith('-table1'))throw Error('Expected one original reader for '+page);
+  const tag=matches[0]![0];
+  return html.replace(tag,()=>tag.slice(0,-1)+'-table1"');
+}

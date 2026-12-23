@@ -96,6 +96,34 @@ checkLinks(root);
   assert.equal(await yearFilter.locator('option:checked').innerText(),'全部已收录年份');
   assert.match(await scope.innerText(),/人工智能.*080717T/);
   const status=results.getByRole('status');
+  // 天津 080717T。独立校表清单另列 4、3、8 条大类，旧版 71 条单列计划仍逐年验证。
+  assert.match(await status.innerText(),/共 86 条/);
+  await results.getByRole('button',{name:'大类包含 15',exact:true}).click();
+  await status.filter({hasText:'共 15 条'}).waitFor();
+  const memberLines=await results.locator('tbody tr[data-member-plan]').evaluateAll(rows=>rows.map(r=>{
+    const values=Object.fromEntries([...r.querySelectorAll('dt')].map(dt=>[dt.textContent,dt.nextElementSibling.textContent]));
+    return [r.cells[0].querySelector('strong').textContent.split(' ')[0],r.cells[1].querySelector('strong').textContent,values.专业名称,values.大类合计];
+  }));
+  assert.deepEqual(memberLines.sort(),[
+    ['2026', '北京科技大学', '理科试验班（拔尖人才计划）', '2'],
+    ['2026', '北京理工大学', '工科试验班（卓越班）', '2'],
+    ['2026', '北京理工大学', '工科试验班（未来精工技术）', '4'],
+    ['2026', '北京理工大学', '工科试验班（徐特立英才班）', '10'],
+    ['2026', '北京理工大学', '工科试验班（拔尖计划）', '2'],
+    ['2026', '北京理工大学', '工科试验班（信息科学技术）', '10'],
+    ['2026', '北京语言大学', '计算机类', '12'],
+    ['2026', '哈尔滨工程大学', '自动化类', '1'],
+    ['2025', '中南大学', '自动化类（自动化与电气类）', '4'],
+    ['2025', '华中科技大学', '电子信息类(未来技术实验班)', '2'],
+    ['2025', '北京科技大学', '理科试验班（拔尖人才计划）', '3'],
+    ['2024', '中南大学', '自动化类（自动化与电气类）', '4'],
+    ['2024', '华中科技大学', '自动化类', '7'],
+    ['2024', '武汉大学', '计算机类(计算机学院)', '3'],
+    ['2024', '云南大学', '计算机类', '5']
+  ].sort());
+  await results.getByRole('button',{name:'专业单列 71',exact:true}).click();
+  await status.filter({hasText:'共 71 条'}).waitFor();
+  assert.equal(await results.locator('tbody tr[data-member-plan]').count(),0);
   assert.match(await status.innerText(),/共 71 条/);
   const rowYears=results.locator('tbody tr td:first-child strong');
   const years=await rowYears.allTextContents();
@@ -313,6 +341,31 @@ checkLinks(root);
   await printed.getByRole('link',{name:/合肥工业大学\[宣城校区\].*黑龙江.*2026/}).click();
   await results.getByText('合肥工业大学[宣城校区]',{exact:true}).first().waitFor({timeout:6000});
   assert.equal(await results.locator('tbody tr').count(),7);
+  // 原名链接只看当行题头，普通校区查询同时返回专项。两个入口的口径必须可见。
+  const campusName='北京师范大学(珠海校区)';
+  const afterChange=async action=>{
+    const prev=await results.elementHandle();
+    await action();
+    await page.waitForFunction(old=>!old.isConnected,prev,{timeout:8000});
+    await prev.dispose();
+    await status.waitFor({timeout:8000});
+  };
+  for(const [province,all,plain,suffix,special] of [['福建',13,9,'(高校专项)',4],['西藏',8,7,'(公费)',1]]){
+    await afterChange(()=>page.goto(base+'#admissions/data?'+new URLSearchParams({school:campusName,type:'plan',province,year:'2026'})));
+    assert.equal(await results.locator('tbody tr').count(),all);
+    for(const [name,n] of [[campusName,plain],[campusName+suffix,special]]){
+      await printed.locator('summary').click();
+      await originSearch.fill(campusName);
+      const link=printed.getByRole('link',{name:name+' · '+province+' · 2026 年 · '+n+' 条',exact:true});
+      await afterChange(()=>link.click({timeout:5000}));
+      const labels=await results.locator('tbody td[data-label="院校 / 对象"] strong').allTextContents();
+      assert.deepEqual(labels,Array(n).fill(name));
+      assert.match(await page.locator('.ad-facts-scope').innerText(),/原名/);
+      assert.equal(new URLSearchParams(page.url().split('?')[1]).get('printed'),'1');
+    }
+    await afterChange(()=>page.locator('[data-facts-clear-school]').click());
+    assert.equal(new URLSearchParams(page.url().split('?')[1]).has('printed'),false);
+  }
   // Simulate a different, unverified edition of the provincial publication.
   await page.route('**/major-coverage.json*',async route=>{
     const index=JSON.parse(await fs.readFile(path.join(root,'major-coverage.json'),'utf8'));

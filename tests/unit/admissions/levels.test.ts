@@ -177,3 +177,23 @@ it('uses the annual school table to disambiguate the split provincial bachelor p
  expect(hits).toEqual({'350101':6,'350102':6,'350103':6,'350201':6,'370301':6,'130510TK':5,'350104':3,'130402':3,'130403':3,
    '310208':3,'360101':2,'330501':1,'330602':1,'330701':1,'130503':1,'030101K':1,'130310':1,'350113':1});
 });
+
+it('未审的单校批次例外不能让学历与批次冲突的 6 张原表直接连接专业代码',()=>{
+ const env={window:{} as {GaojiuAdmissionsData:{majors:{name:string,level:string,code:string}[],schools:{name:string,level:string}[]}}};
+ runInNewContext(readFileSync('dist/admissions-data.js','utf8'),env);
+ const {majors,schools}=env.window.GaojiuAdmissionsData;
+ const lookup=majorCodeLookup(majors,schools);
+ const db=(file:string)=>JSON.parse(readFileSync('dist/admissions-db/'+file,'utf8'));
+ const target=db('manifest.json').provinces.find((p:{province:string})=>p.province==='黑龙江');
+ const sizes:Record<string,number>={};
+ const unverified:string[]=[];
+ for(const f of target.files)if(f.type==='plan')for(const row of db(f.file).records){
+   if(row.schoolName!=='黑龙江公安警官职业学院'||row.year<2024||row.year>2026)continue;
+   const key=row.year+row.category;
+   sizes[key]=(sizes[key]??0)+1;
+   expect([row.educationLevel,row.batch,row.admissionType]).toEqual(['专科','普通类本科提前批','省内公安院校']);
+   if(lookup(row)!==undefined)unverified.push(row.id);
+ }
+ expect(sizes).toEqual({'2024历史类':45,'2024物理类':110,'2025历史类':55,'2025物理类':111,'2026历史类':55,'2026物理类':111});
+ expect(unverified.length,unverified.slice(0,3).join(' ')).toBe(0);
+});

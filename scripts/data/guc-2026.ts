@@ -5,7 +5,7 @@ type Line=[province:string,region:string,row:number,school:string,batch:string,c
   majorName:string,requirement:string,count:number]
 type Sheet={photos:Record<string,{url:string,sha:string}>,rows:Line[]}
 type Notes=Record<string,{text:string,planUrl:string}>
-const reviewed='077bbaf1b99a1bb6db9c9b41a5d1fc9ddc3c5151bd7f476e4dc93a183c8d989b'
+const reviewed='ad103bebb52625037887a64904be26515e7b0a0ca6a3da1cebfdd9b9a69d65e4'
 export function readGuc(raw:string){
  if(createHash('sha256').update(raw,'utf8').digest('hex')!==reviewed)
   throw new Error('计划资料发生变化，请先复核两张原图、逐省合计及省表重复项。')

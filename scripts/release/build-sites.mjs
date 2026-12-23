@@ -40,7 +40,7 @@ function blobHash(bytes){
 }
 async function publishFiles(folder){
   assert.match(folder,/^[a-zA-Z0-9_-]+$/);
-  const {encodeTable,decodeTable}=await import('./site-tables.ts');
+  const {encodeTable,decodeTable,siteTablePage}=await import('./site-tables.ts');
   const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
   const files=git('ls-tree','-rz','HEAD','--','dist').split('\0').filter(Boolean);
   assert.ok(files.length>0);
@@ -66,8 +66,7 @@ async function publishFiles(folder){
     }else if(['dist/admissions-facts.js','dist/journey-v4.js'].includes(name)){
       bytes=await siteReader(path.basename(name));
     }else if(name==='dist/index.html'||name==='dist/journey.html'){
-      const tag=name==='dist/index.html'?'admissions-facts.js?v=major-5':'journey-v4.js?v=career-43';
-      bytes=Buffer.from(replaceOnce(bytes.toString('utf8'),tag,tag+'-table1'));
+      bytes=Buffer.from(siteTablePage(bytes.toString('utf8'),name==='dist/index.html'?'index':'journey'));
     }
     size+=bytes.length;
     const dest=path.join(base,name);

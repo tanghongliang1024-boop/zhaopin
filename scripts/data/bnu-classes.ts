@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 
 // 对应北京师范大学2026年内地班、预科班及民族班专表。仅保留左侧七列，不导入历年录取分。
-const sha='4ca1c86d05d0d3cb1ca177ea353ad18ca98ed506fa360f06ef9cde56e0a16617'
+const sha='90be84309f28a5b0c199d6f7bd044bb5b5e3ef36ea084b2895a52a1e96709810'
 type Sheet={url:string,sha:string,rows:(string|null)[][]}
 type Notes=Record<string,{text:string,planUrl:string}>
 const region:Readonly<Record<string,string>>={'新疆':'65','西藏':'54','内蒙古':'15','青海':'63'}

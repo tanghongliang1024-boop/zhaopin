@@ -82,25 +82,6 @@ type SchoolEntry={name:string;level:string};
 type Level='bachelor'|'vocational-bachelor'|'college';
 type Names=Map<string,string>;
 
-// The provincial rules for 2024–26 put 省内公安院校 under 本科提前批.
-// This is the selection round, not the qualification awarded by the college.
-// Only recognise its three-year programmes on the six verified plan tables.
-const earlyCollegePages:Readonly<Record<string,readonly number[]>>={
-  'pubprov-heilongjiang-2024-history':[61,62], 'pubprov-heilongjiang-2024-physics':[81,82,83],
-  'pubprov-heilongjiang-2025-history':[51,52], 'pubprov-heilongjiang-2025-physics':[82,83,84,85],
-  'pubprov-heilongjiang-2026-history':[56,57], 'pubprov-heilongjiang-2026-physics':[66,67,68],
-};
-function isProvincialEarlyCollegePlan(r:MajorRow):boolean{
-  if(r.type!=='plan'||r.province!=='黑龙江'||r.schoolName!=='黑龙江公安警官职业学院'||
-     r.schoolCode!=='4400'||r.batch!=='普通类本科提前批'||r.admissionType!=='省内公安院校'||
-     r.educationLevel!=='专科'||r.duration!=='3'||!r.sourceId||!r.id||
-     !['治安管理','道路交通管理','警务指挥与战术','刑事科学技术','网络安全与执法','刑事侦查'].includes(r.majorName??''))return false;
-  const stream=r.category==='历史类'?'history':r.category==='物理类'?'physics':undefined;
-  if(!stream||r.sourceId!=='pubprov-heilongjiang-'+r.year+'-'+stream||!r.id.startsWith(r.sourceId+'-'))return false;
-  const row=/^p([1-9]\d*)-t1-r[1-9]\d*$/.exec(r.id.slice(r.sourceId.length+1));
-  return !!row&&earlyCollegePages[r.sourceId]?.includes(Number(row[1]))===true;
-}
-
 // Only a reviewed university table can disambiguate levels for a shared name.
 // The provincial application number and the university's internal ID are unrelated.
 // Use the national directory, not a local application number or a name substring.
@@ -127,7 +108,7 @@ function classifyPlan(majors:readonly CatalogueEntry[],schools:readonly SchoolEn
        /按(?:大)?类招(?:生)?[,，。；;]\s*含/u.test(note))return;
     const junior=/专科|^college$/.test(description)||education==='college'||(!/本科/.test(description)&&/高职/.test(description));
     const degree=/本科/.test(description)||education==='bachelor'||education==='vocational-bachelor';
-    if(junior&&degree&&!isProvincialEarlyCollegePlan(r))return;
+    if(junior&&degree)return;
     if(junior)return byLevel.college.get(catalogueMajorName(r.majorName));
     const name=directMajorName(r);
     if(!name)return;

@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
-import {encodeTable,decodeTable} from '../../scripts/release/site-tables';
+import {readFileSync} from 'node:fs';
+import {encodeTable,decodeTable,siteTablePage} from '../../scripts/release/site-tables';
 
 describe('Sites admissions transport',()=>{
   const source={records:[
@@ -35,4 +36,21 @@ describe('Sites admissions transport',()=>{
       {keys:[[3]],rows:[[0,'a']]},{keys:[['__proto__']],rows:[[0,{}]]}])
       expect(()=>decodeTable({...wire,...patch})).toThrow();
   });
+});
+
+describe('同版网页与压缩表读取入口',()=>{
+ for(const [page,file] of [['index','admissions-facts.js'],['journey','journey-v4.js']] as const){
+   it(page+' 在真实 HTML 只修改对应读取脚本的缓存标记',()=>{
+     const source=readFileSync('dist/'+page+'.html','utf8');
+     const output=siteTablePage(source,page);
+     expect(output).toContain(file+'?v=20261223-415b-table1"');
+     expect(output.replace('-table1"','"')).toBe(source);
+   });
+   it(page+' 保留新版标记且拒绝缺省、歧义和重复转换',()=>{
+     const script='<script src="./'+file+'?v=r2.1-new"></script>';
+     expect(siteTablePage(script,page)).toBe(script.replace('r2.1-new','r2.1-new-table1'));
+     for(const bad of ['',script+script,script.replace('?v=r2.1-new',''),script.replace('new','new-table1')])
+       expect(()=>siteTablePage(bad,page)).toThrow();
+   });
+ }
 });
