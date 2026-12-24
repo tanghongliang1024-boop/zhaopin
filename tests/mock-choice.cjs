@@ -35,6 +35,23 @@ const assert=require('node:assert/strict');
    await page.click('#ad-profile-form button[type=submit]');
  }
  assert.match(await page.locator('.ad-simulation').innerText(),/555 分/);
+ const injectConflict=()=>page.evaluate(()=>{
+   const key='gaojiu:admissions-profile:1';
+   const saved=GaojiuChoices.get(key);
+   GaojiuChoices.set(key,JSON.stringify({...JSON.parse(saved),subjects:['物理','历史']}));
+   return saved;
+ });
+ const valid=await injectConflict();
+ await field('name').fill('冲突方案');
+ await page.click('#ad-create-plan button');
+ assert.equal(await page.locator('#ad-add-entry').count(),0,'提交前同步了冲突选科');
+ await page.evaluate(()=>GaojiuAdmissions.render());
+ assert.equal(await page.locator('#ad-create-plan').count(),0);
+ assert.equal(await page.locator('#ad-profile-form').count(),1);
+ await page.evaluate(saved=>{
+   GaojiuChoices.set('gaojiu:admissions-profile:1',saved);
+   GaojiuAdmissions.render();
+ },valid);
  await field('name').fill('模拟一');
  await page.click('#ad-create-plan button');
  for(const [q,m] of [['乙','软件'],['甲','数学']]){
@@ -70,6 +87,11 @@ const assert=require('node:assert/strict');
  await page.locator('[data-ad-remove]').last().click();
  await page.click('[data-ad-remove]');
  assert.equal(await page.locator('.ad-entry h3').innerText(),'乙大学');
+ await injectConflict();
+ await page.evaluate(()=>GaojiuAdmissions.render());
+ assert.equal(await page.locator('#ad-create-plan').count(),0);
+ assert.equal(await page.locator('.ad-entry h3').innerText(),'乙大学');
+ assert.match(await page.locator('.ad-profile-error').innerText(),/首选/);
  console.log('PASS');
  }finally{await browser.close()}
 })();
