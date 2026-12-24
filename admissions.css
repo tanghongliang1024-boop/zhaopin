@@ -22,3 +22,9 @@
 .ad-facts-table [data-member-plan] .ad-facts-type{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 [data-member-other]{margin:12px 0}
 [data-member-other] summary{cursor:pointer;color:var(--ad-primary,#2055b1);font-weight:600}
+.ad-simulation{padding:20px;margin:16px 0;background:linear-gradient(115deg,#fff3e7,#fffaf5);border:1px solid #ffdfbf;border-radius:16px;color:#713512}
+.ad-simulation ol{display:grid;grid-template-columns:repeat(4,1fr);padding:0;list-style:none;gap:5px}
+.ad-simulation li{padding:10px 3px;text-align:center;font-size:14px;border-bottom:3px solid #f3d6be}
+.ad-simulation [aria-current]{background:#bb4709;color:white;border-radius:8px;border-color:transparent;font-weight:700}
+.ad-simulation p{font-size:13px;margin:0}
+@media(max-width:520px){.ad-simulation ol{grid-template-columns:1fr 1fr}}
