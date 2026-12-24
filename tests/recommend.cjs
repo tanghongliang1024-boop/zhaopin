@@ -58,6 +58,26 @@ const fs=require('node:fs');
    assert.equal(await box.locator('article').count(),0);
    assert.equal(await page.locator('.ad-entry').count(),1);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+   // Resolve the prior request last. It must never replace the newer target.
+   const finalTitle=await page.evaluate(async()=>{
+     const host=document.createElement('section');
+     let release;
+     const paused=new Promise(resolve=>{release=resolve});
+     const options={profile:{province:'湖南',year:'2026',track:'新高考选科',subjects:['物理','生物','化学']},
+       filters:{},entries:[],canAdd:false,schools:[],majors:[],load:()=>paused};
+     const dispose=GaojiuSimulation.mountRecommendations(host,options);
+     dispose();
+     const packet={records:[],sources:[],version:'fixture'};
+     const stop=GaojiuSimulation.mountRecommendations(host,{...options,
+       profile:{...options.profile,province:'江西'},load:async()=>packet});
+     await Promise.resolve();
+     release(packet);
+     await paused;
+     const title=host.querySelector('h2').textContent;
+     stop();
+     return title;
+   });
+   assert.match(finalTitle,/江西 2026/);
    assert.deepEqual(errors,[]);
    console.log('PASS',width);
  }

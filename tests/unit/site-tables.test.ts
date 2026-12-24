@@ -43,7 +43,7 @@ describe('同版网页与压缩表读取入口',()=>{
    it(page+' 在真实 HTML 只修改对应读取脚本的缓存标记',()=>{
      const source=readFileSync('dist/'+page+'.html','utf8');
      const output=siteTablePage(source,page);
-     expect(output).toContain(file+'?v=20261224-six-table1"');
+     expect(output).toContain(file+'?v='+(page==='index'?'417':'20261224-six')+'-table1"');
      expect(output.replace('-table1"','"')).toBe(source);
      if(page==='index')expect(output).toContain('major-query.js?v=20261224-six"');
    });

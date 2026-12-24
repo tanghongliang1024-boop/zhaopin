@@ -127,8 +127,13 @@
     return '<article class="ad-entry" data-entry="'+esc(e.id)+'"><div class="ad-entry-heading"><span class="ad-order">'+(index+1)+'</span><div><h3>'+esc(school?.name||'院校资料待更新')+'</h3><p>'+esc(major?majorTitle(major):'专业待确定')+'</p></div><div class="ad-entry-actions"><button type="button" data-ad-move="up" data-id="'+esc(e.id)+'"'+(index===0?' disabled':'')+' aria-label="上移第 '+(index+1)+' 项">上移</button><button type="button" data-ad-move="down" data-id="'+esc(e.id)+'"'+(index===total-1?' disabled':'')+' aria-label="下移第 '+(index+1)+' 项">下移</button><button type="button" data-ad-remove="'+esc(e.id)+'">移除</button></div></div><form class="ad-entry-form" data-entry-form="'+esc(e.id)+'"><label>官方专业组代码（核验后填写）<input name="groupCode" value="'+esc(e.groupCode||'')+'" maxlength="40" placeholder="待核验"></label><label>核验笔记<input name="note" value="'+esc(e.note||'')+'" maxlength="600" placeholder="记录选科、校区、计划及调剂条件"></label><button class="ad-secondary" type="submit">保存备注</button></form></article>';
   }
   const profileIssue=p=>GaojiuSimulation.subjectError(p.province,p.track,Array.isArray(p.subjects)?p.subjects:[]);
+  let displayedPlan='',displayedTarget='';
   function plansView() {
     const p=getProfile(), store=plansState(), all=plans(), plan=currentPlan(store), list=entries(plan);
+    const target=JSON.stringify([plan?.id,plan?.province,plan?.year,plan?.createdAt]);
+    if(displayedTarget&&target!==displayedTarget)ui.drafts.clear();
+    displayedTarget=target;
+    displayedPlan=JSON.stringify(plan);
     ui.planId=plan?.id||'';
     const audit=GaojiuSimulation.audit(list);
     const overview=validProfile(p)?[p.province,p.year,p.score?p.score+' 分':'分数待填',p.rank?'位次 '+p.rank:'位次待填'].map(esc).join(' · '):'先选择生源省份和高考年份';
@@ -189,7 +194,7 @@
     if(!host||!facts()?.recommendationData)return;
     const profile=getProfile(),plan=currentPlan(plansState());
     const canAdd=!!plan&&profile.province===plan.province&&String(profile.year)===String(plan.year);
-    const target=JSON.stringify([plan?.id,profile]);
+    const target=JSON.stringify([displayedTarget,profile]);
     if(recommendationState?.target!==target)recommendationState={target,filters:{}};
     disposeRecommendations=GaojiuSimulation.mountRecommendations(host,{
       filters:recommendationState.filters,profile,canAdd,entries:canAdd?entries(plan):[],schools:data().schools,majors:data().majors,
@@ -205,7 +210,7 @@
   }
   function sameTarget(){
     const store=plansState();
-    return !!ui.planId&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
+    return !!ui.planId&&JSON.stringify(store.plans?.[ui.planId])===displayedPlan&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
   }
   function render() {
     disposeRecommendations?.();disposeRecommendations=null;
@@ -250,6 +255,7 @@
   }
   function id() {return typeof crypto.randomUUID==='function'?crypto.randomUUID():'plan-'+Date.now()+'-'+Math.random().toString(36).slice(2);}
   function exportPlan() {
+    if(!sameTarget()){ui.notice='当前方案已更新，请重新核对后导出。';ui.error=true;render();return;}
     const plan=currentPlan(plansState());if(!plan)return;
     const csvCell=value=>{let s=String(value??'');if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
     const rows=[['高就志愿意向草表（正式提交请前往省级官方系统）'],['方案','生源省份','高考年份','顺序','院校','意向专业','专业组代码（用户填写）','核验笔记','院校官方招生网','数据状态']];
@@ -354,7 +360,7 @@
   });
   document.addEventListener('gaojiu:choices-status',()=>{const el=root.querySelector('[data-ad-sync]');if(el)el.textContent=window.GaojiuChoices.describe();});
   document.addEventListener('gaojiu:choices-changed',event=>{
-    if(event.detail?.ownerChanged){recommendationState=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
+    if(event.detail?.ownerChanged){displayedPlan='';displayedTarget='';recommendationState=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
     else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}
     if(!root.hidden&&(!event.detail?.keys||event.detail.keys.some(k=>Object.values(keys).includes(k))))render();
