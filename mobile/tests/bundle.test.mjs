@@ -28,7 +28,7 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
 
 test('the admissions entry loads the major query and matching coverage index offline', async () => {
   const page = await bundledText('index.html');
-  for (const script of ['major-query.js', 'admissions-facts.js', 'admissions.js']) {
+  for (const script of ['major-query.js', 'admissions-facts.js', 'simulation.js', 'admissions.js']) {
     assert.ok(tracked.includes('dist/' + script), script);
     assert.ok(page.includes(script), script);
   }

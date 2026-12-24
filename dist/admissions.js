@@ -106,9 +106,18 @@
     if(provinces.includes(profile.province))params.set('province',profile.province);
     return '<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><p class="ad-eyebrow">'+esc(m.levelLabel)+' · '+esc(m.category||'专业')+' · '+esc(m.code)+'</p><div class="ad-card-head"><h2>'+esc(m.name)+'</h2>'+favoriteButton('majors',m.id)+'</div><p>'+esc(m.description)+'</p>'+source(m)+'<button class="ad-secondary" data-ad-major="'+esc(m.id)+'" type="button">加入意向草稿</button></section><section class="ad-panel"><h2>在真实招聘中了解专业要求</h2><p class="ad-muted">查看近期央国企公告中出现的相关岗位，逐项核对实际专业、学历和工作地要求。</p><div class="ad-actions">'+words.slice(0,5).map(w=>'<a class="ad-primary" href="#positions?major='+encodeURIComponent(w)+'">'+esc(w)+'相关岗位</a>').join('')+'</div><p class="ad-source">关键词查询用于探索职业方向。能否报考以具体岗位公告为准，近期岗位不代表未来招聘承诺。</p></section><section class="ad-panel"><h2>哪些院校开设及如何招生</h2><p class="ad-muted">按生源省份查询已收录年份的招生计划。有大类记录时，可分别查看“专业单列”和“大类包含”。大类名额由多个专业共享，具体分流以学校规定为准。</p>'+link('/data?'+params,'查询目标院校','ad-secondary')+'</section></div>'+aside()+'</div>';
   }
+  function subjectHint(form) {
+    const {province,track}=form.elements;
+    const selected=[...form.querySelectorAll('[name=subjects]:checked')].map(el=>el.value);
+    const grouped=GaojiuSimulation.grouped(province.value,track.value);
+    const hint=form.querySelector('.ad-subject-hint');
+    hint.hidden=!grouped;
+    hint.textContent=grouped?(GaojiuSimulation.subjectError(province.value,track.value,selected)||'选科组合已填齐'):'';
+    form.querySelector('.ad-subjects').classList.toggle('ad-grouped',grouped);
+  }
   function profileForm() {
     const p=getProfile(), selected=Array.isArray(p.subjects)?p.subjects:[];
-    return '<div class="ad-layout"><form id="ad-profile-form" class="ad-panel ad-stack"><div><h2>我的高考档案</h2><p class="ad-muted">单独保存高考信息，不会覆盖求职时的学历、专业和意向工作地。</p></div><div class="ad-form-grid"><label>生源省份<select name="province" required>'+option('','请选择生源省份',p.province)+provinces.map(v=>option(v,v,p.province)).join('')+'</select></label><label>高考年份<select name="year" required>'+option('','请选择年份',p.year)+years.map(v=>option(v,v+' 年',p.year)).join('')+'</select></label><label>科类 / 选科方式<select name="track">'+['尚未确定','新高考选科','文科','理科','其他科类'].map(v=>option(v,v,p.track||'尚未确定')).join('')+'</select></label><label>成绩状态<select name="scoreMode">'+option('estimate','估分演练',p.scoreMode||'estimate')+option('official','正式成绩',p.scoreMode)+'</select></label><label>总分（选填）<input type="number" name="score" min="0" max="1000" step="0.1" inputmode="decimal" value="'+esc(p.score??'')+'" placeholder="填写真实分数或估分"></label><label>省内位次（选填）<input type="number" name="rank" min="1" max="9999999" step="1" inputmode="numeric" value="'+esc(p.rank??'')+'" placeholder="按所选科类填写"></label></div><fieldset class="ad-subjects"><legend>已选科目（新高考选科时填写）</legend><div>'+subjects.map(s=>'<label class="ad-check"><input type="checkbox" name="subjects" value="'+s+'"'+(selected.includes(s)?' checked':'')+'>'+s+'</label>').join('')+'</div></fieldset><p class="ad-muted">这里记录个人报考条件；具体科目组合、总分与填报规则以生源省份当年规定为准。</p><div class="ad-actions"><button type="submit" class="ad-primary">保存高考档案</button>'+link('/plans','查看我的志愿')+'</div></form>'+aside()+'</div>';
+    return '<div class="ad-layout"><form id="ad-profile-form" class="ad-panel ad-stack"><div><h2>我的高考档案</h2><p class="ad-muted">单独保存高考信息，不会覆盖求职时的学历、专业和意向工作地。</p></div><div class="ad-form-grid"><label>生源省份<select name="province" required>'+option('','请选择生源省份',p.province)+provinces.map(v=>option(v,v,p.province)).join('')+'</select></label><label>高考年份<select name="year" required>'+option('','请选择年份',p.year)+years.map(v=>option(v,v+' 年',p.year)).join('')+'</select></label><label>科类 / 选科方式<select name="track">'+['尚未确定','新高考选科','文科','理科','其他科类'].map(v=>option(v,v,p.track||'尚未确定')).join('')+'</select></label><label>成绩状态<select name="scoreMode">'+option('estimate','估分演练',p.scoreMode||'estimate')+option('official','正式成绩',p.scoreMode)+'</select></label><label>总分（选填）<input type="number" name="score" min="0" max="1000" step="0.1" inputmode="decimal" value="'+esc(p.score??'')+'" placeholder="填写真实分数或估分"></label><label>省内位次（选填）<input type="number" name="rank" min="1" max="9999999" step="1" inputmode="numeric" value="'+esc(p.rank??'')+'" placeholder="按所选科类填写"></label></div><fieldset class="ad-subjects"><legend>已选科目（新高考选科时填写）</legend><p class="ad-subject-hint" aria-live="polite"></p><div><b>首选 · 选 1 门</b>'+subjects.map(s=>(s==='化学'?'<b>再选 · 选 2 门</b>':'')+'<label class="ad-check"><input type="checkbox" name="subjects" value="'+s+'"'+(selected.includes(s)?' checked':'')+'>'+s+'</label>').join('')+'</div></fieldset><p class="ad-muted">这里记录个人报考条件；具体科目组合、总分与填报规则以生源省份当年规定为准。</p><div class="ad-actions"><button type="submit" class="ad-primary">保存高考档案</button>'+link('/plans','查看我的志愿')+'</div></form>'+aside()+'</div>';
   }
   function currentPlan(store) {
     return store.plans?.[ui.planId] || store.plans?.[store.activeId] || values(store.plans)[0] || null;
@@ -117,18 +126,23 @@
     const school=schoolById(e.schoolId), major=majorById(e.majorId);
     return '<article class="ad-entry" data-entry="'+esc(e.id)+'"><div class="ad-entry-heading"><span class="ad-order">'+(index+1)+'</span><div><h3>'+esc(school?.name||'院校资料待更新')+'</h3><p>'+esc(major?majorTitle(major):'专业待确定')+'</p></div><div class="ad-entry-actions"><button type="button" data-ad-move="up" data-id="'+esc(e.id)+'"'+(index===0?' disabled':'')+' aria-label="上移第 '+(index+1)+' 项">上移</button><button type="button" data-ad-move="down" data-id="'+esc(e.id)+'"'+(index===total-1?' disabled':'')+' aria-label="下移第 '+(index+1)+' 项">下移</button><button type="button" data-ad-remove="'+esc(e.id)+'">移除</button></div></div><form class="ad-entry-form" data-entry-form="'+esc(e.id)+'"><label>官方专业组代码（核验后填写）<input name="groupCode" value="'+esc(e.groupCode||'')+'" maxlength="40" placeholder="待核验"></label><label>核验笔记<input name="note" value="'+esc(e.note||'')+'" maxlength="600" placeholder="记录选科、校区、计划及调剂条件"></label><button class="ad-secondary" type="submit">保存备注</button></form></article>';
   }
+  const profileIssue=p=>GaojiuSimulation.subjectError(p.province,p.track,Array.isArray(p.subjects)?p.subjects:[]);
   function plansView() {
     const p=getProfile(), store=plansState(), all=plans(), plan=currentPlan(store), list=entries(plan);
     ui.planId=plan?.id||'';
-    const stage=!plan&&!validProfile(p)?0:!plan?1:list.length?3:2;
-    const steps='<section class="ad-simulation"><h2>模拟志愿填报</h2><ol>'+
+    const audit=GaojiuSimulation.audit(list);
+    const overview=validProfile(p)?[p.province,p.year,p.score?p.score+' 分':'分数待填',p.rank?'位次 '+p.rank:'位次待填'].map(esc).join(' · '):'先选择生源省份和高考年份';
+    const problem=profileIssue(p);
+    const stage=!plan&&(!validProfile(p)||problem)?0:!plan?1:list.length?3:2;
+    const steps='<section class="ad-simulation"><h2>模拟志愿填报</h2><strong>'+overview+'</strong><ol>'+
       ['填写档案','创建方案','选择院校专业','检查志愿表'].map((label,i)=>
         '<li'+(stage===i?' aria-current="step"':'')+'>'+label+'</li>').join('')+
       '</ol><p>仅供演练，不会提交至考试院。请核对当年招生计划与选科要求。</p></section>';
     if(stage===0)return steps+profileForm();
-    const create=validProfile(p)?'<form id="ad-create-plan" class="ad-inline-form"><label>新方案名称<input name="name" maxlength="80" placeholder="例如 专业优先方案" required></label><button class="ad-primary" type="submit">新建方案</button></form><p class="ad-source">新方案使用 '+esc(p.province)+' · '+esc(p.year)+' 年高考档案。</p>':'<p>先填写生源省份和高考年份，再创建对应的方案。</p>'+link('/profile','填写高考档案','ad-primary');
+    const create=problem?'<p class="ad-profile-error" role="alert">'+esc(problem)+'。已有草稿已保留，请修正档案再创建方案。</p>'+link('/profile','修正选科','ad-primary'):validProfile(p)?'<form id="ad-create-plan" class="ad-inline-form"><label>新方案名称<input name="name" maxlength="80" placeholder="例如 专业优先方案" required></label><button class="ad-primary" type="submit">新建方案</button></form><p class="ad-source">新方案使用 '+esc(p.province)+' · '+esc(p.year)+' 年高考档案。</p>':'<p>先填写生源省份和高考年份，再创建对应的方案。</p>'+link('/profile','填写高考档案','ad-primary');
     const select='<label>切换方案<select id="ad-plan-select">'+all.map(item=>option(item.id,item.name+' · '+item.province+' '+item.year,plan?.id)).join('')+'</select></label>';
-    const editor=plan?'<section class="ad-panel ad-stack"><div class="ad-section-heading"><div><h2>'+esc(plan.name)+'</h2><p class="ad-muted">'+esc(plan.province)+' · '+esc(plan.year)+' 年 · 意向草稿</p></div><button class="ad-secondary" data-ad-export type="button">导出草表 CSV</button></div>'+(p.province!==plan.province||String(p.year)!==String(plan.year)?'<p class="ad-notice">当前正在编辑 '+esc(plan.province)+' '+esc(plan.year)+' 年方案。修改高考档案不会改变已有方案的省份与年份。</p>':'')+'<form id="ad-rename-plan" class="ad-inline-form"><label>方案名称<input name="name" value="'+esc(plan.name)+'" maxlength="80" required></label><button type="submit" class="ad-secondary">重命名</button></form><details class="ad-add-box" open><summary>添加意向院校与专业</summary><form id="ad-add-entry" class="ad-form-grid"><label>意向院校<input type="search" name="schoolSearch" aria-label="搜索院校" placeholder="输入校名或所在省份"><select name="schoolId" required>'+option('','请选择院校',ui.pickSchool)+(data().schools||[]).map(s=>option(s.id,s.name+' · '+s.province,ui.pickSchool)).join('')+'</select></label><label>意向专业<input type="search" name="majorSearch" aria-label="搜索专业" placeholder="输入专业名或代码"><select name="majorId">'+option('','专业待确定',ui.pickMajor)+(data().majors||[]).map(m=>option(m.id,majorTitle(m),ui.pickMajor)).join('')+'</select></label><label>专业组代码（核验后填写）<input name="groupCode" maxlength="40" placeholder="待核验，可稍后补充"></label><label>核验笔记<input name="note" maxlength="600" placeholder="记录官方章程中的条件"></label><p class="ad-muted ad-full">院校与专业自由组合用于记录个人意向。请核验该校是否开设、是否在你的生源省份招生，以及正式志愿填报单位。</p><button class="ad-primary ad-full" type="submit">加入当前方案</button></form></details><div class="ad-section-heading"><h3>志愿意向清单</h3><span class="ad-muted">'+list.length+' 项</span></div><div class="ad-entries">'+(list.length?list.map((e,i)=>planEntry(e,i,list.length)).join(''):'<div class="ad-empty"><p>还没有添加意向。选一所院校开始整理。</p></div>')+'</div><details class="ad-delete-plan"><summary>删除这个方案</summary><p>删除后会同步到账号，其他方案不受影响。</p><button class="ad-danger" type="button" data-ad-delete-plan>确认删除此方案</button></details></section>':'<section class="ad-empty"><h2>开始你的第一份志愿方案</h2><p>创建后可以添加意向、调整顺序和导出草表。</p></section>';
+    const checklist='<div class="ad-audit"><strong>模拟志愿表 · '+list.length+' 项</strong><span>院校 '+audit.schools+'</span><span>专业待选 '+audit.majorsPending+'</span><span>专业组待核对 '+audit.groupsPending+'</span><button type="button" class="ad-secondary" data-review-list>查看志愿表</button></div>';
+    const editor=plan?'<section class="ad-panel ad-stack"><div class="ad-section-heading"><div><h2>'+esc(plan.name)+'</h2><p class="ad-muted">'+esc(plan.province)+' · '+esc(plan.year)+' 年 · 意向草稿</p></div><button class="ad-secondary" data-ad-export type="button">导出草表 CSV</button></div>'+(p.province!==plan.province||String(p.year)!==String(plan.year)?'<p class="ad-notice">当前正在编辑 '+esc(plan.province)+' '+esc(plan.year)+' 年方案。修改高考档案不会改变已有方案的省份与年份。</p>':'')+'<form id="ad-rename-plan" class="ad-inline-form"><label>方案名称<input name="name" value="'+esc(plan.name)+'" maxlength="80" required></label><button type="submit" class="ad-secondary">重命名</button></form>'+checklist+'<details class="ad-add-box"  open><summary>添加意向院校与专业</summary><form id="ad-add-entry" class="ad-form-grid"><label>意向院校<input type="search" name="schoolSearch" aria-label="搜索院校" placeholder="输入校名或所在省份"><select name="schoolId" required>'+option('','请选择院校',ui.pickSchool)+(data().schools||[]).map(s=>option(s.id,s.name+' · '+s.province,ui.pickSchool)).join('')+'</select></label><label>意向专业<input type="search" name="majorSearch" aria-label="搜索专业" placeholder="输入专业名或代码"><select name="majorId">'+option('','专业待确定',ui.pickMajor)+(data().majors||[]).map(m=>option(m.id,majorTitle(m),ui.pickMajor)).join('')+'</select></label><label>专业组代码（核验后填写）<input name="groupCode" maxlength="40" placeholder="待核验，可稍后补充"></label><label>核验笔记<input name="note" maxlength="600" placeholder="记录官方章程中的条件"></label><p class="ad-muted ad-full">院校与专业自由组合用于记录个人意向。请核验该校是否开设、是否在你的生源省份招生，以及正式志愿填报单位。</p><button class="ad-primary ad-full" type="submit">加入当前方案</button></form></details><div class="ad-section-heading"><h3>志愿意向清单</h3><span class="ad-muted">'+list.length+' 项</span></div><div class="ad-entries">'+(list.length?list.map((e,i)=>planEntry(e,i,list.length)).join(''):'<div class="ad-empty"><p>还没有添加意向。选一所院校开始整理。</p></div>')+'</div><details class="ad-delete-plan"><summary>删除这个方案</summary><p>删除后会同步到账号，其他方案不受影响。</p><button class="ad-danger" type="button" data-ad-delete-plan>确认删除此方案</button></details></section>':'<section class="ad-empty"><h2>开始你的第一份志愿方案</h2><p>创建后可以添加意向、调整顺序和导出草表。</p></section>';
     return steps+'<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><h2>我的志愿方案</h2><p class="ad-muted">按省份与年份独立保存。草稿用于准备，正式志愿请前往生源省份官方系统提交。</p>'+(all.length?select:'')+create+'</section>'+editor+'</div>'+aside()+'</div>';
   }
   function notFound() {return '<section class="ad-empty"><h2>这条资料暂未收录</h2><p>可以返回当前院校与专业目录继续查询。</p>'+link('','返回志愿首页','ad-primary')+'</section>';}
@@ -181,6 +195,8 @@
     root.classList.add('ad');
     root.innerHTML=nav(route.path)+profileCard()+status()+body;
     restoreDrafts();
+    const profile=root.querySelector('#ad-profile-form');
+    if(profile)subjectHint(profile);
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);
     if(route.path==='admissions/data')facts()?.mount(root,getProfile());
     else facts()?.mountSummary(root,getProfile());
@@ -214,9 +230,12 @@
       for(const [key,value] of Object.entries(submitted))if(changedField(form,key)||p[key]===undefined)p[key]=value;
       if(!validProfile(p)){ui.notice='请选择生源省份与高考年份。';ui.error=true;updateStatus();return;}
       if(p.score!==''&&(!Number.isFinite(Number(p.score))||Number(p.score)<0||Number(p.score)>1000)||p.rank!==''&&(!Number.isInteger(Number(p.rank))||Number(p.rank)<1||Number(p.rank)>9999999)){ui.notice='请检查分数与位次。';ui.error=true;updateStatus();return;}
+      const error=profileIssue(p);
+      if(error){ui.notice=error;ui.error=true;updateStatus();return;}
       if(save(keys.profile,p,'高考档案已保存。')){ui.drafts.delete(formKey(form));render();}else updateStatus();
     } else if(form.id==='ad-create-plan'){
       const p=getProfile(),name=clean(fd.get('name'),80);if(!validProfile(p)||!name)return;
+      if(profileIssue(p)){ui.notice=profileIssue(p);ui.error=true;render();return;}
       if(plans().length>=30){ui.notice='已达到 30 个方案，请删除不再需要的方案。';ui.error=true;updateStatus();return;}
       const store=plansState(),planId=id();store.plans||={};store.plans[planId]={id:planId,name,province:p.province,year:String(p.year),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),entries:{}};store.activeId=planId;
       if(save(keys.plans,store,'方案已创建。')){ui.planId=planId;ui.drafts.clear();render();}else updateStatus();
@@ -228,15 +247,23 @@
       if(!schoolById(schoolId)||majorId&&!majorById(majorId))return;
       const plan=currentPlan(plansState()),list=entries(plan);
       if(list.length>=200){ui.notice='单个意向方案最多整理 200 项，请建立另一个方案。';ui.error=true;updateStatus();return;}
-      if(list.some(e=>e.schoolId===schoolId&&e.majorId===majorId&&e.groupCode===groupCode)){ui.notice='当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。';ui.error=true;updateStatus();return;}
+      if(GaojiuSimulation.duplicate(list,{schoolId,majorId,groupCode})){ui.notice='当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。';ui.error=true;updateStatus();return;}
       changePlan(plan=>{plan.entries||={};const entryId=id();plan.entries[entryId]={id:entryId,schoolId,majorId,groupCode,note,order:list.length?Number(list[list.length-1].order)+1:0};ui.pickSchool='';ui.pickMajor='';},'意向已加入当前方案。',form);
     } else if(form.dataset.entryForm){
-      const entryId=form.dataset.entryForm;changePlan(plan=>{const e=plan.entries?.[entryId];if(e){if(changedField(form,'groupCode'))e.groupCode=clean(fd.get('groupCode'),40);if(changedField(form,'note'))e.note=clean(fd.get('note'),600);}},'专业组代码与核验笔记已保存。',form);
+      const entryId=form.dataset.entryForm;
+      const list=entries(currentPlan(plansState())), current=list.find(e=>e.id===entryId);
+      if(!current){ui.notice='该志愿已移除，请刷新。';ui.error=true;updateStatus();return;}
+      if(changedField(form,'groupCode')&&GaojiuSimulation.duplicate(list,{...current,groupCode:clean(fd.get('groupCode'),40)})){
+        ui.notice='修改后与已有志愿重复，请核对专业组代码。';ui.error=true;updateStatus();return;
+      }
+      changePlan(plan=>{const e=plan.entries?.[entryId];if(e){if(changedField(form,'groupCode'))e.groupCode=clean(fd.get('groupCode'),40);if(changedField(form,'note'))e.note=clean(fd.get('note'),600);}},'专业组代码与核验笔记已保存。',form);
     }
   });
   root.addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
-    if(button.dataset.adPage){
+    if(button.hasAttribute('data-review-list')){
+      root.querySelector('.ad-entries')?.scrollIntoView({block:'center'});
+    } else if(button.dataset.adPage){
       ui.page=Math.max(1,Number(button.dataset.adPage)||1);renderResults(routeInfo().path.split('/')[1]);root.querySelector('#ad-result-count')?.scrollIntoView({behavior:'smooth',block:'start'});
     } else if(button.dataset.adFavorite){
       const type=button.dataset.adFavorite,id=button.dataset.id;
@@ -280,6 +307,7 @@
   });
   root.addEventListener('change',event=>{
     const el=event.target;
+    if(el.form?.id==='ad-profile-form')subjectHint(el.form);
     if(el.id==='ad-region-filter')ui.province=el.value;
     else if(el.id==='ad-level-filter')ui.level=el.value;
     else if(el.id==='ad-category-filter')ui.category=el.value;
