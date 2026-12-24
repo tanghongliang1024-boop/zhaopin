@@ -7,7 +7,7 @@ function checkLinks(folder){
   const root={addEventListener(){},classList:{add(){}},querySelector(){return null},querySelectorAll(){return []}};
   const location={hash:''},profile={province:'湖南',year:'2026'},window={GaojiuChoices:{getItem:key=>key.includes('admissions-profile')?JSON.stringify(profile):null,describe:()=>''}};
   const context=vm.createContext({URL,URLSearchParams,window,location,document:{baseURI:'http://localhost/',addEventListener(){},getElementById:()=>root}});
-  for(const f of ['admissions-data.js','admissions-facts.js','admissions.js'])vm.runInContext(require('node:fs').readFileSync(path.join(folder,f),'utf8'),context);
+  for(const f of ['admissions-data.js','admissions-facts.js','simulation.js', 'admissions.js'])vm.runInContext(require('node:fs').readFileSync(path.join(folder,f),'utf8'),context);
   const {schools,majors}=window.GaojiuAdmissionsData;
   function readHref(item,key,title){
    location.hash='#admissions/'+key+'?id='+encodeURIComponent(item.id);

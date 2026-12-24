@@ -28,3 +28,14 @@
 .ad-simulation [aria-current]{background:#bb4709;color:white;border-radius:8px;border-color:transparent;font-weight:700}
 .ad-simulation p{font-size:13px;margin:0}
 @media(max-width:520px){.ad-simulation ol{grid-template-columns:1fr 1fr}}
+.ad-subjects>div>b{display:none}
+.ad-grouped>div>b{display:block;flex-basis:100%;font-size:14px;color:#70401f}
+.ad-grouped .ad-check{border:1px solid #decfc0;border-radius:9px;padding:10px 14px;cursor:pointer}
+.ad-grouped .ad-check:has(:checked){color:#973908;background:#fff1e1;border-color:#e47731}
+.ad-grouped input{accent-color:#bb4709}
+.ad-subject-hint{color:#914409;font-size:14px}
+.ad-simulation strong{display:block;margin-top:10px}
+.ad-audit{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;background:#fff6eb;border-radius:12px;color:#763109}
+.ad-audit span{font-size:14px}
+.ad-audit button{margin-left:auto}
+@media(max-width:520px){.ad-audit strong{flex-basis:100%}.ad-audit button{width:100%}}
