@@ -29,6 +29,21 @@ export function createPlanScreen(directory:readonly School[],provinces:readonly 
   if(references.some(r=>!codes.has(r.code)||!pending.has(r.province)||!years.includes(r.year)))
     throw Error('官网核对样本超出范围');
   const matchers=schools.map(s=>({school:s,matches:schoolNameFilter(s.name,directory,'link')}));
+  // Ordinary link matches are equality or prefix checks. Run the complete
+  // directory for sources that can link a differently named published unit.
+  const byInitial=new Map<string,typeof matchers>();
+  for(const matcher of matchers){
+    const initial=matcher.school.name.charAt(0);
+    const group=byInitial.get(initial)??[];
+    group.push(matcher);
+    byInitial.set(initial,group);
+  }
+  function candidates(r:PlanRow){
+    const initial=r.schoolName?.charAt(0);
+    if(!initial||'()（）'.includes(initial)||r.sourceId?.startsWith('national-hb2026-')||
+       (r.type==='plan'&&/^\d{4}$/.test(r.schoolCode??'')))return matchers;
+    return byInitial.get(initial)??[];
+  }
   const observed:Cell[]=[],queue:(Cell & {unmatched:PlanRow[]})[]=[];
   const referenceGaps:{reference:Reference;candidates:PlanRow[]}[]=[];
   const unlinked:PlanRow[]=[],nonMajor:PlanRow[]=[];
@@ -43,7 +58,7 @@ export function createPlanScreen(directory:readonly School[],provinces:readonly 
       // Include every field used by the production school matcher. Do not guess a parent school.
       const key=JSON.stringify([r.schoolName,r.schoolCode,r.year,r.type,r.sourceId,r.batch,r.round,r.category]);
       if(!cache.has(key)){
-        const hits=matchers.filter(m=>m.matches(r.schoolName,r));
+        const hits=candidates(r).filter(m=>m.matches(r.schoolName,r));
         cache.set(key,hits.length===1?hits[0]!.school:null);
       }
       const school=cache.get(key);

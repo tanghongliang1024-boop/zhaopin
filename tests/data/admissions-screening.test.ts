@@ -62,3 +62,18 @@ describe('招生完整性初筛',()=>{
     expect(()=>createPlanScreen([school],['江西'],[2026],[]).finish()).toThrow(/江西/);
   });
 });
+
+it('初筛保留不同首字的原表曾用名、同首字冲突和全半角名称',()=>{
+  const old={name:'山东医药大学',code:'4137010440'};
+  const other={name:'山东医药大学（合成校区）',code:'4100009999'};
+  const audit=createPlanScreen([old,other,school],['福建'],[2024],[]);
+  const base={...row,province:'福建',year:2024};
+  audit.province('福建',[
+    {...base,schoolName:'滨州医学院',schoolCode:'2344',sourceId:'pubfj-2024-2-document-001'},
+    {...base,id:'campus',schoolName:'山东医药大学(合成校区)'},
+    {...base,id:'unknown',schoolName:'山东医药大学其他学校'},
+  ]);
+  const report=audit.finish();
+  expect(report.observed.map(c=>[c.code,c.plans])).toEqual([[old.code,1],[other.code,1]]);
+  expect(report.unlinked.map(r=>r.id)).toEqual(['unknown']);
+});

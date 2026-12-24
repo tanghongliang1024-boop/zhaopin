@@ -155,6 +155,13 @@ public class OfflineJourneyTest {
                 "location.hash='admissions/plans'", null));
             awaitPage(screen, "document.querySelector('.ad-simulation')?.innerText.includes('模拟志愿填报')"
                 + " && GaojiuSimulation.subjectError('湖南','新高考选科',['物理','历史']).includes('首选')");
+            screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "GaojiuAdmissionsFacts.recommendationData('湖南','2026').then(d=>{"
+                + "const result=GaojiuSimulation.recommend({province:'湖南',year:'2026',track:'新高考选科',"
+                + "subjects:['物理','化学','生物'],score:'600'},d.records);"
+                + "window.offlineRecommendation=result.range.join('-')==='18384-18876' && result.items.some(i=>"
+                + "i.plan.schoolName==='武汉大学' && i.plan.majorName==='大数据管理与应用' && i.line?.minScore===642 && i.band==='高风险')})", null));
+            awaitPage(screen, "window.offlineRecommendation===true");
             openPlans(screen, "河北", "河南大学", "人工智能");
             awaitPage(screen, "(() => { const rows=document.querySelectorAll('.ad-facts-results tbody tr');"
                 + "if(rows.length!==1)return false; const r=rows[0];"

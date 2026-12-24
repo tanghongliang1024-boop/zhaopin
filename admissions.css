@@ -39,3 +39,24 @@
 .ad-audit span{font-size:14px}
 .ad-audit button{margin-left:auto}
 @media(max-width:520px){.ad-audit strong{flex-basis:100%}.ad-audit button{width:100%}}
+.ad-recommend{--accent:#ab400e;min-width:0;overflow-wrap:anywhere}
+.ad-recommend .rec-score,.ad-recommend .rec-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.ad-recommend .rec-score{background:#fff5e9;color:#843309;border-radius:12px;padding:15px;gap:18px;font-variant-numeric:tabular-nums}
+.ad-recommend .rec-score strong{font-size:24px}
+.ad-recommend details{margin:10px 0;font-size:14px}
+.ad-recommend summary{cursor:pointer;color:#805122}
+.ad-recommend .rec-audit{border-left:3px solid #db7822;padding-left:10px;font-weight:600}
+.ad-recommend .rec-tabs button,.ad-recommend article button{border-radius:10px;background:#f5f6f8;border:1px solid #e0e4e8;padding:9px 13px;color:#353d49;font-weight:600}
+.ad-recommend .rec-tabs button[aria-pressed=true],.ad-recommend article button:enabled{background:var(--accent);color:white;border-color:var(--accent)}
+.ad-recommend article button:disabled{color:#616975}
+.ad-recommend input[type=search]{width:100%;box-sizing:border-box}
+.ad-recommend article{border-top:1px solid #e7e9ed;padding:18px 0;display:grid;grid-template-columns:1fr auto;gap:6px 15px;align-items:center}
+.ad-recommend article>*{grid-column:1;margin:0}
+.ad-recommend article>button{grid-column:2;grid-row:1/5;max-width:150px}
+.ad-recommend article h3{font-size:17px}
+.ad-recommend article p,.ad-recommend .rec-total{font-size:14px;color:#586273}
+.ad-recommend [data-tier]{display:inline-block;font-size:13px;padding:4px 9px;margin-right:8px;border-radius:6px;background:#edf0f4;color:#485469}
+.ad-recommend [data-tier="冲"],.ad-recommend [data-tier="高风险"]{background:#ffede5;color:#ae3315}
+.ad-recommend [data-tier="稳"]{background:#e6efff;color:#174999}
+.ad-recommend [data-tier="保"]{background:#dff7ee;color:#096649}
+@media(max-width:650px){.ad-recommend article{grid-template-columns:1fr}.ad-recommend article>button{grid-column:1;grid-row:auto;max-width:none}.ad-recommend .rec-tabs button{flex:1 0 auto}}
