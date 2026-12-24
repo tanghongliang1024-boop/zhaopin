@@ -151,6 +151,10 @@ public class OfflineJourneyTest {
     @Test public void offlinePlansShowSourceSeatsCampusAndSeparateDirections() throws Exception {
         try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
             restoreFixtureAccount(screen);
+            screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "location.hash='admissions/plans'", null));
+            awaitPage(screen, "document.querySelector('.ad-simulation')?.innerText.includes('模拟志愿填报')"
+                + " && GaojiuSimulation.subjectError('湖南','新高考选科',['物理','历史']).includes('首选')");
             openPlans(screen, "河北", "河南大学", "人工智能");
             awaitPage(screen, "(() => { const rows=document.querySelectorAll('.ad-facts-results tbody tr');"
                 + "if(rows.length!==1)return false; const r=rows[0];"

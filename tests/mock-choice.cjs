@@ -14,14 +14,27 @@ const assert=require('node:assert/strict');
    window.GaojiuAdmissionsData={schools:[{id:'1',name:'甲大学',province:'湖南'},{id:'2',name:'乙大学',province:'湖北'}],majors:[{id:'a',name:'软件工程'},{id:'b',name:'数学'}]};
  });
  await page.addStyleTag({path:'admissions.css'});
+ await page.addScriptTag({path:'simulation.js'});
  await page.addScriptTag({path:'admissions.js'});
  await page.evaluate(()=>GaojiuAdmissions.render());
  const field=n=>page.locator('[name="'+n+'"]');
  assert.equal(await page.locator('#ad-profile-form').count(),1,'首次模拟应直接填写档案');
  await field('province').selectOption('湖南');
  await field('year').selectOption('2027');
+ await field('track').selectOption('新高考选科');
+ const subject=value=>page.locator('[name=subjects][value="'+value+'"]');
+ await subject('物理').check();
+ await subject('历史').check();
  await field('score').fill('555');
  await page.click('#ad-profile-form button[type=submit]');
+ {
+   assert.equal(await page.locator('#ad-profile-form').count(),1,'湖南新高考不可同时选物理历史');
+   await subject('历史').uncheck();
+   await subject('化学').check();
+   await subject('生物').check();
+   await page.click('#ad-profile-form button[type=submit]');
+ }
+ assert.match(await page.locator('.ad-simulation').innerText(),/555 分/);
  await field('name').fill('模拟一');
  await page.click('#ad-create-plan button');
  for(const [q,m] of [['乙','软件'],['甲','数学']]){
@@ -42,8 +55,19 @@ const assert=require('node:assert/strict');
    await page.click('#ad-add-entry button');
  }
  assert.deepEqual(await page.locator('.ad-entry h3').allTextContents(),['乙大学','甲大学']);
+ assert.match(await page.locator('.ad-audit').innerText(),/专业组待核对 2/);
  await page.click('[data-ad-move=down]:enabled');
  assert.deepEqual(await page.locator('.ad-entry h3').allTextContents(),['甲大学','乙大学']);
+ await field('schoolId').selectOption('1');
+ await field('majorId').selectOption('b');
+ await page.locator('#ad-add-entry [name=groupCode]').fill('101');
+ await page.click('#ad-add-entry button');
+ const last=page.locator('.ad-entry-form').last();
+ await last.locator('[name=groupCode]').fill('');
+ await last.locator('button').click();
+ const saved=await page.evaluate(()=>Object.values(JSON.parse(GaojiuChoices.get('gaojiu:admissions-plans:1')).plans)[0].entries);
+ assert.equal(Object.values(saved).filter(e=>e.groupCode==='101').length,1,'修改组号不可产生重复志愿');
+ await page.locator('[data-ad-remove]').last().click();
  await page.click('[data-ad-remove]');
  assert.equal(await page.locator('.ad-entry h3').innerText(),'乙大学');
  console.log('PASS');
