@@ -224,15 +224,35 @@ export function summarizeMajorPlans(majors:readonly CatalogueEntry[],plans:Itera
   return majorPlanIndex(majors,plans,schools).byCode;
 }
 
+// Guizhou 2025 published one sequence per batch and subject. These are the final
+// printed serials on each PDF, including rows where nobody was filed.
+const guizhouFilingTables = new Map<string,readonly [string,string,number]>([
+  ['gz-2025-u-p',['普通类本科批','物理类',18325]],
+  ['gz-2025-u-h',['普通类本科批','历史类',6318]],
+  ['gz-2025-v-p',['普通类高职（专科）批','物理类',6923]],
+  ['gz-2025-v-h',['普通类高职（专科）批','历史类',5397]],
+]);
+
 // A filing table is a later snapshot. Never feed this view into the independent plan index.
 export function hasFilingTable(province:string,year:string):boolean{
   return province==='浙江'&&['','2025','2026'].includes(year)||
-    province==='山东'&&['','2025'].includes(year);
+    (province==='山东'||province==='贵州')&&['','2025'].includes(year);
 }
-export function publishedQuota(r:MajorRow & {round?:string|null;rawRow?:number}):boolean{
+export function publishedQuota(r:MajorRow & {
+  round?:string|null;rawRow?:number;resultKind?:string|null;quotaScope?:string|null
+}):boolean{
   if(r.type!=='admission'||r.level!=='major'||!r.schoolName?.trim()||!r.majorName?.trim()||
-    !r.schoolCode?.trim()||!r.majorCode?.trim()||r.category!=='综合改革'||
+    !r.schoolCode?.trim()||!r.majorCode?.trim()||
     !Number.isSafeInteger(r.planCount)||Number(r.planCount)<=0||r.rawRow===undefined||!Number.isSafeInteger(r.rawRow))return false;
+  if(r.province==='贵州'){
+    const table=guizhouFilingTables.get(r.sourceId??'');
+    return !!table && r.resultKind==='filing' && r.quotaScope==='投档表列计划数（含调整）' &&
+      r.year===2025 && !r.round && !r.groupCode && !!r.admissionType?.trim() &&
+      r.batch===table[0] && r.category===table[1] && r.rawRow>=1 && r.rawRow<=table[2] &&
+      /^\d{4}$/.test(r.schoolCode) && /^[A-Z0-9]{3}$/.test(r.majorCode) &&
+      r.id===r.sourceId+'-r'+r.rawRow;
+  }
+  if(r.category!=='综合改革')return false;
   // One-based data rows in the three published workbooks. 浙江 2026 ends with a blank and a note.
   if(r.province==='山东'&&r.year===2025)
     return r.sourceId==='national-sd2025'&&r.batch==='普通类常规批'&&r.round==='第1次志愿'&&r.rawRow>=3&&r.rawRow<=21383;

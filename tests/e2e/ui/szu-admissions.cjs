@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
     assert.equal(await results.locator('tbody tr').count(),Math.min(40,count));
     console.log(province,year,type,count);
   };
-  for(const [province,total] of [['湖南',37+35+37+5],['广东',705]]){
+  for(const [province,total] of [['湖南',37+35+37+5+5+5],['广东',705+30+7+28+8]]){
     await page.goto(base+'#admissions/schools');
     await page.evaluate(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:p,year:'2026'})),province);
     await page.locator('#ad-search').fill('深圳大学');
@@ -55,7 +55,9 @@ const assert=require('node:assert/strict');
   await ai.waitFor({timeout:8000});
   assert.match(await ai.innerText(),/94 人/);
   assert.equal(await ai.locator('.ad-facts-origin a').first().getAttribute('href'),'https://zs.szu.edu.cn/images/22/gdjh.pdf');
-  for(const [year,count] of [['2025',111],['2026',145]])
+  await search('广东','2024','admission',30+7,/深圳大学\(地方专项\)/);
+  assert.equal(await results.locator('tbody tr').filter({hasText:'深圳大学(中外合作办学)'}).count(),1);
+  for(const [year,count] of [['2025',111+28+8],['2026',145]])
     await search('广东',year,'admission',count,/网络与新媒体（传腾班）/);
   assert.deepEqual(errors,[]);
   console.log('招生静态页面与公开分片通过，隔离外部网络，无身份服务或数据库');

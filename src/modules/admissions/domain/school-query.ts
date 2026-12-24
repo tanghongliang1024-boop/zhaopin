@@ -11,7 +11,7 @@ import printedNames from '../published-school-names.json';
 const fujianLabels:Readonly<Record<string,Readonly<Record<string,readonly string[]>>>>=tableLabels;
 const comparable=(name:string)=>name.replaceAll('（','(').replaceAll('）',')');
 type DirectoryEntry={name:string;code:string;ownership?:string};
-type Origin={category?:string|null;batch?:string|null;round?:string|null;schoolCode?:string|null;province?:string;sourceId?:string|null;year?:number;type?:string};
+type Origin={level?:string|null;resultKind?:string|null;category?:string|null;batch?:string|null;round?:string|null;schoolCode?:string|null;province?:string;sourceId?:string|null;year?:number;type?:string};
 // Keep the full label on display. Only resolve suffixes on the verified publication and year.
 function publishedSuffix(suffix:string,school:DirectoryEntry,row:Origin){
   const {province,sourceId,year,type}=row;
@@ -124,6 +124,19 @@ function isBnuZhuhai(raw:string,row:Origin){
   return row.schoolCode==null;
 }
 
+// 广东两年普通类 8 张投档表。只在院校查阅入口展示已核对的招生渠道，
+// 不用于专业计划匹配；校区、曾用名和多重后缀仍按原文独立查询。
+const guangdongTracks=new Set(['(中外合作办学)','(协同培养)','(联合培养)','(地方专项)','(学分互认)',
+  '(国际班)','(校企联合培养)','(少数民族班)','(本科预科班)']);
+function guangdongTrack(suffix:string,school:DirectoryEntry,row:Origin){
+  if(row.province!=='广东'||(row.year!==2024&&row.year!==2025)||row.type!=='admission'||
+    row.level!=='group'||row.resultKind!=='filing'||row.schoolCode!==school.code.slice(-5)||
+    !guangdongTracks.has(suffix))return false;
+  const batch=row.batch==='本科普通类'?'u':row.batch==='专科普通类'?'v':null;
+  const subject=row.category==='历史类'?'h':row.category==='物理类'?'p':null;
+  return !!batch&&!!subject&&row.sourceId==='gd-'+row.year+'-'+batch+'-'+subject;
+}
+
 // The provincial application number isn't a national school identifier.
 export function schoolNameFilter(name:string,schools:readonly DirectoryEntry[],purpose:Purpose='lookup'){
   // 原名目录按原表完整题头计数。点击后也只允许该题头，校区汇总走普通查询。
@@ -150,6 +163,7 @@ export function schoolNameFilter(name:string,schools:readonly DirectoryEntry[],p
     const full=comparable(raw);
     if(full===key)return true;
     return !!row&&(samePublishedSchool(raw,school,row)||
-      full.startsWith(key)&&publishedSuffix(full.slice(key.length),school,row));
+      full.startsWith(key)&&(publishedSuffix(full.slice(key.length),school,row)||
+        purpose==='lookup'&&guangdongTrack(full.slice(key.length),school,row)));
   };
 }
