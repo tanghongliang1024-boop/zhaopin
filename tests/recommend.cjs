@@ -95,6 +95,18 @@ const fs=require('node:fs');
    assert.equal(await box.getByText('加入志愿表').count(),0);
    await box.getByText('返回档案年份').click();
    await box.getByText(/未使用其他年份替代/).waitFor();
+   await page.evaluate(()=>location.hash='admissions/profile');
+   await f('province').selectOption('江西');
+   await f('year').selectOption('2026');
+   await page.click('#ad-profile-form button[type=submit]');
+   await box.locator('[data-rec-search]').waitFor();
+   const mining=box.locator('article').filter({hasText:'中国矿业大学'});
+   assert.equal(await mining.count(),1,'无组号的同校计划不可占满首屏');
+   assert.match(await mining.innerText(),/未列组号.*逐项核验/);
+   await mining.getByRole('button',{name:/匹配专业/}).click();
+   assert.match(await mining.locator('.rec-major').filter({hasText:'人工智能'}).first().innerText(),/计划 3 人/);
+   assert.match(await mining.locator('.rec-major').filter({hasText:'地球物理学'}).first().innerText(),/计划 2 人/);
+   assert.equal(await mining.getByText('加入志愿表').count(),0,'省份不同时禁止写入');
    // Resolve the prior request last. It must never replace the newer target.
    const finalTitle=await page.evaluate(async()=>{
      const host=document.createElement('section');

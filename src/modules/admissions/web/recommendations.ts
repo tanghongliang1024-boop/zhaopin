@@ -149,6 +149,21 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return part;
     }
+    function schoolCards(items:Item[]){
+      // Unnumbered plans share a display card only. They remain separate
+      // admissions records and never receive a school-wide line or quota.
+      const cards:Item[][]=[];
+      const unnumbered=new Map<string,Item[]>();
+      for(const group of schoolGroups(items)){
+        const plan=group[0]!.plan;
+        if(plan.groupCode){cards.push(group);continue}
+        const key=JSON.stringify([plan.schoolName,plan.schoolCode,plan.batch,plan.admissionType]);
+        const existing=unnumbered.get(key);
+        if(existing)existing.push(...group);
+        else{unnumbered.set(key,group);cards.push(group)}
+      }
+      return cards;
+    }
     function card(rows:Item[]){
       const first=rows[0]!;
       const {plan,line,delta,lineRank}=first;
@@ -156,7 +171,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const el=node('article','','rec-card');
       const badge=node('b',first.band);
       badge.dataset.tier=first.band;
-      const title=node('h3',plan.schoolName+(plan.groupCode?' 〔'+plan.groupCode+' 组〕':' · 未列组号'));
+      const title=node('h3',plan.schoolName+(plan.groupCode?' 〔'+plan.groupCode+' 组〕':' · 未列组号，逐项核验'));
       title.prepend(badge);
       const meta=[info?.province,info?.city,info?.ownership==='未标注'?'':info?.ownership,info?.supervisor,plan.batch,plan.admissionType].filter(Boolean);
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
@@ -216,7 +231,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }));
       const filtered=pool.filter(i=>band==='全部'||i.band===band);
       count.textContent=filtered.length?'共 '+new Set(filtered.map(i=>i.plan.schoolName)).size+' 所院校 · '+subjectCount(filtered)+' 个专业 · '+filtered.length+' 条计划，分档按'+mode+'名称去重':'未匹配，请更换关键词或分档';
-      const cards=mode==='院校'?schoolGroups(filtered):filtered.map(i=>[i]);
+      const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       if(sort.value==='院校名称')cards.sort((a,b)=>a[0]!.plan.schoolName!.localeCompare(b[0]!.plan.schoolName!,'zh-CN'));
       else if(sort.value){
         const dir=sort.value==='组线从高到低'?-1:1;

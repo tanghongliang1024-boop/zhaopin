@@ -278,6 +278,25 @@ var GaojiuSimulation = (() => {
         }
         return part;
       }
+      function schoolCards(items2) {
+        const cards = [];
+        const unnumbered = /* @__PURE__ */ new Map();
+        for (const group of schoolGroups(items2)) {
+          const plan = group[0].plan;
+          if (plan.groupCode) {
+            cards.push(group);
+            continue;
+          }
+          const key = JSON.stringify([plan.schoolName, plan.schoolCode, plan.batch, plan.admissionType]);
+          const existing = unnumbered.get(key);
+          if (existing) existing.push(...group);
+          else {
+            unnumbered.set(key, group);
+            cards.push(group);
+          }
+        }
+        return cards;
+      }
       function card(rows) {
         const first = rows[0];
         const { plan, line, delta, lineRank } = first;
@@ -285,7 +304,7 @@ var GaojiuSimulation = (() => {
         const el = node("article", "", "rec-card");
         const badge = node("b", first.band);
         badge.dataset.tier = first.band;
-        const title = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7"));
+        const title = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7\uFF0C\u9010\u9879\u6838\u9A8C"));
         title.prepend(badge);
         const meta = [info2?.province, info2?.city, info2?.ownership === "\u672A\u6807\u6CE8" ? "" : info2?.ownership, info2?.supervisor, plan.batch, plan.admissionType].filter(Boolean);
         el.append(title, node("p", meta.join(" / "), "rec-meta"));
@@ -356,7 +375,7 @@ var GaojiuSimulation = (() => {
         }));
         const filtered = pool.filter((i) => band === "\u5168\u90E8" || i.band === band);
         count.textContent = filtered.length ? "\u5171 " + new Set(filtered.map((i) => i.plan.schoolName)).size + " \u6240\u9662\u6821 \xB7 " + subjectCount(filtered) + " \u4E2A\u4E13\u4E1A \xB7 " + filtered.length + " \u6761\u8BA1\u5212\uFF0C\u5206\u6863\u6309" + mode + "\u540D\u79F0\u53BB\u91CD" : "\u672A\u5339\u914D\uFF0C\u8BF7\u66F4\u6362\u5173\u952E\u8BCD\u6216\u5206\u6863";
-        const cards = mode === "\u9662\u6821" ? schoolGroups(filtered) : filtered.map((i) => [i]);
+        const cards = mode === "\u9662\u6821" ? schoolCards(filtered) : filtered.map((i) => [i]);
         if (sort.value === "\u9662\u6821\u540D\u79F0") cards.sort((a, b) => a[0].plan.schoolName.localeCompare(b[0].plan.schoolName, "zh-CN"));
         else if (sort.value) {
           const dir = sort.value === "\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E" ? -1 : 1;
