@@ -52,9 +52,13 @@ it('贵州 2025 明列含调整数的专业计划只进入投档表查询',()=>{
   expect(hasFilingTable('贵州','2025')).toBe(true);
   for(const [p,y] of [['贵州','2024'],['贵州','2026'],['广东','2025'],['湖南','2025']]as const)expect(hasFilingTable(p,y)).toBe(false);
   expect(publishedQuota(first)).toBe(true);
+  const {resultKind,quotaScope,...withoutBoth}=first;
+  expect(publishedQuota({...withoutBoth,quotaScope})).toBe(false);
+  expect(publishedQuota({...withoutBoth,resultKind})).toBe(false);
+  expect(publishedQuota(withoutBoth)).toBe(false);
   for(const diff of [{province:'广东'},{year:2024},{level:'group'},{type:'plan'},{category:'历史类'},{batch:'普通类高职（专科）批'},
     {sourceId:'other'},{schoolCode:''},{majorCode:''},{majorName:''},{rawRow:0},{rawRow:18326},{rawRow:1.5},{id:'gz-2025-u-p-r2'},
-    {resultKind:'admitted'},{resultKind:undefined},{quotaScope:'校方计划'},{quotaScope:undefined},
+    {resultKind:'admitted'},{resultKind:null},{quotaScope:'校方计划'},{quotaScope:null},
     {groupCode:'101'},{admissionType:''},{round:'征集志愿'},{planCount:0},{planCount:-1},{planCount:null},{planCount:0.5}])expect(publishedQuota({...first,...diff})).toBe(false);
 });
 it('贵州 2024 表不含计划列，2025 高职表末行空投档不能调换或虚构人数',()=>{
