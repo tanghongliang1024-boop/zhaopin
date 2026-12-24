@@ -1,0 +1,93 @@
+name: Signed Android upgrade 4.1.16 to 4.1.17
+on:
+  push:
+    branches: ['codex/upgrade-417']
+    paths: ['.github/workflows/verify-signed-upgrade.yml', 'mobile/tests/*verify_update.py']
+permissions:
+  contents: read
+jobs:
+  read-draft:
+    # Draft assets require push access. Only a fixed GET runs here, no source
+    # checkout or emulator. Neither credentials nor URLs are cached.
+    if: github.repository == 'tanghongliang1024-boop/zhaopin' && github.ref == 'refs/heads/codex/upgrade-417'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the exact release draft asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir .candidate
+          cd .candidate
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
+            --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/octet-stream' \
+            --write-out 'Candidate draft HTTP %{http_code}\n' \
+            'https://api.github.com/repos/tanghongliang1024-boop/zhaopin/releases/assets/934615794' \
+            -o gaojiu-v4.1.17.apk
+          echo '000d993eb846d2cd65d78d0b2c8eb3cf977631ef5dc81d6fb335c40be218a442  gaojiu-v4.1.17.apk' | sha256sum --check --strict
+      - name: Stage only this signed APK for this run
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .candidate/gaojiu-v4.1.17.apk
+          key: upgrade-417-${{ github.run_id }}-${{ github.run_attempt }}
+  signed-apk:
+    needs: read-draft
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile/tests
+      - name: Run acceptance controls
+        run: python3 -B mobile/tests/test_verify_update.py -v
+      - name: Get verified candidate from this run
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .candidate/gaojiu-v4.1.17.apk
+          key: upgrade-417-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Check the candidate and public prior installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .candidate/gaojiu-v4.1.17.apk "$RUNNER_TEMP/gaojiu-v4.1.17.apk"
+          cd "$RUNNER_TEMP"
+          echo '000d993eb846d2cd65d78d0b2c8eb3cf977631ef5dc81d6fb335c40be218a442  gaojiu-v4.1.17.apk' | sha256sum --check --strict
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
+            --write-out 'Previous public APK HTTP %{http_code}\n' \
+            'https://github.com/tanghongliang1024-boop/zhaopin/releases/download/android-v4.1.16/gaojiu-v4.1.16.apk' \
+            -o gaojiu-v4.1.16.apk
+          echo 'ef785e2e9bcf2fe5c513d8d46bd8e10fc31199f241ecb5e19581b320ff4c3e3e  gaojiu-v4.1.16.apk' | sha256sum --check --strict
+      - name: Match the release signing verification tools
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
+      - name: Enable KVM in the hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check signed upgrade on a new emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: true
+          script: python3 -B -u mobile/tests/verify_update.py
+      - name: Save emulator screenshots and redacted metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-upgrade-evidence
+          path: ${{ runner.temp }}/upgrade-proof/
+          if-no-files-found: error
+          retention-days: 7
