@@ -43,8 +43,9 @@ describe('同版网页与压缩表读取入口',()=>{
    it(page+' 在真实 HTML 只修改对应读取脚本的缓存标记',()=>{
      const source=readFileSync('dist/'+page+'.html','utf8');
      const output=siteTablePage(source,page);
-     expect(output).toContain(file+'?v=20261223-415b-table1"');
+     expect(output).toContain(file+'?v=20261224-six-table1"');
      expect(output.replace('-table1"','"')).toBe(source);
+     if(page==='index')expect(output).toContain('major-query.js?v=20261224-six"');
    });
    it(page+' 保留新版标记且拒绝缺省、歧义和重复转换',()=>{
      const script='<script src="./'+file+'?v=r2.1-new"></script>';

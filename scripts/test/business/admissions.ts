@@ -19,8 +19,8 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Source reconciliation and exclusions: docs/testing/全国分省原件补录复验.md and 全国招生扩充及查重复验.md
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
-// 校表、投档表和既有行的独立核验范围见 docs/testing/Android-4.1.15.md。
-const snapshot={version:'20261223-android-415',sha256:'976475c51f229d30fee9b2d5d18fa720ad4f571af6c2a570394b5a94f469b9b7'};
+// 旧版见 docs/testing/Android-4.1.15.md，本次增量见 docs/testing/六生源地2024-2025招生补录.md。
+const snapshot={version:'20261224-six-2425',sha256:'c952538773b7b0a68dd34ca0fcbc09c12ffcf74ff22f01409e7a7c4b6705adfb'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];

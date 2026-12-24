@@ -43,6 +43,8 @@ checkLinks(root);
  try{const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   // UI-only test: no production APIs, authentication, email or external network calls.
   await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  await require('./six-history.cjs')(page,base);
+  await page.goto('about:blank');
   await page.goto(base+'#admissions/major?id=major-040117TK');
   const button=page.getByRole('link',{name:'查询目标院校',exact:true});
   await button.waitFor({timeout:6000});

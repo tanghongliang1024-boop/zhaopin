@@ -7,6 +7,9 @@ interface Row extends AdmissionRecord {
   planCount?: number;
   admittedCount?: number;
   sourceLocator?: string;
+  groupPlanCount?: number;
+  filedCount?: number;
+  resultKind?: string;
 }
 interface FileEntry {file:string; type:string; year:number}
 const read=(name:string)=>JSON.parse(readFileSync('dist/admissions-db/'+name,'utf8'));
@@ -51,7 +54,7 @@ describe('深圳大学分省计划与分专业录取',()=>{
     const rows=[
       ...records('湖南',2026,'plan'),
       ...[2024,2025,2026].flatMap(y=>records('广东',y,'plan')),
-      ...[2025,2026].flatMap(y=>records('广东',y,'admission')),
+      ...[2024,2025,2026].flatMap(y=>records('广东',y,'admission')),
     ];
     const inspect=(values:Row[],sources=manifest.sources)=>inspectSzuSources(values,sources).join(' ');
     expect(inspect(rows.filter(r=>r.province!=='湖南'))).toContain('湖南 2026');
@@ -59,6 +62,20 @@ describe('深圳大学分省计划与分专业录取',()=>{
     expect(inspect(rows.map(r=>r.majorCode==='253' && r.year===2026?{...r, majorName:'人工智能教育'}:r))).toContain('人工智能');
     expect(inspect(rows,manifest.sources.map(s=>s.url.endsWith('/gdjh.pdf')?{...s,url:'https://example.org/'}:s))).toContain('广东 2026');
     expect(inspect(rows)).toBe('');
+    const filing=rows.find(r=>r.id==='gd-2025-u-p-r1547')!;
+    expect(filing).toMatchObject({schoolCode:'10590',groupCode:'221',level:'group',resultKind:'filing',
+      groupPlanCount:160,filedCount:160,minScore:608,minRank:20755});
+    const bad=(changes:Partial<Row>)=>inspect(rows.map(r=>r===filing?{...r,...changes}:r));
+    for(const change of [{filedCount:161},{groupPlanCount:159},{resultKind:'admission'},{sourceId:'gd-2024-u-p'},
+      {level:'major'},{groupCode:'222'},{schoolCode:'99999'},{planCount:160},{admittedCount:160},
+      {majorName:'人工智能'},{sourceLocator:''},{minScore:607},{minRank:20754}])
+      expect(bad(change)).toContain('广东 2025 专业组投档');
+    expect(inspect(rows.filter(r=>r!==filing))).toContain('广东 2025 专业组投档');
+    expect(inspect([...rows,{...filing,id:'duplicate'}])).toContain('广东 2025 专业组投档');
+    expect(inspect([...rows,{...filing,id:'unexpected',sourceId:'unknown'}])).toContain('广东 2025');
+    expect(inspect(rows,manifest.sources.map(s=>s.id===filing.sourceId?{...s,url:'https://example.org/'}:s))).toContain('广东 2025 专业组投档');
+    expect(inspect(rows.filter(r=>r.id!=='gd-2024-u-h-r648'))).toContain('广东 2024 专业组投档');
+    expect(inspect(rows.filter(r=>!(r.year===2025&&r.type==='admission'&&r.majorName==='人工智能')))).toContain('人工智能');
   });
   it('湖南 2026 招生计划 70 人，历史、物理和艺术分列，专业组投档不变',()=>{
     const plans=records('湖南',2026,'plan');
@@ -91,7 +108,10 @@ describe('深圳大学分省计划与分专业录取',()=>{
     expect(plans.every(r=>r.sourceLocator && r.groupCode && r.level==='major' && !r.minScore)).toBe(true);
   });
   it.each([[2025,111,68,625,11801],[2026,145,96,623,14189]] as const)('广东 %i 录取表按年份取列，不能将当年组号转给往年', (year,size,admittedCount,minScore,minRank)=>{
-    const results=records('广东',year,'admission');
+    const all=records('广东',year,'admission');
+    const results=all.filter(r=>r.level==='major');
+    expect(all).toHaveLength(size+(year===2025?28:0));
+    expect(all.filter(r=>r.level==='group')).toHaveLength(year===2025?28:0);
     expect(results).toHaveLength(size);
     const ai=results.find(r=>r.majorName==='人工智能');
     expect(ai).toMatchObject({category:'物理类',admittedCount,minScore,minRank});

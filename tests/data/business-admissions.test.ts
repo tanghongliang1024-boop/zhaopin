@@ -2,7 +2,8 @@ import {describe,expect,it} from 'vitest';
 import {verifySnapshot} from '../../scripts/test/business/admissions';
 it('requires a newly sourced snapshot to carry its own independently reviewed baseline',()=>{
   expect(verifySnapshot('unknown-version','')).toMatch(/未核验/);
-  expect(verifySnapshot('20261223-android-415','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
+  expect(verifySnapshot('20261223-android-415','976475c51f229d30fee9b2d5d18fa720ad4f571af6c2a570394b5a94f469b9b7')).toMatch(/未核验/);
+  expect(verifySnapshot('20261224-six-2425','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -28,13 +29,17 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      if(report.metrics.version==='20261223-android-415'){
+      const six=report.metrics.version==='20261224-six-2425';
+      if(six||report.metrics.version==='20261223-android-415'){
         // 4.1.14 had 409141 plans and 127665 results. The 454 new Zhuhai rows
         // are searchable from BNU, but are a separate intake for reconciliation.
-        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950,admission:127665+6117,rank:12006});
+        // Original school plans, JMU results, 32 primary tables, four Hubei image tables.
+        const plans=six?25008:0, results=six?37+125933+6529:0;
+        const unresolved=six?6799:0;
+        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans,admission:127665+6117+results,rank:12006});
         expect(screen.summary).toMatchObject({
-          mappedPlans:402978+1950-454,unlinkedPlans:6163+454,
-          mappedAdmissions:115438+6117+8380,unlinkedAdmissions:12227-8380,nonMajorPlans:0
+          mappedPlans:402978+1950-454+plans,unlinkedPlans:6163+454,
+          mappedAdmissions:115438+6117+8380+results-unresolved,unlinkedAdmissions:12227-8380+unresolved,nonMajorPlans:0
         });
         expect(screen.unlinked.filter(r=>r.sourceId==='national-nx2025'&&r.schoolCode==='6513').map(r=>r.groupCode).sort())
           .toEqual(['0A1','502','5A3']);
@@ -54,7 +59,19 @@ describe('admission release acceptance',()=>{
         expect(screen.summary.unlinkedPlans).toBe(report.metrics.version==='20261214-official-10'?4758:4758+1151+(report.metrics.version==='20261214-official-11'?0:86)+(report.metrics.version==='20261214-official-13'?168:0));
         expect(screen.summary.unlinkedAdmissions).toBe(12224);
       }
-      expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
+      if(six){
+        // Compare the old gaps at constant scope. New official filings uncover additional gaps.
+        const missing=screen.queue.filter(c=>!c.plans);
+        const fresh=missing.filter(c=>c.unmatched.every(r=>/^(?:hn|hb|jx|gd|gx|gz)-202[45]-[uv](?:-[hp])?$/.test(r.sourceId)));
+        expect(fresh).toHaveLength(16952);
+        for(const [p,n24,n25] of [['湖南',1628,1660],['湖北',1442,1499],['江西',1736,0],
+          ['广东',1405,1473],['广西',1671,732],['贵州',1866,1840]] as const){
+          expect(fresh.filter(c=>c.province===p&&c.year===2024)).toHaveLength(n24);
+          expect(fresh.filter(c=>c.province===p&&c.year===2025)).toHaveLength(n25);
+        }
+        expect(missing.length-fresh.length).toBe(11246-315-246);
+        expect(screen.summary.resultsWithoutPlan).toBe(11246-315-246+16952);
+      }else expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
       if(!['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){
         for(const [code,plans] of [['4114014954',13],['4114014955',15]] as const){
