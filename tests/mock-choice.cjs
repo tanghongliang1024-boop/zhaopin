@@ -92,6 +92,17 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('#ad-create-plan').count(),0);
  assert.equal(await page.locator('.ad-entry h3').innerText(),'乙大学');
  assert.match(await page.locator('.ad-profile-error').innerText(),/首选/);
+ const untouched=await page.evaluate(()=>{
+   const key='gaojiu:admissions-plans:1';
+   const state=JSON.parse(GaojiuChoices.get(key));
+   const other={...state.plans[state.activeId],id:'other',entries:{}};
+   state.plans={other};state.activeId='other';
+   GaojiuChoices.set(key,JSON.stringify(state));
+   return GaojiuChoices.get(key);
+ });
+ await field('schoolId').selectOption('1');
+ await page.click('#ad-add-entry button');
+ assert.equal(await page.evaluate(before=>GaojiuChoices.get('gaojiu:admissions-plans:1')===before,untouched),true,'旧页面不得写入替代方案');
  console.log('PASS');
  }finally{await browser.close()}
 })();

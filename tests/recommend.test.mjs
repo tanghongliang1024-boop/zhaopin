@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as sim from '../src/modules/admissions/domain/simulation.ts';
+const profile={province:'湖南',year:'2026',subjects:['物理','化学','生物'],track:'新高考选科',score:'600',rank:''};
+const base={province:'湖南',year:2026,category:'物理类'};
+const rank={...base,type:'rank',batch:'普通高考',score:600,count:493,cumulative:18876};
+const plan={...base,type:'plan',level:'major',schoolName:'甲大学',majorName:'数学',batch:'本科批（普通）',admissionType:'普通类',subjectRequirements:'物理+化学',planCount:8,groupCode:'107'};
+const line={...base,type:'admission',level:'group',schoolName:'甲大学',batch:'本科批',round:'第一次投档',groupCode:'107',minScore:598};
+const run=(p={},rows=[rank,plan,line])=>sim.recommend({...profile,...p},rows);
+test('同分首末位次均能反查，冲突不分档',()=>{
+ assert.deepEqual(run().range,[18384,18876]);
+ for(const value of ['18384','18876'])assert.equal(run({score:'',rank:value}).score,600);
+ for(const value of ['18383','18877'])assert.equal(run({score:'',rank:value}).score,null);
+ assert.equal(run({rank:'18877'}).items[0].band,'待核');
+ for(const patch of [{year:2025},{category:'历史类'},{province:'江西'},{isRange:true},{count:0}])
+   assert.equal(run({},[{...rank,...patch}]).range,null);
+ assert.equal(run({},[rank,rank]).range,null);
+});
+test('不混用省年科类批次，未知和不满足不进入推荐',()=>{
+ for(const patch of [{year:2025},{category:'历史类'},{province:'江西'},{batch:'本科提前批'},{admissionType:'专项'},{level:'group'},{planCount:null},{subjectRequirements:'不限或其他'},{subjectRequirements:'物理+政治'},{subjectRequirements:''}])
+   assert.equal(run({},[{...plan,...patch}]).items.length,0,JSON.stringify(patch));
+ for(const patch of [{track:'理科'},{year:'2027'},{subjects:['物理','历史']}])assert.equal(run(patch).items.length,0);
+ assert.equal(run({},[{...plan,subjectRequirements:'物理,化学(2门科目考生均须选考方可报考)'}]).items.length,1);
+});
+test('模拟分差边界，缺失或歧义不分档',()=>{
+ for(const [score,band] of [[620,'冲'],[601,'冲'],[600,'稳'],[591,'稳'],[590,'保'],[621,'高风险']])
+   assert.equal(run({},[plan,{...line,minScore:score}]).items[0].band,band);
+ for(const patch of [{groupCode:'108'},{schoolName:'乙校'},{batch:'提前批'},{round:'第二次投档'},{category:'历史类'},{minScore:null},{year:2025}])
+   assert.equal(run({},[plan,{...line,...patch}]).items[0].band,'待核');
+ assert.equal(run({},[plan,line,line]).items[0].band,'待核');
+ assert.equal(run({score:''}).items[0].band,'待核');
+});
+test('湖北省级组号按原表院校代码核对，不按尾号猜测',()=>{
+ const hb={province:'湖北',batch:'本科普通批'};
+ const item={...plan,...hb,groupCode:'09'};
+ const threshold={...line,...hb,schoolCode:'A141',groupCode:'A14109',round:'平行志愿'};
+ assert.equal(run(hb,[item,threshold]).items[0].band,'稳');
+ assert.equal(run(hb,[item,{...threshold,groupCode:'B22209'}]).items[0].band,'待核');
+});
+test('名次表未收录、总人数异常或合并分数段不能反推',()=>{
+ for(const patch of [{isRange:true},{scoreLabel:'600及以上'},{count:20000},{cumulative:null}]){
+   const x=run({score:'',rank:'18876'},[{...rank,...patch},plan,line]);
+   assert.equal(x.score,null);
+   assert.equal(x.items[0].band,'待核');
+ }
+});

@@ -19,3 +19,58 @@
       majorsPending: list.filter(item => !item.majorId).length,
       groupsPending: list.filter(item => !item.groupCode?.trim()).length };
   }
+
+export type Candidate = {
+  province: string; year: string; subjects: string[]; track: string; score?: string; rank?: string;
+};
+export type Fact = {
+  province: string; year: number; category: string; type: string; batch?: string;
+  schoolName?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
+  level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
+  score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
+  minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
+};
+function matches(requirement: string, subjects: string[]) {
+  if (['不提科目要求','不限选考','不限','不需要选考科目'].includes(requirement)) return true;
+  const names = requirement.replace(/[(](?:2门科目考生均须选考方可报考|1门科目考生必须选考方可报考)[)]$/,'')
+    .split(/[+,]/).map(name => name === '政治' ? '思想政治' : name);
+  return names.every(name => subjects.includes(name));
+}
+function groupLine(plan: Fact, rows: Fact[]) {
+  if (!plan.groupCode) return;
+  const found = rows.filter(row => {
+    if (row.schoolName !== plan.schoolName || row.level !== 'group') return false;
+    if (plan.province === '湖南') return row.batch === '本科批' && row.round === '第一次投档'
+      && row.groupCode === plan.groupCode;
+    return plan.province === '湖北' && row.batch === '本科普通批' && row.round === '平行志愿'
+      && !!row.schoolCode && row.groupCode === row.schoolCode + plan.groupCode;
+  });
+  const only=found.length===1 ? found[0] : undefined;
+  return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
+}
+export function recommend(p: Candidate, rows: Fact[]) {
+  const valid = grouped(p.province,p.track) && Array.isArray(p.subjects) && !subjectError(p.province,p.track,p.subjects);
+  const category = valid ? (p.subjects.includes('物理')?'物理类':'历史类') : '';
+  const scoped = rows.filter(row => valid && row.province===p.province && String(row.year)===p.year && row.category===category);
+  const scoreInput = p.score ? Number(p.score) : null;
+  const rankInput = p.rank ? Number(p.rank) : null;
+  const ranks = scoped.filter(r => r.type==='rank' && r.batch==='普通高考' && !r.isRange && !r.scoreLabel
+    && Number.isInteger(r.score) && Number.isInteger(r.count) && Number.isInteger(r.cumulative)
+    && r.count!>0 && r.cumulative!>=r.count!
+    && (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
+  const row = ranks.length===1 ? ranks[0] : undefined;
+  const range: [number,number]|null = row ? [row.cumulative!-row.count!+1,row.cumulative!] : null;
+  const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
+  const score = conflict ? null : scoreInput ?? row?.score ?? null;
+  const lines = scoped.filter(r=>r.type==='admission');
+  const items = scoped.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
+    && r.admissionType==='普通类' && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
+    && Number.isInteger(r.planCount) && r.planCount!>0 && matches(r.subjectRequirements||'',p.subjects))
+    .map(plan=>{
+      const line=groupLine(plan,lines);
+      const delta=line && score!==null && Number.isFinite(score) && score>=0 && score<=750 ? score-line.minScore! : null;
+      const band=delta===null?'待核':delta < -20?'高风险':delta<0?'冲':delta<10?'稳':'保';
+      return {plan,line,delta,band};
+    }).sort((a,b)=>Math.abs(a.delta??Infinity)-Math.abs(b.delta??Infinity));
+  return {valid,category,score,range,conflict,row,items};
+}

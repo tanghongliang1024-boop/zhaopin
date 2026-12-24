@@ -368,5 +368,12 @@
     });
     load();
   }
-  window.GaojiuAdmissionsFacts={shell,mount,summaryShell,mountSummary,linkFor};
+  async function recommendationData(province,year){
+    const manifest=await getManifest();
+    const entry=manifest.provinces.find(e=>e.province===province);
+    const groups=await Promise.all(['plan','admission','rank'].map(type=>
+      loadProvince(entry,manifest,{type,year:String(year)})));
+    return {records:groups.flat(),version:manifest.version,sources:manifest.sources};
+  }
+  window.GaojiuAdmissionsFacts={recommendationData,shell,mount,summaryShell,mountSummary,linkFor};
 })();
