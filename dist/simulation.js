@@ -26,6 +26,7 @@ var GaojiuSimulation = (() => {
     grouped: () => grouped,
     mountRecommendations: () => mountRecommendations,
     recommend: () => recommend,
+    schoolGroups: () => schoolGroups,
     subjectError: () => subjectError
   });
 
@@ -71,7 +72,8 @@ var GaojiuSimulation = (() => {
     const scoped = rows.filter((row2) => valid && row2.province === p.province && String(row2.year) === p.year && row2.category === category);
     const scoreInput = p.score ? Number(p.score) : null;
     const rankInput = p.rank ? Number(p.rank) : null;
-    const ranks = scoped.filter((r) => r.type === "rank" && r.batch === "\u666E\u901A\u9AD8\u8003" && !r.isRange && !r.scoreLabel && Number.isInteger(r.score) && Number.isInteger(r.count) && Number.isInteger(r.cumulative) && r.count > 0 && r.cumulative >= r.count && (scoreInput !== null ? r.score === scoreInput : rankInput !== null && rankInput <= r.cumulative && rankInput > r.cumulative - r.count));
+    const points = scoped.filter((r) => r.type === "rank" && r.batch === "\u666E\u901A\u9AD8\u8003" && !r.isRange && !r.scoreLabel && Number.isInteger(r.score) && Number.isInteger(r.count) && Number.isInteger(r.cumulative) && r.count > 0 && r.cumulative >= r.count);
+    const ranks = points.filter((r) => scoreInput !== null ? r.score === scoreInput : rankInput !== null && rankInput <= r.cumulative && rankInput > r.cumulative - r.count);
     const row = ranks.length === 1 ? ranks[0] : void 0;
     const range = row ? [row.cumulative - row.count + 1, row.cumulative] : null;
     const conflict = rankInput !== null && (!range || rankInput < range[0] || rankInput > range[1]);
@@ -81,9 +83,32 @@ var GaojiuSimulation = (() => {
       const line = groupLine(plan, lines);
       const delta = line && score !== null && Number.isFinite(score) && score >= 0 && score <= 750 ? score - line.minScore : null;
       const band = delta === null ? "\u5F85\u6838" : delta < -20 ? "\u9AD8\u98CE\u9669" : delta < 0 ? "\u51B2" : delta < 10 ? "\u7A33" : "\u4FDD";
-      return { plan, line, delta, band };
+      const linePoints = line ? points.filter((point) => point.score === line.minScore) : [];
+      const lineRank = linePoints.length === 1 ? linePoints[0]?.cumulative ?? null : null;
+      return { plan, line, delta, band, lineRank };
     }).sort((a, b) => Math.abs(a.delta ?? Infinity) - Math.abs(b.delta ?? Infinity));
     return { valid, category, score, range, conflict, row, items };
+  }
+  function schoolGroups(items) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const item of items) {
+      const p = item.plan;
+      const key = JSON.stringify([
+        p.province,
+        p.year,
+        p.category,
+        p.schoolName,
+        p.schoolCode,
+        p.batch,
+        p.admissionType,
+        p.groupCode,
+        p.groupCode ? null : groups.size
+      ]);
+      const group = groups.get(key) ?? [];
+      group.push(item);
+      groups.set(key, group);
+    }
+    return [...groups.values()];
   }
 
   // src/modules/admissions/web/recommendations.ts
@@ -109,9 +134,12 @@ var GaojiuSimulation = (() => {
       el.addEventListener("click", click);
       return el;
     }
-    function show(packet) {
+    function show(packet, year) {
       if (signal.aborted) return;
-      const result = recommend(o.profile, packet.records);
+      const reference = year !== o.profile.year;
+      const profile = reference ? { ...o.profile, year, rank: "" } : o.profile;
+      const result = recommend(profile, packet.records);
+      const canAdd = o.canAdd && !reference;
       const { items, category, range, score, conflict } = result;
       const schools = uniqueIndex(o.schools);
       const majors = uniqueIndex(o.majors.filter((m) => m.levelLabel === "\u666E\u901A\u672C\u79D1"));
@@ -129,7 +157,9 @@ var GaojiuSimulation = (() => {
         }
         return block;
       }
-      const heading = node("h2", "\u6A21\u62DF\u63A8\u8350 \xB7 " + o.profile.province + " " + o.profile.year + " " + category);
+      const heading = node("h2", (reference ? "\u5386\u53F2\u6F14\u7EC3" : "\u63A8\u8350\u9662\u6821\u4E0E\u4E13\u4E1A") + " \xB7 " + profile.province + " " + year + " " + category);
+      const directory = new Map(o.schools.map((s) => [s.id, s]));
+      const catalog = new Map(o.majors.map((m) => [m.id, m]));
       const info = node("div", "", "rec-score");
       info.append(
         node("strong", score !== null ? score + " \u5206" : "\u5206\u6570\u5F85\u6838"),
@@ -137,17 +167,24 @@ var GaojiuSimulation = (() => {
       );
       if (conflict) info.append(node("span", "\u586B\u5199\u4F4D\u6B21\u65E0\u6CD5\u4E0E\u540C\u5E74\u5206\u6570\u8868\u6838\u5BF9\uFF0C\u6682\u505C\u5206\u6863"));
       host.replaceChildren(heading, info);
-      if (result.row) host.append(evidence(result.row));
+      if (reference) {
+        host.append(
+          node("p", "\u6309\u6863\u6848\u5206\u6570\u5BF9\u7167 2026 \u5E74\u5386\u53F2\u8D44\u6599\uFF0C\u4E0D\u6CBF\u7528\u8DE8\u5E74\u4F4D\u6B21\u3002\u4EC5\u4F9B\u6D4F\u89C8\uFF0C\u4E0D\u5199\u5165 " + o.profile.year + " \u5E74\u5FD7\u613F\u8868\u3002", "rec-audit"),
+          button("\u8FD4\u56DE\u6863\u6848\u5E74\u4EFD", () => load(o.profile.year))
+        );
+      } else if (o.manage) info.append(button(canAdd ? "\u6211\u7684\u5FD7\u613F\u8868" : "\u7BA1\u7406\u65B9\u6848", o.manage));
       if (!items.length) {
         host.append(node("p", "\u6682\u65E0\u8BE5\u5E74\u5EA6\u53EF\u6838\u5BF9\u7684\u666E\u901A\u672C\u79D1\u4E13\u4E1A\u8BA1\u5212\u3002\u672A\u6536\u5F55\u4E0D\u4EE3\u8868\u4E0D\u62DB\u751F\uFF0C\u672A\u4F7F\u7528\u5176\u4ED6\u5E74\u4EFD\u66FF\u4EE3\u3002"));
+        if (!reference && Number(year) > 2026 && profile.score) host.append(button("\u67E5\u770B 2026 \u5E74\u5386\u53F2\u6F14\u7EC3", () => load("2026")));
         return;
       }
       const details = node("details");
       details.append(
         node("summary", "\u5982\u4F55\u5206\u6863 \xB7 \u540C\u5E74\u4E13\u4E1A\u7EC4\u6295\u6863\u5206\u5DEE\u6F14\u7EC3"),
         node("p", "\u6A21\u62DF\u5206\u6570\u51CF\u540C\u5E74\u540C\u79D1\u7C7B\u672C\u79D1\u4E13\u4E1A\u7EC4\u6295\u6863\u7EBF\u3002\u4F4E\u4E8E \u221220 \u5206\u4E3A\u9AD8\u98CE\u9669\uFF0C\u221220 \u81F3\u4E0D\u8DB3 0 \u5206\u4E3A\u51B2\uFF0C0 \u81F3\u4E0D\u8DB3 10 \u5206\u4E3A\u7A33\uFF0C10 \u5206\u53CA\u4EE5\u4E0A\u4E3A\u4FDD\u3002\u4EC5\u4E3A\u7EC3\u4E60\u9608\u503C\uFF0C\u4E0D\u4EE3\u8868\u4E13\u4E1A\u5F55\u53D6\u7EBF\u3001\u8D44\u683C\u6216\u5F55\u53D6\u6982\u7387\u3002"),
-        node("p", "\u4EC5\u5C55\u793A\u5DF2\u6536\u5F55\u4E14\u80FD\u6838\u5BF9\u9009\u79D1\u7684\u666E\u901A\u7C7B\u672C\u79D1\u8BA1\u5212\u3002\u7F3A\u5C11\u552F\u4E00\u5BF9\u5E94\u7EC4\u7EBF\u6216\u53EF\u7528\u5206\u6570\u65F6\u6807\u4E3A\u5F85\u6838\u3002\u6570\u636E\u7248\u672C " + packet.version)
+        node("p", "\u4EC5\u5C55\u793A\u5DF2\u6536\u5F55\u4E14\u80FD\u6838\u5BF9\u9009\u79D1\u7684\u666E\u901A\u7C7B\u672C\u79D1\u8BA1\u5212\u3002\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D\u53D6\u81EA\u540C\u5E74\u4E00\u5206\u4E00\u6BB5\u8868\u3002\u804C\u4E1A\u5173\u952E\u8BCD\u6309\u4E13\u4E1A\u76EE\u5F55\u6807\u7B7E\u7B5B\u9009\uFF0C\u4E0D\u4EE3\u8868\u5C31\u4E1A\u7387\u3002\u7F3A\u5C11\u552F\u4E00\u5BF9\u5E94\u7EC4\u7EBF\u6216\u53EF\u7528\u5206\u6570\u65F6\u6807\u4E3A\u5F85\u6838\u3002\u6570\u636E\u7248\u672C " + packet.version)
       );
+      if (result.row) details.append(evidence(result.row));
       host.append(details);
       function asEntry(item) {
         const { plan } = item;
@@ -158,7 +195,7 @@ var GaojiuSimulation = (() => {
           note: [plan.year, plan.category, plan.batch, plan.admissionType, plan.subjectRequirements, plan.sourceLocator].join(" \xB7 ").slice(0, 600)
         };
       }
-      if (o.canAdd) {
+      if (canAdd) {
         let high = 0, unknown = 0;
         for (const entry of o.entries) {
           const found = items.filter((item) => duplicate([entry], asEntry(item)));
@@ -167,91 +204,196 @@ var GaojiuSimulation = (() => {
           else if (match.band === "\u9AD8\u98CE\u9669") high++;
         }
         host.append(node("p", "\u5F53\u524D\u8868 \xB7 \u9AD8\u98CE\u9669 " + high + " \u9879 \xB7 \u65E0\u6CD5\u552F\u4E00\u5206\u6863 " + unknown + " \u9879", "rec-audit"));
-      } else host.append(node("p", "\u8BF7\u521B\u5EFA\u6216\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u65B9\u6848\u540E\u518D\u52A0\u5165\u3002"));
-      let { mode = "\u9662\u6821", band = "\u5168\u90E8", limit = 6 } = o.filters;
-      const modes = node("div", "", "rec-tabs"), tabs = node("div", "", "rec-tabs");
+      } else if (!reference) host.append(node("p", "\u53EF\u5148\u6D4F\u89C8\u63A8\u8350\uFF0C\u521B\u5EFA\u6216\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u65B9\u6848\u540E\u518D\u52A0\u5165\u3002"));
+      const filters = reference ? {} : o.filters;
+      let { mode = "\u9662\u6821", band = "\u5168\u90E8", limit = 6 } = filters;
+      const tabs = node("div", "", "rec-tabs rec-bands"), tools = node("div", "", "rec-tools");
+      const modes = node("div", "", "rec-tabs rec-modes");
       const input = doc.createElement("input");
-      input.value = o.filters.query || "";
+      input.value = filters.query || "";
       input.type = "search";
       input.dataset.recSearch = "";
-      const count = node("p", "", "rec-total"), list = node("div");
+      const count = node("p", "", "rec-total"), list = node("div", "", "rec-results");
       count.setAttribute("aria-live", "polite");
-      host.append(modes, input, tabs, count, list);
+      function school(i) {
+        return directory.get(schools.get(i.plan.schoolName) || "");
+      }
+      function major(i) {
+        return catalog.get(majors.get(i.plan.majorName) || "");
+      }
+      function select(key, label, values) {
+        const field = doc.createElement("select");
+        field.setAttribute("aria-label", label);
+        field.add(new Option(key === "sort" ? "\u6392\u5E8F \xB7 \u5206\u5DEE\u6700\u8FD1" : label + " \xB7 \u4E0D\u9650", ""));
+        for (const v of new Set(values)) if (v) field.add(new Option(v, v));
+        field.value = filters[key] || "";
+        field.onchange = () => {
+          filters[key] = field.value;
+          restart();
+        };
+        tools.append(field);
+        return field;
+      }
+      tools.append(modes);
+      const region = select("region", "\u9662\u6821\u5730\u533A", items.map((i) => school(i)?.province));
+      const discipline = select("discipline", "\u5B66\u79D1\u95E8\u7C7B", items.map((i) => major(i)?.discipline));
+      const owner = select("owner", "\u529E\u5B66\u6027\u8D28", items.map((i) => school(i)?.ownership));
+      const job = select("job", "\u804C\u4E1A\u5173\u952E\u8BCD", items.flatMap((i) => major(i)?.keywords || []));
+      const sort = select("sort", "\u6392\u5E8F", ["\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E", "\u7EC4\u7EBF\u4ECE\u4F4E\u5230\u9AD8", "\u9662\u6821\u540D\u79F0"]);
+      tools.append(input, button("\u91CD\u7F6E", () => {
+        input.value = "";
+        band = "\u5168\u90E8";
+        for (const field of [region, discipline, owner, job, sort]) {
+          field.value = "";
+        }
+        Object.assign(filters, { region: "", discipline: "", owner: "", job: "", sort: "" });
+        restart();
+      }));
+      host.append(tabs, tools, count, list);
+      function restart() {
+        limit = 6;
+        filters.opened = "";
+        draw();
+      }
+      function subjectCount(rows) {
+        return new Set(rows.map((i) => i.plan.majorName)).size;
+      }
+      function detail(item) {
+        const { plan, line } = item;
+        const part = node("div", "", "rec-major");
+        part.append(node("strong", plan.majorName), node("p", [plan.subjectRequirements, "\u8BA1\u5212 " + plan.planCount + " \u4EBA"].join(" \xB7 ")));
+        const proof = node("details");
+        proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || "\u666E\u901A\u7C7B"), evidence(plan));
+        if (line) proof.append(evidence(line));
+        part.append(proof);
+        if (canAdd) {
+          const entry = asEntry(item);
+          const linked = entry.schoolId && entry.majorId;
+          const exists = linked && duplicate(o.entries, entry);
+          const add = button(!linked ? "\u76EE\u5F55\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u8BF7\u624B\u52A8\u6838\u5BF9" : exists ? "\u5DF2\u52A0\u5165" : "\u52A0\u5165\u5FD7\u613F\u8868", () => {
+            if (!signal.aborted) o.add(entry);
+          });
+          add.disabled = !linked || !!exists;
+          part.append(add);
+        }
+        return part;
+      }
+      function schoolCards(items2) {
+        const cards = [];
+        const unnumbered = /* @__PURE__ */ new Map();
+        for (const group of schoolGroups(items2)) {
+          const plan = group[0].plan;
+          if (plan.groupCode) {
+            cards.push(group);
+            continue;
+          }
+          const key = JSON.stringify([plan.schoolName, plan.schoolCode, plan.batch, plan.admissionType]);
+          const existing = unnumbered.get(key);
+          if (existing) existing.push(...group);
+          else {
+            unnumbered.set(key, group);
+            cards.push(group);
+          }
+        }
+        return cards;
+      }
+      function card(rows) {
+        const first = rows[0];
+        const { plan, line, delta, lineRank } = first;
+        const info2 = school(first);
+        const el = node("article", "", "rec-card");
+        const badge = node("b", first.band);
+        badge.dataset.tier = first.band;
+        const title = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7\uFF0C\u9010\u9879\u6838\u9A8C"));
+        title.prepend(badge);
+        const meta = [info2?.province, info2?.city, info2?.ownership === "\u672A\u6807\u6CE8" ? "" : info2?.ownership, info2?.supervisor, plan.batch, plan.admissionType].filter(Boolean);
+        el.append(title, node("p", meta.join(" / "), "rec-meta"));
+        const metrics = node("div", "", "rec-metrics");
+        function metric(label, value) {
+          const block = node("span", label);
+          block.append(node("strong", value));
+          metrics.append(block);
+        }
+        metric("\u9662\u6821\u4EE3\u53F7", line?.schoolCode || "\u5F85\u6838");
+        const requirements = [...new Set(rows.map((i) => i.plan.subjectRequirements))];
+        metric("\u9009\u79D1\u8981\u6C42", requirements.length === 1 ? requirements[0] : "\u8BE6\u89C1\u5404\u4E13\u4E1A");
+        metric(year + " \u7EC4\u6295\u6863\u7EBF", line ? line.minScore + " \u5206" : "\u5F85\u6838");
+        metric("\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D", lineRank ? String(lineRank) : "\u5F85\u6838");
+        metric("\u6211\u7684\u5206\u5DEE", delta === null ? "\u5F85\u6838" : (delta > 0 ? "+" : "") + Number(delta.toFixed(1)) + " \u5206");
+        if (rows.length === 1) metric("\u4E13\u4E1A\u8BA1\u5212", plan.planCount + " \u4EBA");
+        el.append(metrics);
+        if (mode === "\u9662\u6821") el.append(node("p", [...new Set(rows.map((i) => i.plan.majorName))].slice(0, 3).join("\u3001") + (subjectCount(rows) > 3 ? " \u7B49" : ""), "rec-examples"));
+        if (mode === "\u4E13\u4E1A") {
+          el.append(detail(first));
+        } else {
+          let setOpen2 = function(open) {
+            toggle.setAttribute("aria-expanded", String(open));
+            panel.hidden = !open;
+            if (open && !panel.childElementCount) panel.append(...rows.map(detail));
+          };
+          var setOpen = setOpen2;
+          const key = JSON.stringify([plan.schoolName, plan.groupCode, plan.schoolCode, plan.batch, plan.sourceId, plan.sourceLocator]);
+          const panel = node("div", "", "rec-panel");
+          const toggle = button("\u5339\u914D\u4E13\u4E1A\uFF08" + subjectCount(rows) + "\uFF09", () => {
+            const open = Boolean(panel.hidden);
+            filters.opened = open ? key : "";
+            setOpen2(open);
+          });
+          toggle.className = "rec-expand";
+          setOpen2(filters.opened === key);
+          el.append(toggle, panel);
+        }
+        return el;
+      }
       function draw() {
-        Object.assign(o.filters, { mode, band, limit, query: input.value });
+        Object.assign(filters, { mode, band, limit, query: input.value });
         const key = mode === "\u9662\u6821" ? "schoolName" : "majorName";
         const q = input.value.trim().toLowerCase();
-        const pool = items.filter((item) => item.plan[key].toLowerCase().includes(q));
+        const pool = items.filter((item) => item.plan[key].toLowerCase().includes(q) && (!region.value || school(item)?.province === region.value) && (!discipline.value || major(item)?.discipline === discipline.value) && (!owner.value || school(item)?.ownership === owner.value) && (!job.value || major(item)?.keywords?.includes(job.value)));
         modes.replaceChildren(...["\u9662\u6821", "\u4E13\u4E1A"].map((value) => {
           const b = button("\u6309" + value, () => {
             mode = value;
             input.value = "";
-            limit = 6;
-            draw();
+            restart();
           });
           b.setAttribute("aria-pressed", String(mode === value));
           return b;
         }));
         input.placeholder = "\u8F93\u5165" + mode + "\u540D\u79F0\u7B5B\u9009";
         input.setAttribute("aria-label", input.placeholder);
-        tabs.replaceChildren(...["\u5168\u90E8", "\u51B2", "\u7A33", "\u4FDD", "\u9AD8\u98CE\u9669", "\u5F85\u6838"].map((value) => {
-          const n = value === "\u5168\u90E8" ? pool.length : pool.filter((i) => i.band === value).length;
-          const b = button(value + " " + n, () => {
+        const labels = { "\u51B2": "\u51B2\u51FB", "\u7A33": "\u7A33\u59A5", "\u4FDD": "\u4FDD\u5E95", "\u5168\u90E8": "\u5168\u90E8" + mode };
+        tabs.replaceChildren(...["\u51B2", "\u7A33", "\u4FDD", "\u5168\u90E8", "\u9AD8\u98CE\u9669", "\u5F85\u6838"].map((value) => {
+          const hits = value === "\u5168\u90E8" ? pool : pool.filter((i) => i.band === value);
+          const n = new Set(hits.map((i) => i.plan[key])).size;
+          const b = button((labels[value] || value) + " " + n, () => {
             band = value;
-            limit = 6;
-            draw();
+            restart();
           });
           b.dataset.band = value;
           b.setAttribute("aria-pressed", String(value === band));
           return b;
         }));
         const filtered = pool.filter((i) => band === "\u5168\u90E8" || i.band === band);
-        count.textContent = filtered.length ? "\u5171 " + new Set(filtered.map((i) => i.plan.schoolName)).size + " \u6240\u9662\u6821 \xB7 " + filtered.length + " \u6761\u4E13\u4E1A\u8BA1\u5212" : "\u672A\u5339\u914D\uFF0C\u8BF7\u66F4\u6362\u5173\u952E\u8BCD\u6216\u5206\u6863";
-        list.replaceChildren();
-        for (const item of filtered.slice(0, limit)) {
-          const { plan, line, delta } = item;
-          const entry = asEntry(item);
-          const card = node("article");
-          const badge = node("b", item.band);
-          badge.dataset.tier = item.band;
-          const title = node("h3", mode === "\u9662\u6821" ? plan.schoolName : plan.majorName);
-          title.prepend(badge);
-          card.append(
-            title,
-            node("strong", mode === "\u9662\u6821" ? plan.majorName : plan.schoolName),
-            node("p", [plan.batch, plan.groupCode ? plan.groupCode + " \u7EC4" : "\u7EC4\u53F7\u5F85\u6838", plan.subjectRequirements, "\u8BA1\u5212 " + plan.planCount + " \u4EBA"].join(" \xB7 ")),
-            node("p", line ? "\u7EC4\u6295\u6863\u7EBF " + line.minScore + " \u5206" + (delta === null ? "" : " \xB7 \u5206\u5DEE " + (delta > 0 ? "+" : "") + Number(delta.toFixed(1)) + " \u5206") : "\u672A\u5339\u914D\u552F\u4E00\u4E13\u4E1A\u7EC4\u6295\u6863\u7EBF")
-          );
-          const proof = node("details");
-          proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || "\u666E\u901A\u7C7B"), evidence(plan));
-          if (line) proof.append(evidence(line));
-          card.append(proof);
-          if (o.canAdd) {
-            const linked = entry.schoolId && entry.majorId;
-            const exists = linked && duplicate(o.entries, entry);
-            const add = button(!linked ? "\u76EE\u5F55\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u8BF7\u624B\u52A8\u6838\u5BF9" : exists ? "\u5DF2\u52A0\u5165" : "\u52A0\u5165\u5FD7\u613F\u8868", () => {
-              if (!signal.aborted) o.add(entry);
-            });
-            add.disabled = !linked || !!exists;
-            card.append(add);
-          }
-          list.append(card);
+        count.textContent = filtered.length ? "\u5171 " + new Set(filtered.map((i) => i.plan.schoolName)).size + " \u6240\u9662\u6821 \xB7 " + subjectCount(filtered) + " \u4E2A\u4E13\u4E1A \xB7 " + filtered.length + " \u6761\u8BA1\u5212\uFF0C\u5206\u6863\u6309" + mode + "\u540D\u79F0\u53BB\u91CD" : "\u672A\u5339\u914D\uFF0C\u8BF7\u66F4\u6362\u5173\u952E\u8BCD\u6216\u5206\u6863";
+        const cards = mode === "\u9662\u6821" ? schoolCards(filtered) : filtered.map((i) => [i]);
+        if (sort.value === "\u9662\u6821\u540D\u79F0") cards.sort((a, b) => a[0].plan.schoolName.localeCompare(b[0].plan.schoolName, "zh-CN"));
+        else if (sort.value) {
+          const dir = sort.value === "\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E" ? -1 : 1;
+          cards.sort((a, b) => (a[0].line?.minScore ?? dir * Infinity) * dir - (b[0].line?.minScore ?? dir * Infinity) * dir);
         }
-        if (filtered.length > limit) list.append(button("\u663E\u793A\u66F4\u591A", () => {
+        list.replaceChildren(...cards.slice(0, limit).map(card));
+        if (cards.length > limit) list.append(button("\u663E\u793A\u66F4\u591A", () => {
           limit += 12;
           draw();
         }));
       }
-      input.addEventListener("input", () => {
-        limit = 6;
-        draw();
-      }, { signal });
+      input.addEventListener("input", restart, { signal });
       draw();
     }
-    function load() {
+    function load(year = o.profile.year) {
       host.replaceChildren(node("p", "\u6B63\u5728\u6838\u5BF9\u5206\u6570\u4E0E\u62DB\u751F\u8BA1\u5212\u2026"));
-      o.load().then(show).catch(() => {
-        if (!signal.aborted) host.replaceChildren(node("p", "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u62DB\u751F\u8D44\u6599\uFF0C\u624B\u52A8\u586B\u62A5\u4ECD\u53EF\u4F7F\u7528\u3002"), button("\u91CD\u8BD5", load));
+      o.load(year).then((packet) => show(packet, year)).catch(() => {
+        if (!signal.aborted) host.replaceChildren(node("p", "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u62DB\u751F\u8D44\u6599\uFF0C\u624B\u52A8\u586B\u62A5\u4ECD\u53EF\u4F7F\u7528\u3002"), button("\u91CD\u8BD5", () => load(year)));
       });
     }
     load();

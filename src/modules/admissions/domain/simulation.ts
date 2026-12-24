@@ -54,10 +54,10 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const scoped = rows.filter(row => valid && row.province===p.province && String(row.year)===p.year && row.category===category);
   const scoreInput = p.score ? Number(p.score) : null;
   const rankInput = p.rank ? Number(p.rank) : null;
-  const ranks = scoped.filter(r => r.type==='rank' && r.batch==='普通高考' && !r.isRange && !r.scoreLabel
+  const points = scoped.filter(r => r.type==='rank' && r.batch==='普通高考' && !r.isRange && !r.scoreLabel
     && Number.isInteger(r.score) && Number.isInteger(r.count) && Number.isInteger(r.cumulative)
-    && r.count!>0 && r.cumulative!>=r.count!
-    && (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
+    && r.count!>0 && r.cumulative!>=r.count!);
+  const ranks=points.filter(r=> (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
   const row = ranks.length===1 ? ranks[0] : undefined;
   const range: [number,number]|null = row ? [row.cumulative!-row.count!+1,row.cumulative!] : null;
   const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
@@ -70,7 +70,23 @@ export function recommend(p: Candidate, rows: Fact[]) {
       const line=groupLine(plan,lines);
       const delta=line && score!==null && Number.isFinite(score) && score>=0 && score<=750 ? score-line.minScore! : null;
       const band=delta===null?'待核':delta < -20?'高风险':delta<0?'冲':delta<10?'稳':'保';
-      return {plan,line,delta,band};
+      const linePoints=line ? points.filter(point=>point.score===line.minScore) : [];
+      const lineRank=linePoints.length===1 ? linePoints[0]?.cumulative??null : null;
+      return {plan,line,delta,band,lineRank};
     }).sort((a,b)=>Math.abs(a.delta??Infinity)-Math.abs(b.delta??Infinity));
   return {valid,category,score,range,conflict,row,items};
+}
+
+type Recommendation=ReturnType<typeof recommend>['items'][number];
+export function schoolGroups(items:readonly Recommendation[]){
+  const groups=new Map<string,Recommendation[]>();
+  for(const item of items){
+    const p=item.plan;
+    const key=JSON.stringify([p.province,p.year,p.category,p.schoolName,p.schoolCode,p.batch,
+      p.admissionType,p.groupCode,p.groupCode?null:groups.size]);
+    const group=groups.get(key)??[];
+    group.push(item);
+    groups.set(key,group);
+  }
+  return [...groups.values()];
 }

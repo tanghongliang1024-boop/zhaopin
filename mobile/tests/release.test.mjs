@@ -5,7 +5,7 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.16 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.17 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -13,8 +13,8 @@ test('the distributed package upgrades the public 4.1.16 APK and matches its dow
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 19, 'versionCode 19 upgrades 4.1.16 (code 18)');
-  assert.equal(version, '4.1.17');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 20, 'versionCode 20 upgrades 4.1.17 (code 19)');
+  assert.equal(version, '4.1.18');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.equal(lock.version, version);

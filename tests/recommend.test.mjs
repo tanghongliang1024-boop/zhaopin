@@ -44,3 +44,20 @@ test('名次表未收录、总人数异常或合并分数段不能反推',()=>{
    assert.equal(x.items[0].band,'待核');
  }
 });
+test('院校模式按同年同校同批次组归并，分校、不同组及未列组号保留边界',()=>{
+ const rows=[plan,{...plan,majorName:'物理学'},{...plan,schoolName:'乙大学'},
+   {...plan,groupCode:'108'},{...plan,batch:'本科普通批'},
+   {...plan,groupCode:''},{...plan,groupCode:''},line,rank];
+ const result=run({},rows);
+ const groups=sim.schoolGroups(result.items);
+ assert.equal(groups.length,6);
+ assert.deepEqual(groups[0].map(x=>x.plan.majorName),['数学','物理学']);
+ assert.equal(sim.schoolGroups(run({},[plan,{...plan,year:2025},line]).items).length,1);
+});
+test('组线同分末位严格限定年份、省份和科类，不拿分数段代替',()=>{
+ const point={...rank,score:598,cumulative:19500};
+ assert.equal(run({},[plan,line,point,rank]).items[0].lineRank,19500);
+ for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'},{isRange:true},{count:0}])
+   assert.equal(run({},[plan,line,{...point,...patch}]).items[0].lineRank,null);
+ assert.equal(run({},[plan,line,point,point]).items[0].lineRank,null);
+});
