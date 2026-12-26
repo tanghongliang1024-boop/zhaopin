@@ -26,7 +26,9 @@ var GaojiuSimulation = (() => {
     grouped: () => grouped,
     mountRecommendations: () => mountRecommendations,
     recommend: () => recommend,
+    replacesFirst: () => replacesFirst,
     schoolGroups: () => schoolGroups,
+    secondaryFull: () => secondaryFull,
     subjectError: () => subjectError
   });
 
@@ -110,6 +112,13 @@ var GaojiuSimulation = (() => {
     }
     return [...groups.values()];
   }
+  var primary = ["\u7269\u7406", "\u5386\u53F2"];
+  function replacesFirst(next, previous) {
+    return next !== previous && primary.includes(next) && primary.includes(previous);
+  }
+  function secondaryFull(selected, value) {
+    return !primary.includes(value) && selected.filter((s) => !primary.includes(s)).length >= 2;
+  }
 
   // src/modules/admissions/web/recommendations.ts
   function uniqueIndex(items) {
@@ -169,8 +178,8 @@ var GaojiuSimulation = (() => {
       host.replaceChildren(heading, info);
       if (reference) {
         host.append(
-          node("p", "\u6309\u6863\u6848\u5206\u6570\u5BF9\u7167 2026 \u5E74\u5386\u53F2\u8D44\u6599\uFF0C\u4E0D\u6CBF\u7528\u8DE8\u5E74\u4F4D\u6B21\u3002\u4EC5\u4F9B\u6D4F\u89C8\uFF0C\u4E0D\u5199\u5165 " + o.profile.year + " \u5E74\u5FD7\u613F\u8868\u3002", "rec-audit"),
-          button("\u8FD4\u56DE\u6863\u6848\u5E74\u4EFD", () => load(o.profile.year))
+          node("p", "\u6309\u9AD8\u8003\u4FE1\u606F\u5206\u6570\u5BF9\u7167 2026 \u5E74\u5386\u53F2\u8D44\u6599\uFF0C\u4E0D\u6CBF\u7528\u8DE8\u5E74\u4F4D\u6B21\u3002\u4EC5\u4F9B\u6D4F\u89C8\uFF0C\u4E0D\u5199\u5165 " + o.profile.year + " \u5E74\u5FD7\u613F\u8868\u3002", "rec-audit"),
+          button("\u8FD4\u56DE\u9AD8\u8003\u4FE1\u606F\u5E74\u4EFD", () => load(o.profile.year))
         );
       } else if (o.manage) info.append(button(canAdd ? "\u6211\u7684\u5FD7\u613F\u8868" : "\u7BA1\u7406\u65B9\u6848", o.manage));
       if (!items.length) {

@@ -90,3 +90,11 @@ export function schoolGroups(items:readonly Recommendation[]){
   }
   return [...groups.values()];
 }
+
+const primary = ['物理','历史'];
+export function replacesFirst(next:string, previous:string):boolean {
+  return next!==previous && primary.includes(next) && primary.includes(previous);
+}
+export function secondaryFull(selected:string[], value:string):boolean {
+  return !primary.includes(value) && selected.filter(s=>!primary.includes(s)).length>=2;
+}

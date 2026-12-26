@@ -175,7 +175,7 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
   await form.locator('[name=province]').selectOption('湖南');await form.locator('[name=year]').selectOption('2027');await form.locator('[name=track]').selectOption('新高考选科');
   for(const subject of ['物理','化学','生物'])await form.getByRole('checkbox',{name:subject,exact:true}).check();
   await form.locator('[name=score]').fill('580');await form.locator('[name=rank]').fill('20000');
-  await form.getByRole('button',{name:'保存高考档案',exact:true}).click();await synced(page);
+  await form.getByRole('button',{name:'保存高考信息',exact:true}).click();await synced(page);
   await page.goto('/#admissions/plans');
   await admissions.locator('#ad-create-plan [name=name]').fill('系统回归合成志愿');
   await admissions.getByRole('button',{name:'新建方案',exact:true}).click();

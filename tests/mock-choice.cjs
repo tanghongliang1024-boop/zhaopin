@@ -25,11 +25,12 @@ const assert=require('node:assert/strict');
  const subject=value=>page.locator('[name=subjects][value="'+value+'"]');
  await subject('物理').check();
  await subject('历史').check();
+ assert.equal(await subject('物理').isChecked(),false);
  await field('score').fill('555');
  await page.click('#ad-profile-form button[type=submit]');
  {
    assert.equal(await page.locator('#ad-profile-form').count(),1,'湖南新高考不可同时选物理历史');
-   await subject('历史').uncheck();
+   await subject('物理').check();
    await subject('化学').check();
    await subject('生物').check();
    await page.click('#ad-profile-form button[type=submit]');

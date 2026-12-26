@@ -65,8 +65,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     if(conflict)info.append(node('span','填写位次无法与同年分数表核对，暂停分档'));
     host.replaceChildren(heading,info);
     if(reference){
-      host.append(node('p','按档案分数对照 2026 年历史资料，不沿用跨年位次。仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit'),
-        button('返回档案年份',()=>load(o.profile.year)));
+      host.append(node('p','按高考信息分数对照 2026 年历史资料，不沿用跨年位次。仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit'),
+        button('返回高考信息年份',()=>load(o.profile.year)));
     }else if(o.manage)info.append(button(canAdd?'我的志愿表':'管理方案',o.manage));
     if(!items.length){
       host.append(node('p','暂无该年度可核对的普通本科专业计划。未收录不代表不招生，未使用其他年份替代。'));
