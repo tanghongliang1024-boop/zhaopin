@@ -83,6 +83,10 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
         await expect.soft(switching.locator('#admissionsApp [data-plan-years]').first()).toBeVisible();
         pause.release();
         await expect(switching.locator('#admissionsApp [data-plan-years]').first()).toBeVisible();
+        if (blocked === 'jobs.js') {
+          await switching.waitForFunction(() => Array.isArray((window as unknown as {RECRUITMENT: unknown}).RECRUITMENT));
+          await switching.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        }
         if (blocked === 'account-ui.js') expect.soft(files).not.toContain('/jobs.js');
         expect.soft(files).not.toContain('/art.js');
         for (const file of ['/positions.js','/workbook.js','/updates.js','/app.js'])
@@ -92,11 +96,42 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
         await switching.close();
       }
     }
+    // Two board links need the same base scripts. The new visit must join
+    // the live request, without starting the next table early or duplicating it.
+    const shared = await mobile.newPage();
+    const base = barrier();
+    const fetched:string[] = [];
+    shared.on('request', request => fetched.push(new URL(request.url()).pathname));
+    await shared.route('**/jobs.js*', async route => {
+      await base.promise;
+      await route.fallback();
+    });
+    try {
+      const firstTable = shared.waitForRequest('**/jobs.js*');
+      await shared.goto(jobLink, {waitUntil:'commit'});
+      await firstTable;
+      await shared.locator('.gj-career-nav [data-nav=board]').click();
+      await expect(shared).toHaveURL(site + '/index.html#positions?find=1');
+      await shared.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+      expect.soft(fetched).not.toContain('/positions.js');
+      base.release();
+      await expect(shared.locator('#cards .articlebtn').first()).toBeVisible();
+      for (const file of ['/jobs.js','/positions.js','/workbook.js','/updates.js','/app.js'])
+        expect(fetched.filter(name => name === file)).toHaveLength(1);
+    } finally {
+      base.release();
+      await shared.close();
+    }
     const holdAccount = barrier();
     const holdJobs = barrier();
     await installed.setViewportSize({width:820,height:844});
-    // The queue must proceed even if an optional decorative asset is missing.
-    await installed.route('**/art.js*', route => route.abort());
+    // Neither missing nor slow artwork should hold a user-initiated tool.
+    const holdArt = barrier();
+    const artwork = installed.waitForRequest('**/art.js*');
+    await installed.route('**/art.js*', async route => {
+      await holdArt.promise;
+      await route.abort();
+    });
     await installed.route('**/account-ui.js*', async route => {
       await holdAccount.promise;
       await route.fallback();
@@ -122,9 +157,17 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
       holdJobs.release();
     }
     await expect(installed.locator('#careerFilter')).toHaveValue('datacenter-operations');
-    await expect(installed.locator('#skyline')).toHaveAttribute('hidden', '');
     await expect(installed.locator('#cards .articlebtn').first()).toBeVisible();
     await expect(installed.locator('#careerToolsNav [data-career-tool=resume]')).toBeVisible();
+    try {
+      await artwork;
+      await installed.locator('#careerToolsNav [data-career-tool=resume]').click();
+      await expect(installed.locator('#ct-resume-text')).toBeVisible();
+    } finally {
+      holdArt.release();
+    }
+    await expect(installed.locator('#skyline')).toHaveAttribute('hidden', '');
+    await installed.locator('[data-close-tool]').click();
     await installed.setViewportSize({width:390,height:844});
     await installed.goto(site + '/index.html#my');
     await expect(installed.locator('#accountEntry')).toHaveText('我的账号');

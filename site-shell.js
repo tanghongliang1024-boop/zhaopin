@@ -123,10 +123,14 @@
   // Each URL runs once. Failed requests can be retried without executing a
   // partially successful workbook or registering handlers a second time.
   const resources=new Map();
-  function loadAsset(source) {
+  function loadAsset(source,decorative) {
     const key=source.getAttribute('src')||source.getAttribute('href');
+    const schedule=start=>window.GaojiuBundledAssets?.enqueue(start,navigation,decorative) ?? start();
     const previous=resources.get(key);
-    if(previous?.started||previous?.visit===navigation)return previous.request;
+    if(previous?.visit===navigation)return previous.request;
+    // When two visits need the same live request, retain its place in the
+    // new queue so a second large table cannot overtake it.
+    if(previous?.started)return schedule(()=>previous.request);
     const entry={visit:navigation,started:false};
     const attach=()=>new Promise((resolve,reject)=>{
       if(entry.visit!==navigation){reject(new Error('Left section before loading '+key));return;}
@@ -137,13 +141,14 @@
       el.onerror=()=>{el.remove();reject(new Error(key));};
       document.head.append(el);
     });
-    entry.request=window.GaojiuBundledAssets?.enqueue(attach,entry.visit) ?? attach();
+    entry.request=schedule(attach);
     resources.set(key,entry);
     entry.request.catch(()=>{if(resources.get(key)===entry)resources.delete(key);});
     return entry.request;
   }
   function loadGroup(id) {
-    return Promise.all(Array.from(document.getElementById(id).content.children,loadAsset));
+    return Promise.all(Array.from(document.getElementById(id).content.children,
+      source=>loadAsset(source,id==='careerArt')));
   }
   const accountReady=window.GaojiuAccount?Promise.resolve():
     new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));

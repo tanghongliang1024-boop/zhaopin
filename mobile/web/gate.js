@@ -34,7 +34,7 @@ async function activate(id) {
   const ready = new Promise(resolve => { startAssets = resolve; });
   let queue, activeVisit;
   window.GaojiuBundledAssets = {
-    enqueue(load, visit) {
+    enqueue(load, visit, decorative) {
       // A new route should never wait behind a file from a previous route.
       if (activeVisit !== visit) {
         activeVisit = visit;
@@ -45,8 +45,9 @@ async function activate(id) {
           throw new Error('Account changed during local asset loading');
         return load();
       });
-      // A missing optional asset must not stop the next request.
-      queue = result.catch(() => {});
+      // Artwork can wait for the controls, but a new action must not wait
+      // for artwork. A failed read must not block the next request either.
+      if (!decorative) queue = result.catch(() => {});
       return result;
     }
   };
