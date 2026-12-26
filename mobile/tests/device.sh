@@ -24,6 +24,18 @@ report_device_host() {
     fi
 }
 report_device_host
-trap report_device_host EXIT
+adb shell cat /proc/meminfo | grep -E '^Mem(Total|Available):'
+# Suppress raw device output. Emit only the categories needed to distinguish
+# memory pressure, a crash, unresponsive WebView and system-level failures.
+adb logcat -T 1 -v tag -b main -b system -b crash 'lmkd:I' 'ActivityManager:W' 'WebViewFactory:I' 'AndroidRuntime:E' 'chromium:E' 'libc:F' 'Watchdog:E' '*:S' > >(
+    awk '/lmkd.*[Kk]ill/ {print "device: low-memory kill"; fflush()}
+         /ANR in/ {print "device: ANR"; fflush()}
+         /FATAL EXCEPTION/ {print "device: Java exception"; fflush()}
+         /Fatal signal/ {print "device: fatal signal"; fflush()}
+         /OutOfMemoryError/ {print "device: out of memory"; fflush()}
+         /chromium.*[Ee]rror/ {if (++n<=5) print "device: Chromium error"; fflush()}
+         /Watchdog.*[Kk]ill/ {print "device: watchdog termination"; fflush()}') &
+device_trace=$!
+trap 'kill "$device_trace" 2>/dev/null || :; report_device_host' EXIT
 adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/gaojiu-android-test.txt"
 grep -Fq 'OK (4 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"

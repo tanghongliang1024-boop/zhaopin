@@ -44,8 +44,8 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          # Keep this headless WebView run on software GLES, without Vulkan.
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          # Keep room for WebView, the system services and the offline catalogue.
+          ram-size: 4096M
           script: bash mobile/tests/device.sh
       - uses: actions/upload-artifact@v4
         with:
