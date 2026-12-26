@@ -7,7 +7,7 @@ export function renderSchoolProfile(school: SchoolProfileSchool, registry?: Scho
   const intro=profile.introduction;
   const introduction=intro?'<div class="ad-school-introduction" data-school-introduction><p>'+escapeHtml(intro.text)+'</p>'+
     '<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(intro.url)+'">百度百科 · '+escapeHtml(profile.name)+'</a>'+
-    (intro.archiveUrl?'<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(intro.archiveUrl)+'">2022 年词条存档</a>':'')+'</div>':'';
+    (intro.archiveUrl?'<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(intro.archiveUrl)+'">2022 年词条存档 · 第 '+intro.archiveRow+' 条</a>':'')+'</div>':'';
   const basics=profile.basicTags.map(label=>'<span class="ad-school-basic">'+escapeHtml(label)+'</span>').join('');
   const badges=profile.featureTags.map(({key,label})=>'<span class="ad-school-badge" data-designation="'+escapeHtml(key)+'" data-status="yes">'+escapeHtml(label)+'</span>').join('');
   const sources=profile.sources.map(source=>'<li><a href="'+escapeHtml(source.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(source.title)+'</a></li>').join('');

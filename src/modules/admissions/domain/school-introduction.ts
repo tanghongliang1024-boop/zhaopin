@@ -12,7 +12,7 @@ export interface SchoolIntroductionFacts {
   faculties?: readonly string[];
   detail?: string;
 }
-export interface SchoolIntroduction { text:string; url:string; archiveUrl:string|null }
+export interface SchoolIntroduction { text:string; url:string; archiveUrl:string|null; archiveRow:number|null }
 
 const provinceNames:Record<string,string>={
   北京:'北京市',上海:'上海市',天津:'天津市',重庆:'重庆市',广西:'广西壮族自治区',
@@ -30,7 +30,8 @@ export function schoolIntroduction(school:SchoolProfileSchool,
   }else if(typeof item.lemma!=='string'||!/^[1-9]\d{0,11}$/.test(item.lemma)||item.archiveRow!==undefined)return null;
   const url='https://baike.baidu.com/item/'+encodeURIComponent(item.name)+(item.lemma?'/'+item.lemma:'');
   const archiveUrl=row?'https://github.com/qukequke/university-knowledge-map/blob/83d4039393a0aa794e4a61da913943a7821d4e2c/scripts/data/xiaoshuo.json#L'+(row+1):null;
-  if(item.detail?.trim())return {text:item.detail.trim(),url,archiveUrl};
+  const source={url,archiveUrl,archiveRow:row??null};
+  if(item.detail?.trim())return {text:item.detail.trim(),...source};
 
   const province=school.province?.trim()||'';
   const area=provinceNames[province] || (province.length===2||province==='黑龙江'?province+'省':province);
@@ -51,5 +52,5 @@ export function schoolIntroduction(school:SchoolProfileSchool,
   if(item.faculties?.length)sentences.push((archiveUrl?'2022年的院系资料中列有':'学校设有')+item.faculties.join('、')+'等院系。');
   if(item.motto)sentences.push((sentences.length?'':label)+'校训为“'+item.motto+'”。');
   if(!sentences.length)return null;
-  return {text:sentences.join(''),url,archiveUrl};
+  return {text:sentences.join(''),...source};
 }

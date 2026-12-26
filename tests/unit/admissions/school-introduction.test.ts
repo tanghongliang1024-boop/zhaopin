@@ -20,6 +20,7 @@ describe('校名、标识码和百科证据共同决定院校介绍',()=>{
   const output=html({name:'甲大学',archiveRow:10,year:1953});
   expect(output).toContain('1953年');
   expect(output).toContain('2022');
+  expect(output).toContain('第 10 条');
   expect(output).toContain('scripts/data/xiaoshuo.json#L11"');
   expect(output).toContain('https://baike.baidu.com/item/'+encodeURIComponent(school.name)+'"');
   expect(output).not.toContain('/10"');

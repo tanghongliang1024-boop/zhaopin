@@ -19,7 +19,7 @@ describe('全国普通高校目录的百科介绍',()=>{
     const intro=getSchoolProfile(school,registry).introduction!;
     expect(intro.text,school.name).toContain(school.name);
     expect(intro.text,school.name).not.toMatch(/未标注|待核实|undefined|null|\[\d|<[^>]+>|收起|展开全部/);
-    expect(intro.text,school.name).not.toMatch(/[、，]{2}|“[、，]|[、，]”/);
+    expect(intro.text,school.name).not.toMatch(/[、，；。]{2}|“[、，；。]|[、，；。]”/);
     expect(intro.text.length,school.name).toBeGreaterThan(30);
     const url=new URL(intro.url);
     expect(url.origin).toBe('https://baike.baidu.com');
@@ -31,10 +31,34 @@ describe('全国普通高校目录的百科介绍',()=>{
   }
   expect(sources.size).toBe(2952);
  });
+ it('goes beyond locations and mottos for schools with incomplete infobox dates',()=>{
+  const short=Object.values(introductions as Record<string,{name:string;year?:number;faculties?:string[];detail?:string}>)
+   .filter(record=>!record.year&&!record.faculties?.length&&!record.detail?.trim()).map(record=>record.name);
+  expect(short).toEqual([]);
+ });
  it('keeps the documented campus separate from the city in the directory',()=>{
    const intro=getSchoolProfile(schools.find(s=>s.code==='4151014262')!,registry).introduction!;
    expect(intro.text).toContain('金堂县');
    expect(intro.archiveUrl).toContain('xiaoshuo.json#L1284');
+ });
+ it.each([
+   ['4111010015','设计艺术学院新闻出版学院'],['4113011238','化学工程系建筑工程系'],
+   ['4121014286','信息工程系机电工程系'],['4134013338','学院设城市建设系'],
+   ['4135013969','中药系药学系'],['4152010665','人文学院艺术学院'],
+   ['4152012821','三风一训一精神'],['4152013054','厚德强技，励志笃学']
+ ])('does not promote concatenated departments or disputed motto fields for %s',(code,bad)=>{
+   const intro=getSchoolProfile(schools.find(s=>s.code===code)!,registry).introduction!;
+   expect(intro.text).not.toContain(bad);
+ });
+ it.each([
+   ['4121013199','2011年停止招生','2014年撤销'],
+   ['4121013200','1999年','2013年停止招生'],
+   ['4121013959','2015年','停止招收应届高中毕业生'],
+   ['4137013005','2014年','暂停招收高职生']
+ ])('describes past operations without implying ongoing admissions at %s',(code,start,end)=>{
+   const intro=getSchoolProfile(schools.find(s=>s.code===code)!,registry).introduction!;
+   expect(intro.text).toContain(start);expect(intro.text).toContain(end);
+   expect(intro.text).not.toMatch(/是一所|目前招生/);
  });
  // Independently read from the named Baike articles, not derived from the production renderer.
  it.each([
