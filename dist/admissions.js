@@ -266,6 +266,7 @@
     if(recommendationState?.target!==target)recommendationState={target,filters:{}};
     disposeRecommendations=GaojiuSimulation.mountRecommendations(host,{
       customize:profile.customize===true,filters:recommendationState.filters,profile,canAdd,entries:canAdd?entries(plan):[],schools:data().schools,majors:data().majors,
+      history:year=>facts().recommendationData(profile.province,year,['admission']),
       load:(year=profile.year)=>facts().recommendationData(profile.province,year),
       manage:()=>{root.querySelector('#ad-manage')?.scrollIntoView({block:'start'});root.querySelector('#ad-manage input')?.focus({preventScroll:true});},
       add:entry=>{
