@@ -9,6 +9,56 @@
   <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261212-jobs">
   <link rel="stylesheet" href="./account-ui.css?v=growth-2">
   <link rel="stylesheet" href="./site-shell.css?v=instant-1">
+  <!-- Keep these outside the body wrapped by the Android registration gate. -->
+  <!-- Inert until a route needs them. Scripts in one group are independent. -->
+  <template id="admissionsCore">
+    <link rel="stylesheet" href="./admissions.css?v=420">
+    <script src="./admissions-preview.js?v=9a05302074a3"></script>
+    <script src="./admissions-facts.js?v=instant-1"></script>
+    <script src="./simulation.js?v=420"></script>
+    <script src="./admissions.js?v=instant-1"></script>
+  </template>
+  <template id="admissionsDirectory"><script src="./admissions-data.js?v=national-3"></script></template>
+  <template id="admissionsQuery"><script src="./major-query.js?v=20261224-six"></script></template>
+  <template id="schoolProfile">
+    <link rel="stylesheet" href="./school-profile.css?v=compact-2">
+    <script src="./school-profile.js?v=regional-20261220"></script>
+  </template>
+  <template id="careerTools">
+    <link rel="stylesheet" href="./career-tools.css?v=1">
+    <script src="./career-tools.js?v=instant-1"></script>
+  </template>
+  <template id="profileTool"><script src="./tool-profile.js?v=instant-1"></script></template>
+  <template id="guideTool"><script src="./tool-guide.js?v=choices-1"></script></template>
+  <template id="examMaterials">
+    <link rel="stylesheet" href="./exam-prep.css?v=1">
+    <script src="./paper-catalog.js?v=20261201"></script>
+    <script src="./exam-guides.js?v=1"></script>
+  </template>
+  <template id="examPractice">
+    <script src="./exam-prep.js?v=1"></script>
+  </template>
+  <template id="paperTools"><script src="./tool-papers.js?v=prep-1"></script></template>
+  <template id="careerArt"><script src="./art.js"></script></template>
+  <template id="boardBase">
+    <script src="./jobs.js?v=20261130-national"></script>
+    <script src="./positions.js?v=20261130-national"></script>
+  </template>
+  <template id="boardWorkbook"><script src="./workbook.js?v=20261130-career-employer"></script></template>
+  <template id="boardFeatures">
+    <script src="./job-snapshot-client.js?v=20261212-jobs"></script>
+    <script src="./eligibility.js?v=choices-1"></script>
+    <script src="./deadlines.js?v=20261212-jobs"></script>
+    <script src="./tracker.js?v=prep-1"></script>
+    <script src="./compare.js?v=choices-1"></script>
+    <script src="./guidance.js?v=20261130-career"></script>
+  </template>
+  <template id="boardUpdates"><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script></template>
+  <template id="boardApp"><script src="./app.js?v=instant-1"></script></template>
+  <template id="growthModule">
+    <link rel="stylesheet" href="./growth.css?v=beta-2">
+    <script type="module" src="./growth.js?v=20261212-jobs"></script>
+  </template>
 </head>
 <body>
   <header class="top"><div class="shell topinner">
@@ -122,53 +172,6 @@
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
-  <!-- Inert until a route needs them. Scripts in one group are independent. -->
-  <template id="admissionsCore">
-    <link rel="stylesheet" href="./admissions.css?v=420">
-    <script src="./admissions-preview.js?v=9a05302074a3"></script>
-    <script src="./admissions-facts.js?v=instant-1"></script>
-    <script src="./simulation.js?v=420"></script>
-    <script src="./admissions.js?v=instant-1"></script>
-  </template>
-  <template id="admissionsDirectory"><script src="./admissions-data.js?v=national-3"></script></template>
-  <template id="admissionsQuery"><script src="./major-query.js?v=20261224-six"></script></template>
-  <template id="schoolProfile">
-    <link rel="stylesheet" href="./school-profile.css?v=compact-2">
-    <script src="./school-profile.js?v=regional-20261220"></script>
-  </template>
-  <template id="careerTools">
-    <link rel="stylesheet" href="./career-tools.css?v=1">
-    <script src="./tool-profile.js?v=choices-1"></script>
-    <script src="./tool-guide.js?v=choices-1"></script>
-    <script src="./career-tools.js?v=instant-1"></script>
-  </template>
-  <template id="examMaterials">
-    <link rel="stylesheet" href="./exam-prep.css?v=1">
-    <script src="./paper-catalog.js?v=20261201"></script>
-    <script src="./exam-guides.js?v=1"></script>
-    <script src="./exam-prep.js?v=1"></script>
-  </template>
-  <template id="paperTools"><script src="./tool-papers.js?v=prep-1"></script></template>
-  <template id="careerArt"><script src="./art.js"></script></template>
-  <template id="boardBase">
-    <script src="./jobs.js?v=20261130-national"></script>
-    <script src="./positions.js?v=20261130-national"></script>
-  </template>
-  <template id="boardWorkbook"><script src="./workbook.js?v=20261130-career-employer"></script></template>
-  <template id="boardFeatures">
-    <script src="./job-snapshot-client.js?v=20261212-jobs"></script>
-    <script src="./eligibility.js?v=choices-1"></script>
-    <script src="./deadlines.js?v=20261212-jobs"></script>
-    <script src="./tracker.js?v=prep-1"></script>
-    <script src="./compare.js?v=choices-1"></script>
-    <script src="./guidance.js?v=20261130-career"></script>
-  </template>
-  <template id="boardUpdates"><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script></template>
-  <template id="boardApp"><script src="./app.js?v=instant-1"></script></template>
-  <template id="growthModule">
-    <link rel="stylesheet" href="./growth.css?v=beta-2">
-    <script type="module" src="./growth.js?v=20261212-jobs"></script>
-  </template>
   <script defer src="./choices.js?v=identity-2"></script>
   <script defer src="./identity.js?v=identity-2"></script>
   <script defer src="./site-shell.js?v=instant-1"></script>

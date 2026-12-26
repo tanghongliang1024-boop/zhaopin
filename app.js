@@ -425,6 +425,8 @@ function applyLinkedScope(params){
   // A shared employer or region URL must open the scope the sender selected.
   if(!params)return;
   const query=new URLSearchParams(params), company=query.get('company'), province=query.get('province'), place=query.get('place');
+  // Links that only reveal the list or preferences keep the visitor's filters.
+  if(state.view==='positions'&&[...query.keys()].every(key=>key==='find'||key==='preferences'))return;
   const applySearch=()=>{
     if(state.view!=='positions')return;
     const major=(query.get('major')||'').trim().slice(0,80), search=(query.get('search')||'').trim().slice(0,80);

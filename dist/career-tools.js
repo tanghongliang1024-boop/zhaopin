@@ -33,7 +33,8 @@
       location.hash = view;
     }
   }
-  function open(name, options = {}) {
+  const open=(name,options)=>window.GaojiuShell.openCareerTool(name,options);
+  function show(name, options = {}) {
     if (name === 'smart') {
       if (dialog.open) dialog.close();
       smartLaunch = true;
@@ -41,7 +42,7 @@
       else location.hash = 'positions?preferences=1';
       return;
     }
-    if (typeof tools[name] !== 'function') return window.GaojiuShell.openCareerTool(name,options);
+    if (typeof tools[name] !== 'function') throw Error('求职工具不可用');
     title.textContent = entries.find(([id]) => id === name)[1];
     panel.replaceChildren();
     if (name === 'papers' && options.returnToPrep) {
@@ -76,7 +77,7 @@
     if (detail?.keys && !detail.ownerChanged && !detail.keys.includes(savedTools[name])) return;
     tools[name](view, {open, search, navigate});
   });
-  tools.open = open;
+  tools.open = show;
   dialog.querySelector('[data-close-tool]').onclick = () => dialog.close();
   dialog.addEventListener('click', event => {
     if (event.target === dialog) {

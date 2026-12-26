@@ -158,14 +158,115 @@ test('a landing-page visitor can open papers without the board and switch to pre
   assert.deepEqual(errors,[]);
 });
 
+test('a resume started before the account SDK arrives keeps its text and gains account controls',async t => {
+  const sdk=gate();
+  const {page,noDownloads,errors}=await visit(t,{hash:'#positions',mobile:true,
+    intercept:async file=>{if(file.startsWith('supabase-'))await sdk.pending;}});
+  const draft=page.locator('#ct-resume-text');
+  try {
+    await page.locator('[data-career-tool=resume]').click();
+    await draft.fill('合成草稿：浏览器测试。');
+  } finally {sdk.release();}
+  await page.waitForLoadState();
+  await expect(page.locator('#careerToolPanel').getByRole('button',{name:'登录或注册'})).toBeVisible();
+  await expect(draft).toHaveValue('合成草稿：浏览器测试。');
+  noDownloads(board);
+  assert.deepEqual(errors,[]);
+});
+
+for (const hash of ['#positions','#my']) test(hash+' a late paper catalogue cannot replace a newer resume draft',async t => {
+  const delay=gate();
+  const {page,requests,noDownloads,errors}=await visit(t,{hash,mobile:true,
+    intercept:async file=>{if(file==='paper-catalog.js')await delay.pending;}});
+  const entry=name=>page.locator(hash==='#my'?'#myApp [data-shell-action="'+name+'"]':'[data-career-tool="'+name+'"]');
+  const draft=page.locator('#ct-resume-text');
+  try {
+    await entry('papers').click();
+    await expect.poll(()=>requests.includes('paper-catalog.js')).toBe(true);
+    await entry('resume').click();
+    await draft.fill('合成草稿：完成课程项目。');
+  } finally {delay.release();}
+  await page.waitForFunction(()=>typeof window.CareerTools?.papers==='function');
+  await expect(page.locator('#careerToolTitle')).toHaveText('简历优化');
+  await expect(draft).toHaveValue('合成草稿：完成课程项目。');
+  noDownloads(board);
+  assert.deepEqual(errors,[]);
+});
+
+test('presentation hints preserve stored filters on reload while explicit shared links reset them',async t => {
+  const {page,errors}=await visit(t,{hash:'#positions'});
+  await page.getByRole('link',{name:'浏览全部岗位',exact:true}).click();
+  const deadline=page.locator('#deadlineFilter');
+  await deadline.selectOption('future');
+  await expect(deadline).toHaveValue('future');
+  const count=await page.locator('#resultCount').innerText();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('xiangqi:filters:1')).positions.deadline),'future');
+  await page.reload();
+  await expect(deadline).toHaveValue('future');
+  await expect(page.locator('#resultCount')).toHaveText(count);
+  await page.goto(base+'#positions?career=software-development');
+  await expect(deadline).toHaveValue('');
+  await expect(page.locator('#careerFilter')).toHaveValue('software-development');
+  assert.deepEqual(errors,[]);
+});
+
+test('late exam material never opens over another job, and preparation still works on demand',async t => {
+  const delay=gate();
+  const {page,noDownloads,requests,errors}=await visit(t,{hash:'#positions?find=1',
+    intercept:async file=>{if(file==='paper-catalog.js')await delay.pending;}});
+  const jobs=page.locator('#cards .articlebtn');
+  const prep=page.locator('#detail').getByRole('button',{name:'准备笔试',exact:true}).first();
+  try {
+    await jobs.first().click();
+    noDownloads(['paper-catalog.js','exam-prep.js']);
+    await prep.click();
+    await expect.poll(()=>requests.includes('paper-catalog.js')).toBe(true);
+    await page.getByRole('button',{name:'关闭详情',exact:true}).click();
+    await jobs.nth(1).click();
+    await expect(prep).toBeVisible();
+  } finally {delay.release();}
+  await page.waitForFunction(()=>typeof window.ExamPrep?.match==='function');
+  assert.equal(await page.locator('#examPrepDialog').isVisible(),false);
+  await prep.click();
+  await expect(page.locator('#examPrepDialog')).toBeVisible();
+  assert.equal(requests.filter(file=>file==='paper-catalog.js').length,1);
+  assert.deepEqual(errors,[]);
+});
+
+test('the board remains usable when artwork, exam files and career tools are unavailable',async t => {
+  const {page,noDownloads,errors}=await visit(t,{hash:'#positions?find=1',intercept:async(file,route)=>{
+    if(['art.js','career-tools.js','paper-catalog.js'].includes(file)){await route.abort();return true;}
+  }});
+  await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
+  noDownloads(['paper-catalog.js','tool-papers.js']);
+  await page.locator('#search').fill('软件');
+  await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
+  assert.deepEqual(errors,[]);
+});
+
+test('a career shortcut reveals filtered results above the mobile navigation',async t => {
+  const {page,noDownloads,errors}=await visit(t,{hash:'#positions',mobile:true});
+  await page.locator('#careerLanding').getByRole('link',{name:'软件开发'}).click();
+  await expect(page.locator('#careerFilter')).toHaveValue('software-development');
+  await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
+  await expect(page.locator('#resultCount')).toBeInViewport();
+  assert.ok(await page.evaluate(()=>document.getElementById('resultCount').getBoundingClientRect().bottom <
+    document.querySelector('.gj-bottom-nav').getBoundingClientRect().top));
+  noDownloads([...catalogue,'paper-catalog.js']);
+  assert.deepEqual(errors,[]);
+});
+
 test('employment search goes directly to the matching board and can return to its landing page',async t => {
-  const {page,noDownloads,errors} = await visit(t,{hash:'#positions'});
+  const {page,noDownloads,errors} = await visit(t,{hash:'#positions',mobile:true});
   const form = page.locator('#careerLanding form');
   await form.getByRole('searchbox').fill('软件 测试');
   noDownloads([...catalogue,...board]);
   await form.getByRole('button',{name:'搜索岗位'}).click();
   await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
   await expect(page.locator('#search')).toHaveValue('软件 测试');
+  await expect(page.locator('#resultCount')).toBeInViewport();
+  assert.ok(await page.evaluate(()=>document.getElementById('resultCount').getBoundingClientRect().bottom <
+    document.querySelector('.gj-bottom-nav').getBoundingClientRect().top));
   await page.goBack();
   await expect(form).toBeVisible();
   await expect(page.locator('#workspace')).toBeHidden();

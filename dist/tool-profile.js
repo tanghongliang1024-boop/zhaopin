@@ -180,7 +180,12 @@
     form.append(keyLabel,keywordBox,label,editor,actions,status,report);
     const archive = el('section', undefined, 'ct-card');
     panel.replaceChildren(info, form, archive);
-    if (window.ResumeCloudEditor) {
+    function connectArchive() {
+      if (!archive.isConnected) return;
+      if (!window.ResumeCloudEditor) {
+        archive.textContent = '账号存档暂时无法连接，可继续在此分析并复制正文。';
+        return;
+      }
       window.ResumeCloudEditor.mount(archive, {editor, keywordBox, onLoaded() {
         report.replaceChildren();
         status.textContent = '';
@@ -188,9 +193,11 @@
         copy.disabled = !editor.value.trim();
         editor.removeAttribute('aria-invalid');
       }});
-    } else {
-      archive.textContent = '账号存档暂时无法连接，可继续在此分析并复制正文。';
     }
+    // Only the archive depends on account initialization. Keep the live draft
+    // nodes even when the editor was opened before the account scripts arrived.
+    if (window.GaojiuShell?.accountReady) window.GaojiuShell.accountReady.then(connectArchive);
+    else connectArchive();
     form.addEventListener('input', () => {
       copy.disabled = !editor.value.trim();
       editor.removeAttribute('aria-invalid');

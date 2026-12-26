@@ -147,7 +147,7 @@
   async function loadBoard(visit) {
     await Promise.all([
       loadGroup('boardBase').then(()=>visit===navigation?loadGroup('boardWorkbook'):null),
-      loadGroup('boardFeatures'),loadGroup('careerArt'),loadGroup('careerTools'),loadPapers()
+      loadGroup('boardFeatures')
     ]);
     if(visit!==navigation)return;
     await loadGroup('boardUpdates');
@@ -169,19 +169,58 @@
     retrySection.hidden=!retry;
     retrySection.onclick=retry;
   }
-  let navigation=0;
+  let navigation=0, toolRequest=0;
+  const toolFeedback=document.createElement('div');
+  toolFeedback.hidden=true;
+  toolFeedback.className='gj-section-status';
+  toolFeedback.setAttribute('role','status');
+  function toolFailure(host,message,retry) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='gj-secondary';
+    button.textContent='重试';
+    button.onclick=retry;
+    toolFeedback.replaceChildren(message,button);
+    toolFeedback.hidden=false;
+    host.append(toolFeedback);
+  }
+  function careerExtras(visit) {
+    // Neither the decoration nor the tool menu is required to search jobs.
+    loadGroup('careerArt').catch(()=>{document.getElementById('skyline').hidden=true;});
+    const menu=document.getElementById('careerToolsNav');
+    loadGroup('careerTools').then(()=>{
+      if(menu.contains(toolFeedback))toolFeedback.hidden=true;
+    }).catch(()=>{
+      if(visit===navigation)toolFailure(menu,'求职工具暂时无法打开。',()=>careerExtras(visit));
+    });
+  }
   async function openCareerTool(name,options) {
-    const visit=navigation;
-    const owner=identity.state().owner;
+    const request=++toolRequest, visit=navigation, owner=identity.state().owner;
+    // Job details may change in the same route while exam materials arrive.
+    const detail=()=>document.querySelector('#detail[open] #dialogTitle');
+    const source=detail();
+    const current=()=>visit===navigation&&request===toolRequest&&owner===identity.state().owner&&source===detail();
+    toolFeedback.hidden=true;
     try {
-      await Promise.all([loadGroup('careerTools'),name==='papers'?loadPapers():null]);
-      if(visit!==navigation||owner!==identity.state().owner)return;
-      feedback();
-      window.CareerTools.open(name,options);
+      if(name==='exam') {
+        await loadGroup('examMaterials');
+        await loadGroup('examPractice');
+        if(current())window.ExamPrep.open(options);
+        return;
+      }
+      const views={resume:'profileTool',assessment:'profileTool',guide:'guideTool'};
+      const view=name==='papers'?loadPapers():views[name]?loadGroup(views[name]):null;
+      await Promise.all([loadGroup('careerTools'),view]);
+      if(current())window.CareerTools.open(name,options);
     } catch {
-      if(visit===navigation)feedback('求职工具加载失败，请检查网络后重试。',()=>openCareerTool(name,options));
+      if(!current())return;
+      const host=document.querySelector('dialog[open]')||
+        (moduleForHash()==='my'?sections.my:document.getElementById('careerToolsNav'));
+      toolFailure(host,'求职工具加载失败。',()=>openCareerTool(name,options));
     }
   }
+  // Legacy board controls call this entry until the real exam module takes over.
+  window.ExamPrep={open:role=>openCareerTool('exam',role)};
   window.openGaojiuResume=()=>openCareerTool('resume');
   window.openGaojiuPapers=options=>openCareerTool('papers',options);
 
@@ -197,6 +236,8 @@
     sections.careers.toggleAttribute('data-landing',landing);
     careerLanding.hidden=!landing;
     feedback();
+    toolFeedback.hidden=true;
+    if(current==='careers')careerExtras(visit);
     try {
       if(current==='admissions') {
         const path=route.split('/')[1];
@@ -208,9 +249,7 @@
         sections.admissions.hidden=false;
         window.GaojiuAdmissions.render();
         document.getElementById('admissionShortcuts').hidden=true;
-      } else if(current==='careers'&&landing) {
-        await Promise.all([loadGroup('careerTools'),loadGroup('careerArt')]);
-      } else if(current==='careers') {
+      } else if(current==='careers'&&!landing) {
         if(!boardReady)feedback('正在读取岗位明细…');
         await loadBoard(visit);
         if(visit===navigation)preferences();
@@ -240,7 +279,15 @@
     if(params.get('preferences')==='1') {
       box.open=true;
       if(box.querySelector('form'))requestAnimationFrame(()=>{box.scrollIntoView({block:'start'});box.querySelector('[name=year]')?.focus({preventScroll:true});});
-    } else if(params.get('find')==='1') requestAnimationFrame(()=>{document.getElementById('results').scrollIntoView({block:'start'});document.getElementById('search').focus({preventScroll:true});});
+    } else if(location.hash.startsWith('#positions?')&&['find','search','career','major'].some(key=>params.has(key))) {
+      const visit=navigation;
+      requestAnimationFrame(()=>{
+        if(visit!==navigation)return;
+        document.getElementById('results').scrollIntoView({block:'start'});
+        if(params.get('find')==='1'&&matchMedia('(pointer:fine)').matches)
+          document.getElementById('search').focus({preventScroll:true});
+      });
+    }
   }
   function resolveHome() {
     const state=identity.state();
@@ -337,6 +384,6 @@
     sections.careers.removeAttribute('data-board-pending');
     refreshEntryCounts();
   });
-  window.GaojiuShell={moduleForHash,render,openCareerTool};
+  window.GaojiuShell={moduleForHash,render,openCareerTool,accountReady};
   render();
 })();
