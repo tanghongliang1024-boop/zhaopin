@@ -197,6 +197,11 @@ public class OfflineJourneyTest {
                 context.getPackageName() + ".fileprovider", file));
             Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
                 new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, selection));
+            // Deadline helpers are loaded only when the visitor opens the job board.
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent === '我的账号' && !window.Deadlines");
+            click(screen, "#portalApp a[data-close-identity][href=\"#positions\"]");
+            awaitPage(screen, "document.querySelector('#careerLanding input[type=search]')?.getClientRects().length && !window.Deadlines");
+            click(screen, "#careerLanding a[href=\"#positions?find=1\"]");
             awaitPage(screen, "window.Deadlines && document.querySelector('#accountDialog a')");
             screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
                 "Deadlines.download({deadlineAt:'2026-12-03 17:00',title:'测试岗位'}, Date.parse('2026-12-02T08:00:00+08:00'))", null));
