@@ -1,4 +1,7 @@
 .ad-school-profile{border-top:3px solid #315fba;overflow-wrap:anywhere}
+.ad-school-introduction{margin:16px 0 0;color:#506685;font-size:14px;line-height:1.7}
+.ad-school-introduction p{margin:0 0 9px;color:#293f59;font-size:1rem;line-height:1.9;text-wrap:pretty}
+.ad-school-introduction a{color:#2357b2;text-underline-offset:3px;text-decoration:underline;margin-right:12px}
 .ad-school-tagline{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin:18px 0 6px;font-size:16px;line-height:1.6;color:#354b68}
 .ad-school-basic{white-space:nowrap}
 .ad-school-tag-divider{color:#b2bdcc;margin:0 2px}
