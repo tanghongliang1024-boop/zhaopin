@@ -24,7 +24,9 @@ var GaojiuSimulation = (() => {
     audit: () => audit,
     duplicate: () => duplicate,
     examFacts: () => examFacts,
+    filingReferences: () => filingReferences,
     grouped: () => grouped,
+    majorHistory: () => majorHistory,
     mountRecommendations: () => mountRecommendations,
     ordinaryPreview: () => ordinaryPreview,
     recommend: () => recommend,
@@ -65,6 +67,7 @@ var GaojiuSimulation = (() => {
   }
   function matches(requirement, subjects) {
     if (["\u4E0D\u63D0\u79D1\u76EE\u8981\u6C42", "\u4E0D\u9650\u9009\u8003", "\u4E0D\u9650", "\u4E0D\u9700\u8981\u9009\u8003\u79D1\u76EE"].includes(requirement)) return true;
+    if (requirement === "\u7269\u5316\u5FC5\u9009" || requirement === "\u7269\u7406,\u5316\u5B66\u5FC5\u9009") return subjects.includes("\u7269\u7406") && subjects.includes("\u5316\u5B66");
     const names = requirement.replace(/[(](?:2门科目考生均须选考方可报考|1门科目考生必须选考方可报考)[)]$/, "").split(/[+,]/).map((name) => name === "\u653F\u6CBB" ? "\u601D\u60F3\u653F\u6CBB" : name);
     return names.every((name) => subjects.includes(name));
   }
@@ -91,13 +94,16 @@ var GaojiuSimulation = (() => {
     const conflict = rankInput !== null && (!range || rankInput < range[0] || rankInput > range[1]);
     const score = conflict ? null : scoreInput ?? row?.score ?? null;
     const lines = scoped.filter((r) => r.type === "admission");
-    const items = scoped.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && r.admissionType === "\u666E\u901A\u7C7B" && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
+    const items = scoped.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(r.admissionType || "") && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
       const line = groupLine(plan, lines);
       const delta = line && score !== null && Number.isFinite(score) && score >= 0 && score <= 750 ? score - line.minScore : null;
       const band = delta === null ? "\u5F85\u6838" : delta < -20 ? "\u9AD8\u98CE\u9669" : delta < 0 ? "\u51B2" : delta < 10 ? "\u7A33" : "\u4FDD";
       const linePoints = line ? points.filter((point) => point.score === line.minScore) : [];
       const lineRank = linePoints.length === 1 ? linePoints[0]?.cumulative ?? null : null;
-      return { plan, line, delta, band, lineRank };
+      const myRank = conflict ? null : rankInput ?? range?.[1] ?? null;
+      const rankDelta = lineRank !== null && myRank !== null ? lineRank - myRank : null;
+      const kind = plan.admissionType === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" || plan.majorName.includes("\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") || line?.groupName?.includes("\u4E2D\u5916\u5408\u4F5C") ? "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" : "\u666E\u901A\u7C7B";
+      return { plan, line, delta, band, lineRank, rankDelta, kind };
     }).sort((a, b) => Math.abs(a.delta ?? Infinity) - Math.abs(b.delta ?? Infinity));
     return { valid, category, score, range, conflict, row, items };
   }
@@ -146,7 +152,7 @@ var GaojiuSimulation = (() => {
   function shortlist(items) {
     const used = /* @__PURE__ */ new Set();
     return ["\u51B2", "\u7A33", "\u4FDD"].flatMap((band) => {
-      const pick = items.find((i) => i.band === band && i.plan.schoolName && !used.has(i.plan.schoolName));
+      const pick = items.find((i) => i.kind === "\u666E\u901A\u7C7B" && i.band === band && i.plan.schoolName && !used.has(i.plan.schoolName));
       if (!pick) return [];
       used.add(pick.plan.schoolName);
       return [pick];
@@ -156,6 +162,13 @@ var GaojiuSimulation = (() => {
     if (track !== "\u65B0\u9AD8\u8003\u9009\u79D1") return "";
     if (["\u5317\u4EAC", "\u4E0A\u6D77", "\u5929\u6D25", "\u6D59\u6C5F", "\u5C71\u4E1C", "\u6D77\u5357"].includes(province)) return "3+3";
     return "\u6CB3\u5317 \u5C71\u897F \u5185\u8499\u53E4 \u8FBD\u5B81 \u5409\u6797 \u9ED1\u9F99\u6C5F \u6C5F\u82CF \u5B89\u5FBD \u798F\u5EFA \u6C5F\u897F \u6CB3\u5357 \u6E56\u5317 \u6E56\u5357 \u5E7F\u4E1C \u5E7F\u897F \u91CD\u5E86 \u56DB\u5DDD \u8D35\u5DDE \u4E91\u5357 \u9655\u897F \u7518\u8083 \u9752\u6D77 \u5B81\u590F".split(" ").includes(province) ? "3+1+2" : "";
+  }
+  function filingReferences(rows, province, year, category, query) {
+    const q = query.trim();
+    return rows.filter((r) => r.type === "admission" && r.level === "group" && r.province === province && String(r.year) === year && r.category === category && r.schoolName && r.groupCode && r.batch && r.round && Number.isInteger(r.minScore) && r.minScore > 0 && r.minScore <= 750 && (r.schoolName.includes(q) || r.schoolCode?.includes(q)));
+  }
+  function majorHistory(rows, plan, year) {
+    return rows.filter((r) => r.type === "admission" && r.level === "major" && r.province === plan.province && r.year === year && year < plan.year && r.category === plan.category && r.schoolName === plan.schoolName && r.majorName === plan.majorName && r.admissionType === plan.admissionType && (!r.schoolCode || !plan.schoolCode || r.schoolCode === plan.schoolCode) && Number.isFinite(r.minScore) && r.minScore > 0 && r.minScore <= 750);
   }
 
   // src/modules/admissions/web/recommendations.ts
@@ -220,6 +233,55 @@ var GaojiuSimulation = (() => {
           button("\u8FD4\u56DE\u9AD8\u8003\u4FE1\u606F\u5E74\u4EFD", () => load(o.profile.year))
         );
       } else if (o.manage) info.append(button(canAdd ? "\u6211\u7684\u5FD7\u613F\u8868" : "\u7BA1\u7406\u65B9\u6848", o.manage));
+      function popup(title) {
+        const box = doc.createElement("dialog");
+        box.className = "rec-popup";
+        box.setAttribute("aria-label", title);
+        const close = button("\u5173\u95ED", () => box.close());
+        const head = node("header");
+        head.append(node("h3", title), close);
+        box.append(head);
+        host.append(box);
+        box.addEventListener("close", () => box.remove(), { once: true });
+        box.showModal();
+        return box;
+      }
+      const references = filingReferences(packet.records, profile.province, year, category, "");
+      if (references.length) host.append(node("p", "\u672C\u6B21\u5DF2\u6536\u5F55 " + new Set(references.map((r) => r.schoolName)).size + " \u6240\u9662\u6821\u7684\u6295\u6863\u8BB0\u5F55\u3002\u63A8\u8350\u4EC5\u542B\u6709\u5206\u4E13\u4E1A\u8BA1\u5212\u4E14\u5339\u914D\u9009\u79D1\u7684\u9879\u76EE\uFF0C\u7F3A\u5931\u4E0D\u4EE3\u8868\u4E0D\u62DB\u751F\u3002", "rec-scope"));
+      if (references.length) info.append(button("\u6295\u6863\u7EBF\u67E5\u8BE2", () => {
+        const box = popup("\u6295\u6863\u7EBF\u67E5\u8BE2");
+        const search2 = doc.createElement("input");
+        search2.placeholder = "\u9662\u6821\u540D\u79F0\u6216\u4EE3\u53F7";
+        search2.setAttribute("aria-label", search2.placeholder);
+        const total = node("p"), results = node("ul");
+        box.append(node("p", profile.province + " " + year + " " + category + " \xB7 \u4EC5\u67E5\u7EC4\u7EBF\uFF0C\u4E13\u9879\u987B\u53E6\u6838\u8D44\u683C\u3002\u4E0D\u80FD\u636E\u6B64\u63A8\u65AD\u53EF\u586B\u4E13\u4E1A\u6216\u540D\u989D\u3002"), search2, total, results);
+        function update() {
+          const rows = filingReferences(references, profile.province, year, category, search2.value);
+          total.textContent = "\u5171 " + rows.length + " \u6761\u7EC4\u7EBF";
+          results.replaceChildren();
+          let shown = 0;
+          function more() {
+            const slice = rows.slice(shown, shown + 30);
+            for (const row of slice) {
+              const li = node("li", [row.schoolName, row.schoolCode, row.groupName || row.groupCode, row.batch, row.round, row.minScore + " \u5206"].join(" \xB7 "));
+              li.append(evidence(row));
+              results.append(li);
+            }
+            shown += slice.length;
+            if (shown < rows.length) {
+              const next = button("\u52A0\u8F7D\u66F4\u591A", () => {
+                next.remove();
+                more();
+              });
+              results.append(next);
+            }
+          }
+          more();
+        }
+        search2.oninput = update;
+        update();
+        search2.focus();
+      }));
       if (!items.length) {
         host.append(node("p", "\u6682\u65E0\u8BE5\u5E74\u5EA6\u53EF\u6838\u5BF9\u7684\u666E\u901A\u672C\u79D1\u4E13\u4E1A\u8BA1\u5212\u3002\u672A\u6536\u5F55\u4E0D\u4EE3\u8868\u4E0D\u62DB\u751F\uFF0C\u672A\u4F7F\u7528\u5176\u4ED6\u5E74\u4EFD\u66FF\u4EE3\u3002"));
         if (!reference && Number(year) > 2026 && profile.score) host.append(button("\u67E5\u770B 2026 \u5E74\u5386\u53F2\u6F14\u7EC3", () => load("2026")));
@@ -229,7 +291,7 @@ var GaojiuSimulation = (() => {
       details.append(
         node("summary", "\u5982\u4F55\u5206\u6863 \xB7 \u540C\u5E74\u4E13\u4E1A\u7EC4\u6295\u6863\u5206\u5DEE\u6F14\u7EC3"),
         node("p", "\u6A21\u62DF\u5206\u6570\u51CF\u540C\u5E74\u540C\u79D1\u7C7B\u672C\u79D1\u4E13\u4E1A\u7EC4\u6295\u6863\u7EBF\u3002\u4F4E\u4E8E \u221220 \u5206\u4E3A\u9AD8\u98CE\u9669\uFF0C\u221220 \u81F3\u4E0D\u8DB3 0 \u5206\u4E3A\u51B2\uFF0C0 \u81F3\u4E0D\u8DB3 10 \u5206\u4E3A\u7A33\uFF0C10 \u5206\u53CA\u4EE5\u4E0A\u4E3A\u4FDD\u3002\u4EC5\u4E3A\u7EC3\u4E60\u9608\u503C\uFF0C\u4E0D\u4EE3\u8868\u4E13\u4E1A\u5F55\u53D6\u7EBF\u3001\u8D44\u683C\u6216\u5F55\u53D6\u6982\u7387\u3002"),
-        node("p", "\u4EC5\u5C55\u793A\u5DF2\u6536\u5F55\u4E14\u80FD\u6838\u5BF9\u9009\u79D1\u7684\u666E\u901A\u7C7B\u672C\u79D1\u8BA1\u5212\u3002\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D\u53D6\u81EA\u540C\u5E74\u4E00\u5206\u4E00\u6BB5\u8868\u3002\u804C\u4E1A\u5173\u952E\u8BCD\u6309\u4E13\u4E1A\u76EE\u5F55\u6807\u7B7E\u7B5B\u9009\uFF0C\u4E0D\u4EE3\u8868\u5C31\u4E1A\u7387\u3002\u7F3A\u5C11\u552F\u4E00\u5BF9\u5E94\u7EC4\u7EBF\u6216\u53EF\u7528\u5206\u6570\u65F6\u6807\u4E3A\u5F85\u6838\u3002\u6570\u636E\u7248\u672C " + packet.version)
+        node("p", "\u4EC5\u5C55\u793A\u5DF2\u6536\u5F55\u4E14\u80FD\u6838\u5BF9\u9009\u79D1\u7684\u666E\u901A\u7C7B\u53CA\u4E2D\u5916\u5408\u4F5C\u672C\u79D1\u8BA1\u5212\u3002\u5408\u4F5C\u9879\u76EE\u987B\u6838\u5BF9\u8D39\u7528\u548C\u5916\u8BED\u8981\u6C42\uFF0C\u5B9A\u5236\u65B9\u6848\u4E0D\u81EA\u52A8\u7EB3\u5165\u3002\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D\u53D6\u81EA\u540C\u5E74\u4E00\u5206\u4E00\u6BB5\u8868\u3002\u804C\u4E1A\u5173\u952E\u8BCD\u6309\u4E13\u4E1A\u76EE\u5F55\u6807\u7B7E\u7B5B\u9009\uFF0C\u4E0D\u4EE3\u8868\u5C31\u4E1A\u7387\u3002\u7F3A\u5C11\u552F\u4E00\u5BF9\u5E94\u7EC4\u7EBF\u6216\u53EF\u7528\u5206\u6570\u65F6\u6807\u4E3A\u5F85\u6838\u3002\u6570\u636E\u7248\u672C " + packet.version)
       );
       if (result.row) details.append(evidence(result.row));
       host.append(details);
@@ -253,12 +315,24 @@ var GaojiuSimulation = (() => {
       }
       if (canAdd) {
         let high = 0, unknown = 0;
+        const checks = [];
         for (const entry of o.entries) {
           const found = items.filter((item) => duplicate([entry], asEntry(item)));
-          const match = found.length === 1 ? found[0] : void 0;
+          const match = entry.schoolId && entry.majorId && found.length === 1 ? found[0] : void 0;
+          const label = [directory.get(entry.schoolId)?.name || "\u9662\u6821\u5F85\u6838", entry.groupCode ? entry.groupCode + " \u7EC4" : "\u672A\u5217\u7EC4\u53F7", catalog.get(entry.majorId)?.name || "\u4E13\u4E1A\u5F85\u6838"].join(" \xB7 ");
+          checks.push({ label, band: match?.band || "\u5F85\u6838" });
           if (!match || match.band === "\u5F85\u6838") unknown++;
           else if (match.band === "\u9AD8\u98CE\u9669") high++;
         }
+        info.append(button("\u9632\u6389\u6863\u8BCA\u65AD", () => {
+          const box = popup("\u9632\u6389\u6863\u8BCA\u65AD");
+          box.append(node("p", "\u4EC5\u68C0\u67E5\u5F53\u524D\u5206\u5DEE\u5206\u6863\u53CA\u8BA1\u5212\u5339\u914D\uFF0C\u4E0D\u5224\u65AD\u8D44\u683C\u3001\u8C03\u5242\u3001\u9000\u6863\u6216\u5F55\u53D6\u6982\u7387\u3002"));
+          if (!checks.length) box.append(node("p", "\u5FD7\u613F\u8868\u4E3A\u7A7A\uFF0C\u8BF7\u5148\u52A0\u5165\u4E13\u4E1A\u3002"));
+          else if (!checks.some((c) => c.band === "\u4FDD")) box.append(node("strong", "\u6682\u65E0\u4FDD\u5E95 \xB7 \u53EF\u5728\u4FDD\u5E95\u6863\u6838\u5BF9\u4E13\u4E1A\u548C\u9662\u6821\u3002"));
+          const ul = node("ol");
+          for (const check of checks) ul.append(node("li", check.label + " \xB7 " + check.band + (check.band === "\u5F85\u6838" ? "\uFF0C\u8BF7\u9010\u9879\u6838\u5BF9\u9009\u79D1\u53CA\u8BA1\u5212" : "")));
+          box.append(ul);
+        }));
         host.append(node("p", "\u5F53\u524D\u8868 \xB7 \u9AD8\u98CE\u9669 " + high + " \u9879 \xB7 \u65E0\u6CD5\u552F\u4E00\u5206\u6863 " + unknown + " \u9879", "rec-audit"));
       } else if (!reference) host.append(node("p", "\u53EF\u5148\u6D4F\u89C8\u63A8\u8350\uFF0C\u521B\u5EFA\u6216\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u65B9\u6848\u540E\u518D\u52A0\u5165\u3002"));
       const filters = reference ? {} : o.filters;
@@ -284,6 +358,9 @@ var GaojiuSimulation = (() => {
         for (const v of new Set(values)) if (v) field.add(new Option(v, v));
         field.value = filters[key] || "";
         field.onchange = () => {
+          if (key === "region") filters.city = "";
+          if (key === "discipline") filters.major = "";
+          if (key === "kind" && field.value === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") filters.excludeCoop = false;
           filters[key] = field.value;
           restart();
         };
@@ -295,14 +372,53 @@ var GaojiuSimulation = (() => {
       const discipline = select("discipline", "\u5B66\u79D1\u95E8\u7C7B", items.map((i) => major(i)?.discipline));
       const owner = select("owner", "\u529E\u5B66\u6027\u8D28", items.map((i) => school(i)?.ownership));
       const job = select("job", "\u804C\u4E1A\u5173\u952E\u8BCD", items.flatMap((i) => major(i)?.keywords || []));
-      const sort = select("sort", "\u6392\u5E8F", ["\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E", "\u7EC4\u7EBF\u4ECE\u4F4E\u5230\u9AD8", "\u9662\u6821\u540D\u79F0"]);
-      tools.append(input, button("\u91CD\u7F6E", () => {
+      const kind = select("kind", "\u62DB\u751F\u7C7B\u578B", items.map((i) => i.kind));
+      const sort = select("sort", "\u6392\u5E8F", ["\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E", "\u7EC4\u7EBF\u4ECE\u4F4E\u5230\u9AD8", "\u4F4D\u6B21\u6700\u63A5\u8FD1", "\u9662\u6821\u540D\u79F0"]);
+      const intent = button("\u610F\u5411", () => {
+        const box = popup("\u586B\u62A5\u610F\u5411");
+        const check = doc.createElement("input");
+        check.type = "checkbox";
+        check.checked = !!filters.excludeCoop;
+        const label = doc.createElement("label");
+        label.append(check, doc.createTextNode("\u4E0D\u542B\u4E2D\u5916\u5408\u4F5C"));
+        function choice(title, values, current) {
+          const field = doc.createElement("select");
+          field.setAttribute("aria-label", title);
+          field.add(new Option(title + " \xB7 \u4E0D\u9650", ""));
+          for (const v of new Set(values)) if (v) field.add(new Option(v, v));
+          field.value = current || "";
+          box.append(field);
+          return field;
+        }
+        box.append(node("p", "\u5728\u5F53\u524D\u63A8\u8350\u4E2D\u8FDB\u4E00\u6B65\u7B5B\u9009\uFF0C\u79BB\u5F00\u672C\u6B21\u65B9\u6848\u540E\u4E0D\u4FDD\u7559\u3002"));
+        const city = choice("\u610F\u5411\u57CE\u5E02", items.filter((i) => !region.value || school(i)?.province === region.value).map((i) => school(i)?.city), filters.city);
+        const majorName = choice("\u610F\u5411\u4E13\u4E1A", items.filter((i) => !discipline.value || major(i)?.discipline === discipline.value).map((i) => i.plan.majorName), filters.major);
+        box.append(label, button("\u5E94\u7528\u610F\u5411", () => {
+          Object.assign(filters, { city: city.value, major: majorName.value, excludeCoop: check.checked });
+          if (check.checked && kind.value === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") {
+            kind.value = "";
+            filters.kind = "";
+          }
+          box.close();
+          restart();
+        }));
+      });
+      const search = button("\u641C\u7D22", () => {
+        restart();
+        count.focus();
+      });
+      search.className = "rec-search-btn";
+      count.tabIndex = -1;
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") search.click();
+      };
+      tools.append(intent, input, search, button("\u91CD\u7F6E", () => {
         input.value = "";
         band = "\u5168\u90E8";
-        for (const field of [region, discipline, owner, job, sort]) {
+        for (const field of [region, discipline, owner, job, kind, sort]) {
           field.value = "";
         }
-        Object.assign(filters, { region: "", discipline: "", owner: "", job: "", sort: "" });
+        Object.assign(filters, { city: "", major: "", kind: "", excludeCoop: false, region: "", discipline: "", owner: "", job: "", sort: "" });
         restart();
       }));
       host.append(tabs, tools, count, list);
@@ -322,6 +438,40 @@ var GaojiuSimulation = (() => {
         proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || "\u666E\u901A\u7C7B"), evidence(plan));
         if (line) proof.append(evidence(line));
         part.append(proof);
+        if (o.history && plan.year > 2024) part.append(button("\u5386\u5E74\u5F55\u53D6", () => {
+          const box = popup("\u5386\u5E74\u5F55\u53D6");
+          box.append(
+            node("p", [plan.schoolName, plan.majorName, profile.province, category, plan.admissionType].join(" \xB7 ")),
+            node("p", "\u540C\u540D\u4E13\u4E1A\u5F80\u5E74\u8BB0\u5F55\uFF0C\u6279\u6B21\u3001\u6821\u533A\u548C\u9009\u79D1\u53EF\u80FD\u4E0D\u540C\uFF0C\u4E0D\u4F5C\u4E3A\u5F53\u5E74\u7EC4\u7EBF\u3002")
+          );
+          for (let y = plan.year - 1; y >= Math.max(2024, plan.year - 2); y--) {
+            const section = node("section", y + " \u5E74\u67E5\u8BE2\u4E2D\u2026");
+            box.append(section);
+            const target = y;
+            o.history(String(target)).then((old) => {
+              if (!box.open || signal.aborted) return;
+              const matches2 = majorHistory(old.records, plan, target);
+              section.textContent = matches2.length ? "" : target + " \u5E74 \xB7 \u6682\u65E0\u5BF9\u5E94\u8BB0\u5F55";
+              for (const row of matches2) {
+                const source = old.sources.find((s) => s.id === row.sourceId);
+                section.append(
+                  node("strong", target + " \u5E74 \xB7 \u6700\u4F4E " + row.minScore + " \u5206 \xB7 \u4F4D\u6B21 " + (row.minRank || "\u672A\u63D0\u4F9B")),
+                  node("p", [row.batch || "\u6279\u6B21\u672A\u63D0\u4F9B", row.subjectRequirements, row.sourceLocator].filter(Boolean).join(" \xB7 "))
+                );
+                if (source && /^https?:\/\//.test(source.url)) {
+                  const link = doc.createElement("a");
+                  link.href = source.url;
+                  link.textContent = source.title;
+                  link.rel = "noopener noreferrer";
+                  link.target = "_blank";
+                  section.append(link);
+                }
+              }
+            }).catch(() => {
+              section.textContent = target + " \u5E74 \xB7 \u67E5\u8BE2\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5";
+            });
+          }
+        }));
         if (canAdd) {
           const entry = asEntry(item);
           const linked = entry.schoolId && entry.majorId;
@@ -362,7 +512,7 @@ var GaojiuSimulation = (() => {
         badge.dataset.tier = first.band;
         const title = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7\uFF0C\u9010\u9879\u6838\u9A8C"));
         title.prepend(badge);
-        const meta = [info2?.province, info2?.city, info2?.ownership === "\u672A\u6807\u6CE8" ? "" : info2?.ownership, info2?.supervisor, plan.batch, plan.admissionType].filter(Boolean);
+        const meta = [info2?.province, info2?.city, info2?.ownership === "\u672A\u6807\u6CE8" ? "" : info2?.ownership, info2?.supervisor, plan.batch, first.kind].filter(Boolean);
         el.append(title, node("p", meta.join(" / "), "rec-meta"));
         const metrics = node("div", "", "rec-metrics");
         function metric(label, value) {
@@ -376,6 +526,17 @@ var GaojiuSimulation = (() => {
         metric(year + " \u7EC4\u6295\u6863\u7EBF", line ? line.minScore + " \u5206" : "\u5F85\u6838");
         metric("\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D", lineRank ? String(lineRank) : "\u5F85\u6838");
         metric("\u6211\u7684\u5206\u5DEE", delta === null ? "\u5F85\u6838" : (delta > 0 ? "+" : "") + Number(delta.toFixed(1)) + " \u5206");
+        if (first.rankDelta !== null) metric("\u7EC4\u7EBF\u6BD4\u6211", first.rankDelta === 0 ? "\u540C\u4F4D\u6B21" : (first.rankDelta < 0 ? "\u9760\u524D " : "\u9760\u540E ") + Math.abs(first.rankDelta) + " \u540D");
+        if (first.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") el.append(node("p", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66 \xB7 \u8BF7\u6838\u5BF9\u5B66\u8D39\u3001\u5916\u8BED\u53CA\u57F9\u517B\u5730\u70B9", "rec-warning"));
+        if (info2?.admissionsUrl && /^https?:\/\//.test(info2.admissionsUrl)) {
+          const link = doc.createElement("a");
+          link.textContent = "\u62DB\u751F\u5B98\u7F51 \u2197";
+          link.href = info2.admissionsUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          el.append(link);
+        }
+        if (rows.length > 1 && plan.groupCode) metric("\u5339\u914D\u8BA1\u5212\u5408\u8BA1", rows.reduce((n, i) => n + i.plan.planCount, 0) + " \u4EBA");
         if (rows.length === 1) metric("\u4E13\u4E1A\u8BA1\u5212", plan.planCount + " \u4EBA");
         el.append(metrics);
         if (mode === "\u9662\u6821") el.append(node("p", [...new Set(rows.map((i) => i.plan.majorName))].slice(0, 3).join("\u3001") + (subjectCount(rows) > 3 ? " \u7B49" : ""), "rec-examples"));
@@ -390,7 +551,7 @@ var GaojiuSimulation = (() => {
           var setOpen = setOpen2;
           const key = JSON.stringify([plan.schoolName, plan.groupCode, plan.schoolCode, plan.batch, plan.sourceId, plan.sourceLocator]);
           const panel = node("div", "", "rec-panel");
-          const toggle = button("\u5339\u914D\u4E13\u4E1A\uFF08" + subjectCount(rows) + "\uFF09", () => {
+          const toggle = button("\u53EF\u586B\u4E13\u4E1A\uFF08" + subjectCount(rows) + "\uFF09", () => {
             const open = Boolean(panel.hidden);
             filters.opened = open ? key : "";
             setOpen2(open);
@@ -405,7 +566,9 @@ var GaojiuSimulation = (() => {
         Object.assign(filters, { mode, band, limit, query: input.value });
         const key = mode === "\u9662\u6821" ? "schoolName" : "majorName";
         const q = input.value.trim().toLowerCase();
-        const pool = items.filter((item) => item.plan[key].toLowerCase().includes(q) && (!region.value || school(item)?.province === region.value) && (!discipline.value || major(item)?.discipline === discipline.value) && (!owner.value || school(item)?.ownership === owner.value) && (!job.value || major(item)?.keywords?.includes(job.value)));
+        intent.setAttribute("aria-pressed", String(!!(filters.city || filters.major || filters.excludeCoop)));
+        intent.title = [filters.city, filters.major, filters.excludeCoop ? "\u4E0D\u542B\u4E2D\u5916\u5408\u4F5C" : ""].filter(Boolean).join(" \xB7 ");
+        const pool = items.filter((item) => item.plan[key].toLowerCase().includes(q) && (!filters.excludeCoop || item.kind !== "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") && (!filters.city || school(item)?.city === filters.city) && (!filters.major || item.plan.majorName === filters.major) && (!kind.value || item.kind === kind.value) && (!region.value || school(item)?.province === region.value) && (!discipline.value || major(item)?.discipline === discipline.value) && (!owner.value || school(item)?.ownership === owner.value) && (!job.value || major(item)?.keywords?.includes(job.value)));
         modes.replaceChildren(...["\u9662\u6821", "\u4E13\u4E1A"].map((value) => {
           const b = button("\u6309" + value, () => {
             mode = value;
@@ -431,8 +594,10 @@ var GaojiuSimulation = (() => {
         }));
         const filtered = pool.filter((i) => band === "\u5168\u90E8" || i.band === band);
         count.textContent = filtered.length ? "\u5171 " + new Set(filtered.map((i) => i.plan.schoolName)).size + " \u6240\u9662\u6821 \xB7 " + subjectCount(filtered) + " \u4E2A\u4E13\u4E1A \xB7 " + filtered.length + " \u6761\u8BA1\u5212\uFF0C\u5206\u6863\u6309" + mode + "\u540D\u79F0\u53BB\u91CD" : "\u672A\u5339\u914D\uFF0C\u8BF7\u66F4\u6362\u5173\u952E\u8BCD\u6216\u5206\u6863";
+        if (intent.title) count.textContent += " \xB7 \u610F\u5411 " + intent.title;
         const cards = mode === "\u9662\u6821" ? schoolCards(filtered) : filtered.map((i) => [i]);
         if (sort.value === "\u9662\u6821\u540D\u79F0") cards.sort((a, b) => a[0].plan.schoolName.localeCompare(b[0].plan.schoolName, "zh-CN"));
+        else if (sort.value === "\u4F4D\u6B21\u6700\u63A5\u8FD1") cards.sort((a, b) => Math.abs(a[0].rankDelta ?? Infinity) - Math.abs(b[0].rankDelta ?? Infinity));
         else if (sort.value) {
           const dir = sort.value === "\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E" ? -1 : 1;
           cards.sort((a, b) => (a[0].line?.minScore ?? dir * Infinity) * dir - (b[0].line?.minScore ?? dir * Infinity) * dir);
