@@ -98,3 +98,28 @@ export function replacesFirst(next:string, previous:string):boolean {
 export function secondaryFull(selected:string[], value:string):boolean {
   return !primary.includes(value) && selected.filter(s=>!primary.includes(s)).length>=2;
 }
+
+export function examFacts(province:string, year:string, selected:string[], art:boolean, culture:string, test:string) {
+  const hunan=province==='湖南' && year==='2026';
+  const physics=selected.includes('物理'), history=selected.includes('历史');
+  const known=hunan && physics!==history;
+  const valid=(s:string,max:number)=>s.trim()!=='' && Number.isFinite(Number(s)) && Number(s)>=0 && Number(s)<=max;
+  return {
+    undergraduate:art?(hunan?'文化 320 分 · 统考 197 分':''):known?(physics?'400 分':'446 分'):'',
+    vocational:!art && known?'200 分':'',
+    combined:art && hunan && valid(culture,750) && valid(test,300)
+      ? ((Number(culture)*3+Number(test)*7)/10).toFixed(1):''
+  };
+}
+export function ordinaryPreview(p:{examType?:string;batch?:string}) {
+  return (!p.examType||p.examType==='普通类') && (!p.batch||p.batch==='本科批');
+}
+export function shortlist(items:ReturnType<typeof recommend>['items']) {
+  const used=new Set<string>();
+  return ['冲','稳','保'].flatMap(band=>{
+    const pick=items.find(i=>i.band===band && i.plan.schoolName && !used.has(i.plan.schoolName));
+    if(!pick)return [];
+    used.add(pick.plan.schoolName!);
+    return [pick];
+  });
+}

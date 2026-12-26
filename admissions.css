@@ -103,3 +103,64 @@
 .exam-info .ad-subjects>div>b{flex-basis:100%;margin-top:6px}
 .exam-info .exam-range{padding:12px 16px;background:#fff6ed;color:#8a3904;border-radius:10px;margin:0}
 .exam-info .exam-start{background:#ea580c;color:white;padding:12px 22px;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+
+/* 高考信息 */
+dialog.exam-dialog{box-sizing:border-box;width:min(680px,96vw);max-width:none;max-height:94dvh;border:0;border-radius:10px;padding:0;color:#292723;background:linear-gradient(#fff5ed,#fff 45%);box-shadow:0 16px 60px #23140030;margin:auto;overscroll-behavior:contain}
+.exam-dialog::backdrop{background:#17100b78}
+body:has(.exam-dialog[open]){overflow:hidden}
+#ad-profile-form.exam-info{display:grid;gap:18px;padding:22px 24px 24px;font-size:16px}
+.exam-info header,.exam-info footer,.ei-number{display:flex;align-items:center;gap:12px}
+.exam-info header{justify-content:space-between}
+.exam-info h2{font-size:18px;font-weight:500;margin:0}
+.exam-info button[data-exam-close]{background:none;color:#777;border:0;font-size:22px;padding:0 4px}
+.ei-pair,.ei-chips,.exam-info .ad-subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.ei-row{display:grid;align-items:center;grid-template-columns:92px minmax(0,1fr);gap:10px}
+.ei-chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.exam-info .ad-subjects{grid-template-columns:1fr;border:0;padding:0;margin:0}
+.exam-info .ei-types label,.exam-info .ei-chips label{display:block;position:relative;padding:0;margin:0;cursor:pointer}
+.exam-info label input{opacity:0;position:absolute;inset:0;z-index:1;cursor:pointer;width:100%;height:100%;margin:0}
+.ei-types span,.ei-chips span,.exam-info select,.ei-number{box-sizing:border-box;background:white;border:1px solid #e9e9e9;border-radius:8px;color:#555;font:inherit;height:40px;min-width:0;width:100%}
+.ei-types span,.ei-chips span{display:flex;justify-content:center;align-items:center}
+.ei-types span{height:64px;padding:10px;justify-content:space-between;align-items:flex-start;font-weight:600}
+.ei-types span:after{content:"📚";font-size:32px;align-self:end}
+.ei-types label+label span:after{content:"🎨"}
+.exam-info input:checked+span{color:#e75d00;border-color:#ff7a17;background:#fff7f0}
+.exam-info input:disabled+span{color:#aaa;background:#f5f5f5}
+.exam-info input:focus-visible+span,.ei-number:focus-within{outline:2px solid #fb853e}
+.exam-info select,.ei-number{padding:0 12px}
+.exam-info .ei-number input{flex:1;min-width:0;background:transparent;border:0;outline:0;padding:0;font:inherit;width:100%}
+.exam-info[data-kind=art] .ei-ordinary,.exam-info[data-kind=ordinary] .ei-art,.exam-info [hidden]{display:none!important}
+.ei-art{display:grid;gap:14px}
+.exam-info .exam-range,.exam-info .exam-batch,.exam-info .ad-subject-hint,.ei-more,.ei-error{font-size:13px;color:#785038;background:none;padding:0;margin:6px 0 0 102px}
+.exam-info .exam-batch,.exam-info .ad-subject-hint,.exam-info .ei-more{margin-top:-10px}
+.ei-error{color:#b02816}
+.ei-error:empty{display:none}
+.ei-more summary{cursor:pointer}
+.exam-info footer{justify-content:flex-end}
+.exam-info footer button{width:35%;background:#fff9f2;border:1px solid #ff7917;border-radius:8px;color:#dc5800;min-height:52px;font-size:16px;cursor:pointer}
+.exam-info footer .exam-start{background:linear-gradient(100deg,#ff9b46,#ff6700);color:white;padding:4px}
+.exam-info footer .ei-save{background:none;border:0;font-size:13px;width:auto;color:#705442}
+.exam-info footer small{display:block;font-size:12px}
+.exam-picks article{background:#fff5e9;padding:10px;margin:5px 0}
+@media(max-width:650px){
+#ad-profile-form.exam-info{padding:16px;gap:14px;font-size:14px}
+.ei-pair{gap:10px}
+.ei-pair .ei-row{grid-template-columns:minmax(0,1fr);gap:4px}
+.ei-row{grid-template-columns:60px minmax(0,1fr);gap:6px}
+.ei-chips{gap:5px}
+.ei-types span{height:50px}
+.ei-types span:after{font-size:22px}
+.exam-info .exam-range,.exam-info .exam-batch,.exam-info .ad-subject-hint,.exam-info .ei-more,.ei-error{margin-left:0}
+.exam-info footer{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.exam-info footer button{width:100%;font-size:14px}
+.exam-info footer .ei-save{grid-column:1/-1;min-height:24px}
+}
+.exam-info .ei-types input{width:1px;height:1px}
+.exam-info .ad-subjects>.ei-row{display:grid;gap:10px}
+.exam-info .ei-chips label{width:100%}
+.exam-info .ei-chips span{font-size:16px;letter-spacing:.15em}
+.exam-info footer{border:0;padding:0;margin:0}
+.exam-info select{appearance:auto}
+.exam-info .ei-number input:focus-visible+span{outline:none}
+.exam-info .ei-number input:disabled+span{background:none}
+@media(max-width:650px){.exam-info .ei-chips span{font-size:14px;letter-spacing:0}}

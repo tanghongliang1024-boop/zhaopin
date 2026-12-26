@@ -23,12 +23,15 @@ var GaojiuSimulation = (() => {
   __export(recommendations_exports, {
     audit: () => audit,
     duplicate: () => duplicate,
+    examFacts: () => examFacts,
     grouped: () => grouped,
     mountRecommendations: () => mountRecommendations,
+    ordinaryPreview: () => ordinaryPreview,
     recommend: () => recommend,
     replacesFirst: () => replacesFirst,
     schoolGroups: () => schoolGroups,
     secondaryFull: () => secondaryFull,
+    shortlist: () => shortlist,
     subjectError: () => subjectError
   });
 
@@ -119,6 +122,29 @@ var GaojiuSimulation = (() => {
   function secondaryFull(selected, value) {
     return !primary.includes(value) && selected.filter((s) => !primary.includes(s)).length >= 2;
   }
+  function examFacts(province, year, selected, art, culture, test) {
+    const hunan = province === "\u6E56\u5357" && year === "2026";
+    const physics = selected.includes("\u7269\u7406"), history = selected.includes("\u5386\u53F2");
+    const known = hunan && physics !== history;
+    const valid = (s, max) => s.trim() !== "" && Number.isFinite(Number(s)) && Number(s) >= 0 && Number(s) <= max;
+    return {
+      undergraduate: art ? hunan ? "\u6587\u5316 320 \u5206 \xB7 \u7EDF\u8003 197 \u5206" : "" : known ? physics ? "400 \u5206" : "446 \u5206" : "",
+      vocational: !art && known ? "200 \u5206" : "",
+      combined: art && hunan && valid(culture, 750) && valid(test, 300) ? ((Number(culture) * 3 + Number(test) * 7) / 10).toFixed(1) : ""
+    };
+  }
+  function ordinaryPreview(p) {
+    return (!p.examType || p.examType === "\u666E\u901A\u7C7B") && (!p.batch || p.batch === "\u672C\u79D1\u6279");
+  }
+  function shortlist(items) {
+    const used = /* @__PURE__ */ new Set();
+    return ["\u51B2", "\u7A33", "\u4FDD"].flatMap((band) => {
+      const pick = items.find((i) => i.band === band && i.plan.schoolName && !used.has(i.plan.schoolName));
+      if (!pick) return [];
+      used.add(pick.plan.schoolName);
+      return [pick];
+    });
+  }
 
   // src/modules/admissions/web/recommendations.ts
   function uniqueIndex(items) {
@@ -195,6 +221,15 @@ var GaojiuSimulation = (() => {
       );
       if (result.row) details.append(evidence(result.row));
       host.append(details);
+      if (o.customize && !reference) {
+        const picks = node("section", "", "exam-picks");
+        picks.append(node("h3", "\u5B9A\u5236\u65B9\u6848"), node("p", "\u6BCF\u6863\u6309\u7EC4\u7EBF\u5206\u5DEE\u7EDD\u5BF9\u503C\u9009\u53D6\u4E00\u6240\u4E0D\u540C\u9662\u6821\uFF0C\u672A\u5339\u914D\u6863\u4F4D\u7559\u7A7A\u3002\u8BF7\u5728\u4E0B\u65B9\u6838\u5BF9\u540E\u52A0\u5165\u8349\u7A3F\u3002"));
+        for (const item of shortlist(items)) {
+          picks.append(node("article", item.band + " \xB7 " + item.plan.schoolName + " \xB7 " + (item.plan.groupCode || "\u5F85\u6838") + " \u7EC4 \xB7 " + item.plan.majorName));
+        }
+        if (!picks.querySelector("article")) picks.append(node("p", "\u6682\u65E0\u53EF\u5206\u6863\u7684\u65B9\u6848\uFF0C\u8BF7\u6838\u5BF9\u6210\u7EE9\u548C\u6570\u636E\u5E74\u4EFD\u3002"));
+        host.append(picks);
+      }
       function asEntry(item) {
         const { plan } = item;
         return {

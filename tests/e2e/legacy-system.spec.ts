@@ -172,7 +172,9 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
   await expect(admissions.locator('.ad-facts-results tbody tr').first()).toContainText('2025');
   await page.goto('/#admissions/profile');
   const form=admissions.locator('#ad-profile-form');
+ await page.locator('#ad-profile-form summary').click();
   await form.locator('[name=province]').selectOption('湖南');await form.locator('[name=year]').selectOption('2027');await form.locator('[name=track]').selectOption('新高考选科');
+ await page.locator('#ad-profile-form summary').click();
   for(const subject of ['物理','化学','生物'])await form.getByRole('checkbox',{name:subject,exact:true}).check();
   await form.locator('[name=score]').fill('580');await form.locator('[name=rank]').fill('20000');
   await form.getByRole('button',{name:'保存高考信息',exact:true}).click();await synced(page);
