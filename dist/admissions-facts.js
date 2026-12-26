@@ -247,7 +247,7 @@
       return '<li><a class="ad-link" href="#admissions/data?'+esc(params)+'">'+esc(province)+' · '+esc(year)+' 年 · '+number(count)+' 条</a> '+esc(names.join('、'))+'</li>';
     }).join('')+'</ul></details>':'';
     const nav=entries===null?'<p class="ad-muted">其他省份与年份的计划索引暂不可用，可手动切换生源地或年份。</p>':
-      links.length?'<p><strong>其他生源地或年份的同名计划</strong> · 切换后单独查看，不修改高考档案。</p><ul>'+links.slice(0,4).join('')+'</ul>'+
+      links.length?'<p><strong>其他生源地或年份的同名计划</strong> · 切换后单独查看，不修改高考信息。</p><ul>'+links.slice(0,4).join('')+'</ul>'+
         (links.length>4?'<details><summary>更多生源地与年份</summary><ul>'+links.slice(4).join('')+'</ul></details>':''):
         '<p class="ad-muted">未找到其他省份或年份的同名计划。未收录不代表不招生。</p>';
     return '<section class="ad-panel" data-major-scope><div class="ad-section-heading"><h3>'+title+'</h3><button type="button" class="ad-link" data-clear-major>取消专业限定</button></div>'+
@@ -301,7 +301,7 @@
     panel.className='ad-panel';
     panel.setAttribute('data-printed-directory','');
     panel.innerHTML='<summary>按招生原名查计划'+(related.length?' · 相关原表 '+related.length+' 组':'（含历史前身、分校区等）')+'</summary>'+
-      '<p>这里单独列出没有并入普通高校目录的招生记录。点击原名可切换生源地和年份，不修改档案。请核对原报名代码和办学地点。</p>'+
+      '<p>这里单独列出没有并入普通高校目录的招生记录。点击原名可切换生源地和年份，不修改高考信息。请核对原报名代码和办学地点。</p>'+
       '<label class="ad-facts-form">招生原名或相关院校<input type="search" placeholder="输入校名查找" maxlength="100"></label>'+
       '<p class="ad-muted" role="status"></p><div style="max-height:22rem;overflow:auto"></div>';
     const field=panel.querySelector('input'),list=panel.lastElementChild;
@@ -368,10 +368,10 @@
     });
     load();
   }
-  async function recommendationData(province,year){
+  async function recommendationData(province,year,typesToLoad=['plan','admission','rank']){
     const manifest=await getManifest();
     const entry=manifest.provinces.find(e=>e.province===province);
-    const groups=await Promise.all(['plan','admission','rank'].map(type=>
+    const groups=await Promise.all(typesToLoad.map(type=>
       loadProvince(entry,manifest,{type,year:String(year)})));
     return {records:groups.flat(),version:manifest.version,sources:manifest.sources};
   }

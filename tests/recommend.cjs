@@ -15,16 +15,46 @@ const fs=require('node:fs');
    });
    page.setDefaultTimeout(5000);
    await page.goto('http://example.test/#admissions/profile');
+   assert.equal(await page.locator('#ad-profile-form h2').innerText(),'高考信息');
    const f=n=>page.locator('#ad-profile-form [name='+n+']');
    await f('province').selectOption('湖南');
    await f('year').selectOption('2026');
    await f('track').selectOption('新高考选科');
    for(const s of ['物理','化学','生物'])await page.locator('#ad-profile-form input[value="'+s+'"]').check();
+   assert.ok(await page.locator('#ad-profile-form input[value="地理"]').isDisabled());
    await f('score').fill('600');
-   await page.click('#ad-profile-form button[type=submit]');
+   const hint=page.locator('.exam-range');
+   await hint.filter({hasText:/18384.*18876/}).waitFor();
+   await f('rank').fill('18500');
+   await page.evaluate(()=>{
+     const api=window.GaojiuAdmissionsFacts;
+     const original=api.recommendationData;
+     api.recommendationData=(...args)=>{
+       api.recommendationData=original;
+       return new Promise(resolve=>{window.finishOld=()=>resolve({records:[]})});
+     };
+   });
+   await f('score').fill('601');
+   assert.equal(await f('rank').inputValue(),'');
+   await f('score').fill('600');
+   await hint.filter({hasText:/18384.*18876/}).waitFor();
+   await f('rank').fill('18500');
+   await page.evaluate(()=>window.finishOld());
+   assert.match(await hint.innerText(),/18384.*18876/,'旧分数迟到不得覆盖新位次');
+   await page.getByRole('button',{name:'模拟填报',exact:true}).click();
+   await page.waitForURL('**/#admissions/plans');
+   assert.equal(await page.evaluate(()=>GaojiuAdmissions.getProfile().rank),'18500');
    const preview=page.locator('.ad-recommend');
-   await page.waitForFunction(()=>document.querySelector('.ad-recommend')||document.body.innerText.includes('档案已保存'));
-   assert.equal(await preview.count(),1,'从我的高考档案保存后直接生成推荐');
+   await page.waitForFunction(()=>document.querySelector('.ad-recommend')||document.body.innerText.includes('高考信息已保存'));
+   assert.equal(await preview.count(),1,'从高考信息保存后直接生成推荐');
+   for(const [value,label] of [['冲','冲击'],['稳','稳妥'],['保','保底'],['全部','全部院校']]){
+     const toggle=preview.locator('[data-band="'+value+'"]');
+     assert.ok((await toggle.innerText()).includes(label));
+     await toggle.click();
+     assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+     if(['冲','稳'].includes(value))assert.equal(await preview.locator('article').count(),0);
+     if(value!=='全部')assert.equal(await preview.locator('article [data-tier]:not([data-tier="'+value+'"])').count(),0);
+   }
    await preview.locator('[data-rec-search]').fill('武汉大学');
    const group=preview.locator('article').filter({hasText:'107 组'});
    assert.equal(await group.count(),1,'同一院校同一组仅一张卡');
@@ -93,7 +123,7 @@ const fs=require('node:fs');
    await group.getByRole('button',{name:/匹配专业.*4/}).click();
    assert.match(await box.innerText(),/历史演练/);
    assert.equal(await box.getByText('加入志愿表').count(),0);
-   await box.getByText('返回档案年份').click();
+   await box.getByText('返回高考信息年份').click();
    await box.getByText(/未使用其他年份替代/).waitFor();
    await page.evaluate(()=>location.hash='admissions/profile');
    await f('province').selectOption('江西');
@@ -127,6 +157,21 @@ const fs=require('node:fs');
      return title;
    });
    assert.match(finalTitle,/江西 2026/);
+   // 湖南物理类普通本科武汉大学 107 组最低分 642，按同年分差演练。
+   for(const [score,band] of [['641','冲'],['642','稳'],['652','保']]){
+     await page.evaluate(()=>location.hash='admissions/profile');
+     await f('province').selectOption('湖南');
+     await f('year').selectOption('2026');
+     await f('score').fill(score);
+     await page.locator('#ad-profile-form .exam-start').click();
+     await preview.locator('[data-rec-search]').fill('武汉大学');
+     await preview.locator('[data-band="'+band+'"]').click();
+     const hit=preview.locator('article').filter({hasText:'107 组'});
+     assert.equal(await hit.count(),1,score+' 必须命中 107 组');
+     assert.equal(await hit.locator('[data-tier]').getAttribute('data-tier'),band);
+     assert.match(await hit.innerText(),/642 分/);
+     assert.equal(await preview.locator('article [data-tier]:not([data-tier="'+band+'"])').count(),0);
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS',width);
  }

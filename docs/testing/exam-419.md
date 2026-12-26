@@ -1,0 +1,7 @@
+# 高考信息与模拟填报 4.1.19
+2026-12-26 UTC+8 Codex Windows Node 24 Chrome，基线 a2fdb70 加本提交差异。数据沿用 20261224-six-2425。17:15 只读对照 mnzy.gaokao.cn 编辑框和用户截图。按湘鄂赣新高考普通本科范围验证，批次只读。对照首选互斥、再选满两门、区间与手填、模拟入口、分档与筛选。未复制商业概率、数量或会员定制方案。
+- 17:16 node tests/recommend.cjs 预期高考信息实际我的高考档案。node tests/mock-choice.cjs 切换历史后物理仍选中 #113。node --test mobile/tests/release.test.mjs 预期 21 实际 20。
+- 17:17 替换旧表单，保留原路由与存储，添加联动和异步位次，升级版本。node scripts/build-simulation.mjs 后以上两项 Chrome 流程通过。湖南 2026 物化生 600 分预期 18384–18876，取自掌上高考同条件区间。改分清空手填，恢复后可手填。武大 107 组 4 专业与 4630 同分末位依据 profile-418.md。
+- 17:18 增加模拟按钮和保存位次断言，node tests/recommend.cjs 1280 和 dist 375 本地分片通过。node tests/mock-choice.cjs 合成草稿通过。node --test tests/simulation.test.mjs tests/recommend.test.mjs 12 通过，tsc --noEmit、node scripts/build/public-mirror.mjs --check 946、git diff --check 通过。mobile 下 npm run sync:android、npm test 19 通过，还原本机路径。17:19 补四档切换后 node tests/recommend.cjs 双尺寸、node --test mobile/tests/release.test.mjs 2 通过。以上无跳过。未改数据库或数据源，未做全国完整性或生产账号写入验证。设备、独审与发布证据见 PR。
+- 17:20–17:22 2194db0 复查 #115 下载页旧表述，node --test mobile/tests/release.test.mjs 新否定断言 1 失败，修正后 2 通过。增加可控 Promise 证明旧位次请求迟到不覆盖，node tests/recommend.cjs 双尺寸、node tests/mock-choice.cjs、镜像 946 和 mobile 同步后 npm test 19 通过。
+- 17:21–17:23 独立 /root/review419 首审 a2fdb70..2194db0，复跑 Chrome、14 项规则与版本、镜像和差异检查。测试审查未过，整体暂缓。#116 分档只排除错误卡，空集也能过。17:24 Codex node tests/recommend.cjs 加正例断言湖南 600 冲击实为 0。保留原排他断言并明确空档，按省首次投档表武大 107 组 642 分和本地分差规则，用 641、642、652 分分别验证冲、稳、保均展示该组、642 分与正确标签。重跑 1280 和 375 均通过，无跳过。分差规则并非掌上高考商业模型。
