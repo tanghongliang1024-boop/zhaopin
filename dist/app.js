@@ -261,7 +261,7 @@ function listHash(view,province='',company='',place=''){
   if(view==='positions'&&state.majorExplore)params.set('major',state.majorExplore);
   else if(view==='positions'&&state.q)params.set('search',state.q);
   const query=params.toString();
-  return '#'+view+(query?'?'+query:'');
+  return '#'+view+(query?'?'+query:view==='positions'?'?find=1':'');
 }
 function render(){
   renderTime=Date.now();
@@ -351,7 +351,7 @@ function render(){
   $('viewTitle').textContent=titles[state.view];$('resultCount').textContent=list.length;
   $('cards').innerHTML=list.slice((state.page-1)*8,state.page*8).map(card).join('');
   $('empty').hidden=!!list.length;
-  $('empty').innerHTML=tracking&&!Tracker.count()?'还没有投递记录。打开岗位详情，选择“加入待投递”或“标记已投递”。<br><a class="textbtn" href="#positions">查看招聘岗位</a>':state.view==='saved'&&!saved.size?'还没有收藏的岗位或公告。<br><a class="textbtn" href="#positions">查看招聘岗位</a>':'没有匹配的结果。<button data-reset="1">清除筛选条件</button>'+(state.view==='positions'&&Eligibility.active()?'<button data-edit-prefs>调整我的条件</button>':'');
+  $('empty').innerHTML=tracking&&!Tracker.count()?'还没有投递记录。打开岗位详情，选择“加入待投递”或“标记已投递”。<br><a class="textbtn" href="#positions?find=1">查看招聘岗位</a>':state.view==='saved'&&!saved.size?'还没有收藏的岗位或公告。<br><a class="textbtn" href="#positions?find=1">查看招聘岗位</a>':'没有匹配的结果。<button data-reset="1">清除筛选条件</button>'+(state.view==='positions'&&Eligibility.active()?'<button data-edit-prefs>调整我的条件</button>':'');
   const visiblePages=[...new Set([1,state.page-1,state.page,state.page+1,pages])].filter(n=>n>0&&n<=pages).sort((a,b)=>a-b);
   const numbers=visiblePages.map((n,i)=>(i&&n-visiblePages[i-1]>1?'<span aria-hidden="true">…</span>':'')+'<button data-page="'+n+'" '+(n===state.page?'aria-current="page"':'')+'>'+n+'</button>').join('');
   $('pager').innerHTML=pages<2?'':'<button data-page="'+(state.page-1)+'" '+(state.page===1?'disabled':'')+'>上一页</button>'+numbers+'<button data-page="'+(state.page+1)+'" '+(state.page===pages?'disabled':'')+'>下一页</button>';
@@ -559,7 +559,7 @@ document.addEventListener('click',e=>{
 $('detail').addEventListener('click',e=>{if(e.target===$('detail')){const b=$('detail').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('detail').close()}});
 $('detail').addEventListener('close',()=>{
   if($('detail').open)return;
-  if(location.hash.startsWith('#job?'))history.replaceState(null,'','#positions');
+  if(location.hash.startsWith('#job?'))history.replaceState(null,'','#positions?find=1');
   if(focusReturn?.isConnected)focusReturn.focus();else if(activeJob)document.querySelector('[data-detail="'+(parentDetail||activeJob).index+'"]')?.focus();
   activeJob=null;parentDetail=null;
 });
@@ -571,7 +571,7 @@ Tracker.init({onChange:()=>{
 refreshMissing();
 Eligibility.init({roles:positions,notices:jobs,onChange:()=>{state.page=1;render()}});
 $('eligibilityPanel').addEventListener('submit',()=>{
-  if(state.majorExplore)location.hash='positions';
+  if(state.majorExplore)location.hash='positions?find=1';
 });
 JobCompare.init({roles:positions,onChange:()=>{
   render();
@@ -609,11 +609,11 @@ document.addEventListener('gaojiu:choices-changed',({detail})=>{
 });
 window.addEventListener('hashchange',route);route();
 updateAvailability(Date.now());
-document.dispatchEvent(new Event('gaojiu:recruitment-ready'));
+// Growth can now mount before the board and listens on window.
+document.dispatchEvent(new Event('gaojiu:recruitment-ready',{bubbles:true}));
 $('majorExploreHint').addEventListener('click',event=>{
   if(!event.target.closest('[data-end-major-explore]'))return;
-  if(location.hash==='#positions'){clearFilters();restoreFilters();filters();render();}
-  else location.hash='positions';
+  location.hash='positions?find=1';
 });
 function refreshTime(){
   if(document.hidden)return;

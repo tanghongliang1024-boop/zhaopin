@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import {test} from './fixtures/offline-board';
+import {openFullBoard,test} from './fixtures/offline-board';
 import { readFile } from 'node:fs/promises';
 // @ts-expect-error Node-only synthetic JWT issuer used with the real local API.
 import { tokenFor } from '../../scripts/test/api-server.mjs';
@@ -19,7 +19,7 @@ test.beforeEach(async({request})=>{
 
 test('standard career scope shares a selection, keeps unclassified positions visible and resets',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-06T04:00:00Z'));
-  await page.goto('/#positions');
+  await openFullBoard(page);
   const selector=page.getByLabel('标准职业',{exact:true});
   await expect(selector).toBeVisible();
   await expect(selector.locator('option')).toHaveCount(82);
@@ -197,7 +197,7 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
 });
 
 test('FR-018 recruitment search, bookmark and application state persist through growth and refresh',async({page,request})=>{
-  test.setTimeout(60000);await authenticate(page);await page.goto('/#positions');await synced(page);
+  test.setTimeout(60000);await authenticate(page);await openFullBoard(page);await synced(page);
   const before=await growthState(request);
   await page.locator('#search').fill('软件');await expect(page.locator('#cards .articlebtn').first()).toBeVisible();
   const title=(await page.locator('#cards .articlebtn').first().textContent())||'';

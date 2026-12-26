@@ -1,4 +1,10 @@
-import {test as base, expect} from '@playwright/test';
+import {test as base, expect, type Page} from '@playwright/test';
+
+export async function openFullBoard(page:Page) {
+  await page.goto('/#positions');
+  await page.getByRole('link',{name:'浏览全部岗位',exact:true}).click();
+  await expect(page.locator('#resultCount')).toHaveText(/^\d+$/);
+}
 
 // Full-board journeys exercise local services. The real board also checks a public
 // manifest on startup; an unavailable feed keeps these tests on the shipped seed.

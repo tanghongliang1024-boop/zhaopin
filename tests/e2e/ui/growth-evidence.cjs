@@ -21,14 +21,15 @@ const assert=require('node:assert/strict');
     await page.getByRole('button',{name:'添加职业目标',exact:true}).click();
     await page.getByLabel('目标 1 · 职业').selectOption('software-testing');
     await page.getByRole('button',{name:'全选该目标的试点地区'}).click();
-    await page.evaluate(()=>{
+    // Install the synthetic rows after the on-demand workbook is assembled.
+    await page.evaluate(()=>document.addEventListener('gaojiu:recruitment-ready',()=>{
       window.POSITIONS=[{company:'核查示例',title:'软件测试工程师',code:'post',
         source:'https://example.test/notice',location:'长沙市某某科技有限公司',
         requirements:'需接受出差或倒班，二者任选其一',deadline:'2027-05-20'}];
       const pair=['2027','2028','2027'].map(batch=>({...window.POSITIONS[0],company:'分批示例',code:'pair',location:'长沙、武汉',batch}));
       window.POSITIONS.push(...pair);
       window.JOBS=[];window.ENTRIES=[];
-    });
+    },{once:true}));
     await page.getByRole('link',{name:'真实岗位',exact:true}).click();
     await page.getByLabel('岗位范围').selectOption('all');
     const row=page.locator('.gr-job').filter({hasText:'核查示例'});

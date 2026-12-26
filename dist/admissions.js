@@ -11,7 +11,7 @@
   const dataLink = (school='',label='查询已收录招生数据',cls='ad-secondary') => '<a class="'+cls+'" href="'+esc(facts()?.linkFor(getProfile(),school)||'#admissions/data')+'">'+esc(label)+'</a>';
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clean = (value,limit=120) => String(value ?? '').trim().slice(0,limit);
-  const data = () => window.GaojiuAdmissionsData || {schools:[],majors:[],provinceSources:[]};
+  const data = () => window.GaojiuAdmissionsData || window.GaojiuAdmissionsPreview || {schools:[],majors:[],provinceSources:[]};
   const read = (key,fallback) => {try {const v=JSON.parse(window.GaojiuChoices.getItem(key));return v && typeof v==='object' && !Array.isArray(v)?v:fallback;} catch {return fallback;}};
   const getProfile = () => read(keys.profile,{});
   const plansState = () => read(keys.plans,{plans:{},activeId:''});
@@ -74,7 +74,8 @@
     return '<article class="ad-panel"><div class="ad-card-head"><div><p class="ad-eyebrow">'+esc(m.levelLabel)+' · '+esc(m.category||'专业')+(m.code?' · '+esc(m.code):'')+'</p><h3><a href="#admissions/major?id='+encodeURIComponent(m.id)+'">'+esc(m.name)+'</a></h3></div>'+favoriteButton('majors',m.id)+'</div><p class="ad-muted">'+esc(m.description)+'</p><div class="ad-actions">'+link('/major?id='+encodeURIComponent(m.id),'专业详情')+'<a class="ad-link" href="#positions?major='+encodeURIComponent((m.keywords||[])[0]||m.name)+'">查看相关岗位</a></div></article>';
   }
   function home() {
-    return '<div class="ad-layout"><div class="ad-stack">'+(facts()?.summaryShell()||'')+'<section class="ad-panel ad-start"><h2>先填写高考信息，再整理志愿方案</h2><p>把意向院校和专业放进草稿，逐项核验当年招生条件。</p><div class="ad-tools">'+[['/schools','查大学','浏览院校与官方招生网'],['/majors','查专业','了解方向与真实岗位'],['/plans','模拟志愿填报','添加、排序与导出草表']].map(([route,label,desc])=>link(route,label+' · '+desc,'ad-tool')).join('')+'</div></section><section><div class="ad-section-heading"><h2>院校基础目录</h2>'+link('/schools','查看全部','ad-link')+'</div><div class="ad-grid">'+(data().schools||[]).slice(0,4).map(schoolCard).join('')+'</div></section><section class="ad-panel"><h2>数据覆盖情况</h2><p>已收录 '+(data().schools||[]).length+' 所院校、'+(data().majors||[]).length+' 个专业的基础资料与官方入口。</p><p class="ad-muted">院校与专业基础目录用于检索与整理意向。招生数据按省份、年份和类型分开收录，具体范围见数据查询页；缺失字段显示“未提供”，暂不提供冲稳保判断或录取概率。</p></section></div>'+aside()+'</div>';
+    const {schools,majors,schoolCount,majorCount}=data();
+    return '<div class="ad-layout"><div class="ad-stack">'+(facts()?.summaryShell()||'')+'<section class="ad-panel ad-start"><h2>先填写高考信息，再整理志愿方案</h2><p>把意向院校和专业放进草稿，逐项核验当年招生条件。</p><div class="ad-tools">'+[['/schools','查大学','浏览院校与官方招生网'],['/majors','查专业','了解方向与真实岗位'],['/plans','模拟志愿填报','添加、排序与导出草表']].map(([route,label,desc])=>link(route,label+' · '+desc,'ad-tool')).join('')+'</div></section><section><div class="ad-section-heading"><h2>院校基础目录</h2>'+link('/schools','查看全部','ad-link')+'</div><div class="ad-grid">'+schools.slice(0,4).map(schoolCard).join('')+'</div></section><section class="ad-panel"><h2>数据覆盖情况</h2><p>已收录 '+(schoolCount??schools.length)+' 所院校、'+(majorCount??majors.length)+' 个专业的基础资料与官方入口。</p><p class="ad-muted">院校与专业基础目录用于检索与整理意向。招生数据按省份、年份和类型分开收录，具体范围见数据查询页；缺失字段显示“未提供”，暂不提供冲稳保判断或录取概率。</p></section></div>'+aside()+'</div>';
   }
   function directory(type) {
     const school=type==='schools', title=school?'查大学':'查专业';

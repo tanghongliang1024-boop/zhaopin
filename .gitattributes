@@ -51,6 +51,14 @@
 /dist/account-config.js text eol=lf
 /site-shell.js text eol=lf
 /dist/site-shell.js text eol=lf
+/site-shell.css text eol=lf
+/dist/site-shell.css text eol=lf
+/admissions-preview.js text eol=lf
+/dist/admissions-preview.js text eol=lf
+/admissions-facts.js text eol=lf
+/dist/admissions-facts.js text eol=lf
+/career-tools.js text eol=lf
+/dist/career-tools.js text eol=lf
 /major-query.js text eol=lf
 /dist/major-query.js text eol=lf
 /major-coverage.json text eol=lf

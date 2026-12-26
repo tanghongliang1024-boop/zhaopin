@@ -4,10 +4,12 @@ import {readdir,readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildEntryPreviews} from './home-preview.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dist');
 const manifestPath=path.join(root,'scripts/build/public-mirror-files.json');
 const check=process.argv.includes('--check');
+await buildEntryPreviews(dist,check);
 const files=[];
 async function walk(dir){
   for(const entry of await readdir(dir,{withFileTypes:true})){
