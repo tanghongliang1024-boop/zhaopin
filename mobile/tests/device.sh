@@ -17,5 +17,13 @@ adb shell svc data disable
 [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 adb install "$candidate"
 adb install "$test_apk"
+report_device_host() {
+    if [[ -r /proc/meminfo && -r /proc/vmstat ]]; then
+        grep '^MemAvailable:' /proc/meminfo || :
+        grep '^oom_kill ' /proc/vmstat || :
+    fi
+}
+report_device_host
+trap report_device_host EXIT
 adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/gaojiu-android-test.txt"
 grep -Fq 'OK (4 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"

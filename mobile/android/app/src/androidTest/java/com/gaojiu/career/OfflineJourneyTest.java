@@ -87,6 +87,13 @@ public class OfflineJourneyTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
     }
 
+    // Keep the last completed action in the host log even if the emulator disconnects.
+    private void checkpoint(String action) {
+        android.os.Bundle data = new android.os.Bundle();
+        data.putString("gaojiuCheckpoint", action);
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, data);
+    }
+
     // Isolate native navigation/export from the network using a synthetic, already
     // registered SDK session. The real authentication flow runs against local GoTrue.
     private void restoreFixtureAccount(ActivityScenario<MainActivity> screen) throws Exception {
@@ -118,19 +125,24 @@ public class OfflineJourneyTest {
             // available while writing a default identity awaits synchronization.
             awaitPage(screen, "document.querySelector('#accountEntry')?.textContent === '我的账号'"
                 + " && document.querySelector('#portalApp a[data-close-identity][href=\"#positions\"]')");
+            checkpoint("home ready");
             click(screen, "a[href*=journey]");
             awaitPage(screen, "Array.from(document.querySelectorAll('select')).some(s => s.options.length === 80 && Array.from(s.options).some(o => o.text === '电气自动化'))");
+            checkpoint("journey ready");
             click(screen, "#accountEntry");
             awaitPage(screen, "document.querySelector('#accountDialog[open] [data-member]:not([hidden])')");
             // Exercise dialog dismissal independently of keyboard state.
             androidx.test.espresso.Espresso.closeSoftKeyboard();
             screen.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
             awaitPage(screen, "location.pathname.endsWith('journey.html') && !document.querySelector('dialog[open]')");
+            checkpoint("account dialog dismissed");
             click(screen, "a[href*=graduate]");
             awaitPage(screen, "document.querySelector('h1')?.textContent.includes('毕业选岗') && "
                 + "Array.from(document.querySelectorAll('#v3-career option')).filter(o => o.value).length === 80");
+            checkpoint("graduate ready");
             back();
             awaitPage(screen, "location.pathname.endsWith('journey.html') && document.querySelector('select')");
+            checkpoint("returned to journey");
 
             click(screen, "a[href*=graduate]");
             awaitPage(screen, "document.querySelector('#v3-career option[value=datacenter-operations]')");
@@ -138,7 +150,9 @@ public class OfflineJourneyTest {
                 "(() => {const career = document.querySelector('#v3-career'); career.value = 'datacenter-operations';"
                     + "career.dispatchEvent(new Event('change', {bubbles:true}));})()", null));
             click(screen, "a[href*=positions][href*=datacenter-operations]");
+            checkpoint("filtered jobs link tapped");
             awaitPage(screen, "document.querySelector('#careerFilter')?.value === 'datacenter-operations'");
+            checkpoint("filtered jobs ready");
         }
     }
     private void openPlans(ActivityScenario<MainActivity> screen, String province, String school, String keyword) {
