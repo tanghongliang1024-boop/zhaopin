@@ -31,7 +31,7 @@ export type Candidate = {
 };
 export type Fact = {
   province: string; year: number; category: string; type: string; batch?: string;
-  schoolName?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
+  schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
   groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
@@ -70,7 +70,15 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
   const score = conflict ? null : scoreInput ?? row?.score ?? null;
   const lines = scoped.filter(r=>r.type==='admission');
-  const items = scoped.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
+  // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
+  const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
+    if (plan.province!=='湖南' || plan.batch!==undefined || plan.educationLevel!=='普通本科'
+      || plan.admissionType!=='普通' || !/^\d{3}$/.test(plan.groupCode||'')) return plan;
+    const proof=groupLine(plan,lines);
+    if (proof?.batch!=='本科批' || proof.groupName!==`第${plan.groupCode}组`) return plan;
+    return {...plan,batch:proof.batch,admissionType:'普通类'};
+  });
+  const items = plans.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
     && ['普通类','中外合作办学'].includes(r.admissionType||'') && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
     && Number.isInteger(r.planCount) && r.planCount!>0 && matches(r.subjectRequirements||'',p.subjects))
     .map(plan=>{
