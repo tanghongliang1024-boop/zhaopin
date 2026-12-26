@@ -43,7 +43,16 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          # Exercise WebView on Mesa instead of the runner's deprecated
+          # swiftshader_indirect default after repeated emulator disconnects.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
           script: bash mobile/tests/device.sh
+      - name: Diagnose emulator termination
+        if: failure()
+        run: |
+          df -h / | tail -1
+          grep '^oom_kill ' /proc/vmstat
+          sudo dmesg | awk 'tolower($0) ~ /qemu|emulator/ && tolower($0) ~ /segfault|trap|general protection|killed process/ {n++} END {print "Emulator kernel faults:", n+0}'
       - uses: actions/upload-artifact@v4
         with:
           name: tested-unsigned-apk
