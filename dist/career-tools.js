@@ -16,24 +16,9 @@
     '<button type="button" class="ct-entry ct-' + id + '" data-career-tool="' + id + '"><span class="ct-icon" aria-hidden="true"><svg viewBox="0 0 26 26">' + paths + '</svg></span><span class="ct-entry-copy"><strong>' + label + '</strong><small>' + description + '</small></span></button>'
   ).join('');
 
-  function onPositions(action) {
-    if (dialog.open) dialog.close();
-    if (location.hash === '#positions') {
-      action();
-      return;
-    }
-    window.addEventListener('hashchange', () => requestAnimationFrame(action), {once:true});
-    location.hash = 'positions';
-  }
-
   function search(keyword) {
-    onPositions(() => {
-      const field = document.getElementById('search');
-      field.value = keyword;
-      field.dispatchEvent(new Event('input', {bubbles:true}));
-      document.getElementById('results').scrollIntoView({block:'start'});
-      field.focus({preventScroll:true});
-    });
+    if (dialog.open) dialog.close();
+    location.hash = 'positions?' + new URLSearchParams({search:keyword,find:'1'});
   }
 
   let smartLaunch = false;
@@ -48,18 +33,16 @@
       location.hash = view;
     }
   }
-  function open(name, options = {}) {
+  const open=(name,options)=>window.GaojiuShell.openCareerTool(name,options);
+  function show(name, options = {}) {
     if (name === 'smart') {
-      onPositions(() => {
-        smartLaunch = true;
-        const box = document.getElementById('eligibilityBox');
-        box.open = true;
-        box.scrollIntoView({block:'center'});
-        box.querySelector('[name=year]')?.focus({preventScroll:true});
-      });
+      if (dialog.open) dialog.close();
+      smartLaunch = true;
+      if (location.hash === '#positions?preferences=1') window.GaojiuShell.render();
+      else location.hash = 'positions?preferences=1';
       return;
     }
-    if (typeof tools[name] !== 'function') return;
+    if (typeof tools[name] !== 'function') throw Error('求职工具不可用');
     title.textContent = entries.find(([id]) => id === name)[1];
     panel.replaceChildren();
     if (name === 'papers' && options.returnToPrep) {
@@ -94,8 +77,7 @@
     if (detail?.keys && !detail.ownerChanged && !detail.keys.includes(savedTools[name])) return;
     tools[name](view, {open, search, navigate});
   });
-  window.openGaojiuResume = () => open('resume');
-  window.openGaojiuPapers = options => open('papers', options);
+  tools.open = show;
   dialog.querySelector('[data-close-tool]').onclick = () => dialog.close();
   dialog.addEventListener('click', event => {
     if (event.target === dialog) {
@@ -110,16 +92,4 @@
       document.getElementById('results').scrollIntoView({block:'start'});
     }
   });
-  // The recruitment data loader may finish after the toolbox itself.
-  if (!document.querySelector('#eligibilityPanel form')) {
-    const smart = nav.querySelector('[data-career-tool=smart]');
-    smart.disabled = true;
-    const observer = new MutationObserver(() => {
-      if (document.querySelector('#eligibilityPanel form')) {
-        smart.disabled = false;
-        observer.disconnect();
-      }
-    });
-    observer.observe(document.getElementById('eligibilityPanel'), {childList:true});
-  }
 })();

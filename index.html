@@ -7,33 +7,128 @@
   <meta property="og:site_name" content="高就">
   <meta name="description" content="高就连接高考志愿与央国企就业。查询院校专业、保存志愿草稿，查找实习招聘岗位、管理简历与投递、准备笔试面试。">
   <meta name="theme-color" content="#193d9c"><link rel="stylesheet" href="./style.css?v=20261212-jobs">
-  <link rel="stylesheet" href="./career-tools.css?v=1">
-  <link rel="stylesheet" href="./exam-prep.css?v=1">
   <link rel="stylesheet" href="./account-ui.css?v=growth-2">
-  <link rel="stylesheet" href="./site-shell.css?v=journey-4">
-  <link rel="stylesheet" href="./admissions.css?v=421">
-  <link rel="stylesheet" href="./growth.css?v=beta-2">
-  <link rel="stylesheet" href="./school-profile.css?v=compact-2">
+  <link rel="stylesheet" href="./site-shell.css?v=instant-1">
+  <!-- Keep these outside the body wrapped by the Android registration gate. -->
+  <!-- Inert until a route needs them. Scripts in one group are independent. -->
+  <template id="admissionsCore">
+    <link rel="stylesheet" href="./admissions.css?v=421">
+    <script src="./admissions-preview.js?v=9a05302074a3"></script>
+    <script src="./admissions-facts.js?v=instant-1"></script>
+    <script src="./simulation.js?v=421"></script>
+    <script src="./admissions.js?v=421-instant-1"></script>
+  </template>
+  <template id="admissionsDirectory"><script src="./admissions-data.js?v=national-3"></script></template>
+  <template id="admissionsQuery"><script src="./major-query.js?v=20261224-six"></script></template>
+  <template id="schoolProfile">
+    <link rel="stylesheet" href="./school-profile.css?v=compact-2">
+    <script src="./school-profile.js?v=regional-20261220"></script>
+  </template>
+  <template id="careerTools">
+    <link rel="stylesheet" href="./career-tools.css?v=1">
+    <script src="./career-tools.js?v=instant-1"></script>
+  </template>
+  <template id="profileTool"><script src="./tool-profile.js?v=instant-1"></script></template>
+  <template id="guideTool"><script src="./tool-guide.js?v=choices-1"></script></template>
+  <template id="examMaterials">
+    <link rel="stylesheet" href="./exam-prep.css?v=1">
+    <script src="./paper-catalog.js?v=20261201"></script>
+    <script src="./exam-guides.js?v=1"></script>
+  </template>
+  <template id="examPractice">
+    <script src="./exam-prep.js?v=1"></script>
+  </template>
+  <template id="paperTools"><script src="./tool-papers.js?v=prep-1"></script></template>
+  <template id="careerArt"><script src="./art.js"></script></template>
+  <template id="boardBase">
+    <script src="./jobs.js?v=20261130-national"></script>
+    <script src="./positions.js?v=20261130-national"></script>
+  </template>
+  <template id="boardWorkbook"><script src="./workbook.js?v=20261130-career-employer"></script></template>
+  <template id="boardFeatures">
+    <script src="./job-snapshot-client.js?v=20261212-jobs"></script>
+    <script src="./eligibility.js?v=choices-1"></script>
+    <script src="./deadlines.js?v=20261212-jobs"></script>
+    <script src="./tracker.js?v=prep-1"></script>
+    <script src="./compare.js?v=choices-1"></script>
+    <script src="./guidance.js?v=20261130-career"></script>
+  </template>
+  <template id="boardUpdates"><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script></template>
+  <template id="boardApp"><script src="./app.js?v=instant-1"></script></template>
+  <template id="growthModule">
+    <link rel="stylesheet" href="./growth.css?v=beta-2">
+    <script type="module" src="./growth.js?v=20261212-jobs"></script>
+  </template>
 </head>
 <body>
   <header class="top"><div class="shell topinner">
     <a class="brand" href="#home" aria-label="高就首页"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span id="identityBrand">高就</span></a>
-    <nav class="gj-global-nav" aria-label="主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">高考志愿</a><a href="#positions" data-module="careers">央国企招聘</a><a href="./journey.html">生涯规划</a><a href="./graduate.html">毕业选岗</a><a href="#my" data-module="my">我的</a></nav>
+    <nav class="gj-global-nav" aria-label="主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">高考志愿</a><a href="#positions" data-module="careers">央国企招聘</a><a href="./journey.html">生涯规划</a><a href="#growth">成长规划</a><a href="./graduate.html">毕业选岗</a><a href="#my" data-module="my">我的</a></nav>
     <div class="usernav"><button id="identitySwitch" type="button" data-shell-action="switch-identity">选择身份</button><button id="accountEntry" type="button">登录 / 注册</button></div>
   </div></header>
   <main class="shell" id="siteMain">
-    <section id="portalApp" aria-label="高就首页"><div class="gj-welcome"><p class="gj-eyebrow">从选择专业，到找到工作</p><h1>你的下一步，从高就开始</h1><p>正在准备院校专业与招聘信息…</p></div></section>
+    <section id="portalApp" aria-label="高就首页">
+      <div class="gj-portal">
+        <div class="gj-welcome"><h1>你现在主要想做什么？</h1><p>直接浏览或设为默认，随时可切换。</p></div>
+        <div class="gj-entry-grid">
+          <article class="gj-entry-card gj-admission-entry" data-entry="admissions">
+            <span class="gj-audience">高中生与家长</span><h2>高考志愿</h2>
+            <p>查院校、选专业，整理志愿方案。</p>
+            <div class="gj-entry-stats"><dl aria-label="高考志愿已收录数据">
+              <div><dt>院校</dt><dd><strong data-entry-count="schools">2,952</strong><span>所</span></dd></div>
+              <div><dt>专业</dt><dd><strong data-entry-count="majors">2,033</strong><span>个</span></dd></div>
+            </dl><p>已收录的院校与专业</p></div>
+            <div class="gj-entry-actions"><a class="gj-primary" href="#admissions" data-close-identity>先看高考志愿</a></div>
+          </article>
+          <article class="gj-entry-card" data-entry="careers">
+            <span class="gj-audience">大学生与毕业生</span><h2>招聘就业</h2>
+            <p>找央国企岗位、备考、跟进投递。</p>
+            <div class="gj-entry-stats"><dl aria-label="招聘就业已收录数据">
+              <div><dt>就业企业</dt><dd><strong data-entry-count="companies">2,347</strong><span>家</span></dd></div>
+              <div><dt>需求岗位</dt><dd><strong data-entry-count="positions">18,323</strong><span>个</span></dd></div>
+            </dl><p>已收录的企业与岗位条目，非招聘人数</p></div>
+            <div class="gj-entry-actions"><a class="gj-primary" href="#positions" data-close-identity>先看招聘岗位</a></div>
+          </article>
+        </div>
+        <p class="gj-sync-note" role="status">直接浏览不会更改默认身份。</p>
+        <button type="button" class="gj-secondary" data-shell-action="retry-identity" hidden>重新读取</button>
+        <p class="gj-identity-error" data-identity-error role="status"></p>
+      </div>
+    </section>
+    <div id="sectionStatus" class="gj-section-status" role="status" hidden>
+      <span></span> <button type="button" class="gj-secondary" data-shell-action="retry-section" hidden>重新加载</button>
+    </div>
+    <nav id="admissionShortcuts" class="gj-inline-actions" aria-label="高考志愿快捷入口" hidden>
+      <a class="gj-secondary" href="#admissions/schools">查大学</a>
+      <a class="gj-secondary" href="#admissions/majors">查专业</a>
+      <a class="gj-secondary" href="#admissions/data">查询招生数据</a>
+      <a class="gj-secondary" href="#admissions/profile">高考信息</a>
+      <a class="gj-secondary" href="#admissions/plans">模拟填报</a>
+    </nav>
     <section id="admissionsApp" aria-label="高考志愿" hidden></section>
     <section id="growthApp" aria-label="成长规划" hidden></section>
     <section id="myApp" aria-label="我的高就" hidden></section>
-    <section id="careersApp" aria-label="央国企招聘" hidden>
-    <nav class="gj-career-nav" aria-label="招聘栏目"><a href="#positions" data-nav="board">招聘岗位</a><a href="#companies" data-nav="companies">企业名录</a><a href="#positions?search=实习">实习岗位</a><a href="#guide" data-nav="guide">求职指南</a><a href="#saved" data-nav="saved">我的收藏 <span id="savedCount"></span></a><a href="#tracking" data-nav="tracking">我的投递 <span id="trackCount"></span></a></nav>
+    <section id="careersApp" aria-label="央国企招聘" data-board-pending hidden>
+    <nav class="gj-career-nav" aria-label="招聘栏目"><a href="#positions?find=1" data-nav="board">招聘岗位</a><a href="#companies" data-nav="companies">企业名录</a><a href="#positions?search=实习">实习岗位</a><a href="#guide" data-nav="guide">求职指南</a><a href="#saved" data-nav="saved">我的收藏 <span id="savedCount"></span></a><a href="#tracking" data-nav="tracking">我的投递 <span id="trackCount"></span></a></nav>
     <section class="hero" aria-label="招聘信息概览">
       <canvas id="skyline" aria-hidden="true"></canvas>
       <div class="herocopy"><div class="season"><span></span>2027 届招聘季</div>
         <h1>央国企招聘</h1>
         <p>查报考条件和报名期限，跟进每一次投递。</p>
         <div class="herometrics" id="metrics"></div>
+      </div>
+    </section>
+    <section id="careerLanding" class="gj-career-start" aria-label="查找岗位" hidden>
+      <form role="search">
+        <input type="search" name="search" maxlength="80" placeholder="岗位、单位或专业" aria-label="岗位、单位、地点或专业" enterkeyhint="search">
+        <button class="gj-primary" type="submit">搜索岗位</button>
+      </form>
+      <div class="gj-career-links">
+        <a href="#positions?career=software-development">软件开发</a>
+        <a href="#positions?career=software-testing">软件测试</a>
+        <a href="#positions?career=electrical-automation">电气自动化</a>
+        <a href="#positions?career=ai-application">AI 应用</a>
+        <a href="#positions?find=1">浏览全部岗位 <span aria-hidden="true">→</span></a>
       </div>
     </section>
     <nav class="ct-nav" id="careerToolsNav" aria-label="求职工具"></nav>
@@ -72,14 +167,17 @@
     </section>
   </main>
   <footer class="shell"><span>高就 · 从专业选择到职业发展</span><span id="siteFooterNote">招生信息以考试院和高校发布为准，招聘报名以招聘原文为准。</span><a data-android-download href="./android.html">下载安卓版</a></footer>
-  <nav class="gj-bottom-nav" aria-label="手机主导航"><a href="#home" data-module="home">首页</a><a href="#admissions" data-module="admissions">志愿</a><a href="#positions" data-module="careers">就业</a><a href="./journey.html">生涯规划</a><a href="./graduate.html">毕业选岗</a><a href="#my" data-module="my">我的</a></nav>
+  <nav class="gj-bottom-nav" aria-label="手机主导航"><a href="#home">首页</a><a href="#admissions" aria-label="高考志愿">志愿</a><a href="#positions" aria-label="招聘就业">就业</a><a href="./journey.html" aria-label="生涯规划">生涯</a><a href="#growth" aria-label="成长规划">成长</a><a href="./graduate.html" aria-label="毕业选岗">选岗</a><a href="#my">我的</a></nav>
   <dialog id="detail"><div id="detailBody"></div></dialog>
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
-  <script src="./choices.js?v=identity-2"></script><script src="./jobs.js?v=20261130-national"></script><script src="./positions.js?v=20261130-national"></script><script src="./workbook.js?v=20261130-career-employer"></script><script src="./job-snapshot-client.js?v=20261212-jobs"></script><script src="./updates.js?v=shared-1-618a70b0e6c926d8"></script><script src="./art.js"></script><script src="./eligibility.js?v=choices-1"></script><script src="./deadlines.js?v=20261212-jobs"></script><script src="./tracker.js?v=prep-1"></script><script src="./compare.js?v=choices-1"></script><script src="./guidance.js?v=20261130-career"></script><script src="./start.js?v=1" data-app="./app.js?v=20261212-jobs"></script>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
-  <script data-account-component="sdk" src="./supabase-2.120.0.js"></script><script data-account-component="config" src="./account-config.js?v=journey-4"></script><script src="./account-service.js?v=identity-2"></script><script src="./resume-cloud.js?v=1"></script><script src="./account-ui.js?v=growth-2"></script>
-  <script src="./tool-profile.js?v=choices-1"></script><script src="./paper-catalog.js?v=20261201"></script><script src="./tool-papers.js?v=prep-1"></script><script src="./exam-guides.js?v=1"></script><script src="./exam-prep.js?v=1"></script><script src="./tool-guide.js?v=choices-1"></script><script src="./career-tools.js?v=prep-1"></script>
-  <script src="./admissions-data.js?v=national-3"></script><script src="./major-query.js?v=20261224-six"></script><script src="./admissions-facts.js?v=417"></script><script src="./school-profile.js?v=regional-20261220"></script><script src="./simulation.js?v=421"></script><script src="./admissions.js?v=421"></script><script src="./identity.js?v=identity-2"></script><script src="./site-shell.js?v=identity-2"></script>
-  <script type="module" src="./growth.js?v=20261212-jobs"></script>
+  <script defer src="./choices.js?v=identity-2"></script>
+  <script defer src="./identity.js?v=identity-2"></script>
+  <script defer src="./site-shell.js?v=instant-1"></script>
+  <script defer data-account-component="sdk" src="./supabase-2.120.0.js"></script>
+  <script defer data-account-component="config" src="./account-config.js?v=journey-4"></script>
+  <script defer src="./account-service.js?v=identity-2"></script>
+  <script defer src="./resume-cloud.js?v=1"></script>
+  <script defer src="./account-ui.js?v=growth-2"></script>
 </body></html>

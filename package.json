@@ -19,7 +19,7 @@
     "audit:business": "node --import tsx scripts/test/business-acceptance.ts",
     "check:release:full": "node scripts/test/release.mjs --full",
     "build:school-profile": "node scripts/build/school-profile.mjs dist",
-    "test:ui": "node tests/e2e/ui/school-profile.cjs && node tests/e2e/ui/major-schools.cjs"
+    "test:ui": "node tests/e2e/ui/instant-home.cjs && node tests/e2e/ui/school-profile.cjs && node tests/e2e/ui/major-schools.cjs"
   },
   "devDependencies": {
     "@noble/hashes": "1.8.0",

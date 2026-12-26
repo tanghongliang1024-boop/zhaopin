@@ -19,6 +19,7 @@ const steps=[
   ['node_modules/@playwright/test/cli.js','test'],
   ['node_modules/@playwright/test/cli.js','test','--config','tests/e2e/v2-ui.config.ts'],
   ['node_modules/@playwright/test/cli.js','test','--config','playwright.auth.config.ts'],
+  ['tests/e2e/ui/instant-home.cjs'],
   ['tests/e2e/ui/school-profile.cjs'],
   ['tests/e2e/ui/major-schools.cjs'],
   ['tests/e2e/ui/growth-evidence.cjs'],
@@ -27,5 +28,5 @@ const steps=[
   ['tests/e2e/ui/comparison-v4.cjs'],
   ['tests/e2e/ui/journey-v4-catalog.cjs'],
 ];
-for(const args of steps){console.log('\nRelease check: '+args.join(' '));const code=await new Promise(resolve=>{const school=['tests/e2e/ui/school-profile.cjs','tests/e2e/ui/major-schools.cjs'].includes(args[0]);const p=spawn(process.execPath,args,{stdio:'inherit',windowsHide:true,env:school?{...process.env,SITE_ROOT:'dist',...(process.platform==='win32'?{BROWSER_CHANNEL:'chrome'}:{})}:process.env});p.once('exit',resolve);p.once('error',()=>resolve(1));});if(code!==0){process.exitCode=1;break;}}
+for(const args of steps){console.log('\nRelease check: '+args.join(' '));const code=await new Promise(resolve=>{const mirrorUI=['tests/e2e/ui/instant-home.cjs','tests/e2e/ui/school-profile.cjs','tests/e2e/ui/major-schools.cjs'].includes(args[0]);const p=spawn(process.execPath,args,{stdio:'inherit',windowsHide:true,env:mirrorUI?{...process.env,SITE_ROOT:'dist',...(process.platform==='win32'?{BROWSER_CHANNEL:'chrome'}:{})}:process.env});p.once('exit',resolve);p.once('error',()=>resolve(1));});if(code!==0){process.exitCode=1;break;}}
 if(!process.exitCode)console.log(full?'V4 functional release checks passed. Admissions data completeness requires separate evidence.':'Pilot regression checks passed. V4 functional release checks require npm run check:release:full. No publication performed.');

@@ -58,7 +58,16 @@ final class VerifiedFixture {
 
     void useTestIssuer(Bridge bridge) {
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            private final java.util.concurrent.atomic.AtomicInteger traces = new java.util.concurrent.atomic.AtomicInteger();
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String path = request.getUrl().getPath();
+                if (path != null && path.matches("/(index\\.html|mobile/gate\\.js|site-shell\\.js|account-ui\\.js|jobs\\.js|positions\\.js|workbook\\.js|updates\\.js|app\\.js)")
+                    && traces.incrementAndGet() <= 36) {
+                    android.os.Bundle data = new android.os.Bundle();
+                    data.putString("gaojiuAsset", path);
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendStatus(2, data);
+                }
                 if ("/mobile/auth-keys.json".equals(request.getUrl().getPath()))
                     return new WebResourceResponse("application/json", "utf-8", new ByteArrayInputStream(keys));
                 return super.shouldInterceptRequest(view, request);

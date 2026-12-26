@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {test} from './fixtures/offline-board';
+import {openFullBoard,test} from './fixtures/offline-board';
 
 const auditAt=new Date('2026-12-12T20:27:00+08:00');
 
@@ -21,7 +21,7 @@ test('metadata refreshes cannot reopen corrected vacancies or create university 
   await expect(detail).toContainText('2026年12月1日 12:39:12');
   await expect(detail.locator('[data-calendar]')).toHaveCount(0);
   await page.getByRole('button',{name:'关闭详情',exact:true}).click();
-  await page.goto('/#positions');
+  await openFullBoard(page);
   await page.locator('#search').fill('武汉光迅科技股份有限公司 嵌入式软件工程师');
   await page.locator('#cards .articlebtn').click();
   await expect(detail).toContainText('报名期限待核实');
@@ -62,7 +62,7 @@ test('V2 electrical jobs and each corresponding detail agree after a source corr
 
 test('the Wuhan platform date stays visible as provenance without an employer reminder',async({page})=>{
   await page.clock.setFixedTime(auditAt);
-  await page.goto('/#positions');
+  await openFullBoard(page);
   await page.locator('#search').fill('武汉光迅科技股份有限公司 嵌入式软件工程师');
   const card=page.locator('#cards .articlebtn');
   await expect(card).toHaveCount(1);
@@ -77,7 +77,7 @@ test('the Wuhan platform date stays visible as provenance without an employer re
 
 test('open, rolling and unverified vacancies are counted separately on a narrow screen',async({page})=>{
   await page.clock.setFixedTime(auditAt);
-  await page.goto('/#positions');
+  await openFullBoard(page);
   const total=Number(await page.locator('#resultCount').innerText());
   const deadline=page.locator('#deadlineFilter');
   await deadline.selectOption('future');
@@ -104,7 +104,7 @@ test('a previously saved posting retains its original source and disables applic
       ';window.POSITIONS.find(row=>row.source==='+JSON.stringify(source)+').applyUrl='+JSON.stringify(source)+';'});
   });
   await page.clock.setFixedTime(new Date('2026-12-06T20:14:59+08:00'));
-  await page.goto('/#positions');
+  await openFullBoard(page);
   await page.locator('#search').fill('西安华山金属材料科技有限公司 人力资源专员');
   const card=page.locator('#cards .articlebtn');
   await expect(card).toHaveCount(1);

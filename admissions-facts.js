@@ -78,6 +78,10 @@
   function errorMarkup(message){return '<div class="ad-empty" role="alert"><h3>数据暂时未加载成功</h3><p>'+esc(message||'请检查网络连接后重试。')+'</p><button class="ad-secondary" data-facts-retry type="button">重新加载</button></div>';}
   function mountSummary(root,profile={}){
     const target=root.querySelector('[data-facts-summary]');if(!target)return;
+    if(window.GaojiuAdmissionsPreview?.manifest){
+      target.innerHTML=summaryMarkup(window.GaojiuAdmissionsPreview.manifest,profile);
+      return;
+    }
     const hash=location.hash;
     const current=()=>target.isConnected&&location.hash===hash;
     const load=()=>{

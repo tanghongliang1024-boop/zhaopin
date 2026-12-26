@@ -16,7 +16,8 @@
   document.getElementById('siteMain').prepend(context);
   function moduleForHash() {
     const key = location.hash.slice(1).split('?')[0];
-    if (!key || key === 'home') return 'home';
+    // The account SDK consumes key=value fragments after the entry links are available.
+    if (!key || key === 'home' || key.includes('=')) return 'home';
     if (key === 'admissions' || key.startsWith('admissions/')) return 'admissions';
     if (key === 'growth' || key.startsWith('growth/')) return 'growth';
     return key === 'my' ? 'my' : 'careers';
@@ -40,38 +41,49 @@
       positions: window.POSITIONS?.length
     };
   }
-  const formatCount = value => Number.isInteger(value) ? value.toLocaleString('zh-CN') : '—';
-  function entryStats(type) {
-    const counts = entryCounts();
-    const items = type === 'admissions'
-      ? [['schools','院校','所'],['majors','本科专业','个']]
-      : [['companies','就业企业','家'],['positions','需求岗位','个']];
-    return `<div class="gj-entry-stats"><dl aria-label="${names[type]}已收录数据">${items.map(([key,label,unit])=>`<div><dt>${label}</dt><dd><strong data-entry-count="${key}">${formatCount(counts[key])}</strong><span>${unit}</span></dd></div>`).join('')}</dl><p>${type==='admissions'?'已收录的院校与本科专业':'已收录的企业与岗位条目，非招聘人数'}</p></div>`;
-  }
   function refreshEntryCounts() {
     const counts = entryCounts();
-    document.querySelectorAll('[data-entry-count]').forEach(el=>{el.textContent = formatCount(counts[el.dataset.entryCount]);});
+    document.querySelectorAll('[data-entry-count]').forEach(el=>{
+      const count=counts[el.dataset.entryCount];
+      if(Number.isInteger(count))el.textContent=count.toLocaleString('zh-CN');
+    });
   }
-  function chooserContent(modal = false) {
-    const state = identity.state();
-    const title=state.canChoose&&state.identity?'切换你的默认身份':'你现在主要想做什么？';
+  // The same links stay clickable (and focused) while account state resolves.
+  function syncChooser(root) {
+    const state=identity.state();
     let note=state.owner?'默认身份跟随当前账号保存，登录其他设备后也会恢复。':'未登录时保存在此浏览器，登录后使用账号自己的默认身份。';
-    if (!state.canChoose) {
-      note=!state.ready?'正在读取登录状态和默认身份。':state.phase==='offline'?'浏览器当前离线，联网后可以重新读取默认身份。':'暂未读到账号的默认身份，可以稍后重新读取。';
-      note+=' 先浏览不会更改已保存的身份。';
+    if(!state.canChoose) {
+      note=state.ready?(state.phase==='offline'?'浏览器当前离线，联网后可以重新读取默认身份。':'暂未读到账号的默认身份，可以稍后重新读取。'):'';
+      note+='直接浏览不会更改默认身份。';
     }
-    const cards=['admissions','careers'].map(type=>{
-      const admission=type==='admissions';
-      const action=state.canChoose
-        ? `<button type="button" class="gj-primary" data-choose-identity="${type}">${state.identity===type?'保留此身份并进入':'设为默认并进入'}</button>`
-        : `<a class="gj-primary" href="${admission?'#admissions':'#positions'}" data-close-identity>${admission?'先看高考志愿':'先看招聘岗位'}</a>`;
-      const current=state.canChoose&&state.identity===type?'当前默认身份':state.canChoose&&!state.identity&&state.suggested===type?'你上次查看的模块 · 请确认选择':'';
-      return `<article class="gj-entry-card ${admission?'gj-admission-entry':''}"><span class="gj-audience">${admission?'高中生与家长':'大学生与毕业生'}</span><h2>${names[type]}</h2><p>${admission?'查院校、选专业，整理自己的志愿方案。':'找央国企岗位、准备考试，跟进每一次投递。'}</p>${entryStats(type)}${current?`<p class="gj-identity-current">${current}</p>`:''}${action}</article>`;
-    }).join('');
-    const retry=state.ready&&!state.canChoose?'<button type="button" class="gj-secondary" data-shell-action="retry-identity">重新读取</button>':'';
-    return `<div class="gj-welcome"><h${modal?'2':'1'} ${modal?'id="identityDialogTitle"':''}>${title}</h${modal?'2':'1'}><p>${state.canChoose?'选择一次，以后默认进入对应首页。随时可以在顶部或“我的”切换。':'选择本次要浏览的内容。'}</p></div><div class="gj-entry-grid">${cards}</div><p class="gj-sync-note" role="status">${note}</p>${retry}<p class="gj-identity-error" data-identity-error role="status"></p>`;
+    root.querySelector('.gj-sync-note').textContent=note;
+    root.querySelector('[data-shell-action="retry-identity"]').hidden=!state.ready||state.canChoose;
+    for(const card of root.querySelectorAll('[data-entry]')) {
+      const type=card.dataset.entry, actions=card.querySelector('.gj-entry-actions');
+      const current=state.canChoose&&state.identity===type;
+      const suggested=state.canChoose&&!state.identity&&state.suggested===type;
+      let button=actions.querySelector('button');
+      if(!state.canChoose)button?.remove();
+      else {
+        if(!button) {
+          button=document.createElement('button');
+          button.type='button';
+          button.className='gj-secondary';
+          button.dataset.chooseIdentity=type;
+          actions.append(button);
+        }
+        button.textContent=current?'保留此身份并进入':'设为默认并进入';
+      }
+      card.querySelector('.gj-identity-current')?.remove();
+      if(current||suggested) {
+        const tip=document.createElement('p');
+        tip.className='gj-identity-current';
+        tip.textContent=current?'当前默认身份':'你上次查看的模块 · 请确认选择';
+        actions.after(tip);
+      }
+    }
   }
-  function home() {sections.home.innerHTML = `<div class="gj-portal">${chooserContent()}</div>`;}
+  function home() {syncChooser(sections.home);}
   function profileCard(type) {
     return type === 'admissions' ? `<section class="gj-profile-card"><h2>高考信息</h2><p>${esc(candidateSummary())}</p><ul class="gj-record-links"><li><a href="#admissions/profile">考生资料 <small>省份 · 选科 · 成绩</small></a></li><li><a href="#admissions/plans">我的志愿草稿</a></li><li><a href="#admissions/schools?favorites=1">收藏的院校</a></li><li><a href="#admissions/majors?favorites=1">收藏的专业</a></li></ul></section>` : `<section class="gj-profile-card"><h2>我的求职档案</h2><p>${esc(careerSummary())}</p><ul class="gj-record-links"><li><a href="#positions?preferences=1">选岗偏好 <small>届别 · 专业 · 工作地</small></a></li><li><button type="button" data-shell-action="resume">我的简历</button></li><li><a href="#saved">岗位与公告收藏</a></li><li><a href="#tracking">我的投递与考试安排</a></li><li><button type="button" data-shell-action="papers">试卷资料与练习记录</button></li></ul></section>`;
   }
@@ -91,18 +103,198 @@
     links.splice(links.length-1,0,['./journey.html','生涯规划'],['#growth','成长规划'],['./graduate.html','毕业选岗']);
     function isActive(href) {
       if(href==='#growth') return current==='growth';
-      if(href==='#home') return current==='home'||(active==='admissions'&&location.hash==='#admissions')||(active==='careers'&&['#positions','#board'].includes(location.hash));
+      if(href==='#home') return current==='home'||(active==='admissions'&&location.hash==='#admissions')||(active==='careers'&&location.hash==='#positions');
       if(href==='#admissions/schools')return /^#admissions\/(school|major)/.test(location.hash);
       if(href==='#admissions/plans')return location.hash.startsWith(href);
-      if(href==='#positions?find=1')return current==='careers'&&!['#positions','#board','#tracking'].includes(location.hash);
+      if(href==='#positions?find=1')return current==='careers'&&!['#positions','#tracking'].includes(location.hash);
       return location.hash===href;
     }
-    document.querySelectorAll('.gj-global-nav,.gj-bottom-nav').forEach(nav=>{nav.style.setProperty('--gj-nav-count',String(links.length));nav.innerHTML=links.map(([href,label])=>`<a href="${href}"${isActive(href)?' class="active" aria-current="page"':''}>${label}</a>`).join('');});
+    const shortNames={'高考志愿':'志愿','招聘就业':'就业','生涯规划':'生涯','成长规划':'成长','毕业选岗':'选岗','院校专业':'院校','志愿方案':'方案','找岗位':'岗位','我的投递':'投递'};
+    document.querySelectorAll('.gj-global-nav,.gj-bottom-nav').forEach(nav=>{
+      const compact=nav.classList.contains('gj-bottom-nav');
+      nav.style.setProperty('--gj-nav-count',String(links.length));
+      nav.innerHTML=links.map(([href,label])=>`<a href="${href}" aria-label="${label}"${isActive(href)?' class="active" aria-current="page"':''}>${compact?shortNames[label]||label:label}</a>`).join('');
+    });
     const cross = active && ['admissions','careers'].includes(current) && current!==active;
-    context.hidden = current==='growth' || (!cross && (Boolean(active)||current==='home'));
-    context.innerHTML = cross ? `<span>正在查看${current==='careers'?'招聘内容':'高考志愿'}，默认身份仍为${names[active]}。</span><a href="#home">返回${names[active]}首页</a>` : `<span>${state.ready?'确认默认身份后，下次直接进入你的首页。':'正在读取默认身份，可以继续浏览。'}</span><button type="button" data-shell-action="switch-identity">选择身份</button>`;
+    context.hidden=!cross;
+    context.innerHTML=cross?`<span>正在查看${current==='careers'?'招聘内容':'高考志愿'}，默认身份仍为${names[active]}。</span><a href="#home">返回${names[active]}首页</a>`:'';
   }
   function syncNote() {document.querySelectorAll('[data-shell-sync]').forEach(el=>{el.textContent=window.GaojiuChoices?.describe()||'资料保存在此浏览器。';});}
+  // Each URL runs once. Failed requests can be retried without executing a
+  // partially successful workbook or registering handlers a second time.
+  const resources=new Map();
+  function loadAsset(source,decorative) {
+    const key=source.getAttribute('src')||source.getAttribute('href');
+    const schedule=start=>window.GaojiuBundledAssets?.enqueue(start,navigation,decorative) ?? start();
+    const previous=resources.get(key);
+    if(previous?.visit===navigation)return previous.request;
+    // When two visits need the same live request, retain its place in the
+    // new queue so a second large table cannot overtake it.
+    if(previous?.started)return schedule(()=>previous.request);
+    const entry={visit:navigation,started:false};
+    const attach=()=>new Promise((resolve,reject)=>{
+      if(entry.visit!==navigation){reject(new Error('Left section before loading '+key));return;}
+      entry.started=true;
+      const el=document.createElement(source.localName);
+      for(const attr of source.attributes)el.setAttribute(attr.name,attr.value);
+      el.onload=()=>resolve();
+      el.onerror=()=>{el.remove();reject(new Error(key));};
+      document.head.append(el);
+    });
+    entry.request=schedule(attach);
+    resources.set(key,entry);
+    entry.request.catch(()=>{if(resources.get(key)===entry)resources.delete(key);});
+    return entry.request;
+  }
+  function loadGroup(id) {
+    return Promise.all(Array.from(document.getElementById(id).content.children,
+      source=>loadAsset(source,id==='careerArt')));
+  }
+  const accountReady=window.GaojiuAccount?Promise.resolve():
+    new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const loadPapers=()=>loadGroup('examMaterials').then(()=>loadGroup('paperTools'));
+  async function loadBoard(visit) {
+    await Promise.all([
+      loadGroup('boardBase').then(()=>visit===navigation?loadGroup('boardWorkbook'):null),
+      loadGroup('boardFeatures')
+    ]);
+    if(visit!==navigation)return;
+    await loadGroup('boardUpdates');
+    await window.JOB_UPDATES_READY;
+    if(visit===navigation)await loadGroup('boardApp');
+  }
+  function loadAdmissions(path) {
+    const required=[loadGroup('admissionsCore')];
+    if(['schools','school','majors','major','plans','data'].includes(path))required.push(loadGroup('admissionsDirectory'));
+    if(path==='data')required.push(loadGroup('admissionsQuery'));
+    if(path==='school')required.push(loadGroup('schoolProfile'));
+    return Promise.all(required);
+  }
+  const sectionStatus=document.getElementById('sectionStatus');
+  const retrySection=sectionStatus.querySelector('button');
+  function feedback(message='',retry=null) {
+    sectionStatus.hidden=!message;
+    sectionStatus.querySelector('span').textContent=message;
+    retrySection.hidden=!retry;
+    retrySection.onclick=retry;
+  }
+  let navigation=0, toolRequest=0;
+  const toolFeedback=document.createElement('div');
+  toolFeedback.hidden=true;
+  toolFeedback.className='gj-section-status';
+  toolFeedback.setAttribute('role','status');
+  function clearToolFailure() {
+    toolFeedback.remove();
+    toolFeedback.replaceChildren();
+  }
+  function toolFailure(host,message,retry) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='gj-secondary';
+    button.textContent='重试';
+    button.onclick=retry;
+    toolFeedback.replaceChildren(message,button);
+    toolFeedback.hidden=false;
+    host.append(toolFeedback);
+  }
+  function careerExtras(visit) {
+    // Neither the decoration nor the tool menu is required to search jobs.
+    const menu=document.getElementById('careerToolsNav');
+    loadGroup('careerTools').then(()=>{
+      if(menu.contains(toolFeedback))clearToolFailure();
+    }).catch(()=>{
+      if(visit===navigation)toolFailure(menu,'求职工具暂时无法打开。',()=>careerExtras(visit));
+    });
+    const skyline=document.getElementById('skyline');
+    if(window.GaojiuBundledAssets&&matchMedia('(max-width:760px)').matches)skyline.hidden=true;
+    else loadGroup('careerArt').then(()=>{if(visit===navigation)skyline.hidden=false;})
+      .catch(()=>{if(visit===navigation)skyline.hidden=true;});
+  }
+  async function openCareerTool(name,options) {
+    const request=++toolRequest, visit=navigation, owner=identity.state().owner;
+    // Job details may change in the same route while exam materials arrive.
+    const detail=()=>document.querySelector('#detail[open] #dialogTitle');
+    const source=detail();
+    const current=()=>visit===navigation&&request===toolRequest&&owner===identity.state().owner&&source===detail();
+    clearToolFailure();
+    try {
+      if(name==='exam') {
+        await loadGroup('examMaterials');
+        await loadGroup('examPractice');
+        if(current())window.ExamPrep.open(options);
+        return;
+      }
+      const views={resume:'profileTool',assessment:'profileTool',guide:'guideTool'};
+      const view=name==='papers'?loadPapers():views[name]?loadGroup(views[name]):null;
+      await Promise.all([loadGroup('careerTools'),view]);
+      if(current())window.CareerTools.open(name,options);
+    } catch {
+      if(!current())return;
+      // The dialog is reused. Keep a retry with the content that requested it.
+      const host=source?.closest('#detailBody')||document.querySelector('#careerToolsDialog[open] [data-tool]')||
+        (moduleForHash()==='my'?sections.my:document.getElementById('careerToolsNav'));
+      toolFailure(host,'求职工具加载失败。',()=>{
+        if(current())openCareerTool(name,options);
+        else clearToolFailure();
+      });
+    }
+  }
+  // Legacy board controls call this entry until the real exam module takes over.
+  window.ExamPrep={open:role=>openCareerTool('exam',role)};
+  window.openGaojiuResume=()=>openCareerTool('resume');
+  window.openGaojiuPapers=options=>openCareerTool('papers',options);
+
+  const careerLanding=document.getElementById('careerLanding');
+  careerLanding.querySelector('form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const search=event.target.elements.search.value.trim();
+    location.hash='positions?'+new URLSearchParams(search?{search}:{find:'1'});
+  });
+  async function showSection(current,visit) {
+    const route=location.hash.split('?')[0];
+    const landing=location.hash==='#positions';
+    sections.careers.toggleAttribute('data-landing',landing);
+    careerLanding.hidden=!landing;
+    feedback();
+    clearToolFailure();
+    const deferExtras=current==='careers'&&!landing&&!!window.GaojiuBundledAssets;
+    if(current==='careers'&&!deferExtras)careerExtras(visit);
+    try {
+      if(current==='admissions') {
+        const path=route.split('/')[1];
+        sections.admissions.hidden=true;
+        document.getElementById('admissionShortcuts').hidden=!!path;
+        if(path)feedback('正在读取高考志愿资料…');
+        await loadAdmissions(path);
+        if(visit!==navigation)return;
+        sections.admissions.hidden=false;
+        window.GaojiuAdmissions.render();
+        document.getElementById('admissionShortcuts').hidden=true;
+      } else if(current==='careers'&&!landing) {
+        if(!boardReady)feedback('正在读取岗位明细…');
+        await loadBoard(visit);
+        if(visit===navigation)preferences();
+      } else if(current==='growth') {
+        const jobs=route==='#growth/jobs';
+        sections.growth.hidden=true;
+        sections.growth.toggleAttribute('data-jobs-pending',jobs&&!boardReady);
+        if(jobs&&!boardReady)feedback('正在读取岗位明细…');
+        await Promise.all([accountReady,jobs?loadBoard(visit):null]);
+        if(visit!==navigation)return;
+        await loadGroup('growthModule');
+        if(visit!==navigation)return;
+        sections.growth.removeAttribute('data-jobs-pending');
+        sections.growth.hidden=false;
+        window.dispatchEvent(new Event('gaojiu:growth-route'));
+      }
+      if(visit===navigation)feedback();
+    } catch {
+      if(visit===navigation)feedback('此栏目的资源加载失败。可以重试，或先浏览其他栏目。',render);
+    } finally {
+      if(deferExtras&&visit===navigation)careerExtras(visit);
+    }
+  }
+  let boardReady=false;
   function preferences() {
     if(moduleForHash()!=='careers')return;
     const params = new URLSearchParams(location.hash.split('?')[1]);
@@ -110,7 +302,15 @@
     if(params.get('preferences')==='1') {
       box.open=true;
       if(box.querySelector('form'))requestAnimationFrame(()=>{box.scrollIntoView({block:'start'});box.querySelector('[name=year]')?.focus({preventScroll:true});});
-    } else if(params.get('find')==='1') requestAnimationFrame(()=>{document.getElementById('results').scrollIntoView({block:'start'});document.getElementById('search').focus({preventScroll:true});});
+    } else if(location.hash.startsWith('#positions?')&&['find','search','career','major'].some(key=>params.has(key))) {
+      const visit=navigation;
+      requestAnimationFrame(()=>{
+        if(visit!==navigation)return;
+        document.getElementById('results').scrollIntoView({block:'start'});
+        if(params.get('find')==='1'&&matchMedia('(pointer:fine)').matches)
+          document.getElementById('search').focus({preventScroll:true});
+      });
+    }
   }
   function resolveHome() {
     const state=identity.state();
@@ -129,15 +329,22 @@
     chrome();
     if(current==='home')home();
     if(current==='my')my();
-    if(current==='admissions')window.GaojiuAdmissions?.render();
-    if(current==='growth')window.dispatchEvent(new Event('gaojiu:growth-route'));
-    preferences();
+    document.getElementById('admissionShortcuts').hidden=true;
+    showSection(current,++navigation);
   }
   function openChooser() {
     const wasOpen=chooser.open, focused=document.activeElement;
     const chosen=chooser.contains(focused)?focused.dataset.chooseIdentity:null;
     const action=chooser.contains(focused)?focused.dataset.shellAction:null;
-    chooser.innerHTML=`<div class="gj-dialog-head"><span>默认使用身份</span><button type="button" data-shell-action="close-identity" aria-label="关闭身份选择">×</button></div>${chooserContent(true)}`;
+    chooser.innerHTML='<div class="gj-dialog-head"><span>默认使用身份</span><button type="button" data-shell-action="close-identity" aria-label="关闭身份选择">×</button></div>';
+    const panel=sections.home.querySelector('.gj-portal').cloneNode(true);
+    const heading=document.createElement('h2');
+    heading.id='identityDialogTitle';
+    heading.textContent=identity.state().identity?'切换你的默认身份':'你现在主要想做什么？';
+    panel.querySelector('h1').replaceWith(heading);
+    panel.querySelector('[data-identity-error]').textContent='';
+    chooser.append(panel);
+    syncChooser(chooser);
     if(!chooser.open)chooser.showModal();
     if(wasOpen) {
       const target=chosen?chooser.querySelector(`[data-choose-identity="${chosen}"]`):action?chooser.querySelector(`[data-shell-action="${action}"]`):null;
@@ -153,7 +360,10 @@
     }
     if(event.target.closest('[data-close-identity]'))chooser.close();
     const action=event.target.closest('[data-shell-action]')?.dataset.shellAction;
-    if(action==='account')window.GaojiuAccount?.signInUI();
+    if(action==='account'||(event.target.closest('#accountEntry')&&!window.GaojiuAccount?.signInUI)) {
+      const visit=navigation;
+      accountReady.then(()=>{if(visit===navigation)window.GaojiuAccount?.signInUI();});
+    }
     if(action==='resume')window.openGaojiuResume?.();
     if(action==='papers')window.openGaojiuPapers?.();
     if(action==='switch-identity')openChooser();
@@ -192,8 +402,11 @@
   });
   document.addEventListener('gaojiu:choices-changed',()=>{if(moduleForHash()==='my')my();});
   document.addEventListener('gaojiu:choices-status',syncNote);
-  document.addEventListener('gaojiu:recruitment-ready',()=>{refreshEntryCounts();preferences();});
-  if(window.JOB_UPDATES_READY)Promise.resolve(window.JOB_UPDATES_READY).then(refreshEntryCounts);
-  window.GaojiuShell={moduleForHash,render};
+  document.addEventListener('gaojiu:recruitment-ready',()=>{
+    boardReady=true;
+    sections.careers.removeAttribute('data-board-pending');
+    refreshEntryCounts();
+  });
+  window.GaojiuShell={moduleForHash,render,openCareerTool,accountReady};
   render();
 })();

@@ -28,6 +28,29 @@ async function activate(id) {
   const content = screen.content;
   const scripts = [...content.querySelectorAll('script')];
   for (const script of scripts) script.remove();
+  // The installed app serves local files through the WebView bridge. Finish
+  // mounting the account controls first, then open one asset at a time.
+  let startAssets;
+  const ready = new Promise(resolve => { startAssets = resolve; });
+  let queue, activeVisit;
+  window.GaojiuBundledAssets = {
+    enqueue(load, visit, decorative) {
+      // A new route should never wait behind a file from a previous route.
+      if (activeVisit !== visit) {
+        activeVisit = visit;
+        queue = ready;
+      }
+      const result = queue.then(() => {
+        if (leaving || id !== account.user()?.id || Date.now() >= expiresAt)
+          throw new Error('Account changed during local asset loading');
+        return load();
+      });
+      // Artwork can wait for the controls, but a new action must not wait
+      // for artwork. A failed read must not block the next request either.
+      if (!decorative) queue = result.catch(() => {});
+      return result;
+    }
+  };
   gate.remove();
   screen.replaceWith(content);
   for (const original of scripts) {
@@ -48,6 +71,7 @@ async function activate(id) {
     });
   }
   adaptAccountDialog();
+  startAssets();
 }
 
 async function update() {
