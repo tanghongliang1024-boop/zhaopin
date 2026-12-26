@@ -1,3 +1,5 @@
+import {schoolIntroduction,type SchoolIntroduction,type SchoolIntroductionFacts} from './school-introduction';
+
 export type DesignationKey = 'project985' | 'project211' | 'doubleFirstClass';
 export type VerificationStatus = 'yes' | 'no' | 'unknown';
 export interface SchoolProfileSchool {
@@ -14,6 +16,7 @@ export interface ProfileSource { id: string; title: string; url: string; year: n
 export interface DesignationList { complete: boolean; sourceIds: readonly string[]; schoolCodes: readonly string[]; edition?: string; }
 export interface ProvincialDesignation { verifiedAt?: string; labels: readonly string[]; sourceIds: readonly string[]; }
 export interface SchoolRegistry {
+  introductions?: Readonly<Record<string,SchoolIntroductionFacts>>;
   verifiedAt: string;
   provincialVerifiedAt?: string;
   lists: Partial<Record<DesignationKey, DesignationList>>;
@@ -31,6 +34,7 @@ export interface DesignationResult {
   sources: readonly ProfileSource[];
 }
 export interface SchoolProfile {
+  introduction: SchoolIntroduction|null;
   basicTags: readonly string[];
   featureTags: readonly {key: string; label: string}[];
   name: string;
@@ -114,6 +118,7 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
   const facts=[{label:'院校代码',value:code||'待核实'},{label:'所在地',value:location||'待核实'},{label:'办学层次',value:level||'待核实'},{label:'主管部门',value:supervisor||'待核实'},{label:'办学性质',value:ownership||'待核实（目录未标注）'}];
   const sources=[...new Map([...designations.flatMap(d=>d.sources),...(provincialLabels.length?regionalSources:[]),...attributeSources,...(hasStrong?strongSources:[])].map(s=>[s.id,{...s}])).values()];
   return {
+    introduction:schoolIntroduction(school,registry?.introductions),
     name,summary,facts,designations,confirmedTypes,basicTags,featureTags,
     priorityStatus:confirmedTypes.length?'yes':'unknown',
     provincialStatus:provincialLabels.length||priorityLabels.includes('省重点')?'yes':'unknown',provincialLabels,sources,
