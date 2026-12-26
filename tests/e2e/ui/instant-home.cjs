@@ -210,6 +210,34 @@ test('presentation hints preserve stored filters on reload while explicit shared
   assert.deepEqual(errors,[]);
 });
 
+for (const switchJob of [false,true]) test('a failed exam request can retry only on its original job (switch='+switchJob+')',async t => {
+  let attempt=0;
+  const {page,errors}=await visit(t,{hash:'#positions?find=1',mobile:true,intercept:async(file,route)=>{
+    if(file==='paper-catalog.js' && ++attempt===1){await route.abort();return true;}
+  }});
+  const jobs=page.locator('#cards .articlebtn');
+  const prep=page.locator('#detail').getByRole('button',{name:'准备笔试',exact:true}).first();
+  const retry=page.locator('#detail').getByRole('button',{name:'重试',exact:true});
+  await jobs.first().click();
+  const first=await page.locator('#dialogTitle').innerText();
+  await prep.click();
+  await expect(retry).toBeVisible();
+  if (switchJob) {
+    await page.getByRole('button',{name:'关闭详情',exact:true}).click();
+    await jobs.nth(1).click();
+    await expect(page.locator('#dialogTitle')).not.toHaveText(first);
+    await expect(retry).toHaveCount(0);
+    await prep.click();
+  } else {
+    await retry.click();
+  }
+  const expected=await page.locator('#dialogTitle').innerText();
+  await expect(page.locator('#examPrepDialog')).toBeVisible();
+  await expect(page.locator('#examPrepDialog')).toContainText(expected);
+  assert.equal(attempt,2);
+  assert.deepEqual(errors,[]);
+});
+
 test('late exam material never opens over another job, and preparation still works on demand',async t => {
   const delay=gate();
   const {page,noDownloads,requests,errors}=await visit(t,{hash:'#positions?find=1',

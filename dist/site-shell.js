@@ -174,6 +174,10 @@
   toolFeedback.hidden=true;
   toolFeedback.className='gj-section-status';
   toolFeedback.setAttribute('role','status');
+  function clearToolFailure() {
+    toolFeedback.remove();
+    toolFeedback.replaceChildren();
+  }
   function toolFailure(host,message,retry) {
     const button=document.createElement('button');
     button.type='button';
@@ -189,7 +193,7 @@
     loadGroup('careerArt').catch(()=>{document.getElementById('skyline').hidden=true;});
     const menu=document.getElementById('careerToolsNav');
     loadGroup('careerTools').then(()=>{
-      if(menu.contains(toolFeedback))toolFeedback.hidden=true;
+      if(menu.contains(toolFeedback))clearToolFailure();
     }).catch(()=>{
       if(visit===navigation)toolFailure(menu,'求职工具暂时无法打开。',()=>careerExtras(visit));
     });
@@ -200,7 +204,7 @@
     const detail=()=>document.querySelector('#detail[open] #dialogTitle');
     const source=detail();
     const current=()=>visit===navigation&&request===toolRequest&&owner===identity.state().owner&&source===detail();
-    toolFeedback.hidden=true;
+    clearToolFailure();
     try {
       if(name==='exam') {
         await loadGroup('examMaterials');
@@ -214,9 +218,13 @@
       if(current())window.CareerTools.open(name,options);
     } catch {
       if(!current())return;
-      const host=document.querySelector('dialog[open]')||
+      // The dialog is reused. Keep a retry with the content that requested it.
+      const host=source?.closest('#detailBody')||document.querySelector('#careerToolsDialog[open] [data-tool]')||
         (moduleForHash()==='my'?sections.my:document.getElementById('careerToolsNav'));
-      toolFailure(host,'求职工具加载失败。',()=>openCareerTool(name,options));
+      toolFailure(host,'求职工具加载失败。',()=>{
+        if(current())openCareerTool(name,options);
+        else clearToolFailure();
+      });
     }
   }
   // Legacy board controls call this entry until the real exam module takes over.
@@ -236,7 +244,7 @@
     sections.careers.toggleAttribute('data-landing',landing);
     careerLanding.hidden=!landing;
     feedback();
-    toolFeedback.hidden=true;
+    clearToolFailure();
     if(current==='careers')careerExtras(visit);
     try {
       if(current==='admissions') {
