@@ -24,10 +24,12 @@
   "devDependencies": {
     "@noble/hashes": "1.8.0",
     "@playwright/test": "1.65.2",
+    "@types/jsdom": "21.1.7",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "embedded-postgres": "17.12.0-beta.19",
     "esbuild": "0.28.2",
+    "jsdom": "26.1.0",
     "pg": "8.23.1",
     "supabase": "3.5.0",
     "tsx": "4.23.15",
