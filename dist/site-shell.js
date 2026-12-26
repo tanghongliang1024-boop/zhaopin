@@ -126,13 +126,14 @@
   function loadAsset(source) {
     const key=source.getAttribute('src')||source.getAttribute('href');
     if(!resources.has(key)) {
-      const request=new Promise((resolve,reject)=>{
+      const attach=()=>new Promise((resolve,reject)=>{
         const el=document.createElement(source.localName);
         for(const attr of source.attributes)el.setAttribute(attr.name,attr.value);
         el.onload=()=>resolve();
         el.onerror=()=>{el.remove();reject(new Error(key));};
         document.head.append(el);
       });
+      const request=window.GaojiuBundledAssets?.enqueue(attach) ?? attach();
       resources.set(key,request);
       request.catch(()=>resources.delete(key));
     }

@@ -28,6 +28,22 @@ async function activate(id) {
   const content = screen.content;
   const scripts = [...content.querySelectorAll('script')];
   for (const script of scripts) script.remove();
+  // The installed app serves local files through the WebView bridge. Finish
+  // mounting the account controls first, then open one asset at a time.
+  let startAssets;
+  let queue = new Promise(resolve => { startAssets = resolve; });
+  window.GaojiuBundledAssets = {
+    enqueue(load) {
+      const result = queue.then(() => {
+        if (leaving || id !== account.user()?.id || Date.now() >= expiresAt)
+          throw new Error('Account changed during local asset loading');
+        return load();
+      });
+      // A missing optional asset must not stop the next request.
+      queue = result.catch(() => {});
+      return result;
+    }
+  };
   gate.remove();
   screen.replaceWith(content);
   for (const original of scripts) {
@@ -48,6 +64,7 @@ async function activate(id) {
     });
   }
   adaptAccountDialog();
+  startAssets();
 }
 
 async function update() {

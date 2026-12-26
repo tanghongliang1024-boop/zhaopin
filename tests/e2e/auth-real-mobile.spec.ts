@@ -54,6 +54,43 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
     });
     expect(workspace.revision).toBe(0);
     expect(workspace.roles).toEqual([]);
+    // Exercise the installed deep link used by graduate.html. Hold each local
+    // file at the WebView boundary, without timers or relying on network speed.
+    function barrier() {
+      let release!: () => void;
+      const promise = new Promise<void>(resolve => { release = resolve; });
+      return {promise, release};
+    }
+    const holdAccount = barrier();
+    const holdJobs = barrier();
+    // The queue must proceed even if an optional decorative asset is missing.
+    await installed.route('**/art.js*', route => route.abort());
+    await installed.route('**/account-ui.js*', async route => {
+      await holdAccount.promise;
+      await route.fallback();
+    });
+    await installed.route('**/jobs.js*', async route => {
+      await holdJobs.promise;
+      await route.fallback();
+    });
+    const accountRequest = installed.waitForRequest('**/account-ui.js*');
+    const jobsRequest = installed.waitForRequest('**/jobs.js*');
+    await installed.goto(site + '/index.html#positions?career=datacenter-operations', {waitUntil:'commit'});
+    const mountedFiles = () => installed.locator('head > script[src]').evaluateAll(nodes =>
+      nodes.map(script => new URL((script as HTMLScriptElement).src).pathname));
+    try {
+      await accountRequest;
+      expect(await mountedFiles()).not.toContain('/jobs.js');
+      holdAccount.release();
+      await jobsRequest;
+      expect(await mountedFiles()).not.toContain('/positions.js');
+    } finally {
+      holdAccount.release();
+      holdJobs.release();
+    }
+    await expect(installed.locator('#careerFilter')).toHaveValue('datacenter-operations');
+    await expect(installed.locator('#skyline')).toHaveAttribute('hidden', '');
+    await expect(installed.locator('#cards .articlebtn').first()).toBeVisible();
     await installed.goto(site + '/index.html#my');
     await expect(installed.locator('#accountEntry')).toHaveText('我的账号');
     await installed.locator('#accountEntry').click();
