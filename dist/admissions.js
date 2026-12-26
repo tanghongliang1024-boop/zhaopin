@@ -4,7 +4,7 @@
   if (!root) return;
   const keys = {profile:'gaojiu:admissions-profile:1',plans:'gaojiu:admissions-plans:1',favorites:'gaojiu:admissions-favorites:1'};
   const provinces = '北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
-  const subjects = ['物理','历史','化学','生物','思想政治','地理'];
+  const subjects = ['物理','历史','化学','生物','思想政治','地理','技术'];
   const years = ['2026','2027','2028'];
   const ui = {query:'',province:'',category:'',level:'',page:1,onlyFavorites:false,route:'',notice:'',error:false,pickSchool:'',pickMajor:'',planId:'',drafts:new Map()};
   const facts = () => window.GaojiuAdmissionsFacts;
@@ -108,18 +108,28 @@
   }
   function subjectHint(form) {
     const {province,track}=form.elements;
+    const mode=GaojiuSimulation.subjectMode(province.value,track.value);
+    const box=form.querySelector('.ad-subjects');
+    box.hidden=!mode;
+    box.dataset.mode=mode;
+    const technology=box.querySelector('[value="技术"]');
+    technology.parentElement.hidden=province.value!=='浙江';
+    if(technology.parentElement.hidden)technology.checked=false;
+    const labels=box.querySelectorAll('.ei-row>span');
+    labels[0].textContent=mode==='3+3'?'选考科目':'首选科目';
+    labels[1].textContent=mode==='3+3'?'任选三门':'再选科目';
     const selected=[...form.querySelectorAll('[name=subjects]:checked')].map(el=>el.value);
     const grouped=GaojiuSimulation.grouped(province.value,track.value);
     const inputs=[...form.querySelectorAll('[name=subjects]')];
-    for(const input of inputs)input.disabled=grouped && !input.checked &&
-      GaojiuSimulation.secondaryFull(selected,input.value);
+    for(const input of inputs)input.disabled=!mode || input.parentElement.hidden || (!input.checked && (mode==='3+3'?selected.length>=3:GaojiuSimulation.secondaryFull(selected,input.value)));
     const fields=form.elements, art=fields.examType.value==='艺术类';
     form.dataset.kind=art?'art':'ordinary';
     const meta=GaojiuSimulation.examFacts(province.value,fields.year.value,selected,art,fields.culture.value,fields.artScore.value);
     fields.combined.value=meta.combined;
     fields.score.disabled=fields.rank.disabled=art;
     fields.culture.disabled=fields.artScore.disabled=!art;
-    fields.score.max=grouped?'750':'1000';
+    fields.score.max=mode==='3+1+2'?'750':'1000';
+    if(province.value&&!mode)form.querySelector('.ei-more').open=true;
     const ordinary=grouped && !art && fields.batch.value==='本科批';
     form.querySelector('.ei-custom').hidden=!ordinary;
     const lines=[meta.undergraduate,meta.vocational];
@@ -146,8 +156,8 @@
         output.textContent=range?candidate.year+' 年同分位次 '+range.join('–')+' 名，可手动输入实际位次。':'未收录对应分数的精确位次，可手动输入。';
       }).catch(()=>{if(output.request===request)output.textContent='位次查询失败，可手动输入。';});
     }
-    hint.hidden=!grouped || !GaojiuSimulation.subjectError(province.value,track.value,selected);
-    hint.textContent=grouped?(GaojiuSimulation.subjectError(province.value,track.value,selected)||'选科组合已填齐'):'';
+    hint.hidden=!mode || !GaojiuSimulation.subjectError(province.value,track.value,selected);
+    hint.textContent=mode?(GaojiuSimulation.subjectError(province.value,track.value,selected)||'选科组合已填齐'):'';
     form.querySelector('.ad-subjects').classList.toggle('ad-grouped',grouped);
   }
   function examInformation() {
@@ -347,6 +357,7 @@
         culture:art?clean(fd.get('culture'),12):'',artScore:art?clean(fd.get('artScore'),12):'',province:clean(fd.get('province')),year:clean(fd.get('year')),track:clean(fd.get('track')),subjects:fd.getAll('subjects').filter(s=>subjects.includes(s)),scoreMode:fd.get('scoreMode')==='official'?'official':'estimate',score:clean(fd.get('score'),12),rank:clean(fd.get('rank'),12)};
       const p={...getProfile()};
       for(const [key,value] of Object.entries(submitted))if(changedField(form,key)||p[key]===undefined)p[key]=value;
+      if(!GaojiuSimulation.subjectMode(p.province,p.track))p.subjects=[];
       p.customize=event.submitter?.name==='custom' && GaojiuSimulation.ordinaryPreview(p);
       if(p.examType==='艺术类'){
         p.score='';p.rank='';p.artCategory='美术与设计类';
@@ -432,7 +443,7 @@
       const el=event.target, form=el.closest('form');
       if(form.id==='ad-profile-form' && el.name==='rank')el.dataset.manual='yes';
       if(form.id==='ad-profile-form' && ['score','province','year','track','subjects','examType','culture','artScore','batch','scoreMode'].includes(el.name)){
-        if(el.name==='subjects' && el.checked && GaojiuSimulation.grouped(form.elements.province.value,form.elements.track.value)){
+        if(el.name==='subjects' && el.checked && GaojiuSimulation.subjectMode(form.elements.province.value,form.elements.track.value)==='3+1+2'){
           for(const other of form.querySelectorAll('[name=subjects]:checked')){
             if(GaojiuSimulation.replacesFirst(el.value,other.value))other.checked=false;
           }

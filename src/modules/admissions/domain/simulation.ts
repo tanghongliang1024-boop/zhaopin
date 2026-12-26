@@ -3,7 +3,13 @@
     return ['湖南','湖北','江西'].includes(province) && track === '新高考选科';
   }
   export function subjectError(province: string, track: string, subjects: readonly string[]): string {
-    if (!grouped(province, track)) return '';
+    const mode=subjectMode(province,track);
+    if (!mode) return '';
+    if(mode==='3+3'){
+      const allowed=['物理','历史','化学','生物','思想政治','地理'];
+      if(province==='浙江')allowed.push('技术');
+      return subjects.length===3 && new Set(subjects).size===3 && subjects.every(s=>allowed.includes(s))?'':'选考科目请选择 3 门';
+    }
     const first = subjects.filter(s => s === '物理' || s === '历史');
     const rest = new Set(subjects.filter(s => ['化学','生物','思想政治','地理'].includes(s)));
     if (first.length !== 1) return '首选科目请在物理和历史中选择 1 门';
@@ -122,4 +128,10 @@ export function shortlist(items:ReturnType<typeof recommend>['items']) {
     used.add(pick.plan.schoolName!);
     return [pick];
   });
+}
+
+export function subjectMode(province:string,track:string) {
+  if(track!=='新高考选科')return '';
+  if(['北京','上海','天津','浙江','山东','海南'].includes(province))return '3+3';
+  return '河北 山西 内蒙古 辽宁 吉林 黑龙江 江苏 安徽 福建 江西 河南 湖北 湖南 广东 广西 重庆 四川 贵州 云南 陕西 甘肃 青海 宁夏'.split(' ').includes(province)?'3+1+2':'';
 }

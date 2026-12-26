@@ -32,7 +32,8 @@ var GaojiuSimulation = (() => {
     schoolGroups: () => schoolGroups,
     secondaryFull: () => secondaryFull,
     shortlist: () => shortlist,
-    subjectError: () => subjectError
+    subjectError: () => subjectError,
+    subjectMode: () => subjectMode
   });
 
   // src/modules/admissions/domain/simulation.ts
@@ -40,7 +41,13 @@ var GaojiuSimulation = (() => {
     return ["\u6E56\u5357", "\u6E56\u5317", "\u6C5F\u897F"].includes(province) && track === "\u65B0\u9AD8\u8003\u9009\u79D1";
   }
   function subjectError(province, track, subjects) {
-    if (!grouped(province, track)) return "";
+    const mode = subjectMode(province, track);
+    if (!mode) return "";
+    if (mode === "3+3") {
+      const allowed = ["\u7269\u7406", "\u5386\u53F2", "\u5316\u5B66", "\u751F\u7269", "\u601D\u60F3\u653F\u6CBB", "\u5730\u7406"];
+      if (province === "\u6D59\u6C5F") allowed.push("\u6280\u672F");
+      return subjects.length === 3 && new Set(subjects).size === 3 && subjects.every((s) => allowed.includes(s)) ? "" : "\u9009\u8003\u79D1\u76EE\u8BF7\u9009\u62E9 3 \u95E8";
+    }
     const first = subjects.filter((s) => s === "\u7269\u7406" || s === "\u5386\u53F2");
     const rest = new Set(subjects.filter((s) => ["\u5316\u5B66", "\u751F\u7269", "\u601D\u60F3\u653F\u6CBB", "\u5730\u7406"].includes(s)));
     if (first.length !== 1) return "\u9996\u9009\u79D1\u76EE\u8BF7\u5728\u7269\u7406\u548C\u5386\u53F2\u4E2D\u9009\u62E9 1 \u95E8";
@@ -144,6 +151,11 @@ var GaojiuSimulation = (() => {
       used.add(pick.plan.schoolName);
       return [pick];
     });
+  }
+  function subjectMode(province, track) {
+    if (track !== "\u65B0\u9AD8\u8003\u9009\u79D1") return "";
+    if (["\u5317\u4EAC", "\u4E0A\u6D77", "\u5929\u6D25", "\u6D59\u6C5F", "\u5C71\u4E1C", "\u6D77\u5357"].includes(province)) return "3+3";
+    return "\u6CB3\u5317 \u5C71\u897F \u5185\u8499\u53E4 \u8FBD\u5B81 \u5409\u6797 \u9ED1\u9F99\u6C5F \u6C5F\u82CF \u5B89\u5FBD \u798F\u5EFA \u6C5F\u897F \u6CB3\u5357 \u6E56\u5317 \u6E56\u5357 \u5E7F\u4E1C \u5E7F\u897F \u91CD\u5E86 \u56DB\u5DDD \u8D35\u5DDE \u4E91\u5357 \u9655\u897F \u7518\u8083 \u9752\u6D77 \u5B81\u590F".split(" ").includes(province) ? "3+1+2" : "";
   }
 
   // src/modules/admissions/web/recommendations.ts
