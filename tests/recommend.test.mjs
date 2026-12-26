@@ -71,3 +71,32 @@ test('定制按冲稳保取最接近组线的不同学校，缺档不补造',()=
  assert.deepEqual(picks(fixture.slice(0,4)),[['冲','甲',-4]]);
  assert.deepEqual(picks([plan]),[]);
 });
+
+test('物化必选不能遗漏任一科，专项不混入，合作办学保持分类',()=>{
+ const xt={...plan,subjectRequirements:'物化必选'};
+ assert.equal(run({},[xt]).items.length,1);
+ assert.equal(run({subjects:['物理','生物','地理']},[xt]).items.length,0);
+ const coop={...plan,admissionType:'中外合作办学',majorName:'药学(中外合作办学)'};
+ assert.equal(run({},[coop]).items[0].kind,'中外合作办学');
+ assert.equal(run({},[{...coop,admissionType:'普通类'}]).items[0].kind,'中外合作办学');
+ assert.equal(run({},[{...coop,admissionType:'国家专项计划'}]).items.length,0);
+});
+test('同分末位比较尊重手填位次，跨年不取值',()=>{
+ const point={...rank,score:598,cumulative:20000};
+ assert.equal(run({},[rank,point,plan,line]).items[0].rankDelta,1124);
+ assert.equal(run({rank:'18500'},[rank,point,plan,line]).items[0].rankDelta,1500);
+ assert.equal(run({},[rank,{...point,year:2025},plan,line]).items[0].rankDelta,null);
+ assert.equal(run({rank:'1'},[rank,point,plan,line]).items[0].rankDelta,null);
+});
+
+test('历史专业记录排除跨校、同年、跨省、专项、组级与科类混用',()=>{
+ const prev={...line,year:2025,level:'major',majorName:'数学',admissionType:'普通类',groupCode:''};
+ const others=[{year:2026},{province:'湖北'},{level:'group'},{schoolName:'乙大学'},{category:'历史类'},{admissionType:'国家专项计划'},{majorName:'数学类'}];
+ assert.deepEqual(sim.majorHistory([prev,...others.map(o=>({...prev,...o}))],plan,2025),[prev]);
+ assert.deepEqual(sim.majorHistory([{...prev,year:2026}],plan,2026),[]);
+});
+test('投档线仅供检索，同年省科类独立，不能推成推荐专业',()=>{
+ const refs=[line,{...line,category:'历史类'},{...line,year:2025},{...line,province:'广东'}];
+ assert.deepEqual(sim.filingReferences(refs,'湖南','2026','物理类','甲'),[line]);
+ assert.equal(run({},refs).items.length,0);
+});
