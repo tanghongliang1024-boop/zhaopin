@@ -26,11 +26,21 @@ const fs=require('node:fs');
    const hint=page.locator('.exam-range');
    await hint.filter({hasText:/18384.*18876/}).waitFor();
    await f('rank').fill('18500');
+   await page.evaluate(()=>{
+     const api=window.GaojiuAdmissionsFacts;
+     const original=api.recommendationData;
+     api.recommendationData=(...args)=>{
+       api.recommendationData=original;
+       return new Promise(resolve=>{window.finishOld=()=>resolve({records:[]})});
+     };
+   });
    await f('score').fill('601');
    assert.equal(await f('rank').inputValue(),'');
    await f('score').fill('600');
    await hint.filter({hasText:/18384.*18876/}).waitFor();
    await f('rank').fill('18500');
+   await page.evaluate(()=>window.finishOld());
+   assert.match(await hint.innerText(),/18384.*18876/,'旧分数迟到不得覆盖新位次');
    await page.getByRole('button',{name:'模拟填报',exact:true}).click();
    await page.waitForURL('**/#admissions/plans');
    assert.equal(await page.evaluate(()=>GaojiuAdmissions.getProfile().rank),'18500');
@@ -42,6 +52,7 @@ const fs=require('node:fs');
      assert.ok((await toggle.innerText()).includes(label));
      await toggle.click();
      assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+     if(['冲','稳'].includes(value))assert.equal(await preview.locator('article').count(),0);
      if(value!=='全部')assert.equal(await preview.locator('article [data-tier]:not([data-tier="'+value+'"])').count(),0);
    }
    await preview.locator('[data-rec-search]').fill('武汉大学');
@@ -146,6 +157,21 @@ const fs=require('node:fs');
      return title;
    });
    assert.match(finalTitle,/江西 2026/);
+   // 湖南物理类普通本科武汉大学 107 组最低分 642，按同年分差演练。
+   for(const [score,band] of [['641','冲'],['642','稳'],['652','保']]){
+     await page.evaluate(()=>location.hash='admissions/profile');
+     await f('province').selectOption('湖南');
+     await f('year').selectOption('2026');
+     await f('score').fill(score);
+     await page.locator('#ad-profile-form .exam-start').click();
+     await preview.locator('[data-rec-search]').fill('武汉大学');
+     await preview.locator('[data-band="'+band+'"]').click();
+     const hit=preview.locator('article').filter({hasText:'107 组'});
+     assert.equal(await hit.count(),1,score+' 必须命中 107 组');
+     assert.equal(await hit.locator('[data-tier]').getAttribute('data-tier'),band);
+     assert.match(await hit.innerText(),/642 分/);
+     assert.equal(await preview.locator('article [data-tier]:not([data-tier="'+band+'"])').count(),0);
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS',width);
  }

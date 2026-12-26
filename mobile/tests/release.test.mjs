@@ -17,6 +17,8 @@ test('the distributed package upgrades the public 4.1.18 APK and matches its dow
   assert.equal(version, '4.1.19');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
+  assert.doesNotMatch(landing,/档案推荐|高考档案/);
+  assert.match(landing,/高考信息.*选科.*位次/);
   assert.equal(lock.version, version);
   assert.equal(lock.packages[''].version, version);
   assert.ok(landing.includes('href="' + releases + '/download/android-v' + version + '/gaojiu-v' + version + '.apk"'));

@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
  await page.addScriptTag({path:'admissions.js'});
  await page.evaluate(()=>GaojiuAdmissions.render());
  const field=n=>page.locator('[name="'+n+'"]');
- assert.equal(await page.locator('#ad-profile-form').count(),1,'首次模拟应直接填写档案');
+ assert.equal(await page.locator('#ad-profile-form').count(),1,'首次模拟应直接填写高考信息');
  await field('province').selectOption('湖南');
  await field('year').selectOption('2027');
  await field('track').selectOption('新高考选科');
@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
  await field('score').fill('555');
  await page.click('#ad-profile-form button[type=submit]');
  {
-   assert.equal(await page.locator('#ad-profile-form').count(),1,'湖南新高考不可同时选物理历史');
+   assert.equal(await page.locator('#ad-profile-form').count(),1,'湖南新高考缺少再选时不可提交');
    await subject('物理').check();
    await subject('化学').check();
    await subject('生物').check();
