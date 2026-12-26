@@ -100,3 +100,33 @@ test('投档线仅供检索，同年省科类独立，不能推成推荐专业',
  assert.deepEqual(sim.filingReferences(refs,'湖南','2026','物理类','甲'),[line]);
  assert.equal(run({},refs).items.length,0);
 });
+
+test('湖南普通本科缺批次须有唯一普通本科首投组佐证',()=>{
+  const source={...plan,batch:undefined,educationLevel:'普通本科',admissionType:'普通',groupCode:'111',schoolName:'首都师范大学'};
+  const proof={...line,schoolName:source.schoolName,groupCode:'111',groupName:'第111组',minScore:606};
+  const find=(patch={},lines=[proof],profilePatch={})=>run(profilePatch,[rank,{...source,...patch},...lines]).items;
+  assert.equal(find().length,1);
+  assert.equal(find()[0].plan.batch,'本科批');
+  assert.equal(find()[0].band,'冲');
+  assert.equal(source.batch,undefined);
+  for(const patch of [{batch:'提前批'},{educationLevel:undefined},{admissionType:'国家专项'},{groupCode:undefined}])
+    assert.equal(find(patch).length,0);
+  for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'},{groupCode:'112'},{schoolName:'乙大学'},{groupName:'第111组(国家专项)'},{batch:'提前批'},{round:'征集志愿'},{minScore:undefined}])
+    assert.equal(find({},[{...proof,...patch}]).length,0);
+  assert.equal(find({},[proof,proof]).length,0);
+  assert.equal(find({},[],{}).length,0);
+  assert.equal(find({},[proof],{subjects:['物理','地理','生物']}).length,0);
+});
+
+test('湖南2026首师大官网第17表与省首投表2123、2124行交叉核对',async()=>{
+  const {readdirSync,readFileSync}=await import('node:fs');
+  const db=new URL('../admissions-db/',import.meta.url);
+  const rows=readdirSync(db).filter(f=>/^province-43-(plan|admission|rank)-2026-.*\.json$/.test(f))
+    .flatMap(f=>JSON.parse(readFileSync(new URL(f,db),'utf8')).records);
+  const groups=sim.schoolGroups(run({},rows).items.filter(x=>x.plan.schoolName==='首都师范大学'));
+  assert.deepEqual(groups.map(g=>[g[0].plan.groupCode,g[0].line.minScore,g[0].lineRank,g[0].band,
+    g.map(x=>[x.plan.majorName,x.plan.planCount]).sort()]),[
+    ['111',606,16047,'冲',[['数学与应用数学(教育部拔尖计划实验班)',2],['数学类(数理实验班)',4]].sort()],
+    ['112',608,15151,'冲',[['人工智能(拔尖创新班)',1],['人工智能',3],['电子信息工程',2],['计算机科学与技术',2],['大数据管理与应用',1]].sort()]
+  ]);
+});

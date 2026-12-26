@@ -94,7 +94,13 @@ var GaojiuSimulation = (() => {
     const conflict = rankInput !== null && (!range || rankInput < range[0] || rankInput > range[1]);
     const score = conflict ? null : scoreInput ?? row?.score ?? null;
     const lines = scoped.filter((r) => r.type === "admission");
-    const items = scoped.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(r.admissionType || "") && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
+    const plans = scoped.filter((r) => r.type === "plan").map((plan) => {
+      if (plan.province !== "\u6E56\u5357" || plan.batch !== void 0 || plan.educationLevel !== "\u666E\u901A\u672C\u79D1" || plan.admissionType !== "\u666E\u901A" || !/^\d{3}$/.test(plan.groupCode || "")) return plan;
+      const proof = groupLine(plan, lines);
+      if (proof?.batch !== "\u672C\u79D1\u6279" || proof.groupName !== `\u7B2C${plan.groupCode}\u7EC4`) return plan;
+      return { ...plan, batch: proof.batch, admissionType: "\u666E\u901A\u7C7B" };
+    });
+    const items = plans.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(r.admissionType || "") && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
       const line = groupLine(plan, lines);
       const delta = line && score !== null && Number.isFinite(score) && score >= 0 && score <= 750 ? score - line.minScore : null;
       const band = delta === null ? "\u5F85\u6838" : delta < -20 ? "\u9AD8\u98CE\u9669" : delta < 0 ? "\u51B2" : delta < 10 ? "\u7A33" : "\u4FDD";
