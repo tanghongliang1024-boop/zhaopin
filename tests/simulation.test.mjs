@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {subjectError,duplicate,audit} from '../src/modules/admissions/domain/simulation.ts';
-for(const region of ['湖南','湖北','江西']){
+for(const region of ['湖南','湖北','江西','广东']){
   test(region+'首选一门再选两门',()=>{
     const check=(...values)=>subjectError(region,'新高考选科',values);
     assert.match(check('物理','历史','生物'),/首选/);
@@ -13,6 +13,11 @@ for(const region of ['湖南','湖北','江西']){
     assert.equal(check('物理','生物','化学'),'');
   });
 }
+test('3+3 任意三科，技术仅浙江',()=>{
+  assert.match(subjectError('北京','新高考选科',['化学','历史']),/3/);
+  assert.match(subjectError('北京','新高考选科',['化学','物理','技术']),/3/);
+  assert.equal(subjectError('浙江','新高考选科',['历史','物理','技术']),'');
+});
 test('其他模式不强制分组',()=>{
   assert.equal(subjectError('浙江','新高考选科',['历史','物理','化学']),'');
   assert.equal(subjectError('湖南','尚未确定',[]),'');

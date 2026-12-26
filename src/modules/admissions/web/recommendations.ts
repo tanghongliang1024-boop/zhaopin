@@ -1,10 +1,11 @@
-import {recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import {shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 export * from '../domain/simulation';
 
 type Entry={schoolId:string;majorId:string;groupCode:string;note:string};
 type Directory={id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
+  customize?:boolean;
   filters:{mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;opened?:string};
   profile:Candidate;
   manage?:()=>void;
@@ -79,6 +80,15 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       node('p','仅展示已收录且能核对选科的普通类本科计划。组线同分末位取自同年一分一段表。职业关键词按专业目录标签筛选，不代表就业率。缺少唯一对应组线或可用分数时标为待核。数据版本 '+packet.version));
     if(result.row)details.append(evidence(result.row));
     host.append(details);
+    if(o.customize && !reference){
+      const picks=node('section','','exam-picks');
+      picks.append(node('h3','定制方案'),node('p','每档按组线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
+      for(const item of shortlist(items)){
+        picks.append(node('article',item.band+' · '+item.plan.schoolName+' · '+(item.plan.groupCode||'待核')+' 组 · '+item.plan.majorName));
+      }
+      if(!picks.querySelector('article'))picks.append(node('p','暂无可分档的方案，请核对成绩和数据年份。'));
+      host.append(picks);
+    }
     type Item=typeof items[number];
     function asEntry(item:Item):Entry{
       const {plan}=item;

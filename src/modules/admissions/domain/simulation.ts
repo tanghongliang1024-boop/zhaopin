@@ -3,7 +3,13 @@
     return ['湖南','湖北','江西'].includes(province) && track === '新高考选科';
   }
   export function subjectError(province: string, track: string, subjects: readonly string[]): string {
-    if (!grouped(province, track)) return '';
+    const mode=subjectMode(province,track);
+    if (!mode) return '';
+    if(mode==='3+3'){
+      const allowed=['物理','历史','化学','生物','思想政治','地理'];
+      if(province==='浙江')allowed.push('技术');
+      return subjects.length===3 && new Set(subjects).size===3 && subjects.every(s=>allowed.includes(s))?'':'选考科目请选择 3 门';
+    }
     const first = subjects.filter(s => s === '物理' || s === '历史');
     const rest = new Set(subjects.filter(s => ['化学','生物','思想政治','地理'].includes(s)));
     if (first.length !== 1) return '首选科目请在物理和历史中选择 1 门';
@@ -97,4 +103,35 @@ export function replacesFirst(next:string, previous:string):boolean {
 }
 export function secondaryFull(selected:string[], value:string):boolean {
   return !primary.includes(value) && selected.filter(s=>!primary.includes(s)).length>=2;
+}
+
+export function examFacts(province:string, year:string, selected:string[], art:boolean, culture:string, test:string) {
+  const hunan=province==='湖南' && year==='2026';
+  const physics=selected.includes('物理'), history=selected.includes('历史');
+  const known=hunan && physics!==history;
+  const valid=(s:string,max:number)=>s.trim()!=='' && Number.isFinite(Number(s)) && Number(s)>=0 && Number(s)<=max;
+  return {
+    undergraduate:art?(hunan?'文化 320 分 · 统考 197 分':''):known?(physics?'400 分':'446 分'):'',
+    vocational:!art && known?'200 分':'',
+    combined:art && hunan && valid(culture,750) && valid(test,300)
+      ? ((Number(culture)*3+Number(test)*7)/10).toFixed(1):''
+  };
+}
+export function ordinaryPreview(p:{examType?:string;batch?:string}) {
+  return (!p.examType||p.examType==='普通类') && (!p.batch||p.batch==='本科批');
+}
+export function shortlist(items:ReturnType<typeof recommend>['items']) {
+  const used=new Set<string>();
+  return ['冲','稳','保'].flatMap(band=>{
+    const pick=items.find(i=>i.band===band && i.plan.schoolName && !used.has(i.plan.schoolName));
+    if(!pick)return [];
+    used.add(pick.plan.schoolName!);
+    return [pick];
+  });
+}
+
+export function subjectMode(province:string,track:string) {
+  if(track!=='新高考选科')return '';
+  if(['北京','上海','天津','浙江','山东','海南'].includes(province))return '3+3';
+  return '河北 山西 内蒙古 辽宁 吉林 黑龙江 江苏 安徽 福建 江西 河南 湖北 湖南 广东 广西 重庆 四川 贵州 云南 陕西 甘肃 青海 宁夏'.split(' ').includes(province)?'3+1+2':'';
 }

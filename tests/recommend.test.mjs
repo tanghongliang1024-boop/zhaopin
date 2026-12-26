@@ -61,3 +61,13 @@ test('组线同分末位严格限定年份、省份和科类，不拿分数段�
    assert.equal(run({},[plan,line,{...point,...patch}]).items[0].lineRank,null);
  assert.equal(run({},[plan,line,point,point]).items[0].lineRank,null);
 });
+test('定制按冲稳保取最接近组线的不同学校，缺档不补造',()=>{
+ const fixture=[['甲',604],['甲',600],['乙',598],['丙',583],['丁',589],['戊',630]].flatMap(([schoolName,minScore],i)=>{
+   const groupCode=String(101+i);
+   return [{...plan,schoolName,groupCode},{...line,schoolName,groupCode,minScore}];
+ });
+ const picks=rows=>sim.shortlist(run({},rows).items).map(i=>[i.band,i.plan.schoolName,i.delta]);
+ assert.deepEqual(picks(fixture),[['冲','甲',-4],['稳','乙',2],['保','丁',11]]);
+ assert.deepEqual(picks(fixture.slice(0,4)),[['冲','甲',-4]]);
+ assert.deepEqual(picks([plan]),[]);
+});
