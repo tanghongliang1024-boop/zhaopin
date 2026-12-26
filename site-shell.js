@@ -125,19 +125,22 @@
   const resources=new Map();
   function loadAsset(source) {
     const key=source.getAttribute('src')||source.getAttribute('href');
-    if(!resources.has(key)) {
-      const attach=()=>new Promise((resolve,reject)=>{
-        const el=document.createElement(source.localName);
-        for(const attr of source.attributes)el.setAttribute(attr.name,attr.value);
-        el.onload=()=>resolve();
-        el.onerror=()=>{el.remove();reject(new Error(key));};
-        document.head.append(el);
-      });
-      const request=window.GaojiuBundledAssets?.enqueue(attach) ?? attach();
-      resources.set(key,request);
-      request.catch(()=>resources.delete(key));
-    }
-    return resources.get(key);
+    const previous=resources.get(key);
+    if(previous?.started||previous?.visit===navigation)return previous.request;
+    const entry={visit:navigation,started:false};
+    const attach=()=>new Promise((resolve,reject)=>{
+      if(entry.visit!==navigation){reject(new Error('Left section before loading '+key));return;}
+      entry.started=true;
+      const el=document.createElement(source.localName);
+      for(const attr of source.attributes)el.setAttribute(attr.name,attr.value);
+      el.onload=()=>resolve();
+      el.onerror=()=>{el.remove();reject(new Error(key));};
+      document.head.append(el);
+    });
+    entry.request=window.GaojiuBundledAssets?.enqueue(attach,entry.visit) ?? attach();
+    resources.set(key,entry);
+    entry.request.catch(()=>{if(resources.get(key)===entry)resources.delete(key);});
+    return entry.request;
   }
   function loadGroup(id) {
     return Promise.all(Array.from(document.getElementById(id).content.children,loadAsset));
@@ -191,13 +194,16 @@
   }
   function careerExtras(visit) {
     // Neither the decoration nor the tool menu is required to search jobs.
-    loadGroup('careerArt').catch(()=>{document.getElementById('skyline').hidden=true;});
     const menu=document.getElementById('careerToolsNav');
     loadGroup('careerTools').then(()=>{
       if(menu.contains(toolFeedback))clearToolFailure();
     }).catch(()=>{
       if(visit===navigation)toolFailure(menu,'求职工具暂时无法打开。',()=>careerExtras(visit));
     });
+    const skyline=document.getElementById('skyline');
+    if(window.GaojiuBundledAssets&&matchMedia('(max-width:760px)').matches)skyline.hidden=true;
+    else loadGroup('careerArt').then(()=>{if(visit===navigation)skyline.hidden=false;})
+      .catch(()=>{if(visit===navigation)skyline.hidden=true;});
   }
   async function openCareerTool(name,options) {
     const request=++toolRequest, visit=navigation, owner=identity.state().owner;
@@ -246,7 +252,8 @@
     careerLanding.hidden=!landing;
     feedback();
     clearToolFailure();
-    if(current==='careers')careerExtras(visit);
+    const deferExtras=current==='careers'&&!landing&&!!window.GaojiuBundledAssets;
+    if(current==='careers'&&!deferExtras)careerExtras(visit);
     try {
       if(current==='admissions') {
         const path=route.split('/')[1];
@@ -278,6 +285,8 @@
       if(visit===navigation)feedback();
     } catch {
       if(visit===navigation)feedback('此栏目的资源加载失败。可以重试，或先浏览其他栏目。',render);
+    } finally {
+      if(deferExtras&&visit===navigation)careerExtras(visit);
     }
   }
   let boardReady=false;

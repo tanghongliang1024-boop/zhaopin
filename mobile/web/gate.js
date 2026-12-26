@@ -31,9 +31,15 @@ async function activate(id) {
   // The installed app serves local files through the WebView bridge. Finish
   // mounting the account controls first, then open one asset at a time.
   let startAssets;
-  let queue = new Promise(resolve => { startAssets = resolve; });
+  const ready = new Promise(resolve => { startAssets = resolve; });
+  let queue, activeVisit;
   window.GaojiuBundledAssets = {
-    enqueue(load) {
+    enqueue(load, visit) {
+      // A new route should never wait behind a file from a previous route.
+      if (activeVisit !== visit) {
+        activeVisit = visit;
+        queue = ready;
+      }
       const result = queue.then(() => {
         if (leaving || id !== account.user()?.id || Date.now() >= expiresAt)
           throw new Error('Account changed during local asset loading');

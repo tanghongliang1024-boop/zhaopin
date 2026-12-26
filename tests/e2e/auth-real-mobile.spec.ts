@@ -61,8 +61,40 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
       const promise = new Promise<void>(resolve => { release = resolve; });
       return {promise, release};
     }
+    const jobLink = site + '/index.html#positions?career=datacenter-operations';
+    for (const blocked of ['account-ui.js', 'jobs.js']) {
+      const switching = await mobile.newPage();
+      const pause = barrier();
+      const files:string[] = [];
+      switching.on('request', request => files.push(new URL(request.url()).pathname));
+      await switching.route('**/'+blocked+'*', async route => {
+        await pause.promise;
+        await route.fallback();
+      });
+      try {
+        const requested = switching.waitForRequest('**/'+blocked+'*');
+        await switching.goto(jobLink, {waitUntil:'commit'});
+        await requested;
+        await switching.locator('.brand').click();
+        await switching.locator('#portalApp a[href="#admissions"]').click();
+        await expect(switching).toHaveURL(site + '/index.html#admissions');
+        if (blocked === 'account-ui.js') pause.release();
+        // A file already being read by a previous route can't hold the new route.
+        await expect.soft(switching.locator('#admissionsApp [data-plan-years]').first()).toBeVisible();
+        pause.release();
+        await expect(switching.locator('#admissionsApp [data-plan-years]').first()).toBeVisible();
+        if (blocked === 'account-ui.js') expect.soft(files).not.toContain('/jobs.js');
+        expect.soft(files).not.toContain('/art.js');
+        for (const file of ['/positions.js','/workbook.js','/updates.js','/app.js'])
+          expect.soft(files).not.toContain(file);
+      } finally {
+        pause.release();
+        await switching.close();
+      }
+    }
     const holdAccount = barrier();
     const holdJobs = barrier();
+    await installed.setViewportSize({width:820,height:844});
     // The queue must proceed even if an optional decorative asset is missing.
     await installed.route('**/art.js*', route => route.abort());
     await installed.route('**/account-ui.js*', async route => {
@@ -75,7 +107,7 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
     });
     const accountRequest = installed.waitForRequest('**/account-ui.js*');
     const jobsRequest = installed.waitForRequest('**/jobs.js*');
-    await installed.goto(site + '/index.html#positions?career=datacenter-operations', {waitUntil:'commit'});
+    await installed.goto(jobLink, {waitUntil:'commit'});
     const mountedFiles = () => installed.locator('head > script[src]').evaluateAll(nodes =>
       nodes.map(script => new URL((script as HTMLScriptElement).src).pathname));
     try {
@@ -84,6 +116,7 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
       holdAccount.release();
       await jobsRequest;
       expect(await mountedFiles()).not.toContain('/positions.js');
+      expect.soft(await mountedFiles()).not.toContain('/art.js');
     } finally {
       holdAccount.release();
       holdJobs.release();
@@ -91,12 +124,19 @@ test('a verified browser account can sign in to the packaged V4 page and reopen 
     await expect(installed.locator('#careerFilter')).toHaveValue('datacenter-operations');
     await expect(installed.locator('#skyline')).toHaveAttribute('hidden', '');
     await expect(installed.locator('#cards .articlebtn').first()).toBeVisible();
+    await expect(installed.locator('#careerToolsNav [data-career-tool=resume]')).toBeVisible();
+    await installed.setViewportSize({width:390,height:844});
     await installed.goto(site + '/index.html#my');
     await expect(installed.locator('#accountEntry')).toHaveText('我的账号');
     await installed.locator('#accountEntry').click();
     await installed.locator('[data-logout]').click();
     await expect(gate).toBeVisible();
     await installed.goBack();
+    await expect(gate).toBeVisible();
+    await expect(installed).toHaveURL(jobLink);
+    await expect(installed.locator('#careersApp, #careerFilter, #cards')).toHaveCount(0);
+    await installed.goBack();
+    await expect(installed).toHaveURL(site + '/journey.html');
     await expect(gate).toBeVisible();
     await expect(installed.locator('#journey')).toHaveCount(0);
   } finally { await mobile.close(); }
