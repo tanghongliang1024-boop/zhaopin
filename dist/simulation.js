@@ -763,7 +763,8 @@ var GaojiuSimulation = (() => {
         if (first.rankDelta !== null) metric("\u7EC4\u7EBF\u6BD4\u6211", first.rankDelta === 0 ? "\u540C\u4F4D\u6B21" : (first.rankDelta < 0 ? "\u9760\u524D " : "\u9760\u540E ") + Math.abs(first.rankDelta) + " \u540D");
         if (first.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") el.append(node("p", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66 \xB7 \u8BF7\u6838\u5BF9\u5B66\u8D39\u3001\u5916\u8BED\u53CA\u57F9\u517B\u5730\u70B9", "rec-warning"));
         const condition = admissionWarning(plan);
-        if (rows.length === 1 && mode === "\u9662\u6821" && condition) el.append(node("p", condition, "rec-warning"));
+        const previewWarning = rows.length === 1 && mode === "\u9662\u6821" && condition ? node("p", condition, "rec-warning") : null;
+        if (previewWarning) el.append(previewWarning);
         if (info2?.admissionsUrl && /^https?:\/\//.test(info2.admissionsUrl)) {
           const link = doc.createElement("a");
           link.textContent = "\u62DB\u751F\u5B98\u7F51 \u2197";
@@ -787,6 +788,7 @@ var GaojiuSimulation = (() => {
           let setOpen2 = function(open) {
             toggle.setAttribute("aria-expanded", String(open));
             panel.hidden = !open;
+            if (previewWarning) previewWarning.hidden = open;
             if (open && !panel.childElementCount) panel.append(...rows.map(detail));
           };
           var setOpen = setOpen2;

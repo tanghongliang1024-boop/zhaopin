@@ -107,6 +107,16 @@ const fs=require('node:fs');
         const tips=await filter.locator('.rec-major .rec-warning').innerText();
         assert.equal(tips.match(/转专业/g)?.length,1,'兰大中外转专业限制不重复');
         assert.match(tips,/单独招生/);
+        const warningCount=async()=>assert.equal((await filter.innerText()).match(/转专业/g)?.length,1,'整卡只展示一次转专业限制');
+        await warningCount();
+        const toggle=filter.getByRole('button',{name:/可填专业/});
+        await toggle.click();
+        await warningCount();
+        await toggle.click();
+        await warningCount();
+        await filter.locator('.rec-major summary').first().click();
+        assert.match(await filter.innerText(),/入校后不允许转专业/);
+
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    }

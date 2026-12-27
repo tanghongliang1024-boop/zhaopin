@@ -389,7 +389,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
       if(first.kind==='中外合作办学')el.append(node('p','中外合作办学 · 请核对学费、外语及培养地点','rec-warning'));
       const condition=admissionWarning(plan);
-      if(rows.length===1&&mode==='院校'&&condition)el.append(node('p',condition,'rec-warning'));
+      const previewWarning=rows.length===1&&mode==='院校'&&condition?node('p',condition,'rec-warning'):null;
+      if(previewWarning)el.append(previewWarning);
       if(info?.admissionsUrl && /^https?:\/\//.test(info.admissionsUrl)){
         const link=doc.createElement('a');link.textContent='招生官网 ↗';link.href=info.admissionsUrl;
         link.target='_blank';link.rel='noopener noreferrer';el.append(link);
@@ -416,6 +417,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         toggle.className='rec-expand';
         function setOpen(open:boolean){
           toggle.setAttribute('aria-expanded',String(open));panel.hidden=!open;
+          if(previewWarning)previewWarning.hidden=open;
           if(open&&!panel.childElementCount)panel.append(...rows.map(detail));
         }
         setOpen(filters.opened===key);
