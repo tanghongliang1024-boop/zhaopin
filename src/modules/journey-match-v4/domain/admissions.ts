@@ -85,7 +85,11 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
   return plans.map(p=>{
     const sourceUrl=urls.get(p.sourceId)??'';
     const program=identifyProgram(p,programs,sourceUrl);
-    const qualification=sourceUrl?parseSubjectRequirement(p.subjectRequirements,input.subjects??[]):('unknown' as const);
+    const subjects=sourceUrl?parseSubjectRequirement(p.subjectRequirements,input.subjects??[]):'unknown';
+    const special=[p.admissionType,p.batch].join(' ').match(/(?:国家|高校)专项(?:计划)?/)?.[0];
+    const qualification:Qualification=special && subjects==='eligible'?'unknown':subjects;
+    const explanation=subjects==='unknown'?'选科条件或原文需要复核':subjects==='ineligible'?'所选科目不符合公布要求':'已核对公布的选科要求';
+    const reason=special?[special,p.groupCode&&'第'+p.groupCode+'组','专项资格须另核',explanation].filter(Boolean).join(' · '):explanation;
     const key=unit(p);const history:HistoryLine[]=[];
     for(const h of linesByUnit.get(key)??[]){
       // The same major and batch can change subject requirements across years.
@@ -102,7 +106,7 @@ export function makeAdmissionOptions(input:AdmissionInput,records:readonly Admis
     return {id:p.id,year:p.year,schoolName:p.schoolName!,majorName:p.majorName??'',majorCode:p.majorCode??'',catalogMajorCode:program?.code??null,
       catalogSourceUrl:program?.schoolUrl??null,nationalSourceUrl:program?.nationalUrl??null,
       category:p.category??'',level:p.level??'',educationLevel:program?.level??degree(p),subjectRequirements:p.subjectRequirements??'',
-      sourceUrl,history,band,qualification,reason:qualification==='unknown'?'选科条件或原文需要复核':qualification==='ineligible'?'所选科目不符合公布要求':'已核对公布的选科要求'};
+      sourceUrl,history,band,qualification,reason};
   });
 }
 export type AdmissionOption=ReturnType<typeof makeAdmissionOptions>[number];

@@ -59,3 +59,17 @@ it.each(['待核实','未知','详见招生章程'])('identical unresolved requi
   expect(option?.qualification).toBe('unknown');
   expect(option?.band).toMatchObject({label:'无法分层',hits:null});
 });
+
+it('国家和高校专项选科相符仍须核专项资格，选科不符不得改成待核',()=>{
+  for(const type of ['国家专项计划','高校专项计划','国家专项','高校专项']){
+    const row={...record,batch:'本科批',groupCode:'319',admissionType:type};
+    const [candidate]=makeAdmissionOptions(input,[row],[source]);
+    expect(candidate?.qualification).toBe('unknown');
+    expect(candidate?.reason).toContain(type);
+    expect(candidate?.reason).toContain('319');
+    expect(candidate?.reason).toContain('资格');
+    expect(makeAdmissionOptions({...input,subjects:['物理','地理']},[row],[source])[0]?.qualification).toBe('ineligible');
+    expect(makeAdmissionOptions(input,[{...record,batch:'本科批（'+type+'）'}],[source])[0]?.qualification).toBe('unknown');
+  }
+  expect(makeAdmissionOptions(input,[record],[source])[0]?.qualification).toBe('eligible');
+});
