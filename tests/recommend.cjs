@@ -25,6 +25,34 @@ const fs=require('node:fs');
  await page.locator('#ad-profile-form summary').click();
    await f('track').selectOption('新高考选科');
  await page.locator('#ad-profile-form summary').click();
+   for(const name of ['历史','地理','生物'])await page.locator('#ad-profile-form input[value="'+name+'"]').check();
+   await f('score').fill('600');
+   await page.locator('#ad-profile-form .exam-start').click();
+   const historySearch=page.locator('[data-rec-search]');
+   for(const name of ['青岛大学','烟台大学']){
+     await historySearch.fill(name);
+     const card=page.locator('.ad-recommend article').filter({hasText:name});
+     assert.equal(await card.count(),1);
+     assert.equal(await card.locator(':scope > .rec-warning').count(),0,name+'不能将专业条件或院系名当作全卡限制');
+     await card.getByRole('button',{name:/可填专业/}).click();
+     const warnings=card.locator('.rec-major .rec-warning');
+     assert.equal(await warnings.count(),name==='青岛大学'?0:1);
+     if(name==='烟台大学'){
+       assert.match(await warnings.innerText(),/外语语种：英语/);
+       assert.equal(await warnings.locator('..').locator('strong').first().innerText(),'英语');
+     }
+   }
+   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()});
+   await page.goto('http://example.test/?physical#admissions/data?province=湖南&type=plan&year=2026&school=浙江理工大学');
+   const sourceDetail=page.locator('.ad-facts-detail').filter({hasText:'中美合作'}).filter({hasText:'专业组代码208'});
+   await sourceDetail.locator('summary').click();
+   assert.match(await sourceDetail.innerText(),/专业组补证.*555edu.com.*第23行/s);
+   await page.goto('http://example.test/#admissions/profile');
+   await f('province').selectOption('湖南');
+   await f('year').selectOption('2026');
+   await page.locator('#ad-profile-form summary').click();
+   await f('track').selectOption('新高考选科');
+   await page.locator('#ad-profile-form summary').click();
    for(const s of ['物理','化学','生物'])await page.locator('#ad-profile-form input[value="'+s+'"]').check();
    assert.ok(await page.locator('#ad-profile-form input[value="地理"]').isDisabled());
    assert.ok((await page.locator('.ei-chips label').first().boundingBox()).width>=(width===375?50:115));
@@ -73,6 +101,9 @@ const fs=require('node:fs');
        assert.match(await drug.innerText(),/计划 2 人/);
      }
      if(value==='稳'){
+       assert.equal(await preview.locator('article').count(),6);
+       await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+       assert.equal(await preview.locator('article').count(),9);
        const math=preview.locator('article').filter({hasText:'湘潭大学'}).filter({hasText:'108 组'});
        assert.equal(await math.count(),1);
        assert.match(await math.innerText(),/591 分/);
@@ -104,6 +135,15 @@ const fs=require('node:fs');
    assert.match(await special.innerText(),/14355/);
    assert.equal(await lookup.getByText('加入志愿表').count(),0);
    await lookup.getByRole('button',{name:'关闭'}).click();
+   await preview.locator('[data-rec-search]').fill('浙江理工大学');
+   await preview.getByRole('button',{name:'搜索',exact:true}).click();
+   const apparel=preview.locator('article').filter({hasText:'208 组'});
+   assert.equal(await apparel.count(),1);
+   assert.match(await apparel.innerText(),/外语成绩不低于100分/);
+   assert.match(await apparel.innerText(),/中外合作办学/);
+   await apparel.getByRole('button',{name:/可填专业/}).click();
+   await apparel.locator('summary').filter({hasText:'查看计划与来源'}).click();
+   assert.match(await apparel.innerText(),/555edu.com.*第23行/);
    await preview.locator('[data-rec-search]').fill('武汉大学');
    await preview.getByRole('button',{name:'搜索',exact:true}).click();
    await preview.getByRole('button',{name:'意向',exact:true}).click();
