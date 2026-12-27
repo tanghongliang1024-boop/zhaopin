@@ -25,6 +25,34 @@ const fs=require('node:fs');
  await page.locator('#ad-profile-form summary').click();
    await f('track').selectOption('新高考选科');
  await page.locator('#ad-profile-form summary').click();
+   for(const name of ['历史','地理','生物'])await page.locator('#ad-profile-form input[value="'+name+'"]').check();
+   await f('score').fill('600');
+   await page.locator('#ad-profile-form .exam-start').click();
+   const historySearch=page.locator('[data-rec-search]');
+   for(const name of ['青岛大学','烟台大学']){
+     await historySearch.fill(name);
+     const card=page.locator('.ad-recommend article').filter({hasText:name});
+     assert.equal(await card.count(),1);
+     assert.equal(await card.locator(':scope > .rec-warning').count(),0,name+'不能将专业条件或院系名当作全卡限制');
+     await card.getByRole('button',{name:/可填专业/}).click();
+     const warnings=card.locator('.rec-major .rec-warning');
+     assert.equal(await warnings.count(),name==='青岛大学'?0:1);
+     if(name==='烟台大学'){
+       assert.match(await warnings.innerText(),/外语语种：英语/);
+       assert.equal(await warnings.locator('..').locator('strong').first().innerText(),'英语');
+     }
+   }
+   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()});
+   await page.goto('http://example.test/?physical#admissions/data?province=湖南&type=plan&year=2026&school=浙江理工大学');
+   const sourceDetail=page.locator('.ad-facts-detail').filter({hasText:'中美合作'}).filter({hasText:'专业组代码208'});
+   await sourceDetail.locator('summary').click();
+   assert.match(await sourceDetail.innerText(),/专业组补证.*555edu.com.*第23行/s);
+   await page.goto('http://example.test/#admissions/profile');
+   await f('province').selectOption('湖南');
+   await f('year').selectOption('2026');
+   await page.locator('#ad-profile-form summary').click();
+   await f('track').selectOption('新高考选科');
+   await page.locator('#ad-profile-form summary').click();
    for(const s of ['物理','化学','生物'])await page.locator('#ad-profile-form input[value="'+s+'"]').check();
    assert.ok(await page.locator('#ad-profile-form input[value="地理"]').isDisabled());
    assert.ok((await page.locator('.ei-chips label').first().boundingBox()).width>=(width===375?50:115));
