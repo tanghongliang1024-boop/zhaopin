@@ -1,4 +1,5 @@
 import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
 type Entry={schoolId:string;majorId:string;groupCode:string;note:string};
@@ -8,7 +9,7 @@ type Options={
   customize?:boolean;
   ranks?:(year:string)=>Promise<Packet>;
   history?:(year:string)=>Promise<Packet>;
-  filters:{excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;opened?:string};
+  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;opened?:string};
   profile:Candidate;
   manage?:()=>void;
   load:(year?:string)=>Promise<Packet>;
@@ -71,6 +72,30 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       host.append(node('p','按高考信息分数对照 2026 年历史资料，不沿用跨年位次。仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit'),
         button('返回高考信息年份',()=>load(o.profile.year)));
     }else if(o.manage)info.append(button(canAdd?'我的志愿表':'管理方案',o.manage));
+    function compareYears(trend:Trend){
+      const block=doc.createElement('details');
+      block.className='rec-trend';
+      const {change,reference}=trend;
+      block.open=reference===null;
+      const variation=change===0?'与上年持平':'较上年'+(change<0?'减少 ':'增加 ')+Math.abs(change)+' 人';
+      block.append(node('summary','近三年对比 · '+variation+(reference===null?'':' · 演练线 '+reference+' 分')));
+      for(const r of trend.rows){
+        const row=node('div','','rec-trend-row');
+        const gap=r.rankDelta,diff=r.scoreDelta;
+        const position=gap===null?'位次待核':gap===0?'与我同位次':(gap<0?'靠前 ':'靠后 ')+Math.abs(gap)+' 名';
+        const relative=diff===null?'分差待核':diff===0?'与我同分':(diff>0?'高 ':'低 ')+Number(Math.abs(diff).toFixed(1))+' 分';
+        row.append(node('strong',r.year+' 年 · '+r.group+' 组'),
+          node('span','计划 '+r.seats+' 人'),node('span','组线 '+r.score+' 分'),
+          node('span','末位 '+r.rank+' 名'),node('span',position),
+          node('span','等效 '+r.equivalent+' 分'),node('span',relative));
+        block.append(row);
+      }
+      block.append(node('p',trend.caution),
+        node('p','按湖南本科批物理类首投组线，在各年一分一段表取同分末位，再换算为 2026 年同位次分数。2024 年用全国性加分口径。位次差和分差均相对我的高考信息。'),
+        node('p','计划人数据学校招生网，省组号按公开分组明细交叉核对。'));
+      if(reference!==null)block.append(node('p',change<0?'今年缩招，演练取三年等效分最高值。':'演练取三年等效分中位数与当年组线中的较高值。'));
+      return block;
+    }
     function popup(title:string){
       const box=doc.createElement('dialog');
       box.className='rec-popup';
@@ -132,6 +157,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
                 const ranks=sameScoreHistory(packet.records,row.year,category,row.minScore!);
                 panel.append(node('strong','须另核专项资格 · 已收录 '+plans.reduce((n,p)=>n+p.planCount!,0)+' 人'
                   +(ranks.length===1?' · 组线同分末位 '+ranks[0]!.cumulative+' 名':'')));
+                if(result.specialTrend?.line===row)panel.append(compareYears(result.specialTrend));
                 for(const plan of plans){
                   panel.append(node('p',[plan.majorName,plan.planCount+' 人',plan.subjectRequirements].join(' · ')),evidence(plan));
                 }
@@ -156,15 +182,17 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!reference&&Number(year)>2026&&profile.score)host.append(button('查看 2026 年历史演练',()=>load('2026')));
       return;
     }
+    const comparable=items.filter(i=>i.trend).length;
     const details=node('details');
-    details.append(node('summary','如何分档 · 同年专业组投档分差演练'),
-      node('p','模拟分数减同年同科类本科专业组投档线。低于 −20 分为高风险，−20 至不足 0 分为冲，0 至不足 10 分为稳，10 分及以上为保。仅为练习阈值，不代表专业录取线、资格或录取概率。'),
+    details.append(node('summary',comparable?'如何分档 · 含三年对比':'如何分档 · 同年专业组投档分差演练'),
+      node('p','按模拟分数减演练线分档。通常使用同年同科类本科专业组投档线。低于 −20 分为高风险，−20 至不足 0 分为冲，0 至不足 10 分为稳，10 分及以上为保。仅为练习阈值，不代表专业录取线、资格或录取概率。'),
       node('p','仅展示已收录且能核对选科的普通类及中外合作本科计划。合作项目须核对费用和外语要求，定制方案不自动纳入。组线同分末位取自同年一分一段表。职业关键词按专业目录标签筛选，不代表就业率。缺少唯一对应组线或可用分数时标为待核。数据版本 '+packet.version));
+    if(comparable)details.append(node('p','有三年可比资料的 '+comparable+' 组按当年组线和三年等效分中位数中较高者演练。较上年缩招时取三年最高值。其余按当年组线演练。语种、体检等限制须另查招生章程。'));
     if(result.row)details.append(evidence(result.row));
     host.append(details);
     if(o.customize && !reference){
       const picks=node('section','','exam-picks');
-      picks.append(node('h3','定制方案'),node('p','每档按组线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
+      picks.append(node('h3','定制方案'),node('p','每档按演练线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
       for(const item of shortlist(items)){
         picks.append(node('article',item.band+' · '+item.plan.schoolName+' · '+(item.plan.groupCode||'待核')+' 组 · '+item.plan.majorName));
       }
@@ -212,7 +240,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function select(key:'region'|'discipline'|'owner'|'sort'|'job'|'kind'|'city'|'major',label:string,values:(string|undefined)[]){
       const field=doc.createElement('select');
       field.setAttribute('aria-label',label);
-      field.add(new Option(key==='sort'?'排序 · 分差最近':label+' · 不限',''));
+      field.add(new Option(key==='sort'?'排序 · 演练分差最近':label+' · 不限',''));
       for(const v of new Set(values))if(v)field.add(new Option(v,v));
       field.value=filters[key]||'';
       field.onchange=()=>{
@@ -254,24 +282,29 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     search.className='rec-search-btn';count.tabIndex=-1;
     input.onkeydown=e=>{if(e.key==='Enter')search.click()};
     tools.append(intent,input,search,button('重置',()=>{
-      input.value='';band='全部';
+      input.value='';band='全部';filters.compare=false;
       for(const field of [region,discipline,owner,job,kind,sort]){field.value=''}
       Object.assign(filters,{city:'',major:'',kind:'',excludeCoop:false,region:'',discipline:'',owner:'',job:'',sort:''});restart();
     }));
+    const compare=button('三年对比 '+comparable+' 组',()=>{
+      filters.compare=!filters.compare;
+      band='全部';restart();
+    });
+    if(comparable)tools.prepend(compare);
     host.append(tabs,tools,count,list);
     function restart(){limit=6;filters.opened='';draw()}
     function subjectCount(rows:Item[]){return new Set(rows.map(i=>i.plan.majorName)).size}
-    function languageRequirement(plan:Fact){
-      return /外语(?:语种|成绩|单科)/.test(plan.text||'')?plan.text:undefined;
+    function admissionWarning(plan:Fact){
+      return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|特殊要求|另有要求/.test(plan.text||'')?plan.text:undefined;
     }
     function detail(item:Item){
       const {plan,line}=item;
       const part=node('div','','rec-major');
       part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
-      const requirement=languageRequirement(plan);
+      const requirement=admissionWarning(plan);
       if(requirement)part.append(node('p',requirement,'rec-warning'));
       const proof=node('details');
-      proof.append(node('summary','查看计划与来源'),node('p',plan.text||'普通类'),evidence(plan));
+      proof.append(node('summary','查看计划与来源'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
       if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
       part.append(proof);
@@ -348,7 +381,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       metric('我的分差',delta===null?'待核':(delta>0?'+':'')+Number(delta.toFixed(1))+' 分');
       if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
       if(first.kind==='中外合作办学')el.append(node('p','中外合作办学 · 请核对学费、外语及培养地点','rec-warning'));
-      const condition=languageRequirement(plan);
+      const condition=admissionWarning(plan);
       if(rows.length===1&&mode==='院校'&&condition)el.append(node('p',condition,'rec-warning'));
       if(info?.admissionsUrl && /^https?:\/\//.test(info.admissionsUrl)){
         const link=doc.createElement('a');link.textContent='招生官网 ↗';link.href=info.admissionsUrl;
@@ -356,7 +389,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       if(rows.length>1&&plan.groupCode)metric('匹配计划合计',rows.reduce((n,i)=>n+i.plan.planCount!,0)+' 人');
       if(rows.length===1)metric('专业计划',plan.planCount+' 人');
+      if(first.trend&&first.referenceDelta!==null){
+        const d=first.referenceDelta;
+        metric('演练分差',(d>0?'+':'')+Number(d.toFixed(1))+' 分');
+      }
       el.append(metrics);
+      if(first.trend)el.append(compareYears(first.trend));
       if(mode==='院校')el.append(node('p',[...new Set(rows.map(i=>i.plan.majorName))].slice(0,3).join('、')+(subjectCount(rows)>3?' 等':''),'rec-examples'));
       if(mode==='专业'){
         el.append(detail(first));
@@ -384,7 +422,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const q=input.value.trim().toLowerCase();
       intent.setAttribute('aria-pressed',String(!!(filters.city||filters.major||filters.excludeCoop)));
       intent.title=[filters.city,filters.major,filters.excludeCoop?'不含中外合作':''].filter(Boolean).join(' · ');
-      const pool=items.filter(item=>item.plan[key]!.toLowerCase().includes(q)
+      compare.setAttribute('aria-pressed',String(!!filters.compare));
+      const pool=items.filter(item=>(!filters.compare||!comparable||item.trend)&&item.plan[key]!.toLowerCase().includes(q)
         &&(!filters.excludeCoop||item.kind!=='中外合作办学')
         &&(!filters.city||school(item)?.city===filters.city)
         &&(!filters.major||item.plan.majorName===filters.major)

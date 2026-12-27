@@ -3,7 +3,7 @@ import {verifySnapshot} from '../../scripts/test/business/admissions';
 it('requires a newly sourced snapshot to carry its own independently reviewed baseline',()=>{
   expect(verifySnapshot('unknown-version','')).toMatch(/未核验/);
   expect(verifySnapshot('20261223-android-415','976475c51f229d30fee9b2d5d18fa720ad4f571af6c2a570394b5a94f469b9b7')).toMatch(/未核验/);
-  expect(verifySnapshot('20261227-hn-35','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
+  expect(verifySnapshot('20261227-hn-424','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -29,7 +29,7 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      const six=report.metrics.version==='20261227-hn-35';
+      const six=report.metrics.version==='20261227-hn-424';
       if(six||report.metrics.version==='20261223-android-415'){
         // 4.1.14 had 409141 plans and 127665 results. The 454 new Zhuhai rows
         // are searchable from BNU, but are a separate intake for reconciliation.
