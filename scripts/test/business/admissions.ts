@@ -20,7 +20,7 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
 // 旧版见 docs/testing/Android-4.1.15.md，本次增量见 docs/testing/六生源地2024-2025招生补录.md。
-const snapshot={version:'20261227-hn-424',sha256:'fbaaa3bf685ab78a3bee6256d970e7b655651db378217d77a9b692de1da894dc'};
+const snapshot={version:'20261227-hn-425',sha256:'78a5adee42e858ce713f0a15693c59548afa3485f7b3488ead1dbe7ce3a16394'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];

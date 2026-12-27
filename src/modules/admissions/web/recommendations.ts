@@ -295,7 +295,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function restart(){limit=6;filters.opened='';draw()}
     function subjectCount(rows:Item[]){return new Set(rows.map(i=>i.plan.majorName)).size}
     function admissionWarning(plan:Fact){
-      return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求/.test(plan.text||'')?plan.text:undefined;
+      const text=/外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求|较好的英语基础|不得转入|招考方向 试验班|谨慎报考|慎重报考|不允许转专业|学费为|办学地点/.test(plan.text||'')?plan.text:undefined;
+      // 已逐项核验的完整提示优先展示，计划原文仍保留在来源详情。
+      return plan.notice||text;
     }
     function detail(item:Item){
       const {plan,line}=item;
@@ -305,6 +307,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(requirement)part.append(node('p',requirement,'rec-warning'));
       const proof=node('details');
       proof.append(node('summary','查看计划与来源'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
+      if(plan.noticeUrl&&/^https:\/\//.test(plan.noticeUrl)){
+        const requirementLink=doc.createElement('a');
+        requirementLink.href=plan.noticeUrl;requirementLink.target='_blank';requirementLink.rel='noopener noreferrer';
+        requirementLink.textContent='查看校方招生要求 ↗';proof.append(requirementLink);
+      }
       if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
       part.append(proof);
@@ -382,7 +389,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
       if(first.kind==='中外合作办学')el.append(node('p','中外合作办学 · 请核对学费、外语及培养地点','rec-warning'));
       const condition=admissionWarning(plan);
-      if(rows.length===1&&mode==='院校'&&condition)el.append(node('p',condition,'rec-warning'));
+      const previewWarning=rows.length===1&&mode==='院校'&&condition?node('p',condition,'rec-warning'):null;
+      if(previewWarning)el.append(previewWarning);
       if(info?.admissionsUrl && /^https?:\/\//.test(info.admissionsUrl)){
         const link=doc.createElement('a');link.textContent='招生官网 ↗';link.href=info.admissionsUrl;
         link.target='_blank';link.rel='noopener noreferrer';el.append(link);
@@ -409,6 +417,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         toggle.className='rec-expand';
         function setOpen(open:boolean){
           toggle.setAttribute('aria-expanded',String(open));panel.hidden=!open;
+          if(previewWarning)previewWarning.hidden=open;
           if(open&&!panel.childElementCount)panel.append(...rows.map(detail));
         }
         setOpen(filters.opened===key);

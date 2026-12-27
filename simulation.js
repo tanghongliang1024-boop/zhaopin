@@ -164,9 +164,25 @@ var GaojiuSimulation = (() => {
     if (plan.province === "\u6E56\u5357" && only?.groupName && !["\u7B2C" + plan.groupCode + "\u7EC4", "\u7B2C" + plan.groupCode + "\u7EC4(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\u6216\u56FD\u9645\u9879\u76EE)"].includes(only.groupName)) return;
     return only && Number.isInteger(only.minScore) && Number(only.minScore) > 0 && Number(only.minScore) <= 750 ? only : void 0;
   }
+  function checkedGroup(plan, lines) {
+    if (plan.province !== "\u6E56\u5357" || plan.year !== 2026 || plan.category !== "\u7269\u7406\u7C7B" || !plan.groupSource || !plan.groupLineId || !/^\d{3}$/.test(plan.groupCode || "") || plan.batch && !["\u672C\u79D1", "\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u6279"].includes(plan.batch)) return;
+    const line = groupLine(plan, lines);
+    if (!line || line.id !== plan.groupLineId) return;
+    const type = plan.admissionType || "";
+    const joint = ["\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", "\u672C\u90E8\u4E2D\u5916", "\u4E2D\u5916\u8F66\u8F86(\u5E03\u9C81\u5185\u5C14)", "\u4E2D\u5916\u8F66\u8F86(\u4E09\u4E00\u5723\u5927\u536B)", "\u4E2D\u5916\u6750\u6599", "\u4E2D\u5916\u751F\u7269"].includes(type);
+    if (!joint && !["\u666E\u901A\u7C7B", "\u666E\u901A\u7C7B-\u5E38\u89C4\u6279", "\u666E\u901A\u6279", "\u666E\u901A\u7C7B / \u975E\u5B9A\u5411", "\u70DF\u53F0\u7814\u7A76\u9662", "\u8F6F\u4EF6\u5DE5\u7A0B\uFF08NIIT)"].includes(type)) return;
+    if (joint !== plan.majorName?.includes("\u4E2D\u5916\u5408\u4F5C\u529E\u5B66")) return;
+    if (line.groupName !== "\u7B2C" + plan.groupCode + "\u7EC4" + (joint ? "(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\u6216\u56FD\u9645\u9879\u76EE)" : "")) return;
+    return plan.batch ? plan : { ...plan, batch: line.batch };
+  }
   function eligible(plan, lines, subjects) {
     const type = plan.admissionType || "";
     const raw = plan.subjectRequirements || "";
+    if (plan.groupLineId) {
+      if (["\u9996\u9009\u7269\u7406\uFF0C\u518D\u9009\u5316\u5B66", "\u7269\u7406,\u5316\u5B66(2\u95E8\u79D1\u76EE\u5747\u987B\u9009\u8003\u65B9\u53EF\u62A5\u8003)"].includes(raw))
+        return subjects.includes("\u7269\u7406") && subjects.includes("\u5316\u5B66");
+      return matches(raw, subjects);
+    }
     const usual = ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(type);
     if (usual && matches(raw, subjects)) return true;
     if (plan.province !== "\u6E56\u5357" || plan.year !== 2026 || plan.category !== "\u7269\u7406\u7C7B" || !plan.groupSource || !/^\d{3}$/.test(plan.groupCode || "")) return false;
@@ -197,12 +213,13 @@ var GaojiuSimulation = (() => {
     const trends = hunanTrends(scoped, points, myRank, score !== null && score >= 0 && score <= 750 ? score : null);
     const lines = scoped.filter((r) => r.type === "admission");
     const plans = scoped.filter((r) => r.type === "plan").map((plan) => {
+      if (plan.groupLineId !== void 0) return checkedGroup(plan, lines);
       if (plan.province !== "\u6E56\u5357" || plan.batch !== void 0 || plan.educationLevel !== "\u666E\u901A\u672C\u79D1" || plan.admissionType !== "\u666E\u901A" || !/^\d{3}$/.test(plan.groupCode || "")) return plan;
       const proof = groupLine(plan, lines);
       if (proof?.batch !== "\u672C\u79D1\u6279" || proof.groupName !== `\u7B2C${plan.groupCode}\u7EC4`) return plan;
       return { ...plan, batch: proof.batch, admissionType: "\u666E\u901A\u7C7B" };
     });
-    const items = plans.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && eligible(r, lines, p.subjects)).map((plan) => {
+    const items = plans.filter((r) => r !== void 0).filter((r) => r.level === "major" && r.schoolName && r.majorName && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && eligible(r, lines, p.subjects)).map((plan) => {
       const line = groupLine(plan, lines);
       const delta = line && score !== null && Number.isFinite(score) && score >= 0 && score <= 750 ? score - line.minScore : null;
       const trend = line ? trends.matches.get(line) ?? null : null;
@@ -633,7 +650,8 @@ var GaojiuSimulation = (() => {
         return new Set(rows.map((i) => i.plan.majorName)).size;
       }
       function admissionWarning(plan) {
-        return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求/.test(plan.text || "") ? plan.text : void 0;
+        const text = /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求|较好的英语基础|不得转入|招考方向 试验班|谨慎报考|慎重报考|不允许转专业|学费为|办学地点/.test(plan.text || "") ? plan.text : void 0;
+        return plan.notice || text;
       }
       function detail(item) {
         const { plan, line } = item;
@@ -643,6 +661,14 @@ var GaojiuSimulation = (() => {
         if (requirement) part.append(node("p", requirement, "rec-warning"));
         const proof = node("details");
         proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || plan.admissionType || "\u62DB\u751F\u7C7B\u578B\u5F85\u6838"), evidence(plan));
+        if (plan.noticeUrl && /^https:\/\//.test(plan.noticeUrl)) {
+          const requirementLink = doc.createElement("a");
+          requirementLink.href = plan.noticeUrl;
+          requirementLink.target = "_blank";
+          requirementLink.rel = "noopener noreferrer";
+          requirementLink.textContent = "\u67E5\u770B\u6821\u65B9\u62DB\u751F\u8981\u6C42 \u2197";
+          proof.append(requirementLink);
+        }
         if (plan.groupSource) proof.append(node("p", plan.groupSource));
         if (line) proof.append(evidence(line));
         part.append(proof);
@@ -737,7 +763,8 @@ var GaojiuSimulation = (() => {
         if (first.rankDelta !== null) metric("\u7EC4\u7EBF\u6BD4\u6211", first.rankDelta === 0 ? "\u540C\u4F4D\u6B21" : (first.rankDelta < 0 ? "\u9760\u524D " : "\u9760\u540E ") + Math.abs(first.rankDelta) + " \u540D");
         if (first.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") el.append(node("p", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66 \xB7 \u8BF7\u6838\u5BF9\u5B66\u8D39\u3001\u5916\u8BED\u53CA\u57F9\u517B\u5730\u70B9", "rec-warning"));
         const condition = admissionWarning(plan);
-        if (rows.length === 1 && mode === "\u9662\u6821" && condition) el.append(node("p", condition, "rec-warning"));
+        const previewWarning = rows.length === 1 && mode === "\u9662\u6821" && condition ? node("p", condition, "rec-warning") : null;
+        if (previewWarning) el.append(previewWarning);
         if (info2?.admissionsUrl && /^https?:\/\//.test(info2.admissionsUrl)) {
           const link = doc.createElement("a");
           link.textContent = "\u62DB\u751F\u5B98\u7F51 \u2197";
@@ -761,6 +788,7 @@ var GaojiuSimulation = (() => {
           let setOpen2 = function(open) {
             toggle.setAttribute("aria-expanded", String(open));
             panel.hidden = !open;
+            if (previewWarning) previewWarning.hidden = open;
             if (open && !panel.childElementCount) panel.append(...rows.map(detail));
           };
           var setOpen = setOpen2;

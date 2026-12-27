@@ -88,7 +88,15 @@ describe('深圳大学分省计划与分专业录取',()=>{
       expect.objectContaining({majorName:'人工智能（IEEE荣誉班）',planCount:1,subjectRequirements:'物理+化学'}),
       expect.objectContaining({majorName:'舞蹈编导',planCount:5,category:'艺术类'}),
     ]));
-    expect(plans.every(r=>r.level==='major' && !r.groupCode && !r.minRank && !r.minScore)).toBe(true);
+    expect(plans.every(r=>r.level==='major' && !r.minRank && !r.minScore)).toBe(true);
+    // 校方仅列物理中外组，湖南首投 5149 行与分专业辅助表的两项相符。
+    expect(plans.filter(r=>r.groupCode)).toEqual([
+      expect.objectContaining({majorName:'金融科技（中外合作办学）',planCount:2,category:'物理类',groupCode:'209',
+        groupLineId:'hn-2026-undergraduate-first-r5149',groupSource:expect.stringContaining('第26行（含表头）')}),
+      expect.objectContaining({majorName:'电子商务（中外合作办学）',planCount:2,category:'物理类',groupCode:'209',
+        groupLineId:'hn-2026-undergraduate-first-r5149',groupSource:expect.stringContaining('第27行（含表头）')}),
+    ]);
+    expect(plans.filter(r=>!r.groupCode)).toHaveLength(35);
     const results=records('湖南',2026,'admission');
     expect(results.map(r=>r.groupCode).sort()).toEqual(['105','108','110','111','209']);
     expect(results.every(r=>!r.majorName)).toBe(true);
