@@ -31,9 +31,11 @@ var GaojiuSimulation = (() => {
     ordinaryPreview: () => ordinaryPreview,
     recommend: () => recommend,
     replacesFirst: () => replacesFirst,
+    sameScoreHistory: () => sameScoreHistory,
     schoolGroups: () => schoolGroups,
     secondaryFull: () => secondaryFull,
     shortlist: () => shortlist,
+    specialPlans: () => specialPlans,
     subjectError: () => subjectError,
     subjectMode: () => subjectMode
   });
@@ -66,6 +68,7 @@ var GaojiuSimulation = (() => {
     };
   }
   function matches(requirement, subjects) {
+    if (requirement === "\u7269\u7406+\u4E0D\u9650" || requirement === "\u5386\u53F2+\u4E0D\u9650") return subjects.includes(requirement.slice(0, 2));
     if (["\u4E0D\u63D0\u79D1\u76EE\u8981\u6C42", "\u4E0D\u9650\u9009\u8003", "\u4E0D\u9650", "\u4E0D\u9700\u8981\u9009\u8003\u79D1\u76EE"].includes(requirement)) return true;
     if (requirement === "\u7269\u5316\u5FC5\u9009" || requirement === "\u7269\u7406,\u5316\u5B66\u5FC5\u9009") return subjects.includes("\u7269\u7406") && subjects.includes("\u5316\u5B66");
     const names = requirement.replace(/[(](?:2门科目考生均须选考方可报考|1门科目考生必须选考方可报考)[)]$/, "").split(/[+,]/).map((name) => name === "\u653F\u6CBB" ? "\u601D\u60F3\u653F\u6CBB" : name);
@@ -94,7 +97,13 @@ var GaojiuSimulation = (() => {
     const conflict = rankInput !== null && (!range || rankInput < range[0] || rankInput > range[1]);
     const score = conflict ? null : scoreInput ?? row?.score ?? null;
     const lines = scoped.filter((r) => r.type === "admission");
-    const items = scoped.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(r.admissionType || "") && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
+    const plans = scoped.filter((r) => r.type === "plan").map((plan) => {
+      if (plan.province !== "\u6E56\u5357" || plan.batch !== void 0 || plan.educationLevel !== "\u666E\u901A\u672C\u79D1" || plan.admissionType !== "\u666E\u901A" || !/^\d{3}$/.test(plan.groupCode || "")) return plan;
+      const proof = groupLine(plan, lines);
+      if (proof?.batch !== "\u672C\u79D1\u6279" || proof.groupName !== `\u7B2C${plan.groupCode}\u7EC4`) return plan;
+      return { ...plan, batch: proof.batch, admissionType: "\u666E\u901A\u7C7B" };
+    });
+    const items = plans.filter((r) => r.type === "plan" && r.level === "major" && r.schoolName && r.majorName && ["\u666E\u901A\u7C7B", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66"].includes(r.admissionType || "") && ["\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09", "\u672C\u79D1\u666E\u901A\u6279", "\u672C\u79D1\u6279", "\u672C\u79D1"].includes(r.batch || "") && Number.isInteger(r.planCount) && r.planCount > 0 && matches(r.subjectRequirements || "", p.subjects)).map((plan) => {
       const line = groupLine(plan, lines);
       const delta = line && score !== null && Number.isFinite(score) && score >= 0 && score <= 750 ? score - line.minScore : null;
       const band = delta === null ? "\u5F85\u6838" : delta < -20 ? "\u9AD8\u98CE\u9669" : delta < 0 ? "\u51B2" : delta < 10 ? "\u7A33" : "\u4FDD";
@@ -162,6 +171,19 @@ var GaojiuSimulation = (() => {
     if (track !== "\u65B0\u9AD8\u8003\u9009\u79D1") return "";
     if (["\u5317\u4EAC", "\u4E0A\u6D77", "\u5929\u6D25", "\u6D59\u6C5F", "\u5C71\u4E1C", "\u6D77\u5357"].includes(province)) return "3+3";
     return "\u6CB3\u5317 \u5C71\u897F \u5185\u8499\u53E4 \u8FBD\u5B81 \u5409\u6797 \u9ED1\u9F99\u6C5F \u6C5F\u82CF \u5B89\u5FBD \u798F\u5EFA \u6C5F\u897F \u6CB3\u5357 \u6E56\u5317 \u6E56\u5357 \u5E7F\u4E1C \u5E7F\u897F \u91CD\u5E86 \u56DB\u5DDD \u8D35\u5DDE \u4E91\u5357 \u9655\u897F \u7518\u8083 \u9752\u6D77 \u5B81\u590F".split(" ").includes(province) ? "3+1+2" : "";
+  }
+  function sameScoreHistory(rows, year, category, score) {
+    const labels = year === 2024 ? ["\u666E\u901A\u9AD8\u8003\uFF08\u542B\u5168\u56FD\u6027\u52A0\u5206\uFF09", "\u666E\u901A\u9AD8\u8003\uFF08\u542B\u5168\u56FD\u6027\u548C\u5730\u65B9\u6027\u52A0\u5206\uFF09"] : ["\u666E\u901A\u9AD8\u8003"];
+    return labels.flatMap((batch) => {
+      const matches2 = rows.filter((r) => r.province === "\u6E56\u5357" && r.year === year && r.category === category && r.type === "rank" && r.score === score && !r.isRange && !r.scoreLabel && r.batch === batch && Number.isInteger(r.count) && Number.isInteger(r.cumulative) && r.count > 0 && r.cumulative >= r.count);
+      return matches2.length === 1 ? matches2 : [];
+    });
+  }
+  function specialPlans(rows, line) {
+    if (line.type !== "admission" || line.level !== "group" || line.province !== "\u6E56\u5357" || line.batch !== "\u672C\u79D1\u6279" || line.round !== "\u7B2C\u4E00\u6B21\u6295\u6863" || !line.groupCode || !line.schoolName) return [];
+    const type = ["\u56FD\u5BB6\u4E13\u9879", "\u9AD8\u6821\u4E13\u9879"].find((t) => line.groupName === `\u7B2C${line.groupCode}\u7EC4(${t})`);
+    if (!type) return [];
+    return rows.filter((r) => r.type === "plan" && r.level === "major" && r.year === line.year && r.province === line.province && r.category === line.category && r.schoolName === line.schoolName && r.groupCode === line.groupCode && r.batch === line.batch && r.admissionType === type + "\u8BA1\u5212" && r.majorName && Number.isInteger(r.planCount) && r.planCount > 0);
   }
   function filingReferences(rows, province, year, category, query) {
     const q = query.trim();
@@ -246,6 +268,28 @@ var GaojiuSimulation = (() => {
         box.showModal();
         return box;
       }
+      if (profile.province === "\u6E56\u5357" && year === "2026" && score !== null && o.ranks) {
+        const fetchRanks = o.ranks;
+        info.append(button("\u5386\u5E74\u540C\u5206\u4F4D\u6B21", () => {
+          const box = popup("\u5386\u5E74\u540C\u5206\u4F4D\u6B21");
+          box.append(node("p", category + " \xB7 " + score + " \u5206 \xB7 \u540C\u5206\u8003\u751F\u7684\u4F4D\u6B21\u533A\u95F4\uFF0C\u4E0D\u80FD\u76F4\u63A5\u5F53\u4F5C\u8DE8\u5E74\u7B49\u6548\u5206\u3002"));
+          for (const target of [2025, 2024]) {
+            const section = node("section", "\u6B63\u5728\u67E5\u8BE2 " + target + " \u5E74\u2026");
+            box.append(section);
+            fetchRanks(String(target)).then((data) => {
+              if (signal.aborted || !box.isConnected) return;
+              const rows = sameScoreHistory(data.records, target, category, score);
+              section.replaceChildren(node("h4", target + " \u5E74"));
+              if (!rows.length) section.append(node("p", "\u6682\u65E0\u7CBE\u786E\u540C\u5206\u4F4D\u6B21"));
+              for (const r of rows) {
+                section.append(node("p", r.text + " \xB7 " + (r.cumulative - r.count + 1) + "\u2013" + r.cumulative + " \u540D"), evidence(r));
+              }
+            }).catch(() => {
+              if (!signal.aborted && box.isConnected) section.textContent = target + " \u5E74\u4F4D\u6B21\u67E5\u8BE2\u5931\u8D25";
+            });
+          }
+        }));
+      }
       const references = filingReferences(packet.records, profile.province, year, category, "");
       if (references.length) host.append(node("p", "\u672C\u6B21\u5DF2\u6536\u5F55 " + new Set(references.map((r) => r.schoolName)).size + " \u6240\u9662\u6821\u7684\u6295\u6863\u8BB0\u5F55\u3002\u63A8\u8350\u4EC5\u542B\u6709\u5206\u4E13\u4E1A\u8BA1\u5212\u4E14\u5339\u914D\u9009\u79D1\u7684\u9879\u76EE\uFF0C\u7F3A\u5931\u4E0D\u4EE3\u8868\u4E0D\u62DB\u751F\u3002", "rec-scope"));
       if (references.length) info.append(button("\u6295\u6863\u7EBF\u67E5\u8BE2", () => {
@@ -254,7 +298,7 @@ var GaojiuSimulation = (() => {
         search2.placeholder = "\u9662\u6821\u540D\u79F0\u6216\u4EE3\u53F7";
         search2.setAttribute("aria-label", search2.placeholder);
         const total = node("p"), results = node("ul");
-        box.append(node("p", profile.province + " " + year + " " + category + " \xB7 \u4EC5\u67E5\u7EC4\u7EBF\uFF0C\u4E13\u9879\u987B\u53E6\u6838\u8D44\u683C\u3002\u4E0D\u80FD\u636E\u6B64\u63A8\u65AD\u53EF\u586B\u4E13\u4E1A\u6216\u540D\u989D\u3002"), search2, total, results);
+        box.append(node("p", profile.province + " " + year + " " + category + " \xB7 \u4E13\u9879\u987B\u53E6\u6838\u8D44\u683C\uFF0C\u4EC5\u5C55\u793A\u5DF2\u6838\u5BF9\u7684\u8BA1\u5212\u3002\u672A\u5217\u8BA1\u5212\u4E0D\u4EE3\u8868\u4E0D\u62DB\u751F\u3002"), search2, total, results);
         function update() {
           const rows = filingReferences(references, profile.province, year, category, search2.value);
           total.textContent = "\u5171 " + rows.length + " \u6761\u7EC4\u7EBF";
@@ -265,6 +309,23 @@ var GaojiuSimulation = (() => {
             for (const row of slice) {
               const li = node("li", [row.schoolName, row.schoolCode, row.groupName || row.groupCode, row.batch, row.round, row.minScore + " \u5206"].join(" \xB7 "));
               li.append(evidence(row));
+              const plans = specialPlans(packet.records, row);
+              if (plans.length) {
+                const panel = node("div", "", "rec-major");
+                panel.hidden = true;
+                const toggle = button("\u67E5\u770B\u8BA1\u5212\uFF08" + plans.length + "\uFF09", () => {
+                  panel.hidden = !panel.hidden;
+                  toggle.setAttribute("aria-expanded", String(!panel.hidden));
+                  if (panel.hidden || panel.childElementCount) return;
+                  const ranks = sameScoreHistory(packet.records, row.year, category, row.minScore);
+                  panel.append(node("strong", "\u987B\u53E6\u6838\u4E13\u9879\u8D44\u683C \xB7 \u5DF2\u6536\u5F55 " + plans.reduce((n, p) => n + p.planCount, 0) + " \u4EBA" + (ranks.length === 1 ? " \xB7 \u7EC4\u7EBF\u540C\u5206\u672B\u4F4D " + ranks[0].cumulative + " \u540D" : "")));
+                  for (const plan of plans) {
+                    panel.append(node("p", [plan.majorName, plan.planCount + " \u4EBA", plan.subjectRequirements].join(" \xB7 ")), evidence(plan));
+                  }
+                });
+                toggle.setAttribute("aria-expanded", "false");
+                li.append(toggle, panel);
+              }
               results.append(li);
             }
             shown += slice.length;

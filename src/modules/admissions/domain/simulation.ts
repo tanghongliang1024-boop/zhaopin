@@ -31,12 +31,13 @@ export type Candidate = {
 };
 export type Fact = {
   province: string; year: number; category: string; type: string; batch?: string;
-  schoolName?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
+  schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
   groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
 function matches(requirement: string, subjects: string[]) {
+  if (requirement==='物理+不限'||requirement==='历史+不限') return subjects.includes(requirement.slice(0,2));
   if (['不提科目要求','不限选考','不限','不需要选考科目'].includes(requirement)) return true;
   if(requirement==='物化必选'||requirement==='物理,化学必选')return subjects.includes('物理') && subjects.includes('化学');
   const names = requirement.replace(/[(](?:2门科目考生均须选考方可报考|1门科目考生必须选考方可报考)[)]$/,'')
@@ -70,7 +71,15 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
   const score = conflict ? null : scoreInput ?? row?.score ?? null;
   const lines = scoped.filter(r=>r.type==='admission');
-  const items = scoped.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
+  // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
+  const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
+    if (plan.province!=='湖南' || plan.batch!==undefined || plan.educationLevel!=='普通本科'
+      || plan.admissionType!=='普通' || !/^\d{3}$/.test(plan.groupCode||'')) return plan;
+    const proof=groupLine(plan,lines);
+    if (proof?.batch!=='本科批' || proof.groupName!==`第${plan.groupCode}组`) return plan;
+    return {...plan,batch:proof.batch,admissionType:'普通类'};
+  });
+  const items = plans.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
     && ['普通类','中外合作办学'].includes(r.admissionType||'') && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
     && Number.isInteger(r.planCount) && r.planCount!>0 && matches(r.subjectRequirements||'',p.subjects))
     .map(plan=>{
@@ -138,6 +147,26 @@ export function subjectMode(province:string,track:string) {
   if(track!=='新高考选科')return '';
   if(['北京','上海','天津','浙江','山东','海南'].includes(province))return '3+3';
   return '河北 山西 内蒙古 辽宁 吉林 黑龙江 江苏 安徽 福建 江西 河南 湖北 湖南 广东 广西 重庆 四川 贵州 云南 陕西 甘肃 青海 宁夏'.split(' ').includes(province)?'3+1+2':'';
+}
+
+export function sameScoreHistory(rows:Fact[],year:number,category:string,score:number){
+  const labels=year===2024?['普通高考（含全国性加分）','普通高考（含全国性和地方性加分）']:['普通高考'];
+  return labels.flatMap(batch=>{
+    const matches=rows.filter(r=>r.province==='湖南' && r.year===year && r.category===category && r.type==='rank'
+      && r.score===score && !r.isRange && !r.scoreLabel && r.batch===batch && Number.isInteger(r.count)
+      && Number.isInteger(r.cumulative) && r.count!>0 && r.cumulative!>=r.count!);
+    return matches.length===1?matches:[];
+  });
+}
+
+export function specialPlans(rows:Fact[],line:Fact){
+  if(line.type!=='admission'||line.level!=='group'||line.province!=='湖南'||line.batch!=='本科批'
+    ||line.round!=='第一次投档'||!line.groupCode||!line.schoolName)return [];
+  const type=['国家专项','高校专项'].find(t=>line.groupName===`第${line.groupCode}组(${t})`);
+  if(!type)return [];
+  return rows.filter(r=>r.type==='plan'&&r.level==='major'&&r.year===line.year&&r.province===line.province
+    &&r.category===line.category&&r.schoolName===line.schoolName&&r.groupCode===line.groupCode
+    &&r.batch===line.batch&&r.admissionType===type+'计划'&&r.majorName&&Number.isInteger(r.planCount)&&r.planCount!>0);
 }
 
 export function filingReferences(rows:Fact[],province:string,year:string,category:string,query:string){

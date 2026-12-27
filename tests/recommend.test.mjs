@@ -100,3 +100,101 @@ test('投档线仅供检索，同年省科类独立，不能推成推荐专业',
  assert.deepEqual(sim.filingReferences(refs,'湖南','2026','物理类','甲'),[line]);
  assert.equal(run({},refs).items.length,0);
 });
+
+test('湖南普通本科缺批次须有唯一普通本科首投组佐证',()=>{
+  const source={...plan,batch:undefined,educationLevel:'普通本科',admissionType:'普通',groupCode:'111',schoolName:'首都师范大学'};
+  const proof={...line,schoolName:source.schoolName,groupCode:'111',groupName:'第111组',minScore:606};
+  const find=(patch={},lines=[proof],profilePatch={})=>run(profilePatch,[rank,{...source,...patch},...lines]).items;
+  assert.equal(find().length,1);
+  assert.equal(find()[0].plan.batch,'本科批');
+  assert.equal(find()[0].band,'冲');
+  assert.equal(source.batch,undefined);
+  for(const patch of [{batch:'提前批'},{educationLevel:undefined},{admissionType:'国家专项'},{groupCode:undefined}])
+    assert.equal(find(patch).length,0);
+  for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'},{groupCode:'112'},{schoolName:'乙大学'},{groupName:'第111组(国家专项)'},{batch:'提前批'},{round:'征集志愿'},{minScore:undefined}])
+    assert.equal(find({},[{...proof,...patch}]).length,0);
+  assert.equal(find({},[proof,proof]).length,0);
+  assert.equal(find({},[],{}).length,0);
+  assert.equal(find({},[proof],{subjects:['物理','地理','生物']}).length,0);
+});
+
+test('湖南2026首师大官网第17表与省首投表2123、2124行交叉核对',async()=>{
+  const {readdirSync,readFileSync}=await import('node:fs');
+  const db=new URL('../admissions-db/',import.meta.url);
+  const rows=readdirSync(db).filter(f=>/^province-43-(plan|admission|rank)-2026-.*\.json$/.test(f))
+    .flatMap(f=>JSON.parse(readFileSync(new URL(f,db),'utf8')).records);
+  const groups=sim.schoolGroups(run({},rows).items.filter(x=>x.plan.schoolName==='首都师范大学'));
+  assert.deepEqual(groups.map(g=>[g[0].plan.groupCode,g[0].line.minScore,g[0].lineRank,g[0].band,
+    g.map(x=>[x.plan.majorName,x.plan.planCount]).sort()]),[
+    ['111',606,16047,'冲',[['数学与应用数学(教育部拔尖计划实验班)',2],['数学类(数理实验班)',4]].sort()],
+    ['112',608,15151,'冲',[['人工智能(拔尖创新班)',1],['人工智能',3],['电子信息工程',2],['计算机科学与技术',2],['大数据管理与应用',1]].sort()]
+  ]);
+});
+
+async function hunanRows(year) {
+  const {readdirSync,readFileSync}=await import('node:fs');
+  const db=new URL('../admissions-db/',import.meta.url);
+  const {files}=JSON.parse(readFileSync(new URL('manifest.json',db))).provinces.find(x=>x.province==='湖南');
+  return files.filter(f=>f.year===year).flatMap(f=>JSON.parse(readFileSync(new URL(f.file,db))).records);
+}
+test('湖南华工216组仅物化可见，校内组6不得冒充省组',async()=>{
+  const rows=await hunanRows(2026);
+  const select=p=>run(p,rows).items.filter(x=>x.plan.schoolName==='华南理工大学'&&x.plan.groupCode==='216');
+  assert.deepEqual(select({}).map(x=>[x.plan.majorName,x.plan.planCount,x.line.minScore,x.lineRank,x.band,x.kind]),
+    [['工业设计（中外合作办学）',5,606,16047,'冲','中外合作办学']]);
+  assert.deepEqual(select({subjects:['物理','地理','生物']}),[]);
+  const plans=rows.filter(r=>r.type==='plan'&&r.schoolName==='华南理工大学');
+  assert.equal(plans.length,49);
+  assert.equal(plans.reduce((n,x)=>n+x.planCount,0),215);
+  assert.equal(run({},rows).items.some(x=>x.plan.schoolName==='华南理工大学'&&/^(3|V)/.test(x.plan.groupCode)),false);
+});
+test('中南普通本科35条按湖南组号补证，区分两个土木项目',async()=>{
+  const rows=await hunanRows(2026);
+  const plans=rows.filter(x=>x.sourceId==='csu-plan'&&x.category==='物理类');
+  assert.equal(plans.length,35);
+  assert.deepEqual([...new Set(plans.map(p=>p.groupCode))].sort(),['106','107','108','112','113','209','210','211']);
+  assert.equal(plans.reduce((n,x)=>n+x.planCount,0),763);
+  assert.equal(new Set(plans.filter(p=>p.majorName.includes('土木工程')).map(p=>p.majorCode)).size,2);
+  assert.equal(run({},rows).items.filter(x=>x.plan.sourceId==='csu-plan').length,35);
+});
+test('中南国家专项319组独立核对，不进入普通推荐',async()=>{
+  const rows=await hunanRows(2026);
+  const plans=rows.filter(x=>x.type==='plan'&&x.schoolName==='中南大学'&&x.admissionType==='国家专项计划');
+  assert.equal(plans.length,23);
+  assert.deepEqual(plans.filter(x=>x.groupCode==='319').map(x=>[x.majorName,x.planCount,x.subjectRequirements]).sort(),
+    [['麻醉学',3],['精神医学',2],['预防医学',6],['临床药学',2],['法医学',2]].map(x=>[...x,'物理+化学+生物']).sort());
+  assert.equal(run({},rows).items.some(x=>plans.includes(x.plan)),false);
+});
+test('湖南同分位次区分加分口径，100以下不假设为100分',async()=>{
+  for(const [year,expected] of [[2024,[[81,1949],[77,1982],[375,14196],[376,14294]]],[2025,[[96,2369],[438,15860]]]]){
+    const ranks=(await hunanRows(year)).filter(x=>x.type==='rank');
+    assert.deepEqual(ranks.filter(x=>x.score===600).map(x=>[x.count,x.cumulative]),expected);
+    assert.equal(ranks.filter(x=>x.scoreLabel==='100以下'&&x.score===undefined).length,expected.length);
+    assert.equal(new Set(ranks.map(x=>x.batch)).size,year===2024?2:1);
+  }
+});
+
+test('华工首选后再选不限不丢组，中南原组名只显示一次',async()=>{
+  const rows=await hunanRows(2026);
+  for(const [first,code] of [['物理','111'],['历史','109']]){
+    const items=run({subjects:[first,'地理','生物']},rows).items;
+    assert.ok(items.some(x=>x.plan.schoolName==='华南理工大学'&&x.plan.groupCode===code));
+    assert.equal(items.some(x=>x.plan.schoolName==='华南理工大学'&&x.plan.groupCode!==code),false);
+  }
+  assert.equal(rows.filter(x=>x.sourceId==='csu-plan'&&/(物化生?\d组) \1/.test(x.text)).length,0);
+});
+test('湖南2024双口径同分位次不能自动混用，重复和合计行不作精确位次',async()=>{
+  const rows=await hunanRows(2024);
+  const query=rs=>sim.sameScoreHistory(rs,2024,'物理类',600);
+  assert.deepEqual(query(rows).map(r=>r.cumulative),[14196,14294]);
+  const [first,second]=query(rows);
+  assert.deepEqual(query([first,first,second]),[second]);
+  assert.deepEqual(query([{...first,isRange:true},{...second,province:'湖北'}]),[]);
+});
+test('专项计划必须同年同省同科同批同组且类型匹配',()=>{
+  const special={...plan,admissionType:'国家专项计划',batch:'本科批',groupCode:'319'};
+  const proof={...line,groupCode:'319',groupName:'第319组(国家专项)'};
+  assert.deepEqual(sim.specialPlans([special],proof),[special]);
+  for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'},{schoolName:'乙大学'},{batch:'提前批'},{groupCode:'318'},{admissionType:'普通类'},{planCount:0}])
+    assert.deepEqual(sim.specialPlans([{...special,...patch}],proof),[]);
+});
