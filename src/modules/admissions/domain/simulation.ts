@@ -1,3 +1,4 @@
+import {hunanTrends} from './hn-trend.ts';
   type Choice = { id?: string; schoolId: string; majorId?: string; groupCode?: string };
   export function grouped(province: string, track: string): boolean {
     return ['湖南','湖北','江西'].includes(province) && track === '新高考选科';
@@ -54,7 +55,29 @@ function groupLine(plan: Fact, rows: Fact[]) {
       && !!row.schoolCode && row.groupCode === row.schoolCode + plan.groupCode;
   });
   const only=found.length===1 ? found[0] : undefined;
+  // 先判断唯一性，再排除同号但用途矛盾的记录。原表未附组名时沿用既有组号核验。
+  if(plan.province==='湖南'&&only?.groupName&&
+    !['第'+plan.groupCode+'组','第'+plan.groupCode+'组(中外合作办学或国际项目)'].includes(only.groupName))return;
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
+}
+// 保留学校原文。只对有专业分组出处、同类省首投和明确普通批次的条目放行别名。
+function eligible(plan:Fact,lines:Fact[],subjects:string[]){
+  const type=plan.admissionType||'';
+  const raw=plan.subjectRequirements||'';
+  const usual=['普通类','中外合作办学'].includes(type);
+  if(usual&&matches(raw,subjects))return true;
+  if(plan.province!=='湖南'||plan.year!==2026||plan.category!=='物理类'||
+    !plan.groupSource||!/^\d{3}$/.test(plan.groupCode||''))return false;
+  const ordinary=['普通类 / 非定向','普通类 / 普通类 / 非定向','本科普通批','普通本科批','普通录取','普本本科批','本科批'];
+  const coop=['中外合作办学批','中外合作办学普通专业'];
+  if(usual?plan.batch!=='本科':plan.batch!=='本科批（普通）'||(!ordinary.includes(type)&&!coop.includes(type)))return false;
+  const joint=plan.majorName?.includes('中外合作办学');
+  if((coop.includes(type)||type==='中外合作办学')&&!joint)return false;
+  const proof=groupLine(plan,lines);
+  if(proof?.groupName!=='第'+plan.groupCode+'组'+(joint?'(中外合作办学或国际项目)':''))return false;
+  if(raw==='首选物理，再选化学')return subjects.includes('化学');
+  if(raw==='物理,化学,生物(3门科目考生均须选考方可报考)')return subjects.includes('化学')&&subjects.includes('生物');
+  return matches(raw,subjects);
 }
 export function recommend(p: Candidate, rows: Fact[]) {
   const valid = grouped(p.province,p.track) && Array.isArray(p.subjects) && !subjectError(p.province,p.track,p.subjects);
@@ -63,13 +86,15 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const scoreInput = p.score ? Number(p.score) : null;
   const rankInput = p.rank ? Number(p.rank) : null;
   const points = scoped.filter(r => r.type==='rank' && r.batch==='普通高考' && !r.isRange && !r.scoreLabel
-    && Number.isInteger(r.score) && Number.isInteger(r.count) && Number.isInteger(r.cumulative)
+    && Number.isInteger(r.score) && r.score!>=0 && r.score!<=750 && Number.isInteger(r.count) && Number.isInteger(r.cumulative)
     && r.count!>0 && r.cumulative!>=r.count!);
   const ranks=points.filter(r=> (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
   const row = ranks.length===1 ? ranks[0] : undefined;
   const range: [number,number]|null = row ? [row.cumulative!-row.count!+1,row.cumulative!] : null;
-  const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
+  const conflict = rankInput!==null && (!Number.isSafeInteger(rankInput) || rankInput<=0 || !range || rankInput<range[0] || rankInput>range[1]);
   const score = conflict ? null : scoreInput ?? row?.score ?? null;
+  const myRank=conflict?null:rankInput??range?.[1]??null;
+  const trends=hunanTrends(scoped,points,myRank,score!==null&&score>=0&&score<=750?score:null);
   const lines = scoped.filter(r=>r.type==='admission');
   // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
   const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
@@ -80,20 +105,21 @@ export function recommend(p: Candidate, rows: Fact[]) {
     return {...plan,batch:proof.batch,admissionType:'普通类'};
   });
   const items = plans.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
-    && ['普通类','中外合作办学'].includes(r.admissionType||'') && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
-    && Number.isInteger(r.planCount) && r.planCount!>0 && matches(r.subjectRequirements||'',p.subjects))
+    && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
+    && Number.isInteger(r.planCount) && r.planCount!>0 && eligible(r,lines,p.subjects))
     .map(plan=>{
       const line=groupLine(plan,lines);
       const delta=line && score!==null && Number.isFinite(score) && score>=0 && score<=750 ? score-line.minScore! : null;
-      const band=delta===null?'待核':delta < -20?'高风险':delta<0?'冲':delta<10?'稳':'保';
+      const trend=line?trends.matches.get(line)??null:null;
+      const referenceDelta=delta!==null&&trend?.reference!=null?score!-trend.reference:delta;
+      const band=referenceDelta===null?'待核':referenceDelta < -20?'高风险':referenceDelta<0?'冲':referenceDelta<10?'稳':'保';
       const linePoints=line ? points.filter(point=>point.score===line.minScore) : [];
       const lineRank=linePoints.length===1 ? linePoints[0]?.cumulative??null : null;
-      const myRank=conflict?null:rankInput??range?.[1]??null;
       const rankDelta=lineRank!==null && myRank!==null?lineRank-myRank:null;
       const kind=plan.admissionType==='中外合作办学'||plan.majorName!.includes('中外合作办学')||line?.groupName?.includes('中外合作')?'中外合作办学':'普通类';
-      return {plan,line,delta,band,lineRank,rankDelta,kind};
-    }).sort((a,b)=>Math.abs(a.delta??Infinity)-Math.abs(b.delta??Infinity));
-  return {valid,category,score,range,conflict,row,items};
+      return {plan,line,delta,band,lineRank,rankDelta,kind,trend,referenceDelta};
+    }).sort((a,b)=>Math.abs(a.referenceDelta??Infinity)-Math.abs(b.referenceDelta??Infinity));
+  return {valid,category,score,range,conflict,row,items,specialTrend:trends.special};
 }
 
 type Recommendation=ReturnType<typeof recommend>['items'][number];

@@ -225,3 +225,117 @@ test('湖南组号补证不覆盖矿大跨省代号和专业代码，空分数�
  assert.equal(missing.length,3);
  for(const item of missing)assert.equal(item.band,'待核');
 });
+
+test('湖南物理按校方计划、辅助组表和首投三方交叉核对，部分同义类型不再漏列',async()=>{
+ const rows=await hunanRows(2026);
+ const checks=[
+  ['太原理工大学','软件工程','116',15,604,'冲'],
+  ['广西大学','计算机科学与技术','109',6,599,'稳'],
+  ['海南大学','物流管理','119',2,588,'保'],
+  ['中国农业大学','理科试验班类（生命科学）','104',2,622,'高风险']
+ ];
+ const pool=run({},rows).items;
+ for(const [name,major,group,n,score,band] of checks){
+   const hits=pool.filter(x=>x.plan.schoolName===name&&x.plan.majorName===major);
+   assert.deepEqual(hits.map(x=>[x.plan.groupCode,x.plan.planCount,x.line?.minScore,x.band]),[[group,n,score,band]],name);
+   assert.match(hits[0].plan.groupSource,/555edu.com.*第\d+行/);
+ }
+ const noChem=run({subjects:['物理','地理','生物']},rows).items;
+ assert.equal(noChem.some(x=>x.plan.schoolName==='中国农业大学'&&x.plan.groupCode==='104'),false);
+ const item=pool.find(x=>x.plan.schoolName==='广西大学'&&x.plan.majorName==='计算机科学与技术');
+ for(const patch of [{groupName:'第109组(国家专项)'},{batch:'专科批'},{round:'第二次投档'}])
+   assert.equal(run({},[item.plan,{...item.line,...patch}]).items.length,0);
+ for(const patch of [{groupSource:''},{admissionType:'定向'},{subjectRequirements:'未知'}])
+   assert.equal(run({},[{...item.plan,...patch},item.line]).items.length,0);
+});
+
+test('湖南三年组线按物理全国性加分取末位，逐年对照首投及独立学校计划原行',async()=>{
+ const sets=await Promise.all([2026,2025,2024].map(hunanRows));
+ const cases=[
+  ['长沙理工大学','电气工程及其自动化(中外合作办学)',[['208',91,590,24065,590],['207',94,582,24579,589],['211',94,575,25681,587]]],
+  ['长沙理工大学','机械设计制造及其自动化(中外合作办学)',[['209',90,557,46273,557],['208',100,549,45644,557],['210',100,543,46585,556]]],
+  ['长沙理工大学','土木工程(中外合作办学)',[['210',79,485,122368,485],['209',87,493,98756,504],['212',87,510,77261,523]]],
+  ['宁夏大学','建筑学',[['106',3,548,53708,548],['106',3,549,45644,557],['109',3,538,50562,551]]],
+  ['中南大学',null,[['319',15,610,14355,610],['323',17,605,13804,611],['313',6,605,12426,614]]]
+ ];
+ const result=run({},sets[0]);
+ for(const [name,major,expected] of cases){
+   for(const [i,[code,seats,score,last]] of expected.entries()){
+     const data=sets[i].filter(x=>x.category==='物理类'&&x.province==='湖南'&&x.year===2026-i);
+     const evidence=data.filter(x=>x.type==='admission'&&x.level==='group'&&x.round==='第一次投档'&&x.batch==='本科批'&&x.schoolName===name&&x.groupCode===code);
+     assert.deepEqual(evidence.map(x=>x.minScore),[score]);
+     const batch=i===2?'普通高考（含全国性加分）':'普通高考';
+     assert.deepEqual(data.filter(x=>x.type==='rank'&&x.batch===batch&&x.score===score).map(x=>x.cumulative),[last]);
+     if(major)assert.deepEqual(data.filter(x=>x.type==='plan'&&x.schoolName===name&&x.majorName===major&&x.batch==='本科批（普通）').map(x=>x.planCount),[seats]);
+   }
+   const trend=major?result.items.find(x=>x.plan.schoolName===name&&x.plan.majorName===major).trend:result.specialTrend;
+   assert.deepEqual(trend?.rows.map(r=>[r.group,r.seats,r.score,r.rank,r.equivalent]),expected,name);
+ }
+ const special=result.specialTrend;
+ assert.deepEqual(special.rows.map(x=>[x.rankDelta,x.scoreDelta]),[[-4521,10],[-5072,11],[-6450,14]]);
+ assert.equal(special.reference,null);
+ assert.equal(result.items.some(x=>x.plan.schoolName==='中南大学'&&x.plan.groupCode==='319'),false);
+ assert.equal(result.items.some(x=>x.plan.schoolName==='武汉大学'&&x.trend),false);
+});
+
+test('可比组按三年等效分演练，缩招取高；原始分差、手填位次和待核独立',async()=>{
+ const data=await hunanRows(2026);
+ const find=(p,rows=data)=>run(p,rows).items.find(x=>x.plan.schoolName==='长沙理工大学'&&x.plan.groupCode==='210');
+ const civil=find({score:'510'});
+ assert.deepEqual([civil.delta,civil.trend?.change,civil.trend?.reference,civil.referenceDelta,civil.band],[25,-8,523,-13,'冲']);
+ for(const [score,band] of [[502,'高风险'],[503,'冲'],[523,'稳'],[532,'稳'],[533,'保']])
+   assert.equal(find({score:String(score)}).band,band);
+ const arch=run({score:'550'},data).items.find(x=>x.plan.schoolName==='宁夏大学'&&x.plan.groupCode==='106');
+ assert.deepEqual([arch.trend.reference,arch.referenceDelta,arch.band],[551,-1,'冲']);
+ assert.equal(run({rank:'18500'},data).specialTrend.rows[1].rankDelta,-4696);
+ assert.equal(find({rank:'18000'}).band,'待核');
+ assert.equal(find({rank:'18000'}).trend.rows[0].rankDelta,null);
+ const tiny=data.filter(r=>r.type==='rank'||r===civil.plan||r===civil.line);
+ const point=tiny.find(x=>x.type==='rank'&&x.category==='物理类'&&x.score===523);
+ const missing=tiny.filter(x=>x!==point);
+ for(const rows of [missing,[...tiny,point],[...tiny,civil.plan],[...tiny,{...point,score:522}],
+   ...[{isRange:true},{scoreLabel:'523及以上'},{score:751},{category:'历史类'},{province:'湖北'},{year:2025},{count:0}].map(p=>[...missing,{...point,...p}])]){
+   const x=find({score:'510'},rows);
+   assert.deepEqual([x.trend,x.referenceDelta,x.band],[null,25,'保']);
+ }
+ assert.equal(find({},[...tiny,civil.line]).band,'待核');
+ for(const patch of [{planCount:80},{majorName:'土木工程'},{subjectRequirements:'不提科目要求'}])
+   assert.equal(find({},tiny.map(x=>x===civil.plan?{...x,...patch}:x)).trend,null);
+ assert.equal(run({},data.filter(x=>x.majorName!=='法医学')).specialTrend,null);
+});
+
+
+test('三科必选逐项拦截，校方普通类下的中外合作独立标识，代码不作全国通配',async()=>{
+ const data=await hunanRows(2026);
+ const id='univ-4153010673-2026-18-21';
+ const full=run({},data).items;
+ assert.deepEqual(full.filter(x=>x.plan.id===id).map(x=>[x.plan.majorName,x.plan.planCount,x.plan.groupCode]),[['数据科学与大数据技术',6,'112']]);
+ for(const subjects of [['物理','化学','地理'],['物理','生物','地理'],['历史','生物','地理']])
+   assert.equal(run({subjects},data).items.some(x=>x.plan.id===id),false);
+ const coop=full.find(x=>x.plan.schoolName==='太原理工大学'&&x.plan.groupCode==='217');
+ assert.deepEqual([coop.plan.admissionType,coop.kind,coop.plan.planCount],['普通类 / 非定向','中外合作办学',10]);
+ for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'}]){
+   const rows=[coop.plan,coop.line].map(x=>({...x,...patch}));
+   assert.equal(run({...patch,year:String(patch.year||2026)},rows).items.length,0);
+ }
+});
+
+test('损坏的位次即使同分也不得进入分档或显示伪差值',async()=>{
+ const rows=await hunanRows(2026);
+ for(const rank of ['abc','18870.5','0','-1','NaN','Infinity']){
+   const result=run({rank},rows);
+   assert.equal(result.conflict,true,rank);
+   assert.equal(result.score,null);
+   assert.equal(result.items.every(x=>x.band==='待核'&&x.rankDelta===null&&x.referenceDelta===null),true);
+   assert.equal(result.specialTrend.rows.every(x=>x.rankDelta===null&&x.scoreDelta===null),true);
+ }
+});
+
+test('湖南同号首投写明专项、预科或异组时不得用于普通计划和三年降级分档',async()=>{
+ const rows=await hunanRows(2026);
+ const civil=run({},rows).items.find(x=>x.plan.schoolName==='长沙理工大学'&&x.plan.groupCode==='210');
+ for(const groupName of ['第210组(国家专项)','第210组(高校专项)','第210组(地方专项)','第210组(少数民族预科班)','第209组']){
+   const item=run({score:'510'},rows.map(x=>x===civil.line?{...x,groupName}:x)).items.find(x=>x.plan===civil.plan);
+   assert.deepEqual([item.trend,item.line,item.referenceDelta,item.band],[null,undefined,null,'待核'],groupName);
+ }
+});
