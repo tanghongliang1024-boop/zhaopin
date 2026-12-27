@@ -34,7 +34,7 @@ export type Fact = {
   schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
-  groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
+  groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
 function matches(requirement: string, subjects: string[]) {
   if (requirement==='物理+不限'||requirement==='历史+不限') return subjects.includes(requirement.slice(0,2));

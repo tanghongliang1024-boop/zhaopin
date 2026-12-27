@@ -267,6 +267,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
       const proof=node('details');
       proof.append(node('summary','查看计划与来源'),node('p',plan.text||'普通类'),evidence(plan));
+      if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
       part.append(proof);
       if(o.history && plan.year>2024)part.append(button('历年录取',()=>{
@@ -342,6 +343,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       metric('我的分差',delta===null?'待核':(delta>0?'+':'')+Number(delta.toFixed(1))+' 分');
       if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
       if(first.kind==='中外合作办学')el.append(node('p','中外合作办学 · 请核对学费、外语及培养地点','rec-warning'));
+      for(const condition of new Set(rows.map(i=>i.plan.text).filter(t=>t?.includes('外语')))){
+        el.append(node('p',condition,'rec-warning'));
+      }
       if(info?.admissionsUrl && /^https?:\/\//.test(info.admissionsUrl)){
         const link=doc.createElement('a');link.textContent='招生官网 ↗';link.href=info.admissionsUrl;
         link.target='_blank';link.rel='noopener noreferrer';el.append(link);

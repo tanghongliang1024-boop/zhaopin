@@ -73,6 +73,9 @@ const fs=require('node:fs');
        assert.match(await drug.innerText(),/计划 2 人/);
      }
      if(value==='稳'){
+       assert.equal(await preview.locator('article').count(),6);
+       await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+       assert.equal(await preview.locator('article').count(),9);
        const math=preview.locator('article').filter({hasText:'湘潭大学'}).filter({hasText:'108 组'});
        assert.equal(await math.count(),1);
        assert.match(await math.innerText(),/591 分/);
@@ -104,6 +107,15 @@ const fs=require('node:fs');
    assert.match(await special.innerText(),/14355/);
    assert.equal(await lookup.getByText('加入志愿表').count(),0);
    await lookup.getByRole('button',{name:'关闭'}).click();
+   await preview.locator('[data-rec-search]').fill('浙江理工大学');
+   await preview.getByRole('button',{name:'搜索',exact:true}).click();
+   const apparel=preview.locator('article').filter({hasText:'208 组'});
+   assert.equal(await apparel.count(),1);
+   assert.match(await apparel.innerText(),/外语成绩不低于100分/);
+   assert.match(await apparel.innerText(),/中外合作办学/);
+   await apparel.getByRole('button',{name:/可填专业/}).click();
+   await apparel.locator('summary').filter({hasText:'查看计划与来源'}).click();
+   assert.match(await apparel.innerText(),/555edu.com.*第23行/);
    await preview.locator('[data-rec-search]').fill('武汉大学');
    await preview.getByRole('button',{name:'搜索',exact:true}).click();
    await preview.getByRole('button',{name:'意向',exact:true}).click();

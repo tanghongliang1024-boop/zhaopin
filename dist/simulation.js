@@ -497,6 +497,7 @@ var GaojiuSimulation = (() => {
         part.append(node("strong", plan.majorName), node("p", [plan.subjectRequirements, "\u8BA1\u5212 " + plan.planCount + " \u4EBA"].join(" \xB7 ")));
         const proof = node("details");
         proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || "\u666E\u901A\u7C7B"), evidence(plan));
+        if (plan.groupSource) proof.append(node("p", plan.groupSource));
         if (line) proof.append(evidence(line));
         part.append(proof);
         if (o.history && plan.year > 2024) part.append(button("\u5386\u5E74\u5F55\u53D6", () => {
@@ -589,6 +590,9 @@ var GaojiuSimulation = (() => {
         metric("\u6211\u7684\u5206\u5DEE", delta === null ? "\u5F85\u6838" : (delta > 0 ? "+" : "") + Number(delta.toFixed(1)) + " \u5206");
         if (first.rankDelta !== null) metric("\u7EC4\u7EBF\u6BD4\u6211", first.rankDelta === 0 ? "\u540C\u4F4D\u6B21" : (first.rankDelta < 0 ? "\u9760\u524D " : "\u9760\u540E ") + Math.abs(first.rankDelta) + " \u540D");
         if (first.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66") el.append(node("p", "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66 \xB7 \u8BF7\u6838\u5BF9\u5B66\u8D39\u3001\u5916\u8BED\u53CA\u57F9\u517B\u5730\u70B9", "rec-warning"));
+        for (const condition of new Set(rows.map((i) => i.plan.text).filter((t) => t?.includes("\u5916\u8BED")))) {
+          el.append(node("p", condition, "rec-warning"));
+        }
         if (info2?.admissionsUrl && /^https?:\/\//.test(info2.admissionsUrl)) {
           const link = doc.createElement("a");
           link.textContent = "\u62DB\u751F\u5B98\u7F51 \u2197";

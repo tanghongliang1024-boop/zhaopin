@@ -198,3 +198,30 @@ test('专项计划必须同年同省同科同批同组且类型匹配',()=>{
   for(const patch of [{year:2025},{province:'湖北'},{category:'历史类'},{schoolName:'乙大学'},{batch:'提前批'},{groupCode:'318'},{admissionType:'普通类'},{planCount:0}])
     assert.deepEqual(sim.specialPlans([{...special,...patch}],proof),[]);
 });
+
+test('在湘计划以学校和省组对应分档，同名及缺线不复用别组',async()=>{
+  const items=run({},await hunanRows(2026)).items;
+  for(const [school,major,group,count,score,band] of [
+    ['长沙理工大学','交通工程','106',47,571,'保'],
+    ['长沙理工大学','人力资源管理','103',53,547,'保'],
+    ['北京科技大学','材料智能技术（高精尖班）','104',2,634,'高风险'],
+    ['内蒙古大学','金融学','107',1,556,'保'],
+    ['浙江理工大学','服装设计与工程(中外合作办学)(中美合作)','208',4,522,'保'],
+    ['吉林建筑大学','建筑环境与能源应用工程(中外合作办学)','209',8,undefined,'待核']
+  ]){
+    const hit=items.filter(x=>x.plan.schoolName===school&&x.plan.majorName===major);
+    assert.deepEqual(hit.map(x=>[x.plan.groupCode,x.plan.planCount,x.line?.minScore,x.band]),[[group,count,score,band]],school+major);
+    if(major.includes('中外合作'))assert.equal(hit[0].kind,'中外合作办学');
+  }
+});
+
+test('湖南组号补证不覆盖矿大跨省代号和专业代码，空分数不借邻组',async()=>{
+ const rows=await hunanRows(2026);
+ const pool=run({},rows).items;
+ const mine=pool.find(x=>x.plan.schoolName==='中国矿业大学'&&x.plan.majorName==='人工智能');
+ assert.deepEqual([mine.plan.applicationMajorCode,mine.plan.majorCode,mine.plan.groupCode,mine.line?.minScore],['0B','080717','106',603]);
+ assert.match(mine.plan.groupSource,/555edu.com.*第22行/);
+ const missing=pool.filter(x=>x.plan.schoolName==='江西师范大学'&&['226','227'].includes(x.plan.groupCode));
+ assert.equal(missing.length,3);
+ for(const item of missing)assert.equal(item.band,'待核');
+});
