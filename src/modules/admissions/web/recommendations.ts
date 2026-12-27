@@ -1,4 +1,4 @@
-import {majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 export * from '../domain/simulation';
 
 type Entry={schoolId:string;majorId:string;groupCode:string;note:string};
@@ -6,6 +6,7 @@ type Directory={admissionsUrl?:string;id:string;name:string;levelLabel?:string;p
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   customize?:boolean;
+  ranks?:(year:string)=>Promise<Packet>;
   history?:(year:string)=>Promise<Packet>;
   filters:{excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;opened?:string};
   profile:Candidate;
@@ -81,6 +82,26 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       box.showModal();
       return box;
     }
+    if(profile.province==='湖南' && year==='2026' && score!==null && o.ranks){
+      const fetchRanks=o.ranks;
+      info.append(button('历年同分位次',()=>{
+        const box=popup('历年同分位次');
+        box.append(node('p',category+' · '+score+' 分 · 同分考生的位次区间，不能直接当作跨年等效分。'));
+        for(const target of [2025,2024]){
+          const section=node('section','正在查询 '+target+' 年…');
+          box.append(section);
+          fetchRanks(String(target)).then(data=>{
+            if(signal.aborted||!box.isConnected)return;
+            const rows=sameScoreHistory(data.records,target,category,score);
+            section.replaceChildren(node('h4',target+' 年'));
+            if(!rows.length)section.append(node('p','暂无精确同分位次'));
+            for(const r of rows){
+              section.append(node('p',r.text+' · '+(r.cumulative!-r.count!+1)+'–'+r.cumulative+' 名'),evidence(r));
+            }
+          }).catch(()=>{if(!signal.aborted&&box.isConnected)section.textContent=target+' 年位次查询失败'});
+        }
+      }));
+    }
     const references=filingReferences(packet.records,profile.province,year,category,'');
     if(references.length)host.append(node('p','本次已收录 '+new Set(references.map(r=>r.schoolName)).size+' 所院校的投档记录。推荐仅含有分专业计划且匹配选科的项目，缺失不代表不招生。','rec-scope'));
     if(references.length)info.append(button('投档线查询',()=>{
@@ -89,7 +110,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       search.placeholder='院校名称或代号';
       search.setAttribute('aria-label',search.placeholder);
       const total=node('p'),results=node('ul');
-      box.append(node('p',profile.province+' '+year+' '+category+' · 仅查组线，专项须另核资格。不能据此推断可填专业或名额。'),search,total,results);
+      box.append(node('p',profile.province+' '+year+' '+category+' · 专项须另核资格，仅展示已核对的计划。未列计划不代表不招生。'),search,total,results);
       function update(){
         const rows=filingReferences(references,profile.province,year,category,search.value);
         total.textContent='共 '+rows.length+' 条组线';
@@ -99,7 +120,26 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           const slice=rows.slice(shown,shown+30);
           for(const row of slice){
             const li=node('li',[row.schoolName,row.schoolCode,row.groupName||row.groupCode,row.batch,row.round,row.minScore+' 分'].join(' · '));
-            li.append(evidence(row));results.append(li);
+            li.append(evidence(row));
+            const plans=specialPlans(packet.records,row);
+            if(plans.length){
+              const panel=node('div','','rec-major');
+              panel.hidden=true;
+              const toggle=button('查看计划（'+plans.length+'）',()=>{
+                panel.hidden=!panel.hidden;
+                toggle.setAttribute('aria-expanded',String(!panel.hidden));
+                if(panel.hidden||panel.childElementCount)return;
+                const ranks=sameScoreHistory(packet.records,row.year,category,row.minScore!);
+                panel.append(node('strong','须另核专项资格 · 已收录 '+plans.reduce((n,p)=>n+p.planCount!,0)+' 人'
+                  +(ranks.length===1?' · 组线同分末位 '+ranks[0]!.cumulative+' 名':'')));
+                for(const plan of plans){
+                  panel.append(node('p',[plan.majorName,plan.planCount+' 人',plan.subjectRequirements].join(' · ')),evidence(plan));
+                }
+              });
+              toggle.setAttribute('aria-expanded','false');
+              li.append(toggle,panel);
+            }
+            results.append(li);
           }
           shown+=slice.length;
           if(shown<rows.length){
