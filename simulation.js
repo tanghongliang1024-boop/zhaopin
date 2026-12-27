@@ -161,6 +161,7 @@ var GaojiuSimulation = (() => {
       return plan.province === "\u6E56\u5317" && row.batch === "\u672C\u79D1\u666E\u901A\u6279" && row.round === "\u5E73\u884C\u5FD7\u613F" && !!row.schoolCode && row.groupCode === row.schoolCode + plan.groupCode;
     });
     const only = found.length === 1 ? found[0] : void 0;
+    if (plan.province === "\u6E56\u5357" && only?.groupName && !["\u7B2C" + plan.groupCode + "\u7EC4", "\u7B2C" + plan.groupCode + "\u7EC4(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\u6216\u56FD\u9645\u9879\u76EE)"].includes(only.groupName)) return;
     return only && Number.isInteger(only.minScore) && Number(only.minScore) > 0 && Number(only.minScore) <= 750 ? only : void 0;
   }
   function eligible(plan, lines, subjects) {
@@ -190,7 +191,7 @@ var GaojiuSimulation = (() => {
     const ranks = points.filter((r) => scoreInput !== null ? r.score === scoreInput : rankInput !== null && rankInput <= r.cumulative && rankInput > r.cumulative - r.count);
     const row = ranks.length === 1 ? ranks[0] : void 0;
     const range = row ? [row.cumulative - row.count + 1, row.cumulative] : null;
-    const conflict = rankInput !== null && (!range || rankInput < range[0] || rankInput > range[1]);
+    const conflict = rankInput !== null && (!Number.isSafeInteger(rankInput) || rankInput <= 0 || !range || rankInput < range[0] || rankInput > range[1]);
     const score = conflict ? null : scoreInput ?? row?.score ?? null;
     const myRank = conflict ? null : rankInput ?? range?.[1] ?? null;
     const trends = hunanTrends(scoped, points, myRank, score !== null && score >= 0 && score <= 750 ? score : null);
@@ -632,7 +633,7 @@ var GaojiuSimulation = (() => {
         return new Set(rows.map((i) => i.plan.majorName)).size;
       }
       function admissionWarning(plan) {
-        return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|特殊要求|另有要求/.test(plan.text || "") ? plan.text : void 0;
+        return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求/.test(plan.text || "") ? plan.text : void 0;
       }
       function detail(item) {
         const { plan, line } = item;

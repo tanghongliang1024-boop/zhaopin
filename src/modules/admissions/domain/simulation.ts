@@ -55,6 +55,9 @@ function groupLine(plan: Fact, rows: Fact[]) {
       && !!row.schoolCode && row.groupCode === row.schoolCode + plan.groupCode;
   });
   const only=found.length===1 ? found[0] : undefined;
+  // 先判断唯一性，再排除同号但用途矛盾的记录。原表未附组名时沿用既有组号核验。
+  if(plan.province==='湖南'&&only?.groupName&&
+    !['第'+plan.groupCode+'组','第'+plan.groupCode+'组(中外合作办学或国际项目)'].includes(only.groupName))return;
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
 }
 // 保留学校原文。只对有专业分组出处、同类省首投和明确普通批次的条目放行别名。
@@ -88,7 +91,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const ranks=points.filter(r=> (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
   const row = ranks.length===1 ? ranks[0] : undefined;
   const range: [number,number]|null = row ? [row.cumulative!-row.count!+1,row.cumulative!] : null;
-  const conflict = rankInput!==null && (!range || rankInput<range[0] || rankInput>range[1]);
+  const conflict = rankInput!==null && (!Number.isSafeInteger(rankInput) || rankInput<=0 || !range || rankInput<range[0] || rankInput>range[1]);
   const score = conflict ? null : scoreInput ?? row?.score ?? null;
   const myRank=conflict?null:rankInput??range?.[1]??null;
   const trends=hunanTrends(scoped,points,myRank,score!==null&&score>=0&&score<=750?score:null);

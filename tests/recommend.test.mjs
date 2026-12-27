@@ -319,3 +319,23 @@ test('三科必选逐项拦截，校方普通类下的中外合作独立标识�
    assert.equal(run({...patch,year:String(patch.year||2026)},rows).items.length,0);
  }
 });
+
+test('损坏的位次即使同分也不得进入分档或显示伪差值',async()=>{
+ const rows=await hunanRows(2026);
+ for(const rank of ['abc','18870.5','0','-1','NaN','Infinity']){
+   const result=run({rank},rows);
+   assert.equal(result.conflict,true,rank);
+   assert.equal(result.score,null);
+   assert.equal(result.items.every(x=>x.band==='待核'&&x.rankDelta===null&&x.referenceDelta===null),true);
+   assert.equal(result.specialTrend.rows.every(x=>x.rankDelta===null&&x.scoreDelta===null),true);
+ }
+});
+
+test('湖南同号首投写明专项、预科或异组时不得用于普通计划和三年降级分档',async()=>{
+ const rows=await hunanRows(2026);
+ const civil=run({},rows).items.find(x=>x.plan.schoolName==='长沙理工大学'&&x.plan.groupCode==='210');
+ for(const groupName of ['第210组(国家专项)','第210组(高校专项)','第210组(地方专项)','第210组(少数民族预科班)','第209组']){
+   const item=run({score:'510'},rows.map(x=>x===civil.line?{...x,groupName}:x)).items.find(x=>x.plan===civil.plan);
+   assert.deepEqual([item.trend,item.line,item.referenceDelta,item.band],[null,undefined,null,'待核'],groupName);
+ }
+});

@@ -295,7 +295,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function restart(){limit=6;filters.opened='';draw()}
     function subjectCount(rows:Item[]){return new Set(rows.map(i=>i.plan.majorName)).size}
     function admissionWarning(plan:Fact){
-      return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|特殊要求|另有要求/.test(plan.text||'')?plan.text:undefined;
+      return /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求/.test(plan.text||'')?plan.text:undefined;
     }
     function detail(item:Item){
       const {plan,line}=item;
