@@ -35,6 +35,7 @@ export type Fact = {
   schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
+  id?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
   groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
 function matches(requirement: string, subjects: string[]) {
@@ -60,10 +61,30 @@ function groupLine(plan: Fact, rows: Fact[]) {
     !['第'+plan.groupCode+'组','第'+plan.groupCode+'组(中外合作办学或国际项目)'].includes(only.groupName))return;
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
 }
+// 本轮补证记录只允许声明的湖南首投原行参与。学校原表可能没有批次，
+// 或使用校内的招生类型。组别和计划类型须同时吻合，不能用同号专项或其他年份。
+function checkedGroup(plan:Fact,lines:Fact[]):Fact|undefined{
+  if(plan.province!=='湖南'||plan.year!==2026||plan.category!=='物理类'||!plan.groupSource||
+    !plan.groupLineId||!/^\d{3}$/.test(plan.groupCode||'')||
+    (plan.batch&&!['本科','本科批（普通）','本科批'].includes(plan.batch)))return;
+  const line=groupLine(plan,lines);
+  if(!line||line.id!==plan.groupLineId)return;
+  const type=plan.admissionType||'';
+  const joint=['中外合作办学','本部中外','中外车辆(布鲁内尔)','中外车辆(三一圣大卫)','中外材料','中外生物'].includes(type);
+  if(!joint&&!['普通类','普通类-常规批','普通批','普通类 / 非定向','烟台研究院','软件工程（NIIT)'].includes(type))return;
+  if(joint!==plan.majorName?.includes('中外合作办学'))return;
+  if(line.groupName!=='第'+plan.groupCode+'组'+(joint?'(中外合作办学或国际项目)':''))return;
+  return plan.batch?plan:{...plan,batch:line.batch!};
+}
 // 保留学校原文。只对有专业分组出处、同类省首投和明确普通批次的条目放行别名。
 function eligible(plan:Fact,lines:Fact[],subjects:string[]){
   const type=plan.admissionType||'';
   const raw=plan.subjectRequirements||'';
+  if(plan.groupLineId){
+    if(['首选物理，再选化学','物理,化学(2门科目均须选考方可报考)'].includes(raw))
+      return subjects.includes('物理')&&subjects.includes('化学');
+    return matches(raw,subjects);
+  }
   const usual=['普通类','中外合作办学'].includes(type);
   if(usual&&matches(raw,subjects))return true;
   if(plan.province!=='湖南'||plan.year!==2026||plan.category!=='物理类'||
@@ -98,13 +119,14 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const lines = scoped.filter(r=>r.type==='admission');
   // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
   const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
+    if(plan.groupLineId!==undefined)return checkedGroup(plan,lines);
     if (plan.province!=='湖南' || plan.batch!==undefined || plan.educationLevel!=='普通本科'
       || plan.admissionType!=='普通' || !/^\d{3}$/.test(plan.groupCode||'')) return plan;
     const proof=groupLine(plan,lines);
     if (proof?.batch!=='本科批' || proof.groupName!==`第${plan.groupCode}组`) return plan;
     return {...plan,batch:proof.batch,admissionType:'普通类'};
   });
-  const items = plans.filter(r=>r.type==='plan' && r.level==='major' && r.schoolName && r.majorName
+  const items = plans.filter((r):r is Fact=>r!==undefined).filter(r=>r.level==='major' && r.schoolName && r.majorName
     && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
     && Number.isInteger(r.planCount) && r.planCount!>0 && eligible(r,lines,p.subjects))
     .map(plan=>{

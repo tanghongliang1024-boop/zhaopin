@@ -85,6 +85,32 @@ const fs=require('node:fs');
    const preview=page.locator('.ad-recommend');
    await page.waitForFunction(()=>document.querySelector('.ad-recommend')||document.body.innerText.includes('高考信息已保存'));
    assert.equal(await preview.count(),1,'从高考信息保存后直接生成推荐');
+   const schoolSearch=preview.locator('[data-rec-search]');
+   await schoolSearch.fill('郑州大学');
+   assert.equal(await preview.locator('article').count(),6);
+   await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+   assert.equal(await preview.locator('article').count(),9);
+   const comp=preview.locator('article').filter({has:page.locator('h3').filter({hasText:'116 组'})});
+   assert.equal(await comp.count(),1,'郑州大学计算机所在省组');
+   await comp.getByRole('button',{name:/可填专业/}).click();
+   assert.match(await comp.innerText(),/计算机科学与技术.*计划 12 人/s);
+   const proof425=comp.locator('.rec-major').filter({hasText:'计算机科学与技术'});
+   await proof425.locator('summary').first().click();
+   assert.match(await proof425.innerText(),/郑州大学.*湖南.*555edu.com/s);
+   for(const [title,code,term] of [['中国农业大学','107',/第二年.*烟台/],['武汉理工大学','212',/军山.*英语/],['太原理工大学','107',/招考方向 试验班/],['北京交通大学','210',/较好的英语基础/],['深圳大学','209',/不得转入/],['北京交通大学','109',/学费为1.6万元/],['南昌大学','119',/青山湖校区/],['兰州大学','224',/英语基础薄弱.*90000.*不得转专业/]]){
+      await schoolSearch.fill(title);
+      const filter=preview.locator('article').filter({has:page.locator('h3').filter({hasText:code+' 组'})});
+      if(!await filter.count())await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+      await filter.getByRole('button',{name:/可填专业/}).click();
+      assert.match((await filter.locator('.rec-major .rec-warning').allInnerTexts()).join(' '),term,title+code);
+      if(title==='兰州大学'){
+        const tips=await filter.locator('.rec-major .rec-warning').innerText();
+        assert.equal(tips.match(/转专业/g)?.length,1,'兰大中外转专业限制不重复');
+        assert.match(tips,/单独招生/);
+      }
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   }
+   await preview.getByRole('button',{name:'重置',exact:true}).click();
    for(const [value,label] of [['冲','冲击'],['稳','稳妥'],['保','保底'],['全部','全部院校']]){
      const toggle=preview.locator('[data-band="'+value+'"]');
      assert.ok((await toggle.innerText()).includes(label));
@@ -94,6 +120,10 @@ const fs=require('node:fs');
        assert.equal(await preview.locator('article').count(),6);
        await preview.getByRole('button',{name:'显示更多',exact:true}).click();
        assert.equal(await preview.locator('article').count(),18);
+       for(const n of [30,42,54,61]){
+         await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+         assert.equal(await preview.locator('article').count(),n);
+       }
        const drug=preview.locator('article').filter({hasText:'213 组'}).filter({hasText:'武汉大学'});
        assert.equal(await drug.count(),1,'武大中外合作应列入冲击');
        assert.match(await drug.innerText(),/606 分/);
@@ -106,7 +136,9 @@ const fs=require('node:fs');
      if(value==='稳'){
        assert.equal(await preview.locator('article').count(),6);
        await preview.getByRole('button',{name:'显示更多',exact:true}).click();
-       assert.equal(await preview.locator('article').count(),12);
+       assert.equal(await preview.locator('article').count(),18);
+       await preview.getByRole('button',{name:'显示更多',exact:true}).click();
+       assert.equal(await preview.locator('article').count(),26);
        const math=preview.locator('article').filter({hasText:'湘潭大学'}).filter({hasText:'108 组'});
        assert.equal(await math.count(),1);
        assert.match(await math.innerText(),/591 分/);

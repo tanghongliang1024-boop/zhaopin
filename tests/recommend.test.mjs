@@ -339,3 +339,117 @@ test('湖南同号首投写明专项、预科或异组时不得用于普通计�
    assert.deepEqual([item.trend,item.line,item.referenceDelta,item.band],[null,undefined,null,'待核'],groupName);
  }
 });
+
+test('湖南补录的四校按校方逐项人数、湖南省组号、选考科目核对',async()=>{
+ const data=await hunanRows(2026);
+ const items=run({},data).items;
+ for(const [school,major,group,n,min,band] of [
+  ['郑州大学','计算机科学与技术','116',12,614,'冲'],
+  ['郑州大学','物理学','115',8,599,'稳'],
+  ['西北农林科技大学','数学与应用数学','105',2,619,'冲'],
+  ['兰州大学','经济学(数智经济创新班)','113',2,613,'冲'],
+  ['桂林电子科技大学','计算机科学与技术','107',2,600,'稳']
+ ]){
+  const hit=items.filter(x=>x.plan.schoolName===school&&x.plan.majorName===major);
+  assert.deepEqual(hit.map(x=>[x.plan.groupCode,x.plan.planCount,x.line?.minScore,x.band]),[[group,n,min,band]],school+major);
+  assert.match(hit[0].plan.groupSource,/555edu.com.*第\d+行/);
+ }
+ const geo=rows=>rows.filter(x=>x.plan.schoolName==='西北农林科技大学'&&x.plan.groupCode==='118');
+ assert.deepEqual(geo(items),[]);
+ assert.deepEqual(geo(run({subjects:['物理','化学','地理']},data).items).map(x=>[x.plan.majorName,x.plan.planCount,x.line.minScore]),[['地理信息科学',2,603]]);
+ assert.deepEqual(geo(run({subjects:['历史','生物','地理']},data).items),[]);
+ const z=items.filter(x=>x.plan.schoolName==='郑州大学');
+ assert.equal(z.length,26);
+ assert.equal(z.find(x=>x.plan.majorName==='法学').plan.planCount,4);
+ assert.equal(z.find(x=>x.plan.majorName==='临床医学(第五临床学院)').plan.tuition,'6300');
+ assert.equal(z.filter(x=>x.plan.groupCode==='116').reduce((n,x)=>n+x.plan.planCount,0),51);
+ const noChem=run({subjects:['物理','地理','生物']},data).items;
+ assert.deepEqual([...new Set(noChem.filter(x=>x.plan.schoolName==='郑州大学').map(x=>x.plan.groupCode))].sort(),['112','113','114']);
+});
+
+test('校方批次空缺只用已核同一专业组本科首投补证，保留合作方、原始计划和选科',async()=>{
+ const data=await hunanRows(2026);
+ const pool=run({},data).items;
+ for(const [name,code,major,n,score,type] of [
+  ['武汉理工大学','212','布鲁内尔',4,603,'中外合作办学'],
+  ['武汉理工大学','215','三一圣大卫',6,612,'中外合作办学'],
+  ['中国海洋大学','108','食品营养与健康',2,620,'普通类'],
+  ['北京交通大学','210','机械电子工程',4,604,'中外合作办学'],
+  ['深圳大学','209','金融科技',2,605,'中外合作办学'],
+  ['南昌大学','126','口腔医学',3,618,'普通类'],
+  ['中国农业大学','107','水产养殖学',3,599,'普通类'],
+  ['太原理工大学','107','人工智能',2,611,'普通类'],
+  ['海南大学','122','软件工程',14,605,'普通类']
+ ]){
+  const hits=pool.filter(x=>x.plan.schoolName===name&&x.plan.groupCode===code&&x.plan.majorName.includes(major));
+  assert.deepEqual(hits.map(x=>[x.plan.planCount,x.line?.minScore,x.kind]),[[n,score,type]],name+code);
+ }
+ const row=pool.find(x=>x.plan.schoolName==='武汉理工大学'&&x.plan.groupCode==='212');
+ const original=data.find(x=>x.type==='plan'&&x.id===row.plan.id);
+ assert.equal(original.batch,undefined);
+ assert.equal(row.plan.batch,'本科批');
+ assert.equal(row.plan.admissionType,'中外车辆(布鲁内尔)');
+ const verify=(a,b,p={})=>run(p,[a,...b]).items.length;
+ for(const change of [{admissionType:'高校专项'},{subjectRequirements:''},{subjectRequirements:'未知'},{groupSource:''},{batch:'本科提前批'},{groupCode:'215'},{groupLineId:'unverified'}])
+   assert.equal(verify({...original,...change},[row.line]),0,JSON.stringify(change));
+ for(const change of [{id:'别组'},{groupName:'第212组'},{groupName:'第212组(国家专项)'},{round:'征集志愿'},{year:2025},{schoolName:'武汉大学'},{minScore:null}])
+   assert.equal(verify(original,[{...row.line,...change}]),0,JSON.stringify(change));
+ assert.equal(verify(original,[row.line,row.line]),0);
+ assert.equal(verify(original,[]),0);
+ assert.equal(verify(original,[row.line],{subjects:['物理','生物','地理']}),0);
+ const noBio=run({subjects:['物理','化学','地理']},data).items;
+ assert.equal(noBio.some(x=>x.plan.schoolName==='南昌大学'&&x.plan.groupCode==='126'),false);
+});
+
+
+test('中国药科大学普通药学类与中外药学分列，不夹入国家专项，医学体检限制可追溯',async()=>{
+ const rows=await hunanRows(2026);
+ const cpu=run({},rows).items.filter(i=>i.plan.schoolName==='中国药科大学');
+ assert.equal(cpu.length,16);
+ assert.equal(cpu.reduce((n,x)=>n+x.plan.planCount,0),71);
+ for(const [g,m,n,min,kind] of [['103','药学类',27,604,'普通类'],['205','药学（中外合作办学）',4,595,'中外合作办学']]){
+   const exact=cpu.filter(x=>x.plan.majorName===m);
+   assert.deepEqual(exact.map(x=>[x.plan.groupCode,x.plan.planCount,x.line?.minScore,x.kind]),[[g,n,min,kind]]);
+   assert.match(exact[0].plan.text,/色盲.*色弱/);
+   assert.match(exact[0].plan.noticeUrl,/^https:\/\/zb\.cpu\.edu\.cn\//);
+ }
+ assert.equal(cpu.some(x=>x.plan.groupCode==='307'),false);
+ assert.equal(run({subjects:['物理','生物','地理']},rows).items.some(x=>x.plan.schoolName==='中国药科大学'),false);
+});
+
+test('校方限制与省表定位可查，区分辅助表头与数据行，不发布不能直接打开的查询链接',async()=>{
+ const rows=await hunanRows(2026);
+ const item=(name,major)=>rows.find(x=>x.type==='plan'&&x.category==='物理类'&&x.schoolName===name&&x.majorName===major);
+ for(const [name,major,warning] of [
+  ['西北农林科技大学','地理信息科学',/色盲.*不予录取/],
+  ['西北农林科技大学','园艺（中外合作办学）',/英语.*70000.*不得/],
+  ['郑州大学','计算机科学与技术',/单色识别/],
+  ['兰州大学','生物制药(中外合作办学)',/90000.*不得转专业/]
+ ]){
+  const entry=item(name,major);
+  assert.match(entry.notice||'',warning);
+  assert.match(entry.noticeUrl,/^https:\/\//);
+ }
+ assert.match(item('中国农业大学','水产养殖学').groupSource,/第28行（含表头）/);
+ assert.match(item('中国农业大学','城乡规划').groupSource,/第31行（含表头）/);
+ assert.match(item('郑州大学','法学').groupSource,/第1行（不含表头）/);
+ const {readFileSync}=await import('node:fs');
+ const manifest=JSON.parse(readFileSync(new URL('../admissions-db/manifest.json',import.meta.url)));
+ const links=manifest.sources.filter(x=>x.id.startsWith('hn26-near-guet-'));
+ assert.equal(links.length,2);
+ for(const x of links){
+   assert.equal(x.url,'https://www.guet.edu.cn/zs/6003/list.htm');
+   assert.equal(x.assetUrl,undefined);
+   assert.match(x.notes,/湖南.*物理类/);
+ }
+});
+
+test('兰大第十二和十四条对应外语及体检，专业独有限制不扩展至同组',async()=>{
+ const lz=(await hunanRows(2026)).filter(x=>x.type==='plan'&&x.schoolName==='兰州大学'&&x.category==='物理类');
+ assert.equal(lz.length,54);
+ for(const x of lz){
+   assert.match(x.notice,/第十二、十四条/);
+   assert.equal(x.notice.includes('左利手'),x.majorName==='口腔医学');
+   assert.equal(x.notice.includes('英语基础薄弱'),x.majorName==='生物制药(中外合作办学)');
+ }
+});
