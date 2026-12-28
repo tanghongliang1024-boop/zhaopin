@@ -36,8 +36,8 @@
       ui.notice=message || '已保存。';ui.error=false;
       document.dispatchEvent(new CustomEvent('gaojiu:admissions-changed'));
       return true;
-    } catch {
-      ui.notice='保存未完成，请检查浏览器存储空间或稍后重试。';ui.error=true;return false;
+    } catch (e) {
+      ui.notice=e?.code==='choice-conflict'?'请先核对两个版本再保存。':'保存未完成，请检查浏览器存储空间或稍后重试。';ui.error=true;return false;
     }
   }
   function summary() {
@@ -505,7 +505,9 @@
     const store=plansState();
     return !!ui.planId&&JSON.stringify(store.plans?.[ui.planId])===displayedPlan&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
   }
+  let disposeConflicts;
   function render() {
+    disposeConflicts?.();disposeConflicts=null;
     disposeSheet?.();disposeSheet=null;disposeRecommendations?.();disposeRecommendations=null;
     const route=routeInfo();if(!route.path.startsWith('admissions'))return;
     if(ui.route!==route.path&&route.path==='admissions/profile'){ui.notice='';ui.error=false;}
@@ -550,6 +552,10 @@
     }
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);
     if(route.path==='admissions/plans')recommendations();
+    disposeConflicts=window.GaojiuChoices?.mountAdmissionsConflicts?.(root,{
+      grade:year=>gradeOptions().find(([value])=>value===year)?.[1],
+      school:id=>schoolById(id)?.name,major:id=>majorById(id)?.name
+    });
     if(route.path==='admissions/data')facts()?.mount(root,getProfile());
     else facts()?.mountSummary(root,getProfile());
     if(['admissions/schools','admissions/majors'].includes(route.path))renderResults(route.path.split('/')[1]);
@@ -739,6 +745,7 @@
   });
   document.addEventListener('gaojiu:choices-status',()=>{const el=root.querySelector('[data-ad-sync]');if(el)el.textContent=window.GaojiuChoices.describe();});
   document.addEventListener('gaojiu:choices-changed',event=>{
+    if(event.detail?.ownerChanged){disposeConflicts?.();disposeConflicts=null;}
     // Same-owner storage/sync notifications must not destroy a pending modal.
     // A different identity always takes the normal teardown path immediately.
     const form=root.querySelector('#ad-profile-form');

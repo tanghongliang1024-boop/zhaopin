@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import path from 'node:path';
+import {chromium} from 'playwright';
+
+// Two isolated browser stores. Only auth/session discovery and the unrelated
+// ordinary choices list are synthesized. Every admissions read, CAS and retry
+// goes through the built account adapter and the local workerd / D1 / PG stack.
+export async function verifyAdmissionsClients({owner,call,dispatch}){
+  const profile='gaojiu:admissions-profile:1',plans='gaojiu:admissions-plans:1';
+  const first={province:'湖南',year:'2026',subjects:['物理','化学','生物'],track:'新高考选科',
+    batch:'本科批',examType:'普通类',score:'600',rank:'18876',scoreMode:'estimate'};
+  const start={activeId:'a',plans:{a:{province:'湖南',year:'2026',id:'a',name:'双端演练',
+    createdAt:'2026-12-28T07:00:00.000Z',updatedAt:'2026-12-28T07:00:00.000Z',entries:{}}}};
+  const read=async key=>(await call({op:'legacy.read'})).choices.find(x=>x.choice_key===key);
+  for(const [key,value] of [[profile,first],[plans,start]]){
+    // domain.clear in the enclosing test advanced both legacy tombstones.
+    assert.deepEqual(await read(key),{choice_key:key,revision:1,value:null});
+    const result=await call({op:'legacy.save',key,value,expectedRevision:1,commandId:randomUUID()});
+    assert.equal(result.revision,2);
+    assert.deepEqual((await read(key)).value,value);
+  }
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  const base='https://client.test/',endpoint=base+'api/journey/v4';
+  const errors=[],saves=[],barriers=new Map();
+  const refresh=page=>page.evaluate(()=>GaojiuChoices.refresh());
+  const button=(p,name)=>p.getByRole('button',{name,exact:true});
+  const snapshot=(page,key)=>page.evaluate(k=>JSON.parse(GaojiuChoices.getItem(k)),key);
+  async function client(which){
+    const p=await browser.newPage({viewport:{width:which==='A'?375:1280,height:812},serviceWorkers:'block'});
+    p.setDefaultTimeout(12000);
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+    await p.addInitScript(id=>{
+      const session={user:{id,email:'synthetic@example.test'},access_token:'isolated-test-only'};
+      window.GAOJIU_CLOUD={url:location.origin,publishableKey:'local',journeyUrl:location.origin+'/api/journey/v4'};
+      window.supabase={createClient:()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session}})}})};
+    },owner);
+    await p.route('**/*',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      try{
+        assert.equal(url.origin,new URL(base).origin);
+        if(request.url()===endpoint&&request.method()==='POST'){
+          const body=request.postDataJSON();
+          assert.ok(['legacy.read','legacy.save'].includes(body.op));
+          if(which==='A'&&body.op==='legacy.save')await barriers.get(body.key)?.promise;
+          const response=await dispatch(body);
+          if(body.op==='legacy.save')saves.push([which,body.key,body.expectedRevision,response.status]);
+          return route.fulfill({contentType:'application/json',body:await response.text(),status:response.status});
+        }
+        assert.equal(request.method(),'GET');
+        if(url.pathname==='/rest/v1/gaojiu_choices'){
+          assert.equal(url.searchParams.get('user_id'),'eq.'+owner);
+          return route.fulfill({json:[]});
+        }
+        if(url.pathname==='/account-config.js'||url.pathname.startsWith('/supabase-')){
+          return route.fulfill({contentType:'application/javascript',body:'/* synthetic session installed above */'});
+        }
+        const file=path.resolve('dist',decodeURIComponent(url.pathname.slice(1))||'index.html');
+        assert.ok(file.startsWith(path.resolve('dist')+path.sep));
+        return await route.fulfill({path:file});
+      }catch(error){
+        errors.push([which,url.pathname,error.message]);return route.abort();
+      }
+    });
+    await p.goto(base+'#admissions/plans');
+    await refresh(p);
+    assert.deepEqual(await snapshot(p,profile),first);
+    assert.deepEqual(await snapshot(p,plans),start);
+    return p;
+  }
+  try{
+    const a=await client('A'),b=await client('B');
+    const race=async(key,update)=>{
+      const gate=Promise.withResolvers();barriers.set(key,gate);
+      try{
+        await Promise.all([a.waitForRequest(req=>req.url()===endpoint&&req.method()==='POST'&&req.postDataJSON().key===key),update(a)]);
+        await update(b);await refresh(b);
+        assert.equal((await read(key)).revision,3);
+      }finally{barriers.delete(key);gate.resolve()}
+      await refresh(a);
+      assert.deepEqual(saves.filter(row=>row[1]===key).slice(0,2),[['B',key,2,200],['A',key,2,409]]);
+    };
+    await race(plans,async p=>{
+      await p.locator('[data-rec-search]').fill('武汉大学');
+      await p.locator('.rec-expand[data-group="213"]').first().click();
+      const picker=p.getByRole('dialog',{name:'可填专业',exact:true});
+      await button(picker,'加入志愿表').click();
+      await button(picker,'保存志愿').click();
+      await p.locator('.rec-saved').waitFor();
+    });
+    const remote=(await read(plans)).value;
+    const rows=Object.values(remote.plans.a.entries).filter(Boolean);
+    assert.equal(rows.length,1,'simultaneous saves must not duplicate the major');
+    assert.deepEqual([rows[0].schoolId,rows[0].groupCode,rows[0].planMajor],['whu','213','药学(中外合作办学)']);
+    await refresh(b);
+    for(const p of [a,b]){
+      assert.deepEqual(await snapshot(p,plans),remote);
+      assert.equal(await p.evaluate(k=>GaojiuChoices.status(k).phase,plans),'synced');
+      await button(p,'志愿表(1)').click();
+      const group=p.locator('.vs-main .vs-row[data-index="1"]');
+      await button(group,'已填专业1').click();
+      assert.deepEqual(await group.locator('.vs-major-info h4').allTextContents(),['药学(中外合作办学)']);
+    }
+    const mine={...first,score:'601',rank:'18383'},theirs={...first,year:'2027',rank:''};
+    await race(profile,p=>p.evaluate(([key,value])=>GaojiuChoices.setItem(key,JSON.stringify(value)),[profile,p===a?mine:theirs]));
+    assert.deepEqual(await read(profile),{choice_key:profile,revision:3,value:theirs});
+    assert.deepEqual(await snapshot(a,profile),theirs);
+    await button(a,'核对两版').click();
+    const compare=a.getByRole('dialog',{name:'核对高考信息',exact:true});
+    assert.match(await compare.innerText(),/高三2027年高考/);
+    assert.match(await compare.innerText(),/往届2026年高考/);
+    await button(compare,'采用本机版').click();
+    assert.equal((await read(profile)).revision,3);
+    await button(compare,'确认选择').click();
+    await refresh(a);await refresh(b);
+    assert.deepEqual(await read(profile),{choice_key:profile,revision:4,value:mine});
+    assert.deepEqual(saves.filter(x=>x[1]===profile),[['B',profile,2,200],['A',profile,2,409],['A',profile,3,200]]);
+    for(const p of [a,b]){
+      await p.reload();await refresh(p);
+      assert.deepEqual(await snapshot(p,profile),mine);
+      assert.deepEqual(await snapshot(p,plans),remote);
+      assert.equal(await p.locator('[data-ad-conflict]').count(),0);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Two Chrome contexts, account-service, workerd, D1, PostgREST and PostgreSQL: two 409 conflicts, one 213 major, confirmed profile and reload passed.');
+  }catch(error){console.error({errors,saves});throw error}
+  finally{await browser.close()}
+}

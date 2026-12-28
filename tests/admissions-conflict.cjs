@@ -1,0 +1,138 @@
+'use strict';
+// Real production storage/renderer. Only the account service is an in-memory two-revision transport.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const base='http://reconcile.test/',dir=process.env.SYNC_EVIDENCE;
+const pkey='gaojiu:admissions-profile:1',skey='gaojiu:admissions-plans:1';
+const first={province:'湖南',year:'2026',score:'600',rank:'18876',subjects:['物理','化学','生物'],track:'新高考选科',batch:'本科批',examType:'普通类'};
+const note=text=>({activeId:'a',plans:{a:{id:'a',name:'合成表',year:'2026',province:'湖南',createdAt:'same',updatedAt:'then',entries:{n:{
+  id:'n',note:text,schoolId:'whu',planId:'whu-whu-plan-18-2026-da39a3-15',planMajor:'法学',majorId:'',order:0,groupCode:'107'
+}}}}});
+const cases=[
+  ['profile-local',320,'admissions/profile','local'],
+  ['profile-remote',1280,'admissions/plans','remote'],
+  ['plans-local',375,'admissions/plans?view=sheet','local'],
+  ['plans-remote',320,'admissions/plans','remote'],
+];
+const button=(p,name)=>p.getByRole('button',{name,exact:true});
+async function run(browser,[name,width,route,prefer]){
+  const sheet=name.startsWith('plans'),key=sheet?skey:pkey;
+  const start=sheet?note('原始笔记'):first;
+  const local=sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
+  let revision=2;
+  let remote=sheet?note('已同步笔记'):{...first,year:'2027',rank:''};
+  const ctx=await browser.newContext({viewport:{width,height:width===320?640:812},serviceWorkers:'block'});
+  const page=await ctx.newPage(),errors=[];
+  page.setDefaultTimeout(6500);page.on('pageerror',e=>errors.push(e.message));
+  await ctx.route('**/*',r=>{
+    const req=r.request(),url=new URL(req.url()),file=path.join('dist',url.pathname.substring(1)||'index.html');
+    if(!req.url().startsWith(base)||req.method()!=='GET'||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+      errors.push(url.pathname);return r.abort();
+    }
+    return r.fulfill({path:file});
+  });
+  const shot=async suffix=>{if(dir){fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+'-'+suffix+'.png')})}};
+  try{
+    await page.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+    await page.goto(base+'#admissions');
+    await page.locator('.ad-profile').waitFor();
+    await page.evaluate(async({key,pkey,start,first,local,remote})=>{
+      const c=GaojiuChoices;
+      localStorage.setItem('gaojiu:account-choices:1:A/'+key,JSON.stringify({revision:1,value:local,base:start,pending:true}));
+      let user='A',subscriber;
+      const rows={[pkey]:{choice_key:pkey,revision:1,value:first},[key]:{choice_key:key,revision:2,value:remote}};
+      const calls=[];
+      c.connect({ready:async()=>{},user:()=>({id:user}),subscribe:f=>{subscriber=f;return ()=>{}},
+        readChoices:async(id,group)=>id==='A'&&group==='admissions'?structuredClone(Object.values(rows)):[],
+        saveChoice:async(k,value,rev,id)=>{
+          calls.push({key:k,value,rev,id});
+          if(id!=='A'||k!==key||rev!==rows[key].revision)throw Error('unexpected owner or revision');
+          rows[k]={choice_key:k,revision:rev+1,value};return rev+1;
+        }});
+      await c.refresh();
+      window.testState=()=>({raw:JSON.parse(c.getItem(key)),calls,remote:rows[key].value,phase:c.status(key).phase});
+      window.testIncoming=async value=>{rows[key]={choice_key:key,value,revision:rows[key].revision+1};await c.refresh()};
+      window.testSwitch=async next=>{user=next;subscriber({id:user});await c.refresh()};
+    },{key,pkey,start,first,local,remote});
+    await page.goto(base+'#'+route);
+    const view=page.locator('[data-ad-conflict]');
+    await view.waitFor();
+    const state=()=>page.evaluate(()=>testState());
+    assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
+    assert.match(await view.innerText(),sheet?/志愿表/:/高考信息/);
+    if(name==='profile-local'){
+      const form=page.locator('#ad-profile-form');
+      assert.ok(await form.locator('[name=year]').isDisabled(),'两版待核对时不可编辑第三份成绩');
+      assert.ok(await button(form,'保存高考信息').isDisabled());
+    }
+    await button(view,'核对两版').click();
+    const box=page.getByRole('dialog',{name:sheet?'核对志愿表':'核对高考信息',exact:true});
+    await box.waitFor();
+    for(const text of (sheet?['本机核对稿','已同步笔记','法学']:['2026','601','18383','2027','600'])){
+      assert.ok((await box.innerText()).includes(text),text);
+    }
+    assert.equal(await box.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await shot('compare');
+    if(sheet){
+      assert.doesNotMatch(await box.innerText(),/whu-whu-plan/,'内部标识不应挤占专业摘要');
+      const identifier=box.locator('details').first();
+      await identifier.locator('summary').click();
+      assert.match(await identifier.innerText(),/whu-whu-plan-18-2026-da39a3-15/);
+      await identifier.locator('summary').click();
+    }else{
+      assert.match(await box.innerText(),/高三2027年高考/);
+      assert.match(await box.innerText(),/往届2026年高考/);
+    }
+    await button(box,'采用本机版').click();
+    assert.match(await box.innerText(),sheet?/全部志愿表/:/本账号的高考信息/);
+    await button(box,'返回核对').click();
+    assert.equal(await button(box,'确认选择').count(),0);
+    await button(box,'暂不处理').click();
+    assert.equal((await state()).calls.length,0);
+    await button(view,'核对两版').click();
+    await page.evaluate(()=>testSwitch('B'));
+    assert.equal(await box.count(),0);assert.equal(await view.count(),0);
+    assert.equal((await state()).raw,null);
+    assert.doesNotMatch(await page.locator('#admissionsApp').innerText(),/本机核对稿|已同步笔记|18383/);
+    await page.evaluate(()=>testSwitch('A'));
+    await button(view,'核对两版').click();
+    await page.keyboard.press('Escape');
+    await box.waitFor({state:'detached'});
+    if(name==='profile-local')assert.ok(await page.locator('#ad-profile-form').isVisible());
+    assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
+    await button(view,'核对两版').click();
+    if(name==='plans-local'||name==='profile-remote'){
+      await button(box,'采用本机版').click();
+      const old=await button(box,'确认选择').elementHandle();
+      remote=sheet?note('更新的合成笔记'):{...remote,year:'2029'};
+      revision++;
+      await page.evaluate(next=>testIncoming(next),remote);
+      assert.equal(await box.count(),0);
+      await old.evaluate(b=>b.click());await old.dispose();
+      assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
+      await button(view,'核对两版').click();
+      assert.match(await box.innerText(),sheet?/更新的合成笔记/:/高一2029年高考/);
+    }
+    await button(box,prefer==='local'?'采用本机版':'保留已同步版').click();
+    assert.equal((await state()).calls.length,0,'确认前不能覆盖另一版');
+    await button(box,'确认选择').click();
+    await page.evaluate(()=>GaojiuChoices.refresh());
+    await view.waitFor({state:'detached'});
+    const result=await state(),value=prefer==='local'?local:remote;
+    assert.deepEqual(result,{raw:value,remote:value,phase:'synced',calls:prefer==='local'?[{key,value:local,rev:revision,id:'A'}]:[]});
+    assert.equal(await box.count(),0);
+    if(name==='profile-local'){
+      const field=page.locator('#ad-profile-form [name=year]');
+      assert.equal(await field.inputValue(),'2026');
+      assert.ok(await field.isEnabled());
+      assert.ok(await button(page,'保存高考信息').isEnabled());
+    }
+    if(name==='plans-remote')assert.equal(await page.locator('.ad-entry-form [name=note]').inputValue(),'已同步笔记');
+    await shot('resolved');assert.deepEqual(errors,[]);console.log('PASS',name);
+  }catch(e){console.error('FAIL',name,errors,e.stack);process.exitCode=1;await shot('failure')}
+  finally{await ctx.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  try{for(const item of cases)await run(browser,item)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
