@@ -19,6 +19,8 @@ const steps=[
   ['node_modules/@playwright/test/cli.js','test'],
   ['node_modules/@playwright/test/cli.js','test','--config','tests/e2e/v2-ui.config.ts'],
   ['node_modules/@playwright/test/cli.js','test','--config','playwright.auth.config.ts'],
+  ['tests/recommend.cjs'],
+  ['tests/major-dialog.cjs'],
   ['tests/e2e/ui/instant-home.cjs'],
   ['tests/e2e/ui/school-profile.cjs'],
   ['tests/e2e/ui/major-schools.cjs'],

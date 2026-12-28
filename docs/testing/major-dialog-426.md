@@ -27,3 +27,13 @@
 - node node_modules/vitest/vitest.mjs run tests/unit/admissions/major-selection.test.ts（red-domain.log，新增模块仅空导出 cb0ff5c3）。0 通过 7 失败，无跳过。旧 duplicate 把两个空目录 ID 的不同招生方向视为相同，其余六项待实现，不能视作六处实证旧缺陷。
 - 限制依据为[省考试院 2026 年问答](https://jyt.hunan.gov.cn/jyt/sjyt/hnsjyksy/web/ksyzkzx/202606/t20260616_34004507.html)专业服从与本科批普通志愿表。仅湖南 2026 已标组号的推荐项校验每组最多 6 个专业、45 组。服从项初始留空。用户可自由记录手动意向，模拟保存从不向省系统提交。
 - 只读探针抽查三省物化生、历化生 2026。完整院校目录下湖南物理 1429、历史 178 条具唯一计划 ID，有院校对应。湖北、江西存在北京师范大学（珠海校区）未唯一匹配，将标注只读，禁止按别名擅配。此项归 #152。
+
+### 09:03–09:15 规则、弹窗和第一轮回归
+
+执行者 Codex，环境沿用前述设置。首个实现版本 9f5a53d。下面摘要后的字串为 git diff --binary HEAD | git hash-object --stdin 的缩写，新文件逐项哈希、执行时间与命令均保存在输出目录 timeline。除明确失败的轮次外本节列出的命令退出 0，无跳过。浏览器通过 example.test 映射受测静态文件，使用独立匿名上下文。存储失败和并发变更为注入的反例，未验证账号云端写入。
+
+- 09:03 a11347c+14549c59，方向身份、选择槽位和来源换算实现完成。复跑上述 vitest 命令，7/7，domain1.log。09:06 同差异追加专项兼容断言，7 通过 1 失败，red-special.log。湖南本科首投“本科批”未能核对武大“本科批（普通）”，登记 #153。仅兼容这一批次名，仍需同校同组同专项类型、同年同科类。09:07 a11347c+3cd02872，npm.cmd run typecheck 通过，type1.log。
+- 09:09 a11347c+74f89948，node scripts/build-simulation.mjs、node scripts/build/public-mirror.mjs、node tests/major-dialog.cjs，浏览器三宽通过，browser1/ 的 9 张截图及 browser1.log。预期匹配参考页已实测操作，补测高就保存、CSV、错误保留和并发保护。界面使用自绘校名图标，默认排序明确为按往年专业最低位次参考，不提供未经核验的单专业录取概率。当前年无已核分专业录取时保留空值标记。
+- 09:12 9f5a53d+eb02351f。迁移原行内断言到真正弹窗，保留其他路径。node tests/recommend.cjs（rec1.log，1280 和 375）、node tests/mock-choice.cjs（mock1.log）通过。node --test tests/recommend.test.mjs tests/simulation.test.mjs（old1.log）41/41。重跑专业选择 vitest（domain2.log）8/8，含 #153。09:13 独立测试 selector_qa 固定 git 9f5a53d，node initial.cjs candidate01 9f5a53d764cb057e3135a61b0715ee2e20618d5a dist，原 16 个断言 16 通过，0 异常、0 缺资源。见 outputs/selector-qa/candidate01。
+- 09:14 9f5a53d+99af5911。首轮截图和样式探针发现 #154 服从选项两行高 61.69px，桌面辅助按钮高 41px。新增断言后 node tests/major-dialog.cjs 在桌面服从标签处失败（red-layout.log），后续未执行。node --test mobile/tests/release.test.mjs 首次 1 失败 1 通过，旧版 code 27 预期 28，red-android.log。
+- 09:14–09:15 9f5a53d+2895da83。限定旧按钮选择器作用域，调整服从选项及手机输入框，升级 4.1.26。node scripts/build/public-mirror.mjs 同步 949 文件。复跑上两命令，layout2.log 3/3（含 110 组六项上限与四个只读专项组），android2.log 2/2（仅版本与落地页）。npm.cmd run audit:business 追踪 49 项，0 错误，business1.log。初筛生成 .test-artifacts/business/admissions-gaps.json，274536 格中 27631 格缺计划，4427 格仍需核查，#127 全国完整性未通过。新增离线设备测试，需远端 Android API 35 实际执行，未以浏览器结果替代。

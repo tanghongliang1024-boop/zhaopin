@@ -162,6 +162,46 @@ public class OfflineJourneyTest {
             "location.hash=" + org.json.JSONObject.quote(route), null));
     }
 
+    private void exerciseMajorDialog(ActivityScenario<MainActivity> screen) throws Exception {
+        // Isolated account and local data. Drive the actual release WebView with touch and Back.
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "GaojiuChoices.setItem('gaojiu:admissions-profile:1',JSON.stringify({province:'湖南',year:'2026',"
+            + "examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876'}));"
+            + "GaojiuAdmissions.render()", null));
+        awaitPage(screen, "document.querySelector('[data-rec-search]')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        String open = ".rec-expand[data-group=\"213\"]";
+        String modal = "document.querySelector('dialog.md-picker[open]')";
+        click(screen, open);
+        awaitPage(screen, modal + "?.innerText.includes('药学(中外合作办学)') && " + modal
+            + ".innerText.includes('078') && document.querySelector('.md-save').disabled");
+        click(screen, ".md-add");
+        awaitPage(screen, "document.querySelector('.md-add').innerText==='专业1'");
+        back();
+        awaitPage(screen, "document.querySelector('.md-confirm[open]')?.innerText.includes('是否保存')");
+        click(screen, ".md-confirm .md-reset");
+        awaitPage(screen, "!" + modal + " && !document.querySelector('.ad-entry')");
+        checkpoint("cancelled unsaved WHU 213 via Android Back");
+        click(screen, open);
+        click(screen, ".md-tab[data-group=\"107\"]");
+        awaitPage(screen, "document.querySelectorAll('.md-add').length===4 && " + modal
+            + ".innerText.includes('2614') && " + modal + ".scrollWidth<=" + modal + ".clientWidth");
+        click(screen, ".md-add");
+        click(screen, ".md-reset");
+        awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
+        click(screen, ".md-tab[data-group=\"213\"]");
+        click(screen, ".md-add");
+        click(screen, ".md-save");
+        awaitPage(screen, "!" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
+            + " && document.querySelector('.ad-entry [name=groupCode]').value==='213'");
+        click(screen, open);
+        awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1' && document.querySelector('.md-save').disabled");
+        back();
+        awaitPage(screen, "!" + modal + " && document.querySelectorAll('.ad-entry').length===1");
+        checkpoint("saved, reopened and verified WHU group, major direction and Back");
+    }
+
     @Test public void offlinePlansShowSourceSeatsCampusAndSeparateDirections() throws Exception {
         try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
             restoreFixtureAccount(screen);
@@ -177,6 +217,7 @@ public class OfflineJourneyTest {
                 + "window.offlineRecommendation=groups.length===1 && groups[0].length===4 && groups[0][0].lineRank===4630 && result.range.join('-')==='18384-18876' && result.items.some(i=>"
                 + "i.plan.schoolName==='武汉大学' && i.plan.majorName==='大数据管理与应用' && i.line?.minScore===642 && i.band==='高风险')})", null));
             awaitPage(screen, "window.offlineRecommendation===true");
+            exerciseMajorDialog(screen);
             openPlans(screen, "河北", "河南大学", "人工智能");
             awaitPage(screen, "(() => { const rows=document.querySelectorAll('.ad-facts-results tbody tr');"
                 + "if(rows.length!==1)return false; const r=rows[0];"

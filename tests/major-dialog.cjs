@@ -95,6 +95,26 @@ async function exercise(browser,width,height,folder,site){
     assert.match(await card('法学').innerText(),/647.*2614.*653.*1958/s);
     assert.doesNotMatch(await card('法学').innerText(),/26年招生.{0,18}最低分\s*647/);
     await checkBounds();await shot('107');
+    // The four choices are groups and directions, not their constituent subjects.
+    assert.deepEqual(await dlg.locator('.md-name').allTextContents(),['经济学类','大数据管理与应用','经济学(数智经济与管理创新班)','法学']);
+    for(const [code,n,seats] of [['317',2,11],['318',4,25],['V14',1,2],['V15',4,18]]){
+      await tab(code).click();
+      assert.equal(await dlg.locator('.rec-major').count(),n);
+      assert.match(await dlg.innerText(),/须另核专项资格/);
+      assert.match(await dlg.innerText(),new RegExp('招生人数 '+seats+'\\b'));
+      assert.equal(await button(dlg,'加入志愿表').count(),0);
+      assert.ok(await save().isDisabled());
+    }
+    await tab('110').click();
+    const choices=dlg.locator('.md-add');
+    for(let i=0;i<6;i++)await choices.nth(i).click();
+    assert.equal(await button(dlg,/^专业[1-6]$/).count(),6);
+    assert.ok(await choices.nth(6).isDisabled());
+    await button(dlg,'专业4').click();
+    await choices.nth(6).click();
+    await button(dlg,'专业4').waitFor();
+    await reset().click();
+    assert.equal(await button(dlg,'加入志愿表').count(),17);
     await tab('213').click();
     await button(dlg,'加入志愿表').waitFor();
     await tab('107').click();
@@ -129,6 +149,9 @@ async function exercise(browser,width,height,folder,site){
     assert.equal(await adjust.inputValue(),'');
     await adjust.selectOption({label:'服从'});
     await shot('picks');
+    const pickerHeight=await adjust.locator('..').boundingBox();
+    assert.ok(pickerHeight.height<=40,'专业服从与下拉应同一行');
+    if(width>=1100)assert.ok((await dlg.locator('.md-more').first().boundingBox()).height<=32,'专业辅助操作不应套用旧版大按钮样式');
     await page.keyboard.press('Escape');
     await button(confirm,'确定').click();
     await closed();await entries.nth(1).waitFor();

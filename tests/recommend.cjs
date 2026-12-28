@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome'});
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  try{
  for(const [folder,width] of [['',1280],['dist/',375]]){
    const page=await browser.newPage({viewport:{width,height:820},serviceWorkers:'block'});
@@ -14,6 +14,11 @@ const fs=require('node:fs');
      return r.fulfill({path});
    });
    page.setDefaultTimeout(5000);
+   const picker=page.getByRole('dialog',{name:'可填专业'});
+   const closePicker=async()=>{
+     await picker.getByRole('button',{name:'关闭',exact:true}).click();
+     await picker.waitFor({state:'detached'});
+   };
    await page.goto('http://example.test/#admissions/profile');
    const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
    assert.equal(await dialog.count(),1);
@@ -35,12 +40,13 @@ const fs=require('node:fs');
      assert.equal(await card.count(),1);
      assert.equal(await card.locator(':scope > .rec-warning').count(),0,name+'不能将专业条件或院系名当作全卡限制');
      await card.getByRole('button',{name:/可填专业/}).click();
-     const warnings=card.locator('.rec-major .rec-warning');
+     const warnings=picker.locator('.rec-major .rec-warning');
      assert.equal(await warnings.count(),name==='青岛大学'?0:1);
      if(name==='烟台大学'){
        assert.match(await warnings.innerText(),/外语语种：英语/);
        assert.equal(await warnings.locator('..').locator('strong').first().innerText(),'英语');
      }
+     await closePicker();
    }
    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear()});
    await page.goto('http://example.test/?physical#admissions/data?province=湖南&type=plan&year=2026&school=浙江理工大学');
@@ -93,32 +99,34 @@ const fs=require('node:fs');
    const comp=preview.locator('article').filter({has:page.locator('h3').filter({hasText:'116 组'})});
    assert.equal(await comp.count(),1,'郑州大学计算机所在省组');
    await comp.getByRole('button',{name:/可填专业/}).click();
-   assert.match(await comp.innerText(),/计算机科学与技术.*计划 12 人/s);
-   const proof425=comp.locator('.rec-major').filter({hasText:'计算机科学与技术'});
+   assert.match(await picker.innerText(),/计算机科学与技术.*26年招生 12人/s);
+   const proof425=picker.locator('.rec-major').filter({hasText:'计算机科学与技术'});
    await proof425.locator('summary').first().click();
    assert.match(await proof425.innerText(),/郑州大学.*湖南.*555edu.com/s);
+     await closePicker();
    for(const [title,code,term] of [['中国农业大学','107',/第二年.*烟台/],['武汉理工大学','212',/军山.*英语/],['太原理工大学','107',/招考方向 试验班/],['北京交通大学','210',/较好的英语基础/],['深圳大学','209',/不得转入/],['北京交通大学','109',/学费为1.6万元/],['南昌大学','119',/青山湖校区/],['兰州大学','224',/英语基础薄弱.*90000.*不得转专业/]]){
       await schoolSearch.fill(title);
       const filter=preview.locator('article').filter({has:page.locator('h3').filter({hasText:code+' 组'})});
       if(!await filter.count())await preview.getByRole('button',{name:'显示更多',exact:true}).click();
       await filter.getByRole('button',{name:/可填专业/}).click();
-      assert.match((await filter.locator('.rec-major .rec-warning').allInnerTexts()).join(' '),term,title+code);
+      assert.match((await picker.locator('.rec-major .rec-warning').allInnerTexts()).join(' '),term,title+code);
       if(title==='兰州大学'){
-        const tips=await filter.locator('.rec-major .rec-warning').innerText();
+        const tips=await picker.locator('.rec-major .rec-warning').innerText();
         assert.equal(tips.match(/转专业/g)?.length,1,'兰大中外转专业限制不重复');
         assert.match(tips,/单独招生/);
-        const warningCount=async()=>assert.equal((await filter.innerText()).match(/转专业/g)?.length,1,'整卡只展示一次转专业限制');
+        const warningCount=async()=>assert.equal((await picker.innerText()).match(/转专业/g)?.length,1,'整卡只展示一次转专业限制');
         await warningCount();
         const toggle=filter.getByRole('button',{name:/可填专业/});
+        await closePicker();
+        assert.equal((await filter.innerText()).match(/转专业/g)?.length,1,'关闭弹窗后卡片仍保留限制');
         await toggle.click();
         await warningCount();
-        await toggle.click();
-        await warningCount();
-        await filter.locator('.rec-major summary').first().click();
-        assert.match(await filter.innerText(),/入校后不允许转专业/);
+        await picker.locator('.rec-major summary').first().click();
+        assert.match(await picker.innerText(),/入校后不允许转专业/);
 
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     await closePicker();
    }
    await preview.getByRole('button',{name:'重置',exact:true}).click();
    for(const [value,label] of [['冲','冲击'],['稳','稳妥'],['保','保底'],['全部','全部院校']]){
@@ -140,8 +148,9 @@ const fs=require('node:fs');
        assert.match(await drug.innerText(),/16047/);
        assert.match(await drug.innerText(),/靠前 2453 名/);
        await drug.getByRole('button',{name:/可填专业.*1/}).click();
-       assert.match(await drug.innerText(),/药学.*中外合作办学/s);
-       assert.match(await drug.innerText(),/计划 2 人/);
+       assert.match(await picker.innerText(),/药学.*中外合作办学/s);
+       assert.match(await picker.innerText(),/26年招生 2人/);
+     await closePicker();
      }
      if(value==='稳'){
        assert.equal(await preview.locator('article').count(),6);
@@ -153,7 +162,8 @@ const fs=require('node:fs');
        assert.equal(await math.count(),1);
        assert.match(await math.innerText(),/591 分/);
        await math.getByRole('button',{name:/可填专业/}).click();
-       assert.match(await math.innerText(),/数学类.*计划 97 人/s);
+       assert.match(await picker.innerText(),/数学类.*26年招生 97人/s);
+     await closePicker();
      }
      if(value!=='全部')assert.equal(await preview.locator('article [data-tier]:not([data-tier="'+value+'"])').count(),0);
    }
@@ -187,17 +197,20 @@ const fs=require('node:fs');
    await preview.locator('[data-rec-search]').fill('哈尔滨师范大学');
    const lang=preview.locator('article').filter({hasText:'111 组'});
    await lang.getByRole('button',{name:/可填专业/}).click();
-   assert.match(await lang.locator('.rec-major').filter({hasText:'商务英语'}).innerText(),/招英语考生/);
+   assert.match(await picker.locator('.rec-major').filter({hasText:'商务英语'}).innerText(),/招英语考生/);
+     await closePicker();
    await preview.locator('[data-rec-search]').fill('唐山学院');
    const tang=preview.locator('article').filter({hasText:'102 组'});
    await tang.getByRole('button',{name:/可填专业/}).click();
-   const vision=tang.locator('.rec-major').filter({hasText:'计算机科学与技术'}).locator('.rec-warning');
+   const vision=picker.locator('.rec-major').filter({hasText:'计算机科学与技术'}).locator('.rec-warning');
    assert.equal(await vision.count(),1,'唐山学院颜色识别限制须直接显示');
    assert.match(await vision.innerText(),/不能准确在显示器上识别红、黄、绿、兰、紫各颜色中任何一种颜色的数码、字母者不予录取/);
+     await closePicker();
    await preview.locator('[data-rec-search]').fill('山东第一医科大学');
    const clinic=preview.locator('article').filter({hasText:'104 组'});
    await clinic.getByRole('button',{name:/可填专业/}).click();
-   assert.match(await clinic.locator('.rec-major').filter({hasText:'临床医学'}).first().innerText(),/不招色盲色弱/);
+   assert.match(await picker.locator('.rec-major').filter({hasText:'临床医学'}).first().innerText(),/不招色盲色弱/);
+     await closePicker();
    await preview.getByRole('button',{name:'重置',exact:true}).click();
    const compare=preview.getByRole('button',{name:'三年对比 4 组'});
    await compare.click();
@@ -219,8 +232,9 @@ const fs=require('node:fs');
    assert.match(await apparel.innerText(),/外语成绩不低于100分/);
    assert.match(await apparel.innerText(),/中外合作办学/);
    await apparel.getByRole('button',{name:/可填专业/}).click();
-   await apparel.locator('summary').filter({hasText:'查看计划与来源'}).click();
-   assert.match(await apparel.innerText(),/555edu.com.*第23行/);
+   await picker.locator('summary').filter({hasText:'查看计划与来源'}).click();
+   assert.match(await picker.innerText(),/555edu.com.*第23行/);
+     await closePicker();
    await preview.locator('[data-rec-search]').fill('武汉大学');
    await preview.getByRole('button',{name:'搜索',exact:true}).click();
    await preview.getByRole('button',{name:'意向',exact:true}).click();
@@ -239,12 +253,13 @@ const fs=require('node:fs');
    assert.match(await group.innerText(),/4201/);
    assert.match(await group.innerText(),/4630/);
    await group.getByRole('button',{name:/可填专业.*4/}).click();
-   assert.match(await group.innerText(),/大数据管理与应用/);
-   await group.locator('.rec-major').filter({hasText:'法学'}).getByRole('button',{name:'历年录取'}).click();
+   assert.match(await picker.innerText(),/大数据管理与应用/);
+   await picker.locator('.rec-major').filter({hasText:'法学'}).getByRole('button',{name:'历年录取'}).click();
    const history=page.getByRole('dialog',{name:'历年录取'});
    await history.getByText(/2025 年.*647 分.*2614/).waitFor();
    await history.getByRole('button',{name:'关闭'}).click();
-   assert.match(await group.innerText(),/法学/);
+   assert.match(await picker.innerText(),/法学/);
+     await closePicker();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
    await preview.getByLabel('院校地区',{exact:true}).selectOption('湖南');
    assert.equal(await preview.locator('article').count(),0);
@@ -264,7 +279,10 @@ const fs=require('node:fs');
    assert.match(await box.innerText(),/18384–18876/);
    await box.locator('[data-rec-search]').fill('武汉大学');
    await group.getByRole('button',{name:/可填专业.*4/}).click();
-   await group.locator('.rec-major').filter({hasText:'法学'}).getByText('加入志愿表').click();
+   await picker.locator('.rec-major').filter({hasText:'法学'}).getByText('加入志愿表').click();
+   await picker.getByRole('button',{name:'专业1',exact:true}).waitFor();
+   assert.equal(await page.locator('.ad-entry').count(),0);
+   await picker.getByRole('button',{name:'保存志愿',exact:true}).click();
    await group.getByText('已加入',{exact:true}).waitFor();
    assert.match(await page.locator('.ad-entry').innerText(),/法学/);
    await page.click('[data-ad-remove]');
@@ -308,7 +326,9 @@ const fs=require('node:fs');
    await box.locator('[data-rec-search]').fill('武汉大学');
    await group.getByRole('button',{name:/可填专业.*4/}).click();
    assert.match(await box.innerText(),/历史演练/);
-   assert.equal(await box.getByText('加入志愿表').count(),0);
+   assert.equal(await picker.getByText('加入志愿表').count(),0);
+   assert.match(await picker.innerText(),/历史演练/);
+     await closePicker();
    await box.getByText('返回高考信息年份').click();
    await box.getByText(/未使用其他年份替代/).waitFor();
    await page.evaluate(()=>location.hash='admissions/profile');
@@ -320,9 +340,11 @@ const fs=require('node:fs');
    assert.equal(await mining.count(),1,'无组号的同校计划不可占满首屏');
    assert.match(await mining.innerText(),/未列组号.*逐项核验/);
    await mining.getByRole('button',{name:/可填专业/}).click();
-   assert.match(await mining.locator('.rec-major').filter({hasText:'人工智能'}).first().innerText(),/计划 3 人/);
-   assert.match(await mining.locator('.rec-major').filter({hasText:'地球物理学'}).first().innerText(),/计划 2 人/);
-   assert.equal(await mining.getByText('加入志愿表').count(),0,'省份不同时禁止写入');
+   assert.match(await picker.locator('.rec-major').filter({hasText:'人工智能'}).first().innerText(),/26年招生 3人/);
+   assert.match(await picker.locator('.rec-major').filter({hasText:'地球物理学'}).first().innerText(),/26年招生 2人/);
+   assert.equal(await picker.getByText('加入志愿表').count(),0,'省份不同时禁止写入');
+   assert.match(await picker.innerText(),/同省同年/);
+     await closePicker();
    // Resolve the prior request last. It must never replace the newer target.
    const finalTitle=await page.evaluate(async()=>{
      const host=document.createElement('section');
