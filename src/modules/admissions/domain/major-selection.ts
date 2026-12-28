@@ -57,7 +57,7 @@ export function groupDraft(stored:readonly SelectionEntry[],offered:readonly Sel
 
 // Only replace the visible plan IDs of one school and group. Preserve other
 // directions, hand-entered choices and the original IDs/notes of retained rows.
-export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offered:readonly SelectionEntry[],slots:Slots,adjustment:Adjustment){
+export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offered:readonly SelectionEntry[],slots:Slots,adjustment:Adjustment,layout:'ordered'|'numbered'='ordered'){
   const fail=(error:string)=>({error,next:[...stored]});
   const target=offered[0];
   const byId=new Map(offered.map(e=>[e.planId,e]));
@@ -77,7 +77,7 @@ export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offer
   // hidden rows. Compact edits can also omit a row or insert before a retained
   // row without placeholders. In that case use the retained IDs as anchors.
   const retained=new Set(ids.filter(id=>original.has(id)));
-  const anchored=!slots.includes(null)&&(
+  const anchored=layout==='ordered'&&!slots.includes(null)&&(
     ids.slice(previous.length).some(id=>retained.has(id))||
     (ids.length<previous.length&&ids.every(id=>retained.has(id)))
   );

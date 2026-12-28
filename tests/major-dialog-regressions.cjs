@@ -49,8 +49,8 @@ async function reachable(b){
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{
-    for(const filtered of [true,false]){
-      await check(browser,'170-position-'+filtered,async({page,dlg,open,picture})=>{
+    for(const reselect of [false,true])for(const filtered of [true,false]){
+      await check(browser,(reselect?'171-reselect-':'170-position-')+filtered,async({page,dlg,open,picture})=>{
         const row=name=>dlg.locator('.md-card').filter({has:page.getByRole('button',{name,exact:true})}).locator('.md-add');
         const submit=async()=>{await dlg.locator('.md-save').click();await page.locator('.rec-saved').waitFor()};
         await open('太原理工大学','109');
@@ -64,12 +64,47 @@ async function reachable(b){
         await row('工程力学').click();
         await picture('restored');
         assert.equal(await row('工程力学').innerText(),'专业1');
+        if(reselect){
+          await row('化学工程与工艺').click();
+          await picture('reselect');
+          assert.equal(await row('化学工程与工艺').innerText(),'专业4');
+          assert.equal(await row('材料科学与工程').innerText(),'专业3');
+        }
         await submit();await page.reload();
         await page.locator('.ad-entry').first().waitFor();
         const order=await page.locator('.ad-entry-heading p').evaluateAll(ps=>ps.map(p=>p.textContent.split(' · ')[0]));
-        assert.deepEqual(order,['工程力学','信息与计算科学','材料科学与工程']);
+        const expected=['工程力学','信息与计算科学','材料科学与工程'];
+        if(reselect)expected.push('化学工程与工艺');
+        assert.deepEqual(order,expected);
+        await page.locator('.ad-entry').first().getByRole('button',{name:'修改专业'}).click();
+        for(const [i,name] of expected.entries())assert.equal(await row(name).innerText(),'专业'+(i+1));
       });
     }
+    await check(browser,'171-manual',async({page,dlg,open,picture})=>{
+      const a='经济学(数智经济与管理创新班)',b='大数据管理与应用',c='经济学类';
+      const entries=page.locator('.ad-entry');
+      const pick=name=>dlg.locator('.md-card').filter({has:page.getByRole('button',{name,exact:true})}).locator('.md-add');
+      const commit=async()=>{await dlg.locator('.md-save').click();await page.locator('.rec-saved').waitFor()};
+      await open('武汉大学','107');await pick(a).click();await commit();
+      const form=page.locator('#ad-add-entry');
+      await form.getByRole('searchbox',{name:'搜索院校'}).fill('武汉大学');
+      await form.getByRole('combobox').first().selectOption({label:'武汉大学 · 湖北'});
+      await form.getByRole('searchbox',{name:'搜索专业'}).fill('法学');
+      await form.getByRole('combobox').last().selectOption({label:'法学（普通本科 · 030101K）'});
+      await form.getByRole('textbox',{name:'专业组代码（核验后填写）'}).fill('107');
+      await form.getByRole('textbox',{name:'核验笔记'}).fill('手动条目备注');
+      await form.getByRole('button',{name:'加入当前方案'}).click();await entries.nth(1).waitFor();
+      const law=await entries.nth(1).locator('.ad-entry-heading p').innerText();
+      assert.match(law,/^法学/);
+      await open('武汉大学','107');await pick(b).click();await commit();
+      await open('武汉大学','107');
+      await pick(a).click();await pick(c).click();await pick(a).click();
+      assert.equal(await pick(b).innerText(),'专业3');
+      assert.equal(await pick(a).innerText(),'专业4');
+      await commit();await page.reload();await entries.nth(3).waitFor();await picture('saved');
+      assert.deepEqual(await page.locator('.ad-entry-heading p').allInnerTexts(),[c,law,b,a]);
+      assert.equal(await entries.nth(1).locator('[name=note]').inputValue(),'手动条目备注');
+    });
     for(const existing of [false,true]){
       await check(browser,'168-mode-'+existing,async({page,dlg,picture})=>{
         if(existing){

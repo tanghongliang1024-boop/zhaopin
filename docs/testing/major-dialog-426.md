@@ -73,3 +73,12 @@
 - #170 09:48 e3acbb39，新增套件文件 5b1e0e6d，太原理工 109 暂撤首项后，工学筛选使第 3 项显示专业 2，未筛选流程通过（red-slot，16 通过 1 败）。09:50 b891bf8c，node node_modules/vitest/vitest.mjs run tests/unit/admissions/major-selection.test.ts（red-anchor），9 通过 1 败，补位跨过了其他组和筛选隐藏项。引入已保存整组序号与占位撤回，首修 001e536f 使只有手填时的首次追加顺序回归，9 通过 1 败（green-anchor），恢复原追加位置后 92412490 同一命令 10/10，类型检查、构建通过（green-anchor2）。09:51 976a9594，slot5 共 17/17，筛选与不筛选均保留专业 3、新项补专业 1，刷新后同序。
 
 - 09:51–09:52 976a9594 复跑 node tests/major-dialog.cjs（journey5）双页、四短屏、1280/375/320 三宽和异常/导出通过。old5 同 old3 加 node tests/recommend.cjs，43/43、1280 和 375 通过。portable5 同 portable3 通过；bundle5 同 bundle4 19/19。SITE_ROOT=dist、BROWSER_CHANNEL=chrome 下 npm.cmd run test:ui（ui5）首屏、校页、专业入口及窄屏均通过。完整差异、独立复审和 GitHub 设备结果随 [PR #156](https://github.com/tanghongliang1024-boop/zhaopin/pull/156) 更新，未用初审代替复审。
+
+### 09:53–10:00 复选原专业、隐藏项与备注
+
+- 09:53 版本 6876e518fd85bfb78b4152e7ea0f050e47590be7。npm.cmd run test:unit（unit5）117 文件 3603 通过。该轮 Android API 35 [52205378691](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52205378691) 通过，不是后续修复的验收。独立 selector_sources 再按 22 组 105 项逐项复核，两宽各 1814 个字段、5 个筛选和来源场景通过，210 份章程来源核对一致，见 outputs/selector-sources/live-6876e51.md。
+- 独立 review426 在 6876e51 复验前 6 项和 #164、#167、#169 通过。新发现 #171，测试与整体复审仍未通过。太原理工 109 筛掉信息与计算科学后撤首项、补工程力学，再选回原首项；预览材料专业 3，保存后实际为 2。武大 107 手填法学穿插与跨组也会错位。输出 outputs/review426/report-6876e51.md、explicit02b.log，组合检查 3105 条无空位提交路径中发现 98 条错序。
+- 09:56 Codex 在 6876e51+eeaaf2b8 运行 node tests/major-dialog-regressions.cjs（red-reselect），18 通过 1 失败，未筛选对照通过。09:56:59 1e864469 运行 node node_modules/vitest/vitest.mjs run tests/unit/admissions/major-selection.test.ts（red-number），10 通过 1 失败。选择时的编号次序与兼容旧调用的紧凑插入语义混淆，现显式传入 numbered，按编辑位置替换，删除多余填充。09:57:19 84fb8cce 同命令 11/11，类型与两份镜像构建通过（number6）。09:58:01 d930ba31 复跑纠错套件 19/19（slot6），node tests/major-dialog.cjs 三宽四短屏与双标签通过（journey6），首屏 632285 字节、gzip 173418（size6）通过。
+- 09:58:47 针对独立实测的手填场景，先将扩展的 tests/major-dialog-regressions.cjs 指向 outputs/review426/6876e51 快照，运行前比对 simulation.js Git blob，18 通过 2 失败（manual-red），复现信息与计算科学和手填法学位置都被挤占。
+
+- 09:59:31–10:00:25 同一扩展脚本对修正的 7708fa92 共 20/20 通过（manual6）。撤回后再补、复选、刷新与重开核对各编号，手填法学保持第 2 位及原备注。所有已完成的本轮用例均无跳过。

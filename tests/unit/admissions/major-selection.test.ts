@@ -132,3 +132,21 @@ it('筛选外的专业与手填项保留顺位，补位、仅撤下、追加均�
   expect(selection.groupDraft(initial,visible)).toEqual({initial:['economics','group'],positions:[1,3],others:2});
   expect(selection.groupDraft([hand,hidden,stored],visible)).toEqual({initial:['economics'],positions:[3],others:2});
 });
+
+it('显式专业序号包含重新选回的旧 ID 时，其位置仍以用户点击为准，保留隐藏项和跨组条目',()=>{
+  const hidden={...law,id:'hidden',note:'原有备注'};
+  const hand={...base,id:'manual',majorId:'other'};
+  const third={...broad,id:'e5'};
+  const replacement={...base,planId:'new',planMajor:'新方向'};
+  const visible=[economics,broad,replacement];
+  for(const fixed of [hidden,hand]){
+    const initial=[stored,unrelated,fixed,third];
+    const save=(ids:(string|null)[])=>selection.editGroup(hunan,initial,visible,ids,'','numbered');
+    expect(save(['new','group','economics'])).toEqual({error:'',next:[replacement,unrelated,fixed,third,stored]});
+    expect(save(['group'])).toEqual({error:'',next:[third,unrelated,fixed]});
+    expect(save([null,'group'])).toEqual({error:'',next:[unrelated,fixed,third]});
+    expect(save(['new','economics','group'])).toEqual({error:'',next:[replacement,unrelated,fixed,stored,third]});
+    expect(save(['group','economics','new'])).toEqual({error:'',next:[third,unrelated,fixed,stored,replacement]});
+    expect(save(['economics',null])).toEqual({error:'',next:[stored,unrelated,fixed]});
+  }
+});

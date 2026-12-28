@@ -148,9 +148,8 @@ export function openMajorDialog(o:Options){
   function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
   function submit(){
     if(save.disabled||saving||signal.aborted)return;
-    // Preserve explicit vacant slots up to the original length.
-    const draft=initial.map((_,i)=>slots[i]??null).concat(slots.slice(initial.length));
-    const result=editGroup(profile,stored,scope,draft,(adjustLabel.hidden?original:adjust.value) as Adjustment);
+    const adjustment=adjustLabel.hidden?original:adjust.value as Adjustment;
+    const result=editGroup(profile,stored,scope,slots,adjustment,'numbered');
     if(result.error){error.textContent=result.error;return}
     saving=true;update();
     const problem=o.commit(result.next,first());
