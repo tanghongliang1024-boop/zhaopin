@@ -3,26 +3,40 @@ import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
-import {openMajorDialog,type MajorGroup} from './major-dialog.ts';
-import {planLimit,type SelectionEntry as Entry} from '../domain/major-selection.ts';
+import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';
+import {unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
+export {unitKey,sheetGroups,sheetRules,stepChoice} from '../domain/voluntary.ts';
+import {changedPlan,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {planLimit} from '../domain/major-selection.ts';
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
+type Matched=ReturnType<typeof recommend>['items'][number];
+export type SheetCatalog={
+  open:(entry:Entry,trigger:HTMLButtonElement)=>boolean;
+  lookup:(entry:Entry)=>{item:Matched;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
+    warning:string;proof:()=>HTMLElement}|undefined;
+  history:(plan:Fact,year:number)=>Promise<ReturnType<typeof majorYear>>;
+};
 type Options={
+  sheet?:(catalog:SheetCatalog|null)=>void;
+  place?:Place;
+  bindDiagnosis?:(show:()=>void)=>void;
   customize?:boolean;
+  restore?:boolean;
   ranks?:(year:string)=>Promise<Packet>;
   history?:(year:string)=>Promise<Packet>;
-  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;returnTo?:string;feedback?:string};
+  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;anchor?:string;returnTo?:string;feedback?:string};
   profile:Candidate;
   manage?:()=>void;
   review?:()=>void;
+  afterEdit?:()=>void;
   bindEditor?:(open:(entry:Entry,trigger:HTMLButtonElement)=>boolean)=>void;
   load:(year?:string)=>Promise<Packet>;
   schools:Directory[];majors:Directory[];
   entries:Entry[];
   canAdd:boolean;
   createOnSave?:boolean;
-  commit?:(next:Entry[])=>string;
+  commit?:(next:Entry[],target:Entry)=>string;
   add:(entry:Entry)=>void;
 };
 function uniqueIndex(items:Directory[]){
@@ -194,6 +208,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       search.oninput=update;update();search.focus();
     }));
     if(!items.length){
+      if(o.sheet){host.replaceChildren();o.sheet(null);return}
       host.append(node('p','暂无该年度可核对的普通本科专业计划。未收录不代表不招生，未使用其他年份替代。'));
       if(!reference&&Number(year)>2026&&profile.score)host.append(button('查看 2026 年历史演练',()=>load('2026')));
       return;
@@ -216,24 +231,31 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       host.append(picks);
     }
     type Item=typeof items[number];
+    const fixed=!!sheetRules(profile),units=sheetGroups(o.entries,fixed);
+    const selectedByKey=new Map(units.map(u=>[u.key,u]));
+    const placed=o.place&&!reference;
+    const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
+    const points=packet.records.filter(r=>r.type==='rank');
     function asEntry(item:Item):Entry{
       const {plan}=item;
-      return {schoolId:schools.get(plan.schoolName!)||'',majorId:majors.get(plan.majorName!)||'',
+      const entry:Entry={schoolId:schools.get(plan.schoolName!)||'',majorId:majors.get(plan.majorName!)||'',
         ...(plan.id&&plan.majorName?{planId:plan.id,planMajor:plan.majorName}:{}),
         groupCode:plan.groupCode||'',note:[plan.year,plan.category,plan.batch,plan.admissionType,plan.subjectRequirements,plan.sourceLocator].join(' · ').slice(0,600)};
+      if(placed&&o.place&&!selectedByKey.has(unitKey(entry)))Object.assign(entry,{reserve:o.place.reserve,sheetPosition:o.place.position});
+      return entry;
     }
     if(canAdd){
       let high=0,unknown=0;
       const checks:{label:string;band:string}[]=[];
       for(const entry of o.entries){
-        const found=items.filter(item=>duplicate([entry],asEntry(item)));
+        const found=items.filter(item=>duplicate([entry],asEntry(item))&&!changedPlan(entry,asEntry(item)));
         const match=entry.schoolId&&(entry.majorId||entry.planId)&&found.length===1 ? found[0] : undefined;
         const label=[directory.get(entry.schoolId)?.name||'院校待核',entry.groupCode?entry.groupCode+' 组':'未列组号',entry.planMajor||catalog.get(entry.majorId)?.name||'专业待核'].join(' · ');
         checks.push({label,band:match?.band||'待核'});
         if(!match||match.band==='待核')unknown++;
         else if(match.band==='高风险')high++;
       }
-      info.append(button('防掉档诊断',()=>{
+      const diagnose=()=>{
         const box=popup('防掉档诊断');
         box.append(node('p','仅检查当前分差分档及计划匹配，不判断资格、调剂、退档或录取概率。'));
         if(!checks.length)box.append(node('p','志愿表为空，请先加入专业。'));
@@ -241,7 +263,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const ul=node('ol');
         for(const check of checks)ul.append(node('li',check.label+' · '+check.band+(check.band==='待核'?'，请逐项核对选科及计划':'')));
         box.append(ul);
-      }));
+      };
+      info.append(button('防掉档诊断',diagnose));
+      o.bindDiagnosis?.(diagnose);
       host.append(node('p','当前表 · 高风险 '+high+' 项 · 无法唯一分档 '+unknown+' 项','rec-audit'));
     }else if(!reference)host.append(node('p',createOnSave?'选择可填专业，首次保存志愿时自动创建模拟志愿表。':'切换到同省同年的方案后再加入。'));
     const filters=reference?{} as Options['filters']:o.filters;
@@ -379,7 +403,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const entry=asEntry(item);
         const linked=entry.schoolId&&entry.planId;
         const exists=linked&&duplicate(o.entries,entry);
-        const add=button(!linked?'目录未唯一对应，请手动核对':exists?'已加入':'加入志愿表',()=>{
+        const changed=exists&&o.entries.some(e=>changedPlan(e,entry));
+        const add=button(!linked?'目录未唯一对应，请手动核对':changed?'计划已变更':exists?'已加入':'加入志愿表',()=>{
           if(!signal.aborted)o.add(entry);
         });
         const reason=linked&&!exists?planLimit(profile,[...o.entries,entry],entry):'';
@@ -436,18 +461,23 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,
-        rank:conflict?null:profile.rank?Number(profile.rank):range?.[1]??null,points:packet.records.filter(r=>r.type==='rank'),
+        rank:myRank,points,
         readonly:reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年的志愿表后可加入。':'',
         newPlan:createOnSave,commit:(next,selected)=>{
           const active=asEntry(selected);
           const count=next.filter(x=>x.schoolId===active.schoolId&&x.groupCode===active.groupCode&&x.planId).length;
+          if(placed&&o.place&&!fromList&&!selectedByKey.has(unitKey(active))){
+            const result=assignSlot(o.entries,next,fixed,{...o.place,key:unitKey(active)});
+            if(result.error)return result.error;
+            next=result.next;
+          }
           if(!fromList){
             filters.returnTo=entry.planId||'';
             filters.feedback='已保存 · '+selected.plan.schoolName+(active.groupCode?' '+active.groupCode+' 组':'')+' · '+count+' 个专业';
           }
-          const error=o.commit!(next);
+          const error=o.commit!(keepPositions(o.entries,next,fixed),active);
           if(error){delete filters.returnTo;delete filters.feedback}
-          else if(fromList)o.review?.();
+          else if(fromList&&!o.sheet)o.afterEdit?.();
           return error;
         },
         school,major,warning:admissionWarning,proof:planProof,historyButton,history:o.history?loadHistory:undefined,popup,
@@ -461,22 +491,35 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const el=node('article','','rec-card');
       const badge=node('b',first.band);
       badge.dataset.tier=first.band;
-      const title=node('h3',plan.schoolName+(plan.groupCode?' 〔'+plan.groupCode+' 组〕':' · 未列组号，逐项核验'));
+      const title=node('h3',groupTitle(first)+(plan.groupCode?' ['+plan.groupCode+' 组]':' · 未列组号，逐项核验'));
       title.prepend(badge);
-      const meta=[info?.province,info?.city,info?.ownership==='未标注'?'':info?.ownership,info?.supervisor,plan.batch,first.kind].filter(Boolean);
+      const meta=[info?.province,info?.city,info?.ownership==='未标注'?'':info?.ownership,info?.supervisor,plan.batch,first.kind,
+        first.kind==='中外合作办学'?'请核对学费、外语及培养地点':''].filter(Boolean);
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
       }
-      metric('院校代号',line?.schoolCode||'待核');
       const requirements=[...new Set(rows.map(i=>i.plan.subjectRequirements))];
-      metric('选科要求',requirements.length===1?requirements[0]!:'详见各专业');
+      if(mode==='院校'&&plan.groupCode){
+        el.classList.add('rec-grouped');
+        const facts=node('div','','rec-group-facts');
+        const whole=byGroup.get(first)||rows;
+        const sum=whole.reduce((n,i)=>n+i.plan.planCount!,0);
+        const subjects=new Set(whole.map(i=>i.plan.subjectRequirements));
+        const subject=node('b','选科要求 '+(subjects.size===1?shortSubject(plan):'详见各专业'));
+        if(subjects.size===1){subject.title=subjectDescription(plan);subject.setAttribute('aria-label',subject.title)}
+        facts.append(node('b',year.slice(-2)+'年招生 '+sum+'人'),node('b','院校代码 '+(line?.schoolCode||'—')),subject);
+        el.append(facts);
+        if(whole.length!==rows.length)metric('当前匹配计划',rows.reduce((n,i)=>n+i.plan.planCount!,0)+' 人');
+      }else{
+        metric('院校代号',line?.schoolCode||'待核');
+        metric('选科要求',requirements.length===1?requirements[0]!:'详见各专业');
+      }
       metric(year+' 组投档线',line?line.minScore+' 分':'待核');
       metric('组线同分末位',lineRank?String(lineRank):'待核');
       metric('我的分差',delta===null?'待核':(delta>0?'+':'')+Number(delta.toFixed(1))+' 分');
       if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
-      if(first.kind==='中外合作办学')el.append(node('p','中外合作办学 · 请核对学费、外语及培养地点','rec-warning'));
       const condition=admissionWarning(plan);
       const previewWarning=rows.length===1&&mode==='院校'&&condition?node('p',condition,'rec-warning'):null;
       if(previewWarning)el.append(previewWarning);
@@ -484,8 +527,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const link=doc.createElement('a');link.textContent='招生官网 ↗';link.href=info.admissionsUrl;
         link.target='_blank';link.rel='noopener noreferrer';el.append(link);
       }
-      if(rows.length>1&&plan.groupCode)metric('匹配计划合计',rows.reduce((n,i)=>n+i.plan.planCount!,0)+' 人');
-      if(rows.length===1)metric('专业计划',plan.planCount+' 人');
+      if(rows.length===1&&(!plan.groupCode||mode==='专业'))metric('专业计划',plan.planCount+' 人');
       if(first.trend&&first.referenceDelta!==null){
         const d=first.referenceDelta;
         metric('演练分差',(d>0?'+':'')+Number(d.toFixed(1))+' 分');
@@ -498,12 +540,20 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }else{
         const available=!!asEntry(first).schoolId&&rows.every(i=>!!i.plan.id)&&new Set(rows.map(i=>i.plan.id)).size===rows.length;
         const label=available?'可填专业':'查看专业';
-        const toggle=button(label+'（'+rows.length+'）',()=>launch(rows,pool,toggle));
+        const chosen=!reference&&plan.groupCode?selectedByKey.get(unitKey(asEntry(first))):undefined;
+        const n=chosen?.items.filter(e=>match(e)).length||0;
+        const text=chosen&&n?(chosen.reserve?'备选':'志愿')+chosen.position+'·已选'+n:label+'('+rows.length+')';
+        const toggle=button(text,()=>launch(rows,pool,toggle));
+        toggle.dataset.available=String(rows.length);
+        if(n)toggle.dataset.chosen=String(n);
         toggle.className='rec-expand';
         toggle.setAttribute('aria-haspopup','dialog');
         toggle.setAttribute('aria-expanded','false');
         toggle.dataset.group=plan.groupCode||'';
-        if(rows.some(i=>duplicate(o.entries,asEntry(i))))el.append(node('span','已加入','rec-picked'));
+        if(!reference&&!n&&rows.some(i=>duplicate(o.entries,asEntry(i)))){
+          const changed=rows.some(i=>o.entries.some(e=>changedPlan(e,asEntry(i))));
+          el.append(node('span',changed?'计划已变更':'已加入','rec-picked'));
+        }
         el.append(toggle);
       }
       if(plan.id)el.dataset.plan=plan.id;
@@ -550,6 +600,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
       if(filters.returnTo){
         const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.returnTo);
+        filters.anchor=filters.returnTo;
         delete filters.returnTo;
         const trigger=row?.querySelector<HTMLButtonElement>('.rec-expand');
         const saved=node('div',filters.feedback||'已保存','rec-saved');
@@ -562,19 +613,53 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
     }
-    if(canAdd)o.bindEditor?.((entry,trigger)=>{
+    const byGroup=new Map<Item,Item[]>();
+    for(const group of schoolCards(items))for(const item of group)byGroup.set(item,group);
+    const byId=new Map<string,Item[]>();
+    if(canAdd)for(const item of items){
+      const id=item.plan.id;
+      if(id){if(!byId.has(id))byId.set(id,[]);byId.get(id)!.push(item)}
+    }
+    function match(entry:Entry){
+      const hits=entry.planId&&byId.get(entry.planId);
+      const found=hits&&hits.length===1?hits[0]:undefined;
+      return found&&entry.schoolId&&duplicate([entry],asEntry(found))&&!changedPlan(entry,asEntry(found))?found:undefined;
+    }
+    function open(entry:Entry,trigger:HTMLButtonElement){
       if(signal.aborted||!entry.planId)return false;
-      const group=schoolCards(items).find(rows=>rows.some(i=>duplicate([entry],asEntry(i))));
+      const hit=match(entry);
+      const group=hit&&byGroup.get(hit);
       if(!group)return false;
       launch(group,items,trigger,true);
       return true;
-    });
+    }
+    if(canAdd)o.bindEditor?.(open);
+    if(o.sheet){
+      host.replaceChildren();
+      o.sheet({open,lookup(entry){
+        const item=match(entry);
+        if(!item)return;
+        const extra=majorFacts(item.plan);
+        return {item,extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
+          warning:extra.notice||admissionWarning(item.plan)||'',proof:()=>planProof(item)};
+      },async history(plan,y){
+        const hist=await loadHistory(String(y));
+        return majorYear(plan,y,hist.records,points,myRank,score);
+      }});
+      return;
+    }
     input.addEventListener('input',restart,{signal});
     draw();
+    if(o.restore&&filters.anchor){
+      const card=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.anchor);
+      const previous=card?.querySelector<HTMLButtonElement>('.rec-expand');
+      if(previous){previous.focus({preventScroll:true});previous.scrollIntoView({block:'center'})}
+    }
   }
   function load(year=o.profile.year){
     host.replaceChildren(node('p','正在核对分数与招生计划…'));
-    o.load(year).then(packet=>show(packet,year)).catch(()=>{
+    o.load(year).then(packet=>show(packet,year),()=>{
+      if(!signal.aborted)o.sheet?.(null);
       if(!signal.aborted)host.replaceChildren(node('p','暂时无法读取招生资料，手动填报仍可使用。'),button('重试',()=>load(year)));
     });
   }

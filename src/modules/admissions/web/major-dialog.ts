@@ -1,5 +1,6 @@
 import {duplicate,type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
-import {editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
+import {changedPlan,editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
+import {sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
 
 type Item=ReturnType<typeof recommend>['items'][number];
 export type MajorGroup={items:Item[];all?:Item[];reference?:string};
@@ -29,13 +30,20 @@ const currentYear=(plan:Fact)=>({
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
 }
-function shortSubject(p:Fact){
+export function shortSubject(p:Fact){
   const first=p.category.slice(0,2),req=p.subjectRequirements||'待核';
   if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(req))return '不限';
   return req.replace(/^首选(物理|历史)，再选/,'').replace(/^(物理|历史)[+,]/,'')
     .replace('物化必选','化').replace('化学','化').replace('生物','生').replace('思想政治','政').replace('地理','地').replace('+','且');
 }
-function title(item:Item){
+export function subjectDescription(p:Fact){
+  const first=p.category.slice(0,2);
+  const raw=p.subjectRequirements||'待核';
+  if(!['物理','历史'].includes(first))return raw;
+  const further=raw===first||raw===first+'+不限'?'不限':raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
+  return '首选'+first+'，再选'+further;
+}
+export function title(item:Item){
   const suffix=item.kind==='中外合作办学'?'中外合作':item.plan.admissionType?.includes('专项')?item.plan.admissionType.replace('计划',''):'';
   return item.plan.schoolName!+suffix;
 }
@@ -88,7 +96,9 @@ export function openMajorDialog(o:Options){
   const footer=el('div','md-footer'),feedback=el('div','md-feedback'),count=el('span','md-count');
   count.setAttribute('aria-live','polite');
   const error=el('span','md-error');error.setAttribute('role','alert');
-  const reset=button('md-reset','重置志愿',()=>{initialize();update()});
+  const reset=button('md-reset','重置志愿',()=>{
+    touched=true;slots=[];adjust.value=original;error.textContent='';update();
+  });
   const save=button('md-save','保存志愿',submit);
   const adjustLabel=el('label','md-adjust','专业服从');
   const adjust=el('select');adjust.setAttribute('aria-label','专业服从');
@@ -98,26 +108,28 @@ export function openMajorDialog(o:Options){
   box.append(head,body,footer);host.append(box);
   trigger.setAttribute('aria-expanded','true');
   let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],positions:number[]=[],slots:(string|null)[]=[];
-  let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false;
+  let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false,touched=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
   const rendered=new Map<Item,HTMLElement>();
   const first=()=>active.items[0]!;
   const plan=()=>first().plan;
   const picked=()=>slots.filter((s):s is string=>s!==null);
-  function dirty(){return JSON.stringify(initial)!==JSON.stringify(picked())||(picked().length>0&&adjust.value!==original)}
+  function dirty(){return (touched&&initial.length>0)||JSON.stringify(initial)!==JSON.stringify(picked())||(picked().length>0&&adjust.value!==original)}
   function initialize(){
     scope=active.items.map(o.asEntry);
     const target=scope[0]!;
     const related=stored.filter(e=>sameGroup(e,target));
     const offered=new Set(scope.map(e=>e.planId));
     ({initial,positions,others}=groupDraft(stored,scope));
-    slots=[...initial];
+    slots=[...initial];touched=false;
     original=related.find(e=>e.planId&&e.adjustment)?.adjustment||'';
     adjust.value=original;
     const grouped=hunanGroup(profile,target.groupCode);
     limit=grouped?Math.max(0,6-others):200;
     readonly=active.reference||o.readonly;
+    if(!readonly&&(active.all||active.items).some(i=>related.some(e=>changedPlan(e,o.asEntry(i)))))
+      readonly='招生计划已变更，原专业已保留，请先到志愿表核对。';
     if(!readonly&&(offered.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
       readonly='院校或计划未唯一对应，仅可查看，请核对原表。';
     error.textContent='';
@@ -125,7 +137,8 @@ export function openMajorDialog(o:Options){
   function update(){
     const n=picked().length;
     adjustLabel.hidden=!!readonly||!n||!hunanGroup(profile,plan().groupCode||'');
-    reset.disabled=save.disabled=!!readonly||!dirty()||saving||stale;
+    reset.disabled=!!readonly||(!n&&!initial.length)||saving||stale;
+    save.disabled=!!readonly||!dirty()||saving||stale;
     adjust.disabled=stale;
     if(stale)error.textContent='其他页面的高考信息或方案已更新。已保留本页选择供核对，请关闭后刷新。';
     const total=n+others;
@@ -159,13 +172,13 @@ export function openMajorDialog(o:Options){
   function requestClose(){
     if(!dirty()||readonly){leave();return}
     const prompt=el('dialog','md-confirm');prompt.setAttribute('aria-label','提示');
-    const number=new Set(stored.map(e=>JSON.stringify([e.schoolId,e.groupCode])));
-    const key=JSON.stringify([scope[0]!.schoolId,scope[0]!.groupCode]);
-    const index=number.has(key)?[...number].indexOf(key)+1:number.size+1;
+    const entry=scope.find(e=>e.planId===picked()[0])||scope[0]!;
+    const group=sheetGroups([...stored,entry],!!sheetRules(profile)).find(g=>g.key===unitKey(entry))!;
+    const index=(group.reserve?'备选':'志愿')+group.position;
     const cancel=button('md-reset','取消',()=>{prompt.close();if(!stale)leave()});
     const ok=button('md-save',stale?'放弃并刷新':'确定',()=>{prompt.close();if(stale)leave();else submit()});
     const actions=el('div');actions.append(cancel,ok);
-    prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':'志愿'+index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
+    prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
     box.append(prompt);prompt.onclose=()=>prompt.remove();prompt.showModal();
   }
   function showSchool(analysis:boolean){
@@ -270,7 +283,7 @@ export function openMajorDialog(o:Options){
     if(!readonly){
       const isManual=stored.some(e=>!e.planId&&duplicate([e],entry));
       const choose=button('md-add',isManual?'已手填':'加入志愿表',()=>{
-        slots=toggleSlot(slots,entry.planId!,limit);
+        touched=true;slots=toggleSlot(slots,entry.planId!,limit);
         error.textContent='';update();
       });
       if(isManual)choose.disabled=true;
@@ -291,7 +304,8 @@ export function openMajorDialog(o:Options){
         sort.value==='最低位次'?last??Infinity:last?-last:Infinity;
       return {item,rows,key,code:facts.code||'~'};
     });
-    data.sort((a,b)=>a.key-b.key||a.code.localeCompare(b.code));
+    const saved=new Set(initial);
+    data.sort((a,b)=>Number(saved.has(b.item.plan.id!))-Number(saved.has(a.item.plan.id!))||a.key-b.key||a.code.localeCompare(b.code));
     const cards=data.map(({item,rows})=>{
       const card=rendered.get(item)||makeCard(item);
       card.querySelector('.md-years')!.replaceChildren(...rows.map(yearLine));
@@ -332,7 +346,13 @@ export function openMajorDialog(o:Options){
     const counts=p.groupCode?['招生人数 '+seats(all)]:['匹配计划合计 '+seats(group.items)];
     if(p.groupCode&&all.length>group.items.length)counts.push('当前匹配 '+seats(group.items)+' 人');
     for(const text of ['院校代码 '+(item.line?.schoolCode||'—'),...counts,'选科要求 '+(requirement.length===1?requirement[0]:'详见专业')])
-      summary.append(el('span','',text));
+    {
+      const field=el('span','',text);
+      if(text.startsWith('选科要求')&&requirement.length===1){
+        field.title=subjectDescription(p);field.setAttribute('aria-label',field.title);
+      }
+      summary.append(field);
+    }
     schoolInfo.replaceChildren(el('h3','',title(item)),summary);
     const hint=[];
     if(readonly)hint.push(readonly);

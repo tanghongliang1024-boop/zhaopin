@@ -85,7 +85,7 @@
   }
   function home() {syncChooser(sections.home);}
   function profileCard(type) {
-    return type === 'admissions' ? `<section class="gj-profile-card"><h2>高考信息</h2><p>${esc(candidateSummary())}</p><ul class="gj-record-links"><li><a href="#admissions/profile">考生资料 <small>省份 · 选科 · 成绩</small></a></li><li><a href="#admissions/plans">我的志愿草稿</a></li><li><a href="#admissions/schools?favorites=1">收藏的院校</a></li><li><a href="#admissions/majors?favorites=1">收藏的专业</a></li></ul></section>` : `<section class="gj-profile-card"><h2>我的求职档案</h2><p>${esc(careerSummary())}</p><ul class="gj-record-links"><li><a href="#positions?preferences=1">选岗偏好 <small>届别 · 专业 · 工作地</small></a></li><li><button type="button" data-shell-action="resume">我的简历</button></li><li><a href="#saved">岗位与公告收藏</a></li><li><a href="#tracking">我的投递与考试安排</a></li><li><button type="button" data-shell-action="papers">试卷资料与练习记录</button></li></ul></section>`;
+    return type === 'admissions' ? `<section class="gj-profile-card"><h2>高考信息</h2><p>${esc(candidateSummary())}</p><ul class="gj-record-links"><li><a href="#admissions/profile">考生资料 <small>省份 · 选科 · 成绩</small></a></li><li><a href="#admissions/plans?view=sheet">我的志愿草稿</a></li><li><a href="#admissions/schools?favorites=1">收藏的院校</a></li><li><a href="#admissions/majors?favorites=1">收藏的专业</a></li></ul></section>` : `<section class="gj-profile-card"><h2>我的求职档案</h2><p>${esc(careerSummary())}</p><ul class="gj-record-links"><li><a href="#positions?preferences=1">选岗偏好 <small>届别 · 专业 · 工作地</small></a></li><li><button type="button" data-shell-action="resume">我的简历</button></li><li><a href="#saved">岗位与公告收藏</a></li><li><a href="#tracking">我的投递与考试安排</a></li><li><button type="button" data-shell-action="papers">试卷资料与练习记录</button></li></ul></section>`;
   }
   function my() {
     const user = window.GaojiuAccount?.user(), state = identity.state(), active = state.identity;
@@ -166,6 +166,7 @@
   function loadAdmissions(path) {
     const required=[loadGroup('admissionsCore')];
     if(['schools','school','majors','major','plans','data'].includes(path))required.push(loadGroup('admissionsDirectory'));
+    if(path==='plans')required.push(loadGroup('admissionsPlans'));
     if(path==='data')required.push(loadGroup('admissionsQuery'));
     if(path==='school')required.push(loadGroup('schoolProfile'));
     return Promise.all(required);

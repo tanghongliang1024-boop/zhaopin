@@ -77,3 +77,11 @@
 /scripts/data/jiangxi-2025-four.json text eol=lf
 /scripts/data/jiangxi-2025-majors.json text eol=lf
 /scripts/data/jiangxi-2025-same-name.json text eol=lf
+
+/simulation.js text eol=lf
+/dist/simulation.js text eol=lf
+/voluntary.js text eol=lf
+/dist/voluntary.js text eol=lf
+/voluntary.css text eol=lf
+/dist/voluntary.css text eol=lf
+/src/modules/admissions/web/voluntary.css text eol=lf
