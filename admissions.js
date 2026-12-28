@@ -34,10 +34,14 @@
     try {
       window.GaojiuChoices.setItem(key,JSON.stringify(value));
       ui.notice=message || '已保存。';ui.error=false;
+      ui.receipt={key,text:ui.notice};
       document.dispatchEvent(new CustomEvent('gaojiu:admissions-changed'));
       return true;
-    } catch {
-      ui.notice='保存未完成，请检查浏览器存储空间或稍后重试。';ui.error=true;return false;
+    } catch (e) {
+      const conflict=e?.code==='choice-conflict';
+      ui.notice=conflict?'请先核对两个版本再保存。':'保存未完成，请检查浏览器存储空间或稍后重试。';
+      ui.receipt=conflict?{key,text:ui.notice}:null;
+      ui.error=true;return false;
     }
   }
   function summary() {
@@ -281,7 +285,9 @@
   }
   function captureDraft(form) {
     const key=formKey(form);if(!key)return;
-    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),baseline:ui.drafts.get(key)?.baseline||formValues(form,true)});
+    const previous=ui.drafts.get(key);
+    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),
+      baseline:previous?.baseline||formValues(form,true),unsaved:previous?.unsaved});
   }
   function planDraftChanged(form){
     if(!form.dataset.entryForm&&form.id!=='ad-rename-plan')return false;
@@ -336,6 +342,16 @@
       box.append(text,discard);nav.after(box);
     }
   }
+  function unsavedWarning(form){
+    const existing=form.querySelector('[data-unsaved]');
+    if(existing)return existing;
+    const warning=document.createElement('p');
+    warning.dataset.unsaved='';
+    warning.className='ad-notice ad-full';
+    warning.textContent='本次编辑未保存。请检查本机存储空间后重试，离开前请复制保留。';
+    form.append(warning);
+    return warning;
+  }
   function restoreDrafts() {
     for(const form of root.querySelectorAll('form')){
       const snapshot=ui.drafts.get(formKey(form));if(!snapshot)continue;
@@ -345,6 +361,7 @@
         else if(el instanceof HTMLSelectElement)[...el.options].forEach(o=>{o.selected=selected.includes(o.value);});
         else if('value' in el)el.value=selected[0]||'';
       }
+      if(snapshot.unsaved)unsavedWarning(form);
       warnDraft(form);
     }
   }
@@ -505,7 +522,20 @@
     const store=plansState();
     return !!ui.planId&&JSON.stringify(store.plans?.[ui.planId])===displayedPlan&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
   }
+  let disposeConflicts;
+  function mountConflicts(){
+    disposeConflicts?.();
+    disposeConflicts=window.GaojiuChoices?.mountAdmissionsConflicts?.(root,{
+      load:async()=>{
+        if(!window.GaojiuAdmissionsData)await window.loadGaojiuAdmissionsDirectory();
+        if(!window.GaojiuAdmissionsData)throw new Error('院校资料未能载入。');
+      },
+      grade:year=>gradeOptions().find(([value])=>value===year)?.[1],
+      school:id=>schoolById(id)?.name,major:id=>majorById(id)?.name
+    });
+  }
   function render() {
+    disposeConflicts?.();disposeConflicts=null;
     disposeSheet?.();disposeSheet=null;disposeRecommendations?.();disposeRecommendations=null;
     const route=routeInfo();if(!route.path.startsWith('admissions'))return;
     if(ui.route!==route.path&&route.path==='admissions/profile'){ui.notice='';ui.error=false;}
@@ -550,6 +580,7 @@
     }
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);
     if(route.path==='admissions/plans')recommendations();
+    mountConflicts();
     if(route.path==='admissions/data')facts()?.mount(root,getProfile());
     else facts()?.mountSummary(root,getProfile());
     if(['admissions/schools','admissions/majors'].includes(route.path))renderResults(route.path.split('/')[1]);
@@ -576,7 +607,16 @@
     if(!canEdit()){ui.notice='方案已切换，请重新核对。';ui.error=true;render();return;}
     const store=plansState(), plan=currentPlan(store);if(!plan){ui.notice='请先创建一个志愿方案。';ui.error=true;render();return;}
     callback(plan,store);plan.updatedAt=new Date().toISOString();store.activeId=plan.id;
-    if(save(keys.plans,store,message)){if(form)ui.drafts.delete(formKey(form));render();}else updateStatus();
+    if(save(keys.plans,store,message)){
+      if(form)ui.drafts.delete(formKey(form));
+      render();return;
+    }
+    updateStatus();
+    if(form&&!ui.receipt&&formKey(form)){
+      captureDraft(form);
+      ui.drafts.get(formKey(form)).unsaved=true;
+      unsavedWarning(form).scrollIntoView({block:'center'});
+    }
   }
   function updateStatus() {
     const message=root.querySelector('.ei-error');
@@ -733,17 +773,45 @@
     else if(el.id==='ad-level-filter')ui.level=el.value;
     else if(el.id==='ad-category-filter')ui.category=el.value;
     else if(el.id==='ad-favorites-filter'){ui.onlyFavorites=el.checked;if(!el.checked)history.replaceState(null,'','#'+routeInfo().path);}
-    else if(el.id==='ad-plan-select'){const store=plansState();if(store.plans?.[el.value]){store.activeId=el.value;if(save(keys.plans,store,'已切换方案。')){ui.planId=el.value;ui.drafts.clear();render();}else updateStatus();}return;}
+    else if(el.id==='ad-plan-select'){
+      const store=plansState();
+      if(!store.plans?.[el.value]){el.value=ui.planId;return;}
+      store.activeId=el.value;
+      if(save(keys.plans,store,'已切换方案。')){ui.planId=el.value;ui.drafts.clear();render();}
+      else{el.value=ui.planId;updateStatus();}
+      return;
+    }
     else {if(el.closest('form'))captureDraft(el.closest('form'));return;}
     ui.page=1;renderResults(routeInfo().path.split('/')[1]);
   });
   document.addEventListener('gaojiu:choices-status',()=>{const el=root.querySelector('[data-ad-sync]');if(el)el.textContent=window.GaojiuChoices.describe();});
+  // A save receipt describes one version. A new value or a conflict supersedes
+  // it, even when the plan ID is unchanged or the editor keeps its dirty fields.
+  function expireReceipt(detail){
+    const changed=key=>detail?.ownerChanged||!detail?.keys||detail.keys.includes(key);
+    if(changed(keys.plans)||changed(keys.profile)){
+      const filters=recommendationState?.filters;
+      if(filters){delete filters.feedback;delete filters.returnTo;}
+      if(ui.sheet)delete ui.sheet.message;
+      root.querySelector('.rec-saved')?.remove();
+    }
+    if(!ui.receipt||!changed(ui.receipt.key))return;
+    if(ui.notice===ui.receipt.text){
+      ui.notice='';ui.error=false;
+      const old=root.querySelector('.ad-status');
+      if(old)old.outerHTML=status();
+    }
+    ui.receipt=null;
+  }
   document.addEventListener('gaojiu:choices-changed',event=>{
+    expireReceipt(event.detail);
+    if(event.detail?.ownerChanged){disposeConflicts?.();disposeConflicts=null;}
     // Same-owner storage/sync notifications must not destroy a pending modal.
     // A different identity always takes the normal teardown path immediately.
     const form=root.querySelector('#ad-profile-form');
     if(form&&!event.detail?.ownerChanged&&!root.hidden&&ui.drafts.has(formKey(form))){
       profileConflict(form);
+      if(!event.detail?.keys||event.detail.keys.some(k=>k===keys.profile||k===keys.plans))mountConflicts();
       return;
     }
     // Keep a deleted entry's draft before a stale dialog can reset planId.
@@ -766,7 +834,9 @@
       return;
     }
     if(event.detail?.ownerChanged){removedNotes.clear();ui.interrupted=null;displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
-    else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
+    else if(ui.drafts.size){
+      if(!ui.error)ui.notice='账号资料有更新，正在编辑的内容仍在本页，尚未保存。';
+    }
     else if(!event.detail?.keys||event.detail.keys.includes(keys.plans))ui.planId=plansState().activeId||'';
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}
     if(!root.hidden&&(!event.detail?.keys||event.detail.keys.some(k=>Object.values(keys).includes(k))))render();
