@@ -230,25 +230,40 @@ public class OfflineJourneyTest {
         click(screen, ".md-tab[data-group=\"213\"]");
         click(screen, ".md-add");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "window.repeatTap=[];window.addEventListener('click',function tap(e){"
+            "window.repeatTap=[];window.addEventListener('pointerdown',function down(e){"
+            + "window.press=[Math.round(e.timeStamp),Math.round(performance.now()),e.pointerType];"
+            + "if(window.repeatTap.length)window.removeEventListener('pointerdown',down,true);},true);"
+            + "window.addEventListener('click',function tap(e){"
             + "const a=e.target.closest('a'); const label=e.target.closest('.md-save')?'save':"
             + "a?.pathname.endsWith('/graduate.html')?'graduate':e.target.tagName;"
-            + "const result={label}; window.repeatTap.push(result);"
+            + "const result={label,down:window.press,event:Math.round(e.timeStamp),"
+            + "now:Math.round(performance.now()),detail:e.detail,x:e.clientX,y:e.clientY};"
+            + "window.repeatTap.push(result);"
+            + "const record=()=>sessionStorage.setItem('tapTrace',JSON.stringify(window.repeatTap));record();"
             + "if(window.repeatTap.length===2)window.removeEventListener('click',tap,true);"
-            + "requestAnimationFrame(()=>result.prevented=e.defaultPrevented);},true)",null));
+            + "requestAnimationFrame(()=>{result.prevented=e.defaultPrevented;"
+            + "result.frame=Math.round(performance.now());record();});},true)",null));
         float[] savePoint = centerOf(screen, ".md-save");
         touch(savePoint);
         // Reuse the original coordinates after the dialog closes. A locator
         // lookup for the second tap would miss click-through to bottom nav.
         awaitPage(screen, "document.querySelector('.rec-saved')");
         touch(savePoint);
-        awaitPage(screen, "window.repeatTap?.length===2 && window.repeatTap[0].label==='save' && window.repeatTap[1].prevented!==undefined");
+        // Allow the probe to read the trace on a navigation failure too. The assertions
+        // below still require the exact two targets, interception and original page.
+        awaitPage(screen, "location.pathname.endsWith('/graduate.html') || "
+            + "(window.repeatTap?.length===2 && window.repeatTap[1].prevented!==undefined)");
         CompletableFuture<String> taps = new CompletableFuture<>();
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "window.repeatTap", taps::complete));
+            "JSON.parse(sessionStorage.getItem('tapTrace'))", taps::complete));
         String trace = taps.get(5, TimeUnit.SECONDS);
         checkpoint("same coordinates: " + trace);
-        org.json.JSONObject repeated = new JSONArray(trace).getJSONObject(1);
+        JSONArray events = new JSONArray(trace);
+        if (events.length() != 2 || !"save".equals(events.getJSONObject(0).getString("label")))
+            throw new AssertionError("unexpected first press: " + trace);
+        org.json.JSONObject repeated = events.getJSONObject(1);
+        if (!"graduate".equals(repeated.getString("label")))
+            throw new AssertionError("did not hit bottom navigation: " + trace);
         if (!repeated.getBoolean("prevented")) throw new AssertionError("second tap not intercepted: " + trace);
         awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelectorAll('.ad-entry').length===1 && !" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
             + " && document.querySelector('.ad-entry [name=groupCode]').value==='213'");

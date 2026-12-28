@@ -433,7 +433,7 @@ test('review-profile-owner',320,async({page})=>{
 });
 for(const [label,down,up,detail,prevent] of [
   ['fast',90,120,1,true],['held',450,540,1,true],['double',450,540,2,true],
-  ['delayed-double',680,780,2,true],['new-click',900,930,1,false]
+  ['delayed-double',680,780,2,true],['late-frame',680,730,1,true],['new-click',900,930,1,false]
 ]){
   test('boundary-'+label,320,async({page,card,dialog,book,shot})=>{
     await (await whu(page,card,'213')).click();
@@ -445,7 +445,10 @@ for(const [label,down,up,detail,prevent] of [
     await page.clock.pauseAt(new Date('2026-12-28T08:00:01Z'));
     await page.mouse.click(x,y);await page.locator('.rec-saved').waitFor();
     const after=await book();assert.equal(Object.values(after.plans[after.activeId].entries).filter(Boolean).length,1);
-    await page.clock.runFor(down);
+    // A busy rendering thread can only display the saved result at +400 ms.
+    // The second gesture starts just 280 ms after the feedback first appears.
+    if(label==='late-frame')await page.clock.fastForward(400);
+    await page.clock.runFor(down-(label==='late-frame'?400:0));
     const exposed=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('a')?.href,{x,y});
     assert.equal(exposed,base+'graduate.html');
     const navigations=[];
