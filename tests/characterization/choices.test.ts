@@ -231,6 +231,21 @@ describe('admissions: conflicting edits on separate clients using simulated revi
     expect(c.choices.conflict(plans)).toMatchObject({local:left,remote:right});
     expect(current(c,plans)).toEqual(right);
   });
+  it.each([false,true])('guards the first implicit slot even when the other assignment is explicit (%s)',async(explicit)=>{
+    const {sheetPosition:_one,...first}=entry;
+    const {sheetPosition:_two,...next}=drug;
+    const before=sheet({});
+    const mine=sheet({e1:first}),theirs=sheet({e2:{...next,order:0,...(explicit?{sheetPosition:1}:{})}});
+    const c=await reconnect(plans,before,mine,theirs);
+    expect(c.service.saveChoice).not.toHaveBeenCalled();
+    expect(c.choices.conflict(plans)).toMatchObject({local:mine,remote:theirs});
+  });
+  it('retains main and reserve entries even at the same displayed slot number',async()=>{
+    const {sheetPosition:_,...first}=entry;
+    const c=await reconnect(plans,sheet({}),sheet({e1:first}),sheet({e2:{...drug,order:0,sheetPosition:1,reserve:true}}));
+    expect(c.choices.conflict(plans)).toBeNull();
+    expect(current(c,plans).plans.a.entries).toEqual({e1:first,e2:{...drug,order:0,sheetPosition:1,reserve:true}});
+  });
   it('never overwrites a simultaneous switch to a different active plan',async()=>{
     const version=(activeId:string)=>({activeId,plans:{...start.plans,b:{...start.plans.a,id:'b'},c:{...start.plans.a,id:'c'}}});
     const c=await reconnect(plans,version('a'),version('b'),version('c'));

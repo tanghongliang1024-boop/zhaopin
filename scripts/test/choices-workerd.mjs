@@ -71,15 +71,16 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
   }
   try{
     const a=await client('A'),b=await client('B');
-    const race=async(key,update)=>{
+    const race=async(key,update,expected=2)=>{
+      const startAt=saves.length;
       const gate=Promise.withResolvers();barriers.set(key,gate);
       try{
         await Promise.all([a.waitForRequest(req=>req.url()===endpoint&&req.method()==='POST'&&req.postDataJSON().key===key),update(a)]);
         await update(b);await refresh(b);
-        assert.equal((await read(key)).revision,3);
+        assert.equal((await read(key)).revision,expected+1);
       }finally{barriers.delete(key);gate.resolve()}
       await refresh(a);
-      assert.deepEqual(saves.filter(row=>row[1]===key).slice(0,2),[['B',key,2,200],['A',key,2,409]]);
+      assert.deepEqual(saves.slice(startAt).filter(row=>row[1]===key).slice(0,2),[['B',key,expected,200],['A',key,expected,409]]);
     };
     await race(plans,async p=>{
       await p.locator('[data-rec-search]').fill('武汉大学');
@@ -122,8 +123,47 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
       assert.deepEqual(await snapshot(p,plans),remote);
       assert.equal(await p.locator('[data-ad-conflict]').count(),0);
     }
+    await button(a.locator('.vs-sheet'),'新建').click();
+    await button(a.getByRole('dialog',{name:'新建志愿表'}),'确定').click();
+    await refresh(a);await refresh(b);
+    const prior=await read(plans),active=prior.value.activeId,current=prior.value.plans[active];
+    assert.notEqual(active,'a');assert.deepEqual(current.entries,{});
+    assert.deepEqual(prior.value.plans.a,remote.plans.a);
+    for(const p of [a,b]){
+      await p.evaluate(()=>{location.hash='admissions/plans'});
+      await p.locator('[data-rec-search]').waitFor();
+      assert.equal(await p.locator('#ad-plan-select').inputValue(),active);
+    }
+    await race(plans,async p=>{
+      const code=p===a?'213':'107';
+      await p.locator('[data-rec-search]').fill('武汉大学');
+      const card=p.locator('.rec-expand[data-group="'+code+'"]').first();
+      await card.click();
+      const picker=p.getByRole('dialog',{name:'可填专业',exact:true});
+      const target=p===a?picker:picker.locator('.md-card').filter({hasText:'法学'});
+      await button(target,'加入志愿表').click();
+      await button(picker,'保存志愿').click();
+      await p.locator('.rec-saved').waitFor();
+      assert.equal(await card.innerText(),'志愿1·已选1');
+    },prior.revision);
+    const stored=await read(plans);
+    assert.equal(stored.revision,prior.revision+1,'a competing claim to slot 1 requires confirmation');
+    assert.deepEqual(Object.values(stored.value.plans[active].entries).filter(Boolean).map(e=>e.groupCode),['107']);
+    await button(a,'核对两版').click();
+    const versions=a.getByRole('dialog',{name:'核对志愿表',exact:true}).locator('.ad-versions section');
+    assert.equal(await versions.count(),2);
+    for(const [index,code] of ['213','107'].entries()){
+      const contents=await versions.nth(index).innerText();
+      assert.ok(contents.includes(current.name));
+      const candidate=contents.split(current.name).at(-1).split(start.plans.a.name)[0];
+      assert.ok(candidate.includes('志愿1')&&candidate.includes(code+' 组'),candidate);
+    }
+    await button(a,'保留已同步版').click();await button(a,'确认选择').click();
+    await refresh(a);
+    assert.deepEqual(await snapshot(a,plans),stored.value);
+    assert.deepEqual(await read(plans),stored);
     assert.deepEqual(errors,[]);
-    console.log('Two Chrome contexts, account-service, workerd, D1, PostgREST and PostgreSQL: two 409 conflicts, one 213 major, confirmed profile and reload passed.');
+    console.log('Two Chrome contexts, account-service, workerd, D1, PostgREST and PostgreSQL: three 409 conflicts, one 213 major, confirmed profile, reload and implicit slot protection passed.');
   }catch(error){console.error({errors,saves});throw error}
   finally{await browser.close()}
 }

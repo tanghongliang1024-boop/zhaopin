@@ -8,27 +8,42 @@ const first={province:'湖南',year:'2026',score:'600',rank:'18876',subjects:['�
 const note=text=>({activeId:'a',plans:{a:{id:'a',name:'合成表',year:'2026',province:'湖南',createdAt:'same',updatedAt:'then',entries:{n:{
   id:'n',note:text,schoolId:'whu',planId:'whu-whu-plan-18-2026-da39a3-15',planMajor:'法学',majorId:'',order:0,groupCode:'107'
 }}}}});
+const coldPlan=label=>{
+  const sheet=note('手写笔记 '+label);
+  sheet.plans.a.entries={
+    m:{id:'m',schoolId:'whu',majorId:'major-030101K',groupCode:'107',order:0,note:'手写笔记 '+label,reserve:true,sheetPosition:10},
+    n:{id:'n',schoolId:'whu',majorId:'',planId:'whu-whu-plan-18-2026-da39a3-74',groupCode:'213',order:1,
+      planMajor:'药学(中外合作办学)',note:'2026 · 物理类 · 本科批（普通） · 中外合作办学 · 物理+化学 · whu-plan-18-2026-da39a3.json / list[73]'}
+  };
+  return sheet;
+};
 const cases=[
   ['profile-local',320,'admissions/profile','local'],
   ['profile-remote',1280,'admissions/plans','remote'],
   ['plans-local',375,'admissions/plans?view=sheet','local'],
   ['plans-remote',320,'admissions/plans','remote'],
+  ['plans-dirty-open',375,'admissions/profile','remote'],
+  ['plans-dirty-closed',1280,'admissions/profile','remote'],
+  ['plans-cold',320,'admissions/profile','remote'],
+  ['plans-cold-retry',1280,'admissions/profile','remote'],
 ];
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 async function run(browser,[name,width,route,prefer]){
   const sheet=name.startsWith('plans'),key=sheet?skey:pkey;
-  const start=sheet?note('原始笔记'):first;
-  const local=sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
+  const cold=name.startsWith('plans-cold');
+  const start=cold?coldPlan('原'):sheet?note('原始笔记'):first;
+  const local=cold?coldPlan('本机'):sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
   let revision=2;
-  let remote=sheet?note('已同步笔记'):{...first,year:'2027',rank:''};
+  let remote=cold?coldPlan('已同步'):sheet?note('已同步笔记'):{...first,year:'2027',rank:''};
   const ctx=await browser.newContext({viewport:{width,height:width===320?640:812},serviceWorkers:'block'});
-  const page=await ctx.newPage(),errors=[];
+  const page=await ctx.newPage(),errors=[];let directories=0;
   page.setDefaultTimeout(6500);page.on('pageerror',e=>errors.push(e.message));
   await ctx.route('**/*',r=>{
     const req=r.request(),url=new URL(req.url()),file=path.join('dist',url.pathname.substring(1)||'index.html');
     if(!req.url().startsWith(base)||req.method()!=='GET'||!fs.existsSync(file)||!fs.statSync(file).isFile()){
       errors.push(url.pathname);return r.abort();
     }
+    if(url.pathname==='/admissions-data.js'&&++directories===1&&name==='plans-cold-retry')return r.abort();
     return r.fulfill({path:file});
   });
   const shot=async suffix=>{if(dir){fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,name+'-'+suffix+'.png')})}};
@@ -60,6 +75,57 @@ async function run(browser,[name,width,route,prefer]){
     const state=()=>page.evaluate(()=>testState());
     assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
     assert.match(await view.innerText(),sheet?/志愿表/:/高考信息/);
+    if(name.startsWith('plans-dirty')){
+      const input=page.locator('#ad-profile-form [name=score]');await input.fill('607');
+      const other=await ctx.newPage();await other.goto(base+'#home');
+      await other.evaluate(async()=>{
+        GaojiuChoices.connect({ready:async()=>{},user:()=>({id:'A'}),subscribe:()=>()=>{},
+          readChoices:async()=>[],saveChoice:async()=>{throw Error('unexpected write')}});
+        await GaojiuChoices.refresh();
+      });
+      await page.evaluate(k=>{
+        window.savedElsewhere=new Promise(resolve=>{
+          const hear=e=>{if(e.detail?.keys?.includes(k)){document.removeEventListener('gaojiu:choices-changed',hear);resolve(true)}};
+          document.addEventListener('gaojiu:choices-changed',hear);
+        });
+      },key);
+      const box=page.getByRole('dialog',{name:'核对志愿表',exact:true});
+      if(name.endsWith('open')){
+        await button(view,'核对两版').click();await button(box,'采用本机版').click();
+        await button(box,'确认选择').waitFor();
+      }
+      await other.evaluate(k=>GaojiuChoices.resolveConflict(k,GaojiuChoices.conflict(k),'remote'),key);
+      await page.waitForFunction(()=>window.savedElsewhere);
+      await shot('other');
+      assert.equal(await box.count(),0,'其他标签完成处理后应移除过时确认框');
+      assert.equal(await view.count(),0,'未打开对比框也应移除过时入口');
+      assert.equal(await input.inputValue(),'607');assert.ok(await input.isEnabled());
+      assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'synced'});
+      await other.close();assert.deepEqual(errors,[]);console.log('PASS',name);return;
+    }
+    if(cold){
+      assert.equal(directories,0,'核对前不加载完整院校数据');
+      await button(view,'核对两版').click();
+      if(name==='plans-cold-retry'){
+        await view.getByText(/暂时无法读取院校和专业/).waitFor();
+        assert.equal(directories,1);
+        await button(view,'核对两版').click();
+      }
+      const box=page.getByRole('dialog',{name:'核对志愿表',exact:true});
+      await box.waitFor();await shot('cold');
+      const summary=await box.innerText();
+      assert.match(summary,/武汉大学/);assert.match(summary,/法学/);
+      assert.match(summary,/备选10/);assert.match(summary,/志愿1/);
+      assert.match(summary,/药学[(]中外合作办学[)]/);
+      assert.match(summary,/手写笔记 本机/);assert.match(summary,/手写笔记 已同步/);
+      assert.doesNotMatch(summary,/未指定|whu|major-030101K|[.]json/);
+      assert.equal(directories,name==='plans-cold-retry'?2:1);
+      const details=box.locator('details').first();await details.locator('summary').click();
+      assert.match(await details.innerText(),/whu-plan-18-2026-da39a3[.]json/);
+      await button(box,'暂不处理').click();
+      assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
+      assert.deepEqual(errors,[]);console.log('PASS',name);return;
+    }
     if(name==='profile-local'){
       const form=page.locator('#ad-profile-form');
       assert.ok(await form.locator('[name=year]').isDisabled(),'两版待核对时不可编辑第三份成绩');

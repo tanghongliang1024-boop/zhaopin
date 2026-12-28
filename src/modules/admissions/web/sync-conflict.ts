@@ -1,3 +1,5 @@
+import {displayedUnits} from '../domain/reconcile-choices.ts';
+
 type Version={remote:unknown;local:unknown};
 type Pick='local'|'remote';
 type ManualChoice={
@@ -5,7 +7,7 @@ type ManualChoice={
   read:()=>Version|null;
   resolve:(compared:Version,preferred:Pick)=>void;
 };
-type Lookup={grade:(year:string)=>string|undefined;school:(id:string)=>string|undefined;major:(id:string)=>string|undefined};
+type Lookup={load:()=>Promise<void>;grade:(year:string)=>string|undefined;school:(id:string)=>string|undefined;major:(id:string)=>string|undefined};
 type Data=Record<string,unknown>;
 const object=(v:unknown):v is Data=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown)=>typeof v==='string'||typeof v==='number'?String(v):'';
@@ -13,6 +15,15 @@ const list=(v:unknown)=>object(v)?Object.values(v).filter(object):[];
 function info(v:Data,lookup:Lookup){
   const year=text(v.year);
   return [text(v.province),year&&(lookup.grade(year)||year+' 年高考'),text(v.examType)||'普通类',text(v.batch)||'本科批'].filter(Boolean).join(' · ');
+}
+function planNote(note:string,planId:string){
+  // Only separate the machine locator when the entire note has the format
+  // of a generated source line. An edited note stays visible in full.
+  const parts=note.split(' · ');
+  if(planId&&parts.length===6&&/^\d{4}$/.test(parts[0]!)&&/^\S+\.json\s*\/\s*list\[\d+\]$/.test(parts[5]!)){
+    return {label:parts.slice(0,5).filter(Boolean).join(' · '),locator:parts[5]};
+  }
+  return {label:note?'笔记 '+note:'',locator:''};
 }
 function describe(value:unknown,profile:boolean,lookup:Lookup):string[]{
   if(!object(value))return ['该版没有保留记录'];
@@ -28,15 +39,17 @@ function describe(value:unknown,profile:boolean,lookup:Lookup):string[]{
   const plans=list(value.plans);
   if(!plans.length)return ['暂无志愿表'];
   return plans.flatMap(plan=>{
-    const entries=list(plan.entries).sort((a,b)=>Number(a.order)-Number(b.order));
-    const heading=(value.activeId===plan.id?'当前表 · ':'')+(text(plan.name)||'未命名')+'（'+entries.length+' 个专业）';
-    return [heading,info(plan,lookup),...entries.map((e,i)=>{
-      const sid=text(e.schoolId),mid=text(e.majorId);
-      const label=(e.reserve?'备选':'志愿')+(text(e.sheetPosition)||'位置未指定');
-      const name=text(e.planMajor)||lookup.major(mid)||mid||'专业待定';
-      return [String(i+1)+'. '+label,lookup.school(sid)||sid,text(e.groupCode)&&text(e.groupCode)+' 组',name,
-        text(e.adjustment),text(e.note)&&'笔记 '+text(e.note)].filter(Boolean).join(' · ');
-    })];
+    const count=list(plan.entries).length;
+    const heading=(value.activeId===plan.id?'当前表 · ':'')+(text(plan.name)||'未命名')+'（'+count+' 个专业）';
+    const groups=displayedUnits(plan);
+    const lines=groups?groups.flatMap(group=>group.items.map((e,i)=>{
+      const label=(group.reserve?'备选':'志愿')+group.position+' · 专业'+(i+1);
+      const name=e.planMajor||lookup.major(e.majorId)||e.majorId||'专业待定';
+      return [label,lookup.school(e.schoolId)||e.schoolId,e.groupCode&&e.groupCode+' 组',name,
+        e.adjustment,planNote(e.note,e.planId||'').label].filter(Boolean).join(' · ');
+    })):['此表含无法识别的记录，请核对原表后再处理。',...list(plan.entries).map(e=>
+      [lookup.school(text(e.schoolId))||text(e.schoolId),text(e.groupCode),text(e.planMajor)||lookup.major(text(e.majorId))||text(e.majorId),text(e.note)].filter(Boolean).join(' · '))];
+    return [heading,info(plan,lookup),...lines];
   });
 }
 
@@ -95,10 +108,10 @@ export function mountSyncConflicts(root:HTMLElement,choices:ManualChoice[],looku
       if(!choice.profile&&object(value)){
         const names=list(value.plans).flatMap(p=>list(p.entries)
           .filter(e=>text(e.planId)).map(e=>[text(p.name),lookup.school(text(e.schoolId))||text(e.schoolId),
-            text(e.groupCode),text(e.planMajor),text(e.planId)].filter(Boolean).join(' · ')));
+            text(e.groupCode),text(e.planMajor),text(e.planId),planNote(text(e.note),text(e.planId)).locator].filter(Boolean).join(' · ')));
         if(names.length){
           const details=make('details');
-          details.append(make('summary','查看招生计划标识'));
+          details.append(make('summary','查看招生计划标识与来源'));
           for(const name of names)details.append(make('p',name));
           section.append(details);
         }
@@ -122,7 +135,24 @@ export function mountSyncConflicts(root:HTMLElement,choices:ManualChoice[],looku
     const title=choice.profile?'高考信息':'志愿表';
     const bar=make('div');
     bar.className='ad-conflict';bar.dataset.adConflict=title;bar.setAttribute('role','status');
-    bar.append(make('span',title+'有两个版本，核对后再保存。'),button('核对两版',()=>compare(choice,title)));
+    const message=title+'有两个版本，核对后再保存。';
+    const status=make('span',message);
+    const review=button('核对两版',async()=>{
+      if(!choice.profile){
+        review.disabled=true;
+        status.textContent='正在读取院校和专业…';
+        try{
+          await lookup.load();
+          if(!bar.isConnected)return;
+          status.textContent=message;
+        }catch{
+          status.textContent='暂时无法读取院校和专业，请重新核对。';
+          return;
+        }finally{review.disabled=false}
+      }
+      if(bar.isConnected)compare(choice,title);
+    });
+    bar.append(status,review);
     if(header)header.after(bar);
     else if(anchor)anchor.before(bar);
     else root.prepend(bar);

@@ -1,5 +1,5 @@
 import {planLimit,type SelectionEntry} from './major-selection.ts';
-import {unitKey} from './voluntary.ts';
+import {unitKey,sheetGroups,sheetRules,sheetScope} from './voluntary.ts';
 
 // Reconcile only on the same account after the versioned store rejects a stale revision.
 // Treat each exam profile and each ordered school group as an indivisible choice.
@@ -18,6 +18,30 @@ function entry(row:unknown,id:string):row is Dict & SelectionEntry{
     (row.sheetPosition==null||Number.isSafeInteger(row.sheetPosition))&&
     (row.reserve==null||typeof row.reserve==='boolean');
 }
+function scope(sheet:Dict){
+  return sheetScope({province:String(sheet.province??''),year:String(sheet.year??''),
+    batch:String(sheet.batch??'本科批'),examType:String(sheet.examType??'普通类')});
+}
+
+// Use the same stable ordering, empty-slot allocation and main/reserve split
+// as the sheet. Older rows and automatically added groups may have no slot.
+export function displayedUnits(sheet:Dict,entries=sheet.entries){
+  if(!object(entries))return null;
+  const rows:(Dict & SelectionEntry)[]=[];
+  for(const [id,row] of Object.entries(entries)){
+    if(row===null)continue;
+    if(!entry(row,id))return null;
+    rows.push(row);
+  }
+  rows.sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||String(a.id).localeCompare(String(b.id)));
+  return sheetGroups(rows,!!sheetRules(scope(sheet)));
+}
+
+function positions(sheet:Dict,entries:Dict){
+  const groups=displayedUnits(sheet,entries);
+  return groups&&new Map(groups.map(g=>[g.key,JSON.stringify([g.reserve,g.position])]));
+}
+
 type Group={row:Dict & SelectionEntry;key:string}[];
 function units(entries:Dict){
   const map=new Map<string,Group>();
@@ -62,11 +86,20 @@ function mergeRows(sheet:Dict,before:Dict,local:Dict,remote:Dict,merged:Dict,sam
   if(!combined)return null;
   const occupied=new Set<string>();
   if(typeof sheet.province!=='string'||typeof sheet.year!=='string')return null;
-  const scope={province:sheet.province,year:sheet.year,batch:String(sheet.batch??'本科批'),examType:String(sheet.examType??'普通类')};
+  const prior=positions(sheet,before),assigned=positions(sheet,entries);
+  if(!prior||!assigned)return null;
+  for(const source of [local,remote]){
+    const proposed=positions(sheet,source);
+    if(!proposed)return null;
+    for(const [key,position] of proposed){
+      if(assigned.has(key)&&position!==prior.get(key)&&position!==assigned.get(key))return null;
+    }
+  }
+  const profile=scope(sheet);
   const rows=[...combined.values()].flatMap(g=>g.map(x=>x.row));
   for(const group of combined.values()){
     const first=group[0]!.row;
-    if(planLimit(scope,rows,first))return null;
+    if(planLimit(profile,rows,first))return null;
     if(!first.sheetPosition)continue;
     const slot=JSON.stringify([!!first.reserve,first.sheetPosition]);
     if(occupied.has(slot))return null;
@@ -76,7 +109,7 @@ function mergeRows(sheet:Dict,before:Dict,local:Dict,remote:Dict,merged:Dict,sam
 }
 
 function sameSheet(sheet:Dict){
-  return [sheet.id,sheet.createdAt,sheet.province,sheet.year,sheet.batch??'本科批',sheet.examType??'普通类'];
+  return [sheet.id,sheet.createdAt,scope(sheet)];
 }
 export function reconcileChoices(key:string,base:unknown,mine:unknown,theirs:unknown,combined:unknown,same:Equal):Decision{
   if(same(mine,base)||same(mine,theirs))return choose(theirs);

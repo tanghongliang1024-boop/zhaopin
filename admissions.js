@@ -506,6 +506,17 @@
     return !!ui.planId&&JSON.stringify(store.plans?.[ui.planId])===displayedPlan&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
   }
   let disposeConflicts;
+  function mountConflicts(){
+    disposeConflicts?.();
+    disposeConflicts=window.GaojiuChoices?.mountAdmissionsConflicts?.(root,{
+      load:async()=>{
+        if(!window.GaojiuAdmissionsData)await window.loadGaojiuAdmissionsDirectory();
+        if(!window.GaojiuAdmissionsData)throw new Error('院校资料未能载入。');
+      },
+      grade:year=>gradeOptions().find(([value])=>value===year)?.[1],
+      school:id=>schoolById(id)?.name,major:id=>majorById(id)?.name
+    });
+  }
   function render() {
     disposeConflicts?.();disposeConflicts=null;
     disposeSheet?.();disposeSheet=null;disposeRecommendations?.();disposeRecommendations=null;
@@ -552,10 +563,7 @@
     }
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);
     if(route.path==='admissions/plans')recommendations();
-    disposeConflicts=window.GaojiuChoices?.mountAdmissionsConflicts?.(root,{
-      grade:year=>gradeOptions().find(([value])=>value===year)?.[1],
-      school:id=>schoolById(id)?.name,major:id=>majorById(id)?.name
-    });
+    mountConflicts();
     if(route.path==='admissions/data')facts()?.mount(root,getProfile());
     else facts()?.mountSummary(root,getProfile());
     if(['admissions/schools','admissions/majors'].includes(route.path))renderResults(route.path.split('/')[1]);
@@ -751,6 +759,7 @@
     const form=root.querySelector('#ad-profile-form');
     if(form&&!event.detail?.ownerChanged&&!root.hidden&&ui.drafts.has(formKey(form))){
       profileConflict(form);
+      if(!event.detail?.keys||event.detail.keys.some(k=>k===keys.profile||k===keys.plans))mountConflicts();
       return;
     }
     // Keep a deleted entry's draft before a stale dialog can reset planId.
