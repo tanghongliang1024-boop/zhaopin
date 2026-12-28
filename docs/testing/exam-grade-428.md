@@ -29,3 +29,9 @@
 
 - 16:20–16:28，600ca269792db9866216bac50208f803f825e4b9，/root/grade428_review 正式测试旧版 7 败 1 过、候选 8/8。独立双页 8 组和普通尺寸保存反馈 8 组通过，限定范围代码和测试通过。见 outputs/grade428-review/review-600ca26.md。/root/grade428qa 最初 2,047 检查点、多标签 84、广东保存字段 72 通过。随后专测 568×320、640×360、667×375、812×375、915×412，前四种短横屏共 12 个画面存在保存回执部分或全部不可见，240 个检查点中失败 21 个，见 outputs/grade428-qa/review-600ca26.md、r2-visibility/trace.jsonl。增记 [#215](https://github.com/tanghongliang1024-boop/zhaopin/issues/215)，本轮未通过。
 - 16:25:59，600ca26 + 5acd3a37aa，node tests/exam-changes.cjs 增加短横屏两个入口、提示唯一性、首屏位置和触点。red-215 9/10，直接保存后提示在首屏之外。16:28:02 改为成功信息优先于资料卡显示。16:28:14–16:28:54，600ca26 + 015e326758，green-215 同命令 10/10，ui-215 执行 node tests/exam-grade.cjs 三宽通过，guard-215 执行 node scripts/build/public-mirror.mjs --check 951 文件及 node tests/mock-choice.cjs 通过。上述 Chrome 均未跳过用例，独立新增尺寸复核另记。
+
+## 取消和短屏操作复审
+
+- 16:29–16:34，5d86c5aff57756ff41895698cc160d0328b9806c。/root/grade428qa 以原脚本复查 #215，12 个失败画面全部恢复，11 组 114 个隔离上下文、2,534 个检查点通过。另有 568×320 保存后修改按钮下沿被遮 13px，滚动后可见。见 outputs/grade428-qa/review-5d86c5a.md、issue-215.json。/root/grade428_review 复核证据、补测取消，8 个场景数据未变但旧的“已保存”仍显示，记录 [#216](https://github.com/tanghongliang1024-boop/zhaopin/issues/216)，原提交整体不通过。见 outputs/grade428-review/review-5d86c5a.md、cancel02、cancel03。
+- 16:32:08，5d86c5a + 5c4c460d5e，node tests/exam-changes.cjs，red-216 10 过 4 败，关闭和 Escape 都会误报。16:32:30，重新编辑和取消时清除旧回执。16:32:31–16:33:38，5d86c5a + b273949ea1，green-216 14/14，grade-216 执行 node tests/exam-grade.cjs 三宽全过，reco-216 执行 node tests/recommend.cjs 两宽全过。
+- 16:35:35，5d86c5a + 5bfa6830ad，同命令 red-215-button 13 过 1 败。为 #215 继续检查修改按钮上下边缘，568×320 下缘被导航遮挡。16:36:08 针对高度不超 375px 的手机横屏收紧卡片和反馈间距，5d86c5a + fe21473e0d，green-215-button 全 14 项通过。16:36:24–16:36:29 mirror-216 执行 node scripts/build/public-mirror.mjs --check 951 文件和 node tests/mock-choice.cjs 通过。以上均无跳过，摘要较长时可滚动阅读，未要求整页内容单屏显示。

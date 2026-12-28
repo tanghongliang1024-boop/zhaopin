@@ -441,3 +441,9 @@ html:has(dialog.md-picker[open]){overflow:hidden}
 }
 .ad .ad-entry-actions button[hidden],.ad [data-review-back][hidden]{display:none}
 .ad .ad-entry input[readonly]{background:#f6f7fa;color:#465b71}
+
+@media (min-width:521px) and (max-width:760px) and (max-height:375px){
+  .ad-nav{margin-bottom:6px}
+  .ad-status{margin:4px 0 6px}
+  .ad-profile{padding:8px 14px}
+}

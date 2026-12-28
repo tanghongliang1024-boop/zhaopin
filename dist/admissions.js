@@ -426,6 +426,7 @@
   function render() {
     disposeSheet?.();disposeSheet=null;disposeRecommendations?.();disposeRecommendations=null;
     const route=routeInfo();if(!route.path.startsWith('admissions'))return;
+    if(ui.route!==route.path&&route.path==='admissions/profile'){ui.notice='';ui.error=false;}
     if(ui.route!==route.path){recommendationState=null;ui.sheet=null;ui.page=1;ui.query='';ui.province='';ui.category='';ui.level='';ui.onlyFavorites=route.query.get('favorites')==='1';ui.route=route.path;ui.drafts.clear();ui.planId='';}
     else if(route.query.get('favorites')==='1')ui.onlyFavorites=true;
     const source=ui.drafts.get('ad-profile-form')?.source||profileSource();
@@ -449,7 +450,7 @@
       profileSources.set(profile,source);
       const dialog=profile.closest('dialog');
       const close=()=>{
-        ui.drafts.delete(formKey(profile));
+        ui.drafts.delete(formKey(profile));ui.notice='';ui.error=false;
         dialog.close();
         location.hash='admissions';
       };

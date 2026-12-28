@@ -7,7 +7,7 @@ const evidence=process.env.EXAM_EVIDENCE;
 const key='gaojiu:admissions-profile:1';
 const saved={examType:'普通类',province:'湖南',year:'2026',track:'新高考选科',
   subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate',batch:'本科批'};
-const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong','save-landscape','plans-landscape'];
+const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong','save-landscape','plans-landscape','cancel-escape','cancel-close','cancel-escape-landscape','cancel-close-landscape'];
 async function run(browser,name,i){
   const landscape=name.endsWith('-landscape');
   const width=landscape?568:[1280,375,320][i%3];
@@ -50,6 +50,28 @@ async function run(browser,name,i){
       const before=['other-rank','both-years'].includes(name)?{...saved,year:'2027',rank:''}:saved;
       await a.evaluate(({key,before})=>{GaojiuChoices.setItem(key,JSON.stringify(before));GaojiuAdmissions.render()},{key,before});
     }
+    if(name.startsWith('cancel-')){
+      await field(a,'year').selectOption({label:'高一2029年高考'});
+      if(landscape)await field(a,'province').selectOption('广东');
+      await save(a).click();
+      await form(a).waitFor({state:'hidden'});
+      const before=await state(a);
+      assert.deepEqual([before.year,before.score],['2029','600']);
+      await a.locator('.ad-status span').filter({hasText:'高考信息已保存'}).waitFor();
+      await a.getByRole('link',{name:'修改高考信息',exact:true}).first().click();
+      await field(a,'year').selectOption({label:'高二2028年高考'});
+      await field(a,'score').fill('580');
+      if(name.startsWith('cancel-escape'))await a.keyboard.press('Escape');
+      else await form(a).locator('[data-exam-close]').click();
+      await form(a).waitFor({state:'hidden'});
+      await a.waitForURL('**/#admissions');
+      assert.deepEqual(await state(a),before);
+      await snap(a,'cancelled');
+      assert.equal(await a.getByText('高考信息已保存。',{exact:true}).count(),0,'放弃修改不能再报保存成功');
+      await a.getByRole('link',{name:'修改高考信息',exact:true}).first().click();
+      assert.equal(await field(a,'score').inputValue(),'600');
+      assert.equal(await field(a,'year').inputValue(),'2029');return;
+    }
     if(name==='save-guangdong'||landscape){
       await field(a,'province').selectOption('广东');
       await save(a).click();
@@ -63,6 +85,13 @@ async function run(browser,name,i){
         const r=el.getBoundingClientRect();
         return r.top>=0 && r.bottom<=innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
       }),'保存成功必须在首屏显示且无遮挡');
+      if(name==='save-landscape'){
+        const edit=a.getByRole('link',{name:'修改高考信息',exact:true}).first();
+        assert.ok(await edit.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return [r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y)));
+        }),'横屏保存后修改按钮不得被底栏挡住');
+      }
       await snap(a,'done');return;
     }
     const b=await init();
