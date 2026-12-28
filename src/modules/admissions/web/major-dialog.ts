@@ -52,6 +52,34 @@ export function title(item:Item){
   return item.plan.schoolName!+suffix;
 }
 
+// A successful commit removes the dialog synchronously. Wait for the saved
+// state to reach its first frame before measuring the next gesture. Keep the
+// listener independent of the departed dialog, its draft and the account.
+function guardRepeat(doc:Document,event:MouseEvent){
+  const view=doc.defaultView;
+  if(!view||!event.detail)return;
+  const {clientX,clientY}=event;
+  const near=(e:MouseEvent)=>Math.hypot(e.clientX-clientX,e.clientY-clientY)<=12;
+  const stop=new AbortController();
+  const options={capture:true,signal:stop.signal};
+  let until=Infinity,repeatedPress=false;
+  const frame=view.requestAnimationFrame(()=>{until=view.performance.now()+500});
+  function release(){view?.cancelAnimationFrame(frame);stop.abort()}
+  view.addEventListener('pagehide',release,options);
+  view.addEventListener('hashchange',release,options);
+  doc.addEventListener('pointerdown',e=>{
+    repeatedPress=near(e)&&view.performance.now()<=until;
+  },options);
+  doc.addEventListener('click',next=>{
+    // An early press may finish late. A browser-recognized double click
+    // still counts even when the event queue was busy between clicks.
+    if(next.detail&&near(next)&&(repeatedPress||next.detail>1||view.performance.now()<=until)){
+      next.preventDefault();next.stopImmediatePropagation();
+      repeatedPress=false;
+    }else release();
+  },options);
+}
+
 export function openMajorDialog(o:Options){
   const {host,trigger,groups,stored,profile,signal,popup}=o;
   if(signal.aborted||!host.isConnected||host.querySelector('dialog.md-picker[open]'))return;
@@ -164,30 +192,6 @@ export function openMajorDialog(o:Options){
     clear();
   }
   function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
-  // A successful commit removes the dialog synchronously. Consume a repeat
-  // tap at that point only, so it cannot activate the control exposed below.
-  function guardRepeat(event:MouseEvent){
-    const view=doc.defaultView;
-    if(!view||!event.detail)return;
-    const {clientX,clientY}=event;
-    // Measure the start of the next gesture. A press may end after the
-    // interval and a busy page can deliver a browser-recognized double late.
-    const until=view.performance.now()+500;
-    const near=(e:MouseEvent)=>Math.hypot(e.clientX-clientX,e.clientY-clientY)<=12;
-    let repeatedPress=false;
-    const start=(e:PointerEvent)=>{repeatedPress=near(e)&&view.performance.now()<=until};
-    const check=(next:MouseEvent)=>{
-      if(next.detail&&near(next)&&(repeatedPress||next.detail>1||view.performance.now()<=until)){
-        next.preventDefault();next.stopImmediatePropagation();
-        repeatedPress=false;
-        return;
-      }
-      doc.removeEventListener('click',check,true);
-      doc.removeEventListener('pointerdown',start,true);
-    };
-    doc.addEventListener('pointerdown',start,true);
-    doc.addEventListener('click',check,true);
-  }
   function submit(event:MouseEvent){
     if(save.disabled||saving||signal.aborted)return;
     const adjustment=adjustLabel.hidden?original:adjust.value as Adjustment;
@@ -196,7 +200,7 @@ export function openMajorDialog(o:Options){
     saving=true;update();
     const problem=o.commit(result.next,first(),scope);
     if(problem){saving=false;error.textContent=problem;update();return}
-    guardRepeat(event);clear();
+    guardRepeat(doc,event);clear();
   }
   function requestClose(){
     if(!dirty()||readonly){leave();return}

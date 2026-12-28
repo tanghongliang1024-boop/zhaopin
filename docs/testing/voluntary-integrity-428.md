@@ -48,3 +48,9 @@
 - 17:14:46–17:15:10，05a17e3 + 0930aa5ec3，cross-red 执行 FLOW_ONLY='^(boundary|cross-stale)-' node tests/voluntary-integrity.cjs。5 败 2 过。320 真实指针配受控时钟，按下到抬起 450→540 ms 两种点击次数与延迟双击均进入 graduate.html，90→120 ms 拦截和 900→930 ms 新单击正常。1280 删一行仅在切表后见笔记，320 删整表笔记消失。
 - 17:15:32，05a17e3 + 8b7928d1c5，lazy-red 执行 BROWSER_CHANNEL=chrome node --test --test-name-pattern 'admissions is useful|lazy simulation|provincial previews' tests/e2e/ui/instant-home.cjs。2 败 1 过。首次浏览超限，拦截完整模拟脚本使摘要也打不开。按下时间和多次点击识别补充保护，更新到达时在失效弹窗分支前转存草稿。首屏仅用学年脚本，打开高考信息和填报才取完整模拟脚本。预算、超时、原双击和触摸断言均保留。
 - 17:16:09–17:16:58，05a17e3 + 15a7451e9e，fix-build3 构建和类型检查通过。cross-green1 运行原两组及 double 组 11/11。quick-cross1 架构、镜像 952、招生单测 371 通过，mock-cross1 旧清单通过。lazy-green1 降至 563000 B，gzip 150293 B，重试后关掉未保存的高考信息，没有满足显示方案管理区的前提，测试 2 过 1 败。改为在重试成功后实际选湖南、物化生和高一 2029，填 600 分并保存，再核验落盘和跳转。17:19:15–17:19:18，05a17e3 + 952bb7959e，lazy-green2 同命令 3/3 通过。附加回归、复审及设备验收见 PR。
+
+## WebView 保存后再次触摸
+
+- 17:19–17:23，94350d2 复核通过本地范围。完整 node tests/voluntary-integrity.cjs 45/45，node tests/exam-grade.cjs 和 node tests/major-dialog.cjs 各三宽通过，BROWSER_CHANNEL=chrome node --test tests/e2e/ui/instant-home.cjs tests/e2e/ui/major-schools.cjs 26/26。/root/flow428_review 第三轮固定 Git 字节复审，测试 45/45、冷启动 2/2、额外独立探针 22/22，含 1/3/6 倍降速、触摸及删表。测试审查和完整代码本地通过。报告 outputs/flow428-review/review-94350d2.md。
+- 17:24–17:27，[Android API 35](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52264906382) WebView 实际导航到 graduate.html，#214 再次未通过。17:28:21，94350d2 + f5b85f58d0，android-frame-red 执行 FLOW_ONLY=^boundary- node tests/voluntary-integrity.cjs，延迟首帧至 400 ms，在 680 ms 按下、730 ms 释放会穿透，1 败 5 过。该反例可复现相同后果，失败设备当时尚无精确触点时钟，不能据此反推其实际间隔。2d974c1 为探针及红测版本，在测试内保存合成点击目标、按下与帧时间，跨页也可读回，收紧首击保存和第二击选岗、阻断及未导航的要求。
+- 17:29:24–17:29:43，2d974c1 + b23a39fbbe，frame-build1 构建与类型检查通过。由保存回执第一帧起计算手势，保留早按晚抬与浏览器双击判断，监听器与草稿分离，在离页、导航或正常点击时释放。frame-green1 执行 FLOW_ONLY='^(double|boundary)-' node tests/voluntary-integrity.cjs，10/10，含 900 ms 正常点击进入选岗。设备结果和复审结论另见 PR。
