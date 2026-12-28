@@ -14,6 +14,10 @@ const hunan={primary:45,reserve:10,perGroup:6} as const;
 export const sheetRules=(p:SheetProfile)=>p.province==='湖南'&&String(p.year)==='2026'&&
   (!p.batch||p.batch==='本科批')&&(!p.examType||p.examType==='普通类')?hunan:null;
 
+export function groupAdjustment(rows:readonly Entry[]){
+  return rows.find(e=>e.planId&&e.adjustment)?.adjustment||'';
+}
+
 export function groupBand(bands:readonly string[]){
   return bands[0]&&bands.every(value=>value===bands[0])?bands[0]:'待核';
 }

@@ -1,6 +1,6 @@
 import {duplicate,majorHistory,type Fact,type Candidate} from './simulation.ts';
 
-import {sheetGroups,sheetRules,unitKey} from './voluntary.ts';
+import {keepPositions,sheetGroups,sheetRules,unitKey} from './voluntary.ts';
 
 export type Adjustment=''|'服从'|'不服从';
 export type SelectionEntry={
@@ -62,6 +62,44 @@ export function conflictedUnits(stored:readonly SelectionEntry[],offered:readonl
     if(clash)conflicts.add(unitKey(row));
   }
   return conflicts;
+}
+
+type ManualChange=
+ | {kind:'append';entry:SelectionEntry}
+ | {kind:'remove';id:string}
+ | {kind:'regroup';id:string;code:string};
+export function editManual(profile:Profile,stored:readonly SelectionEntry[],change:ManualChange){
+  const fail=(error:string)=>({error,next:[...stored]});
+  const fixed=!!sheetRules(profile);
+  const adding=change.kind==='append';
+  const id=adding?change.entry.id:change.id;
+  const matches=stored.filter(e=>e.id===id);
+  if(!id||matches.length!==(adding?0:1))return fail('该志愿已变化，请重新核对。');
+  if(change.kind==='remove'){
+    return {error:'',next:keepPositions(stored,stored.filter(e=>e.id!==id),fixed)};
+  }
+  const original=matches[0];
+  const choice=adding?{...change.entry}:{...original!,groupCode:change.code.trim()};
+  if(choice.planId)return fail('计划专业组由原表确定。');
+  if(duplicate(stored,choice))return fail(adding?'当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。':'修改后与已有志愿重复，请核对专业组代码。');
+
+  // A new member follows the destination group, even if its row precedes
+  // that group's first recorded major. A split leaves the old slot occupied.
+  const groups=sheetGroups(stored,fixed);
+  const target=groups.find(g=>g.key===unitKey(choice));
+  const source=original&&groups.find(g=>g.key===unitKey(original));
+  const place=target||source;
+  if(place?.reserve)choice.reserve=true;
+  else delete choice.reserve;
+  if(target||source?.items.length===1)choice.sheetPosition=place!.position;
+  else delete choice.sheetPosition;
+
+  const rows=adding?[...stored,choice]:stored.map(e=>e===original?choice:e);
+  const anchored=keepPositions(stored,rows,fixed);
+  const error=planLimit(profile,anchored,choice);
+  if(error)return fail(error);
+  // Record the slot assigned to a new group without sorting interleaved rows.
+  return {error:'',next:keepPositions(anchored,anchored,fixed)};
 }
 
 export function planLimit(profile:Profile,entries:readonly SelectionEntry[],target:SelectionEntry){

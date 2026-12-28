@@ -4,10 +4,10 @@ export * from '../domain/simulation';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
 import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';
-import {groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
+import {groupAdjustment,groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
 export {unitKey,sheetGroups,sheetRules,stepChoice} from '../domain/voluntary.ts';
 import {changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
-export {planLimit} from '../domain/major-selection.ts';
+export {editManual,planLimit} from '../domain/major-selection.ts';
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Matched=ReturnType<typeof recommend>['items'][number];
@@ -412,7 +412,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const exists=linked&&duplicate(o.entries,entry);
         const key=unitKey(entry),anchor=selectedByKey.get(key);
         const changed=conflicts.has(key);
-        const adjustment=anchor?.items.find(e=>e.planId&&e.adjustment)?.adjustment;
+        const adjustment=groupAdjustment(anchor?.items||[]);
         if(adjustment)entry.adjustment=adjustment;
         const placement=placed&&o.place&&!anchor?{...o.place,key}:undefined;
         function prepare(){

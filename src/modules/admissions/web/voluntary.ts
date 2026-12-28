@@ -1,4 +1,4 @@
-import {groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
+import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
 import type {Plan,SheetAction} from '../application/manage-sheets.ts';
@@ -364,7 +364,8 @@ export function mount(host:HTMLElement,o:SheetOptions){
         info.append(history);
       }
     }
-    if(state.mode==='详细模式'||first.adjustment)info.append(el('p','vs-adjust','专业服从：'+(first.adjustment||'未选择')));
+    const adjustment=groupAdjustment(g.items);
+    if(state.mode==='详细模式'||adjustment)info.append(el('p','vs-adjust','专业服从：'+(adjustment||'未选择')));
     const tail=el('div','vs-tail'),panel=el('div','vs-members');
     const expand=button('已填专业'+g.items.length,()=>{
       if(state.expanded.has(g.key))state.expanded.delete(g.key);else state.expanded.add(g.key);

@@ -1,6 +1,6 @@
 import {duplicate,type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
-import {sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
+import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
 
 type Item=ReturnType<typeof recommend>['items'][number];
 export type MajorGroup={items:Item[];all?:Item[];reference?:string};
@@ -123,7 +123,7 @@ export function openMajorDialog(o:Options){
     const offered=new Set(scope.map(e=>e.planId));
     ({initial,positions,others}=groupDraft(stored,scope));
     slots=[...initial];touched=false;
-    original=related.find(e=>e.planId&&e.adjustment)?.adjustment||'';
+    original=groupAdjustment(related);
     adjust.value=original;
     const grouped=hunanGroup(profile,target.groupCode);
     limit=grouped?Math.max(0,6-others):200;

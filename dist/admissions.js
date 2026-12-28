@@ -425,13 +425,19 @@
     else facts()?.mountSummary(root,getProfile());
     if(['admissions/schools','admissions/majors'].includes(route.path))renderResults(route.path.split('/')[1]);
   }
-  function appendChoice(choice,form){
+  function changeManual(change,message,form,note){
     if(!sameTarget()){ui.notice='目标方案已更新，请重新选择。';ui.error=true;render();return;}
-      const plan=currentPlan(plansState()),list=entries(plan);
-      const error=GaojiuSimulation.planLimit(plan,[...list,choice],choice);
-      if(error){ui.notice=error;ui.error=true;updateStatus();return;}
-      if(GaojiuSimulation.duplicate(list,choice)){ui.notice='当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。';ui.error=true;updateStatus();return;}
-      changePlan(plan=>{plan.entries||={};const entryId=id();plan.entries[entryId]={id:entryId,...choice,order:list.length?Number(list[list.length-1].order)+1:0};ui.pickSchool='';ui.pickMajor='';},'意向已加入当前方案。',form);
+    const plan=currentPlan(plansState()),list=entries(plan);
+    if(change.kind==='append')change.entry.order=list.length?Number(list[list.length-1].order)+1:0;
+    const result=GaojiuSimulation.editManual(plan,list,change);
+    if(result.error){ui.notice=result.error;ui.error=true;updateStatus();return;}
+    changePlan(dest=>{
+      dest.entries||={};
+      for(const entry of result.next)dest.entries[entry.id]=entry;
+      if(change.kind==='remove')dest.entries[change.id]=null;
+      if(change.kind==='regroup'&&note!==undefined)dest.entries[change.id].note=note;
+      if(change.kind==='append'){ui.pickSchool='';ui.pickMajor='';}
+    },message,form);
   }
   function changePlan(callback,message,form) {
     if(!sameTarget()){ui.notice='方案已切换，请重新核对。';ui.error=true;render();return;}
@@ -502,21 +508,16 @@
       const schoolId=clean(fd.get('schoolId')),majorId=clean(fd.get('majorId')),groupCode=clean(fd.get('groupCode'),40),note=clean(fd.get('note'),600);
       if(clean(fd.get('majorSearch'))&&!majorId){ui.notice='请选择匹配专业，或清空专业搜索后仅添加院校。';ui.error=true;updateStatus();return;}
       if(!schoolById(schoolId)||majorId&&!majorById(majorId))return;
-      appendChoice({schoolId,majorId,groupCode,note},form);
+      changeManual({kind:'append',entry:{id:id(),schoolId,majorId,groupCode,note}},'意向已加入当前方案。',form);
     } else if(form.dataset.entryForm){
       const entryId=form.dataset.entryForm;
       const list=entries(currentPlan(plansState())), current=list.find(e=>e.id===entryId);
       if(!current){ui.notice='该志愿已移除，请刷新。';ui.error=true;updateStatus();return;}
-      if(current.planId&&changedField(form,'groupCode')){ui.error=true;ui.notice='计划专业组由原表确定。';updateStatus();return;}
-      if(changedField(form,'groupCode')&&GaojiuSimulation.duplicate(list,{...current,groupCode:clean(fd.get('groupCode'),40)})){
-        ui.notice='修改后与已有志愿重复，请核对专业组代码。';ui.error=true;updateStatus();return;
-      }
+      const note=changedField(form,'note')?clean(fd.get('note'),600):undefined;
+      const message='专业组代码与核验笔记已保存。';
       if(changedField(form,'groupCode')){
-        const changed={...current,groupCode:clean(fd.get('groupCode'),40)};
-        const error=GaojiuSimulation.planLimit(currentPlan(plansState()),list.map(e=>e===current?changed:e),changed);
-        if(error){ui.notice=error;ui.error=true;updateStatus();return;}
-      }
-      changePlan(plan=>{const e=plan.entries?.[entryId];if(e){if(changedField(form,'groupCode'))e.groupCode=clean(fd.get('groupCode'),40);if(changedField(form,'note'))e.note=clean(fd.get('note'),600);}},'专业组代码与核验笔记已保存。',form);
+        changeManual({kind:'regroup',id:entryId,code:clean(fd.get('groupCode'),40)},message,form,note);
+      }else changePlan(plan=>{if(note!==undefined)plan.entries[entryId].note=note;},message,form);
     }
   });
   root.addEventListener('click',event=>{
@@ -541,7 +542,7 @@
       ui.query='';ui.province='';ui.category='';ui.level='';ui.onlyFavorites=false;ui.page=1;
       history.replaceState(null,'','#'+routeInfo().path);render();
     } else if(button.dataset.adRemove){
-      changePlan(plan=>{if(plan.entries)plan.entries[button.dataset.adRemove]=null;},'意向已移除。');
+      changeManual({kind:'remove',id:button.dataset.adRemove},'意向已移除。');
     } else if(button.dataset.adMove){
       const entryId=button.dataset.id,direction=button.dataset.adMove;
       const plan=currentPlan(plansState());

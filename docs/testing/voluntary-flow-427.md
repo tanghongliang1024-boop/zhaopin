@@ -69,6 +69,16 @@
 
 - 12:47:43–12:48:35 dialog-r2 的 1280、375、320 三宽通过，含乱序加载两年专业历史、异常处理与 CSV。12:47:51–12:48:20 mirror-r2 核验 951 个镜像，quick-r2 架构、类型及招生单测 361/361，android-assets-r2 同步后移动端 Node 19/19。未跳过。Android 原生回调、完整质量工作流与第二次独立复核待执行，结果追加在 PR #188。
 
+## 第二次独立复核与旧清单修正
+
+- 12:48:35–12:49:13 regress-r2 原弹窗 20 场景通过。12:49:14–12:49:51 recommend-r2 两宽通过。12:49:07–12:49:15 提交并推送 4c6f3f8839dc29665633cc9230c1d651749705b2，dist 为 00e4a562ba5dc2f22945fd0c0be09c94db0cdaa4。12:49:30 起进入第二轮独立复审。
+- /root/flow427_qa 对同版复跑 7 个未改动探针，原路径 3 宽各 22+49、移动互换、历史表格、方向筛选、导出等通过。8 尺寸 160/160，旧 18 个遮挡全部转绿。568×320 反馈顶边 117.53，移动按钮底边 290.48。29 个上下文、262 张图，见 flow427-qa/review-4c6f3f8.md。/root/source427 的 flow427-source/review-4c6f3f8839.md 核对 11 组原件、1 个领域反例和 21 个浏览器组合。#185 的两种 ID 变化、#194 两种顺序及主备均通过。口径限前述院校、计划和资料，不推论全国覆盖。
+- [Android 52226938328](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52226938328) 在 API 35 模拟器上 4 项通过。12:52:15 的检查点确认系统选择意图替代后的取消、原生写入及读回 213。12:52:16 确认展开、保存、切换模式与返回。12:53:53 apk-all-4c6 对仅供验证的签名候选核对 961 个资源和 56 项核心文件，离线样本通过。未发布该包。另有 School profile 52226938382、Daily job refresh 52226938568 成功。常规及全量工作流结果另附 PR。
+- 12:49–12:56，/root/review427 对 f7ebf65..4c6f3f8 复核。原 9 项及 6 项可控异步下载结果通过。追加探针从旧清单和模拟表交界发现 #199 组号合并、追加后移除和删除旧行时串位，以及 #200 手填排在前面时调剂回显错误。第二轮测试与代码两项仍要求修改，见 flow427-review/review-4c6f3f8.md。
+- 12:55:20–12:56:48 red-199 3 失败、26 通过。red-200 同三项加手填首项回显，4 失败、26 通过。已在同一份资料看到表内修改前后均“未选择”，而弹窗显示不服从、服从。12:56:01 red-199-domain 缺编辑接口，12:56:17 red-199-legacy 用旧版直接追加、改号和删除投影，两轮均 4 失败、31 通过。
+- 12:56:41 unit-legacy-r3 35/35。旧清单和表内使用同样的组及位置规则。改入已有组跟随目标位置，拆组保留其他专业原位，删除保留空位，原顺序、笔记和手填数据不由计划替换。组内按有调剂的计划专业读取，弹窗、志愿表和按专业入口共享规则。
+- 12:58:46–12:59:42 compile-r3、actions-r3 30/30、manual-r3 均通过。#199 刷新、CSV 位置和改组、#200 不服从改服从后刷新均复核。12:59:09–12:59:39 mirror-r3 951、quick-r3 类型和架构及招生单测 365/365、android-assets-r3 19/19 均通过。使用本地合成用户，未用真实云端账号及数据库。新一轮完整 CI、安卓、三宽和独立复核结果按提交记录在 PR。
+
 ## 逐轮执行索引
 
 2026-12-28 UTC+8，执行者 Codex。每行给出开始、结束、证据名、基线与已跟踪差异的 Git 对象摘要前缀、未跟踪文件清单摘要前缀、实际退出码和命令。未跟踪清单的每项为文件 Git 对象与相对路径，按 git ls-files 输出排序。完整差异标识、清单、命令和同名日志留在交付包 flow427/timeline 及相邻目录。0 表示该命令成功，非零包含测试或脚本自身的失败。证据名作为环境变量的末级目录。数据、预期、失败纠正和证明范围见上。
@@ -145,3 +155,18 @@
 |12:47:51–12:47:53|mirror-r2|`857b988+30fcd270ab`|—|0|`node scripts/build/public-mirror.mjs --check`|
 |12:47:53–12:48:03|quick-r2|`857b988+30fcd270ab`|—|0|`node node_modules/typescript/bin/tsc --noEmit; if(!$LASTEXITCODE){node scripts/test/architecture.mjs}; if(!$LASTEXITCODE){node node_modules/vitest/vitest.mjs run tests/unit/admissions}`|
 |12:48:03–12:48:20|android-assets-r2|`857b988+30fcd270ab`|—|0|`Set-Location -LiteralPath mobile; npm.cmd run sync:android; if(!$LASTEXITCODE){npm.cmd test}`|
+|12:48:35–12:49:13|regress-r2|`857b988+e684aff5b3`|—|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/regress-r2';node tests/major-dialog-regressions.cjs`|
+|12:49:14–12:49:51|recommend-r2|`4c6f3f8+e69de29bb2`|—|0|`node tests/recommend.cjs`|
+|12:53:53–12:53:54|apk-all-4c6|`4c6f3f8+e69de29bb2`|—|0|`python ../outputs/flow427/all-apk.py; if(!$LASTEXITCODE){python ../outputs/flow427/apk-module.py ../outputs/gaojiu-v4.1.27.apk}; if(!$LASTEXITCODE){node ../outputs/flow427/offline-check.mjs}`|
+|12:55:20–12:56:06|red-199|`4c6f3f8+42102dfbb6`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-199';node tests/voluntary-actions.cjs`|
+|12:56:01–12:56:02|red-199-domain|`4c6f3f8+4b54c3bc7b`|—|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:56:03–12:56:48|red-200|`4c6f3f8+4b54c3bc7b`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-200';node tests/voluntary-actions.cjs`|
+|12:56:17–12:56:18|red-199-legacy|`4c6f3f8+12388119e2`|—|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:56:41–12:56:42|unit-legacy-r3|`4c6f3f8+f422656706`|—|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:58:46–12:58:47|compile-r3|`4c6f3f8+78ff9ed475`|—|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:58:48–12:59:39|actions-r3|`4c6f3f8+1322399ea6`|—|0|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-r3';node tests/voluntary-actions.cjs`|
+|12:59:09–12:59:11|mirror-r3|`4c6f3f8+1322399ea6`|—|0|`node scripts/build/public-mirror.mjs --check`|
+|12:59:12–12:59:22|quick-r3|`4c6f3f8+1322399ea6`|—|0|`node node_modules/typescript/bin/tsc --noEmit; if(!$LASTEXITCODE){node scripts/test/architecture.mjs}; if(!$LASTEXITCODE){node node_modules/vitest/vitest.mjs run tests/unit/admissions}`|
+|12:59:22–12:59:39|android-assets-r3|`4c6f3f8+1322399ea6`|—|0|`Set-Location -LiteralPath mobile; npm.cmd run sync:android; if(!$LASTEXITCODE){npm.cmd test}`|
+|12:59:39–12:59:42|manual-r3|`4c6f3f8+1072d78bb1`|—|0|`node tests/mock-choice.cjs`|
+|12:59:43–13:00:02|journey-r3|`4c6f3f8+1072d78bb1`|—|0|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-r3';node tests/voluntary.cjs`|

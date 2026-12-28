@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {sheetGroups,changeSheet,assignSlot,unitKey,sheetRules} from '../../../src/modules/admissions/domain/voluntary.ts';
-import {conflictedUnits,editGroup,planLimit,type SelectionEntry} from '../../../src/modules/admissions/domain/major-selection.ts';
+import {editManual,conflictedUnits,editGroup,planLimit,type SelectionEntry} from '../../../src/modules/admissions/domain/major-selection.ts';
 
 const hn={province:'湖南',year:'2026',batch:'本科批',examType:'普通类'};
 const row=(id:string,groupCode:string,schoolId='whu'):SelectionEntry=>({
@@ -108,6 +108,46 @@ describe('湖南按院校专业组填报',()=>{
 
 import {manageSheets,type PlanBook} from '../../../src/modules/admissions/application/manage-sheets.ts';
 import {stepChoice} from '../../../src/modules/admissions/domain/voluntary.ts';
+
+describe('旧清单操作和主备区归属',()=>{
+ const held={...a,reserve:true,sheetPosition:10};
+ const manual={id:'m',schoolId:'whu',majorId:'major-id',groupCode:'107',note:'保留手填'};
+ const view=(list:readonly SelectionEntry[])=>list.map(e=>[e.id,e.groupCode,!!e.reserve,e.sheetPosition]);
+ it('改到已有组以目标为准，原主备、专业、笔记和组内次序都可追溯',()=>{
+  const before=[{...manual,sheetPosition:1},held];
+  const merged=editManual(hn,before,{kind:'regroup',id:'m',code:'213'});
+  expect(merged.error).toBe('');
+  expect(view(merged.next)).toEqual([['m','213',true,10],['a','213',true,10]]);
+  expect(merged.next[0]?.note).toBe('保留手填');expect(merged.next[1]?.adjustment).toBe('服从');
+  expect(view(before)).toEqual([['m','107',false,1],['a','213',true,10]]);
+ });
+ it('续加备选继承位置。删除首项仍留原区，删除旧表首组不压缩后续组',()=>{
+  const append=editManual(hn,[held,d],{kind:'append',entry:{...manual,groupCode:'213'}});
+  expect(view(append.next)).toEqual([['a','213',true,10],['d','107',false,1],['m','213',true,10]]);
+  expect(view(editManual(hn,append.next,{kind:'remove',id:'a'}).next)).toEqual([['d','107',false,1],['m','213',true,10]]);
+  expect(view(editManual(hn,[b,a],{kind:'remove',id:'b'}).next)).toEqual([['a','213',false,2]]);
+ });
+ it('拆分同组到新组，原位置留给剩余专业。整组改号仍在原位',()=>{
+  const first={...manual,reserve:true,sheetPosition:8};
+  const split=editManual(hn,[first,a,b],{kind:'regroup',id:'m',code:'111'});
+  expect(view(split.next)).toEqual([['m','111',true,1],['a','213',false,1],['b','107',true,8]]);
+  const solo=editManual(hn,[first,a],{kind:'regroup',id:'m',code:'111'});
+  expect(view(solo.next)).toEqual([['m','111',true,8],['a','213',false,1]]);
+ });
+ it('错误目标、重复专业、计划锁定、满区分拆均拒绝，历史超额仍可逐条删除',()=>{
+  const list=[manual,a];
+  for(const result of [editManual(hn,list,{kind:'remove',id:'gone'}),editManual(hn,list,{kind:'regroup',id:'a',code:'114'}),
+   editManual(hn,list,{kind:'append',entry:{...manual,id:'duplicate'}})]){
+   expect(result.error).not.toBe('');expect(result.next).toEqual(list);
+  }
+  const full=Array.from({length:10},(_,i)=>({...row('r'+i,String(107+i)),reserve:true,sheetPosition:i+1}));
+  const old=[...full,{...manual,reserve:true,sheetPosition:1}];
+  expect(editManual(hn,old,{kind:'regroup',id:'m',code:'121'}).error).toMatch(/10/);
+  const oversized=[...old,{...d,reserve:true},{...a,reserve:true}];
+  const reduced=editManual(hn,oversized,{kind:'remove',id:'a'});
+  expect(reduced.error).toBe('');expect(reduced.next.length).toBe(oversized.length-1);
+ });
+});
 
 describe('主表操作与旧清单',()=>{
  const old={id:'whu',name:'我的表',province:'湖南',year:'2026',createdAt:'then',updatedAt:'then',entries:{a:{...a,id:'a',order:0},b:{...b,id:'b',order:1},c:null}};

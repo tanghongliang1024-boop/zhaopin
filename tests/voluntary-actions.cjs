@@ -42,6 +42,58 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  try{
+   await check(browser,'200-adjust',{manual:{id:'manual',order:0,schoolId:'whu',majorId:'major-120108T',groupCode:'107',note:'手填资料'},e1:{...law,order:1}},async({page,sheet,row,dialog,book,shot})=>{
+     await sheet.getByRole('radio',{name:'详细模式'}).check();
+     const saved=row(1).locator('.vs-adjust'),dlg=dialog('可填专业'),sel=dlg.locator('.md-adjust select');
+     const before=await saved.innerText();await shot('before');
+     await btn(row(1),'修改专业').click();assert.equal(await sel.inputValue(),'不服从');
+     await sel.selectOption({label:'服从'});await btn(dlg,'保存志愿').click();await dlg.waitFor({state:'detached'});
+     await saved.waitFor();const after=await saved.innerText();await shot('after');
+     await btn(row(1),'修改专业').click();assert.equal(await sel.inputValue(),'服从');await btn(dlg,'关闭').click();
+     const list=(await book()).plans.a.entries;
+     assert.equal(list.manual.note,'手填资料');assert.equal(list.manual.adjustment,undefined);assert.equal(list.e1.adjustment,'服从');
+     assert.deepEqual([before,after],['专业服从：不服从','专业服从：服从']);
+     await page.reload();assert.equal(await saved.innerText(),'专业服从：服从');
+   });
+   const sparePharm={...pharmacy,reserve:true,sheetPosition:10};
+   const manual107={id:'m',order:0,schoolId:'whu',majorId:'major-030101K',groupCode:'107',note:'原笔记',sheetPosition:1};
+   const slot=e=>[e.groupCode,!!e.reserve,e.sheetPosition];
+   await check(browser,'199-merge',{m:manual107,e2:sparePharm},async({page,nav,book,home,row,shot})=>{
+     await home();const entry=page.locator('.ad-entry[data-entry=m]'),editor=entry.locator('form[data-entry-form]');
+     if(!await editor.isVisible())await entry.locator('summary').first().click();
+     await editor.locator('[name=groupCode]').fill('213');await editor.locator('[name=note]').fill('转入备选 · 保留记录');
+     await btn(editor,'保存备注').click();await nav.locator('button').nth(2).click();await row(10,true).waitFor();
+     await row(10,true).scrollIntoViewIfNeeded();await shot('merged');
+     const list=(await book()).plans.a.entries;
+     assert.deepEqual(slot(list.m),['213',true,10]);assert.equal(list.m.note,'转入备选 · 保留记录');
+     assert.deepEqual(slot(list.e2),['213',true,10]);assert.equal(list.e2.adjustment,'不服从');
+     assert.match(await row(1).innerText(),/添加/);
+     await btn(row(10,true),'已填专业2').click();assert.match(await row(10,true).innerText(),/转入备选 · 保留记录/);
+     await page.reload();await btn(row(10,true),'已填专业2').waitFor();await btn(nav,'志愿表').waitFor();
+   });
+   await check(browser,'199-remove',plan.entries,async({page,nav,book,home,row,shot,sheet})=>{
+     await home();await page.locator('[data-ad-remove=e1]').click();
+     await btn(nav,'志愿表(1)').click();await row(2).waitFor();await shot('after-delete');
+     assert.match(await row(1).innerText(),/添加/);assert.match(await row(2).innerText(),/213/);
+     const saved=(await book()).plans.a.entries;assert.equal(saved.e1,null);assert.deepEqual(slot(saved.e2),['213',false,2]);
+     await page.reload();await btn(row(2),'已填专业1').waitFor();
+     const download=page.waitForEvent('download');await btn(sheet,'导出').click();const csv=fs.readFileSync(await (await download).path(),'utf8');
+     assert.match(csv,/药学\(中外合作办学\).*志愿2/);assert.doesNotMatch(csv,/法学/);
+   });
+   await check(browser,'199-append',{e1:{...law,reserve:true,sheetPosition:10},e2:{...pharmacy,sheetPosition:1}},async({page,nav,book,home,row,shot})=>{
+     await home();const form=page.locator('#ad-add-entry');
+     await form.locator('[name=schoolId]').selectOption('whu');await form.locator('[name=majorId]').selectOption('major-120108T');
+     await form.locator('[name=groupCode]').fill('107');await form.locator('[name=note]').fill('模拟备选续加');
+     await btn(form,'加入当前方案').click();await page.locator('.ad-entry').nth(2).waitFor();
+     const before=Object.values((await book()).plans.a.entries).find(e=>e?.majorId==='major-120108T');
+     await page.locator('[data-ad-remove=e1]').click();await page.locator('[data-ad-remove=e1]').waitFor({state:'detached'});
+     await nav.locator('button').nth(2).click();await row(10,true).waitFor();await row(10,true).scrollIntoViewIfNeeded();await shot('appended');
+     const list=(await book()).plans.a.entries;
+     assert.deepEqual(slot(before),['107',true,10]);assert.deepEqual(slot(list[before.id]),['107',true,10]);assert.equal(list.e1,null);
+     assert.deepEqual(slot(list.e2),['213',false,1]);await btn(row(10,true),'已填专业1').click();
+     assert.match(await row(10,true).innerText(),/大数据管理与应用/);
+     await page.reload();await btn(nav,'志愿表(1)').waitFor();await btn(row(10,true),'已填专业1').waitFor();
+   });
    await check(browser,'185-shifted',{e2:{...pharmacy,planId:'whu-whu-plan-18-2026-da39a3-75'}},async({page,home,dialog,book,shot})=>{
      const before=await book();await home();const field=page.locator('[data-rec-search]');
      await field.fill('武汉大学');await page.locator('.rec-expand[data-group="213"]').click();
