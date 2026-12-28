@@ -12,15 +12,16 @@
   <!-- Keep these outside the body wrapped by the Android registration gate. -->
   <!-- Inert until a route needs them. Scripts in one group are independent. -->
   <template id="admissionsCore">
-    <link rel="stylesheet" href="./admissions.css?v=427">
+    <link rel="stylesheet" href="./admissions.css?v=428">
     <script src="./admissions-preview.js?v=bc653fbcca55"></script>
     <script src="./admissions-facts.js?v=hn425-1"></script>
-    <script src="./simulation.js?v=427"></script>
-    <script src="./admissions.js?v=427"></script>
+    <script src="./exam-years.js?v=428"></script>
+    <script src="./admissions.js?v=428"></script>
   </template>
+  <template id="admissionsSimulation"><script src="./simulation.js?v=428"></script></template>
   <template id="admissionsPlans">
-    <link rel="stylesheet" href="./voluntary.css?v=427">
-    <script src="./voluntary.js?v=427"></script>
+    <link rel="stylesheet" href="./voluntary.css?v=428">
+    <script src="./voluntary.js?v=428"></script>
   </template>
   <template id="admissionsDirectory"><script src="./admissions-data.js?v=national-3"></script></template>
   <template id="admissionsQuery"><script src="./major-query.js?v=20261227-hn-425"></script></template>
@@ -176,9 +177,9 @@
   <aside id="compareBar" aria-label="已选对比岗位" hidden></aside>
   <dialog id="compareDialog"></dialog>
   <dialog id="careerToolsDialog" aria-labelledby="careerToolTitle"><div class="ct-heading"><h2 id="careerToolTitle" tabindex="-1"></h2><button type="button" class="ct-close" data-close-tool aria-label="关闭求职工具">×</button></div><div id="careerToolPanel"></div></dialog>
-  <script defer src="./choices.js?v=identity-2"></script>
+  <script defer src="./choices.js?v=428"></script>
   <script defer src="./identity.js?v=identity-2"></script>
-  <script defer src="./site-shell.js?v=427"></script>
+  <script defer src="./site-shell.js?v=428"></script>
   <script defer data-account-component="sdk" src="./supabase-2.120.0.js"></script>
   <script defer data-account-component="config" src="./account-config.js?v=journey-4"></script>
   <script defer src="./account-service.js?v=identity-2"></script>

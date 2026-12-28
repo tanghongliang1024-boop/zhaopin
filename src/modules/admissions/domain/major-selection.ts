@@ -11,6 +11,27 @@ type Profile=Pick<Candidate,'year'|'province'>;
 type Slots=readonly (string|null)[];
 export const hunanGroup=(profile:Profile,code:string)=>profile.province==='湖南'&&profile.year==='2026'&&!!code.trim();
 
+// Both the recommendation card and the opened group use the same filtered
+// offerings. A manual duplicate remains visible, but is never a new choice.
+export function majorAccess(profile:Profile,stored:readonly SelectionEntry[],scope:readonly SelectionEntry[],conflicts:ReadonlySet<string>,reason:string){
+  const ids=new Set(scope.map(e=>e.planId));
+  if(!reason&&scope.some(e=>conflicts.has(unitKey(e))))
+    reason='招生计划已变更，原专业已保留，请先到志愿表核对。';
+  if(!reason&&(ids.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
+    reason='院校或计划未唯一对应，仅可查看，请核对原表。';
+  const manual=new Set<string>();
+  if(!reason){
+    const notes=stored.filter(e=>!e.planId);
+    for(const row of scope)if(duplicate(notes,row))manual.add(row.planId!);
+    if(scope.length===manual.size)reason='本列表中的专业已手填，请到志愿表核对。';
+    else if(scope[0]&&hunanGroup(profile,scope[0].groupCode)){
+      const {initial,others}=groupDraft(stored,scope);
+      if(!initial.length&&others>=6)reason='本组已达 6 个专业上限，请先在志愿表调整。';
+    }
+  }
+  return {reason,manual,available:reason?0:scope.length-manual.size};
+}
+
 export function toggleSlot(current:Slots,key:string,limit:number){
   const slots=[...current];
   const index=slots.indexOf(key);

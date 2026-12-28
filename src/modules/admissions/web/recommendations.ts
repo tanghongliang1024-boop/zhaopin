@@ -3,10 +3,10 @@ import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
-import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';
+import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type PendingSelection,type MajorGroup} from './major-dialog.ts';
 import {groupAdjustment,groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
-export {unitKey,sheetGroups,sheetRules,stepChoice} from '../domain/voluntary.ts';
-import {changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
+export {unitKey,sheetGroups,sheetRules,stepChoice,sheetScope,sheetMatches} from '../domain/voluntary.ts';
+import {majorAccess,changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {editManual,planLimit} from '../domain/major-selection.ts';
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
@@ -17,7 +17,10 @@ export type SheetCatalog={
     warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:(plan:Fact,year:number)=>Promise<ReturnType<typeof majorYear>>;
 };
+type Interrupted={scope:string[];selection:PendingSelection;fromList:boolean;version:string};
 type Options={
+  resume?:Interrupted;
+  suspend?:(draft:Interrupted)=>void;
   sheet?:(catalog:SheetCatalog|null)=>void;
   place?:Place;
   bindDiagnosis?:(show:()=>void)=>void;
@@ -457,7 +460,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return cards;
     }
-    function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement,fromList=false){
+    const readOnlyReason=reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年且批次和类别相符的志愿表后可加入。':'';
+    function planKey(item:Item){
+      const p=item.plan;
+      return JSON.stringify([p.schoolName,p.schoolCode,p.batch,p.admissionType,p.groupCode,p.id,p.majorName]);
+    }
+    function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement,fromList=false,resume?:PendingSelection){
       const target=rows[0]!,p=target.plan;
       const selected:MajorGroup={items:rows};
       const groups:MajorGroup[]=[selected];
@@ -483,12 +491,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
-      openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,
+      openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,
+        suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
         rank:myRank,points,
-        readonly:reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年的志愿表后可加入。':'',
-        newPlan:createOnSave,commit:(next,selected)=>{
+        readonly:readOnlyReason,
+        newPlan:createOnSave,commit:(next,selected,scope)=>{
           const active=asEntry(selected);
-          const count=next.filter(x=>x.schoolId===active.schoolId&&x.groupCode===active.groupCode&&x.planId).length;
+          const displayed=new Set(scope.map(unitKey));
+          const count=next.filter(x=>displayed.has(unitKey(x))).length;
           if(placed&&o.place&&!fromList&&!selectedByKey.has(unitKey(active))){
             const result=assignSlot(o.entries,next,fixed,{...o.place,key:unitKey(active)});
             if(result.error)return result.error;
@@ -561,13 +571,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='专业'){
         el.append(detail(first));
       }else{
-        const available=!!asEntry(first).schoolId&&rows.every(i=>!!i.plan.id)&&new Set(rows.map(i=>i.plan.id)).size===rows.length;
+        const {available}=majorAccess(profile,o.entries,rows.map(asEntry),conflicts,readOnlyReason);
         const label=available?'可填专业':'查看专业';
-        const chosen=!reference&&plan.groupCode?selectedByKey.get(unitKey(asEntry(first))):undefined;
-        const n=chosen?.items.filter(e=>match(e)).length||0;
-        const text=chosen&&n?(chosen.reserve?'备选':'志愿')+chosen.position+'·已选'+n:label+'('+rows.length+')';
+        const chosen=available&&plan.groupCode?selectedByKey.get(unitKey(asEntry(first))):undefined;
+        const n=chosen?.items.some(e=>match(e))?chosen.items.length:0;
+        const text=chosen&&n?(chosen.reserve?'备选':'志愿')+chosen.position+'·已选'+n:label+'('+(available||rows.length)+')';
         const toggle=button(text,()=>launch(rows,pool,toggle));
-        toggle.dataset.available=String(rows.length);
+        toggle.dataset.available=String(available);
         if(n)toggle.dataset.chosen=String(n);
         toggle.className='rec-expand';
         toggle.setAttribute('aria-haspopup','dialog');
@@ -653,6 +663,27 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       launch(hit.plan.groupCode?group:[hit],items,trigger,true);
       return true;
     }
+    function restoreInterrupted(){
+      const draft=o.resume;
+      if(!draft||reference||readOnlyReason)return;
+      const saved=draft.selection.rows,ids=new Set(saved.map(e=>e.planId));
+      const rows=items.filter(i=>ids.has(i.plan.id));
+      const scope=new Set(draft.scope);
+      const pool=items.filter(item=>scope.has(planKey(item)));
+      const unchanged=pool.length===draft.scope.length&&rows.every(item=>pool.includes(item))&&
+        draft.version===packet.version&&rows.length===saved.length&&rows.every(item=>{
+        const row=asEntry(item);
+        return saved.some(e=>e.schoolId===row.schoolId&&e.groupCode===row.groupCode&&e.planId===row.planId&&e.planMajor===row.planMajor);
+      });
+      const view=host.parentElement;
+      const trigger=view?.querySelector<HTMLButtonElement>('.vs-nav button[aria-current],.vs-nav button');
+      if(!trigger||!unchanged||!rows.length||majorAccess(profile,o.entries,rows.map(asEntry),conflicts,'').reason){
+        const warning=node('p','计划已变化，未恢复之前的专业选择。请重新核对。','rec-warning');
+        warning.setAttribute('role','alert');view?.querySelector('.vs-nav')?.after(warning);
+        return;
+      }
+      launch(rows,pool,trigger,draft.fromList,draft.selection);
+    }
     if(canAdd)o.bindEditor?.(open);
     if(o.sheet){
       host.replaceChildren();
@@ -666,11 +697,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const hist=await loadHistory(String(y));
         return majorYear(plan,y,hist.records,points,myRank,score);
       }});
+      restoreInterrupted();
       return;
     }
     input.addEventListener('input',restart,{signal});
     draw();
-    if(o.restore&&filters.anchor){
+    restoreInterrupted();
+    if(o.restore&&filters.anchor&&!o.resume){
       const card=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.anchor);
       const previous=card?.querySelector<HTMLButtonElement>('.rec-expand');
       if(previous){previous.focus({preventScroll:true});previous.scrollIntoView({block:'center'})}

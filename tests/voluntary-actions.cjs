@@ -97,7 +97,7 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
    await check(browser,'185-shifted',{e2:{...pharmacy,planId:'whu-whu-plan-18-2026-da39a3-75'}},async({page,home,dialog,book,shot})=>{
      const before=await book();await home();const field=page.locator('[data-rec-search]');
      await field.fill('武汉大学');await page.locator('.rec-expand[data-group="213"]').click();
-     const picker=dialog('可填专业');await picker.waitFor();await shot('locked');
+     const picker=dialog('查看专业');await picker.waitFor();await shot('locked');
      assert.match(await picker.innerText(),/计划.*变更/);
      assert.equal(await btn(picker,'加入志愿表').count(),0);assert.ok(await btn(picker,'保存志愿').isDisabled());
      await btn(picker,'关闭').click();await btn(page,'按专业').click();await field.fill('药学(中外合作办学)');
@@ -159,7 +159,7 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
      await home();await page.locator('[data-rec-search]').fill('武汉大学');
      const trigger=page.locator('.rec-expand[data-group="107"]');
      assert.doesNotMatch(await trigger.innerText(),/已选/);
-     await trigger.click();const picker=dialog('可填专业');
+     await trigger.click();const picker=dialog('查看专业');
      assert.match(await picker.innerText(),/计划.*变更/);
      assert.ok(await btn(picker,'保存志愿').isDisabled());
      assert.equal(await picker.locator('.md-add[aria-pressed=true]').count(),0);
