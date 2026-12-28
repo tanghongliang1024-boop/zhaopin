@@ -1,8 +1,8 @@
 import {duplicate,type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
-import {editGroup,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
+import {editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 
 type Item=ReturnType<typeof recommend>['items'][number];
-export type MajorGroup={items:Item[];reference?:string};
+export type MajorGroup={items:Item[];all?:Item[];reference?:string};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
@@ -26,6 +26,9 @@ const iconPaths={
 const currentYear=(plan:Fact)=>({
   year:plan.year,seats:plan.planCount??null,score:null,rank:null,gap:null,equivalent:null,delta:null
 });
+function difference(value:number){
+  return (value>0?'+':'')+Number(value.toFixed(1))+'分';
+}
 function shortSubject(p:Fact){
   const first=p.category.slice(0,2),req=p.subjectRequirements||'待核';
   if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(req))return '不限';
@@ -94,7 +97,7 @@ export function openMajorDialog(o:Options){
   feedback.append(count,error);footer.append(feedback,adjustLabel,reset,save);
   box.append(head,body,footer);host.append(box);
   trigger.setAttribute('aria-expanded','true');
-  let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],slots:(string|null)[]=[];
+  let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],positions:number[]=[],slots:(string|null)[]=[];
   let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
@@ -108,12 +111,11 @@ export function openMajorDialog(o:Options){
     const target=scope[0]!;
     const related=stored.filter(e=>sameGroup(e,target));
     const offered=new Set(scope.map(e=>e.planId));
-    initial=related.filter(e=>e.planId&&offered.has(e.planId)).map(e=>e.planId!);
+    ({initial,positions,others}=groupDraft(stored,scope));
     slots=[...initial];
     original=related.find(e=>e.planId&&e.adjustment)?.adjustment||'';
     adjust.value=original;
     const grouped=hunanGroup(profile,target.groupCode);
-    others=target.groupCode?related.filter(e=>(e.planId||e.majorId)&&!offered.has(e.planId)).length:0;
     limit=grouped?Math.max(0,6-others):200;
     readonly=active.reference||o.readonly;
     if(!readonly&&(offered.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
@@ -128,17 +130,12 @@ export function openMajorDialog(o:Options){
     if(stale)error.textContent='其他页面的高考信息或方案已更新。已保留本页选择供核对，请关闭后刷新。';
     const total=n+others;
     count.textContent=readonly?'仅供查看':total?'已选 '+total+(limit<=6?' / 6':'')+' 个专业':o.newPlan?'首次保存将新建模拟志愿表':'仅保存当前专业组';
-    // With external filters the visible list is a subset of the group. Read
-    // positions from the same proposed edit that will actually be committed.
-    const proposed=others&&!readonly?editGroup(profile,stored,scope,slots,original):null;
-    const positions=proposed&&!proposed.error?proposed.next.filter(e=>sameGroup(e,scope[0]!)&&(e.planId||e.majorId))
-      .map(e=>e.planId):slots;
     for(const [id,b] of buttons){
-      const pos=positions.indexOf(id);
+      const pos=slots.indexOf(id);
       b.setAttribute('aria-pressed',String(pos>=0));
       b.disabled=stale||(pos<0&&n>=limit);
       if(pos<0)b.replaceChildren(glyph('plus'),'加入志愿表');
-      else b.replaceChildren('专业'+(pos+1));
+      else b.replaceChildren('专业'+(positions[pos]??(pos+others+1)));
     }
     if(!readonly&&n>=limit)count.textContent+=' · 已达上限';
   }
@@ -151,7 +148,9 @@ export function openMajorDialog(o:Options){
   function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
   function submit(){
     if(save.disabled||saving||signal.aborted)return;
-    const result=editGroup(profile,stored,scope,slots,(adjustLabel.hidden?original:adjust.value) as Adjustment);
+    // Preserve explicit vacant slots up to the original length.
+    const draft=initial.map((_,i)=>slots[i]??null).concat(slots.slice(initial.length));
+    const result=editGroup(profile,stored,scope,draft,(adjustLabel.hidden?original:adjust.value) as Adjustment);
     if(result.error){error.textContent=result.error;return}
     saving=true;update();
     const problem=o.commit(result.next,first());
@@ -182,6 +181,9 @@ export function openMajorDialog(o:Options){
       sub.append(el('p','','投档线 '+(item.line?item.line.minScore+' 分':'暂无')+' · 我的成绩 '+(o.score!==null?o.score+' 分':'待核')+
         ' · 组线同分末位 '+(item.lineRank?item.lineRank+' 名':'暂无')),
         el('p','','组线分档仅用于模拟。没有逐专业录取概率，默认按往年专业最低位次从大到小排列，同位次按专业代号排序。'));
+      if(item.delta!==null)sub.append(el('p','','组线分差 '+difference(item.delta)+'（我的分数减当年组投档线）'));
+      if(item.trend?.reference!=null&&item.referenceDelta!==null)
+        sub.append(el('p','','演练分差 '+difference(item.referenceDelta)+'（我的分数减三年演练线，按此分档）'));
       const trend=o.compare(item);if(trend)sub.append(trend);
     }
     sub.append(o.proof(item));
@@ -195,8 +197,9 @@ export function openMajorDialog(o:Options){
     }else{
       sub.append(el('p','',extra.notice||o.warning(p)||'暂未提取该专业的单项限制，请查阅当年招生章程。'));
     }
-    for(const s of extra.sources){const row=el('p');row.append(link(s.title,s.url));sub.append(row)}
-    sub.append(o.proof(item),link('招生官网',o.school(item)?.admissionsUrl));
+    const proof=o.proof(item);
+    if(topic==='章程解析'||topic==='专业详情')proof.setAttribute('open','');
+    sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
   function years(item:Item){
     const p=item.plan,rows=[currentYear(p) as ReturnType<typeof majorYear>];
@@ -234,6 +237,10 @@ export function openMajorDialog(o:Options){
     const tags=[item.kind==='中外合作办学'?'中外合作':'',...['色盲','色弱'].filter(tag=>limits?.includes(tag))].filter(Boolean);
     for(const text of tags)top.append(el('span','md-tag',text));
     main.append(top);
+    if(!p.groupCode||active.items.some(i=>i.plan.subjectRequirements!==p.subjectRequirements))
+      main.append(el('p','md-summary','选科要求 '+(p.subjectRequirements||'待核')));
+    if(item.trend?.reference!=null&&item.referenceDelta!==null)
+      main.append(el('p','md-summary','按三年演练线分档 · 演练分差 '+difference(item.referenceDelta)));
     const description=[p.campus,p.text?.startsWith('含 ')?p.text.split('；')[0]:''].filter(Boolean).join(' · ');
     if(description&&description!==limits)main.append(el('p','md-summary',description));
     if(limits)main.append(el('p','rec-warning',limits));
@@ -243,13 +250,8 @@ export function openMajorDialog(o:Options){
     }
     const old=o.historyButton(item);if(old){old.className='md-more';old.append(glyph('right'));actions.append(old)}
     const proof=o.proof(item);
-    for(const s of extra.sources){
-      const row=el('p');row.append(link(s.title,s.url));proof.append(row);
-    }
     const summary=el('div','md-figures');
     const duration=extra.duration||'—',fee=extra.fee||'—';
-    if(extra.durationRef)proof.append(el('p','','学制据校方同年同名项目交叉参考，并非本省计划原表所列。'));
-    if(extra.auxiliary)proof.append(el('p','','专业代号来自湖南招生辅助表，正式填报以省考试院当年计划为准。学费为每学年人民币金额，分段收费见专业提示。'));
     const metrics=[
       [String(p.year).slice(-2)+'年招生',p.planCount+'人',''],
       ['专业代码',extra.code||'—',extra.auxiliary?'辅助表':''],
@@ -263,7 +265,7 @@ export function openMajorDialog(o:Options){
     const lines=el('div','md-years');
     const source=el('div','md-proof');source.append(proof);
     const lead=el('div','md-lead');lead.append(band,el('small','',active.reference?'待核':'组线'));
-    if(item.referenceDelta!==null)lead.append(el('b','',(item.referenceDelta>0?'+':'')+Number(item.referenceDelta.toFixed(1))+'分'));
+    if(item.delta!==null)lead.append(el('b','',difference(item.delta)));
     main.append(actions,summary,lines,source);
     card.append(lead,main);
     if(!readonly){
@@ -325,9 +327,12 @@ export function openMajorDialog(o:Options){
     initialize();search.value='';buttons.clear();rendered.clear();
     const item=first(),p=plan();
     const requirement=[...new Set(group.items.map(row=>shortSubject(row.plan)))];
-    const total=group.items.reduce((n,i)=>n+i.plan.planCount!,0);
+    const seats=(items:Item[])=>items.reduce((n,i)=>n+i.plan.planCount!,0);
+    const all=group.all||group.items;
     const summary=el('div','md-meta');
-    for(const text of ['院校代码 '+(item.line?.schoolCode||'—'),'招生人数 '+total,'选科要求 '+(requirement.length===1?requirement[0]:'详见专业')])
+    const counts=p.groupCode?['招生人数 '+seats(all)]:['匹配计划合计 '+seats(group.items)];
+    if(p.groupCode&&all.length>group.items.length)counts.push('当前匹配 '+seats(group.items)+' 人');
+    for(const text of ['院校代码 '+(item.line?.schoolCode||'—'),...counts,'选科要求 '+(requirement.length===1?requirement[0]:'详见专业')])
       summary.append(el('span','',text));
     schoolInfo.replaceChildren(el('h3','',title(item)),summary);
     const hint=[];
@@ -355,7 +360,8 @@ export function openMajorDialog(o:Options){
     tab.setAttribute('role','tab');tab.dataset.group=code;
     const badge=el('span','',group.reference?'专项':item.band);
     badge.dataset.tier=group.reference?'专项':item.band;
-    tab.append(el('span','','['+code+']'),badge);
+    const tabTitle=item.plan.groupCode?'['+code+']':'未列 · '+(item.plan.admissionType||item.kind);
+    tab.append(el('span','',tabTitle),badge);
     tab.onkeydown=e=>{
       const i=({ArrowRight:(index+1)%groups.length,ArrowLeft:(index+groups.length-1)%groups.length,Home:0,End:groups.length-1} as Record<string,number>)[e.key];
       if(i!==undefined){e.preventDefault();if(i!==index)activate(groups[i]!,true)}

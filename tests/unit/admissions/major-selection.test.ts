@@ -114,3 +114,21 @@ it('组间条目穿插时只改服从不得重排，删除不前移其他保留�
   expect(selection.editGroup(hunan,[stored,unrelated,second],offered,['economics','group','law107'],'').next)
     .toEqual([stored,unrelated,broad,second]);
 });
+
+it('筛选外的专业与手填项保留顺位，补位、仅撤下、追加均按整组编号',()=>{
+  const hidden={...law,id:'e3',note:'隐藏项备注'};
+  const hand={...base,id:'e4',majorId:'other'};
+  const third={...broad,id:'e5'};
+  const fourth={...base,planId:'new',planMajor:'新方向'};
+  const visible=[economics,broad,fourth];
+  const initial=[stored,unrelated,hidden,third,hand];
+  const change=(ids:(string|null)[])=>selection.editGroup(hunan,initial,visible,ids,'').next;
+  expect(change([null,'group'])).toEqual([unrelated,hidden,third,hand]);
+  expect(change(['new','group'])).toEqual([fourth,unrelated,hidden,third,hand]);
+  expect(change(['economics','group','new'])).toEqual([...initial,fourth]);
+  expect(change(['new'])).toEqual([fourth,unrelated,hidden,hand]);
+  expect(change([null,'new'])).toEqual([unrelated,hidden,fourth,hand]);
+  expect(change(['group','new'])).toEqual([third,unrelated,hidden,fourth,hand]);
+  expect(selection.groupDraft(initial,visible)).toEqual({initial:['economics','group'],positions:[1,3],others:2});
+  expect(selection.groupDraft([hand,hidden,stored],visible)).toEqual({initial:['economics'],positions:[3],others:2});
+});

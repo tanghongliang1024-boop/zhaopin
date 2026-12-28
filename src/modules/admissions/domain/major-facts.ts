@@ -56,3 +56,19 @@ export function majorFacts(p:Fact){
     sources:ref?sources(p,ref):[],auxiliary:!!ref,conflict
   };
 }
+
+type Programme={levelLabel?:string;code?:string;category?:string;name:string;discipline?:string};
+// A category or study direction can participate in a discipline filter without
+// being treated as an exact directory major for identity, career or admissions.
+export function directionDiscipline(p:Fact,programmes:readonly Programme[]){
+  if(p.sourceId!=='root-whu-plan'||!verified(p)||!p.majorCode)return;
+  const code=p.majorCode,name=p.majorName!;
+  const matches=programmes.filter(entry=>entry.levelLabel==='普通本科'&&(
+    /^\d{4}$/.test(code)
+      ?entry.code?.startsWith(code)&&name===entry.category
+      :/^\d{6}[A-Z]*$/.test(code)&&entry.code===code&&
+        (name.startsWith(entry.name+'(')||name.startsWith(entry.name+'（'))
+  ));
+  const disciplines=new Set(matches.map(entry=>entry.discipline));
+  return disciplines.size===1?matches[0]?.discipline:undefined;
+}

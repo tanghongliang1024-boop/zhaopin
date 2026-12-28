@@ -57,3 +57,16 @@ it('特殊收费、培养限制和冲突不可省略或误用至同校相近专�
   expect(majorFacts({...drug,tuition:'7000'})).toMatchObject({fee:'',conflict:true});
   expect(majorFacts({...drug,applicationMajorCode:'wrong'})).toMatchObject({code:'',conflict:true});
 });
+
+it('校方目录码和权威专业名同时匹配才扩大学科筛选，专业类不绑定某个具体专业',async()=>{
+  const {directionDiscipline}=await import('../../../src/modules/admissions/domain/major-facts.ts');
+  const summary={code:'020101',category:'经济学类',name:'经济学',discipline:'经济学',levelLabel:'普通本科'};
+  const group=offers.find(r=>r.schoolName==='武汉大学'&&r.groupCode==='107'&&r.majorName==='经济学类')!;
+  const direction=offers.find(r=>r.schoolName==='武汉大学'&&r.groupCode==='107'&&r.majorName==='经济学(数智经济与管理创新班)')!;
+  expect(directionDiscipline(group,[summary])).toBe('经济学');
+  expect(directionDiscipline(direction,[summary])).toBe('经济学');
+  for(const patch of [{majorCode:'031'},{sourceId:'unverified'},{schoolName:'异校'},{majorCode:'020102'},{majorName:'经济学(未核方向)'}])
+    expect(directionDiscipline({...direction,...patch},[summary])).toBeUndefined();
+  expect(directionDiscipline(group,[{...summary,levelLabel:'职业本科'}])).toBeUndefined();
+  expect(directionDiscipline(direction,[summary,{...summary,discipline:'其他学科'}])).toBeUndefined();
+});

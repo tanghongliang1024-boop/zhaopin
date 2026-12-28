@@ -1,0 +1,193 @@
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+
+async function check(browser,title,test,{province='湖南',width=1280,height=820}={}){
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+  const page=await context.newPage(),errors=[];
+  page.setDefaultTimeout(7500);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{
+    const u=new URL(r.request().url());
+    const file=path.join('dist',u.pathname.slice(1)||'index.html');
+    if(u.host!=='fixture.test'||r.request().method()!=='GET'||!fs.existsSync(file)||!fs.statSync(file).isFile())return r.abort();
+    return r.fulfill({path:file});
+  });
+  await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),
+    {province,year:'2026',examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],scoreMode:'estimate',score:'600',rank:province==='湖南'?'18876':''});
+  const dlg=page.getByRole('dialog',{name:'可填专业'}),field=page.locator('[data-rec-search]');
+  const open=async(school,group='')=>{
+    await field.fill(school);
+    const trigger=page.locator('.rec-card .rec-expand[data-group="'+group+'"]').first();
+    if(!await trigger.count())await page.getByRole('button',{name:'显示更多'}).click();
+    await trigger.click();await dlg.waitFor();
+  };
+  async function picture(key){
+    if(process.env.DIALOG_EVIDENCE){
+      fs.mkdirSync(process.env.DIALOG_EVIDENCE,{recursive:true});
+      await page.screenshot({path:path.join(process.env.DIALOG_EVIDENCE,title+'-'+key+'.png')});
+    }
+  }
+  try{
+    await page.goto('http://fixture.test/#admissions/plans');
+    await field.waitFor();
+    await test({page,dlg,open,picture});
+    assert.deepEqual(errors,[]);console.log('PASS',title);
+  }catch(err){
+    await picture('failed');console.error('FAIL',title,err.message.slice(0,420),errors);
+    process.exitCode=1;
+  }finally{await context.close()}
+}
+async function reachable(b){
+  assert.ok(await b.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.top>=0&&r.bottom<=innerHeight&&[r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y)));
+  }),await b.innerText()+' 被底部导航或遮罩挡住');
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  try{
+    for(const filtered of [true,false]){
+      await check(browser,'170-position-'+filtered,async({page,dlg,open,picture})=>{
+        const row=name=>dlg.locator('.md-card').filter({has:page.getByRole('button',{name,exact:true})}).locator('.md-add');
+        const submit=async()=>{await dlg.locator('.md-save').click();await page.locator('.rec-saved').waitFor()};
+        await open('太原理工大学','109');
+        for(const name of ['化学工程与工艺','信息与计算科学','材料科学与工程'])await row(name).click();
+        await submit();
+        if(filtered)await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'工学'});
+        await open('太原理工大学','109');
+        assert.equal(await row('信息与计算科学').count(),filtered?0:1);
+        await row('化学工程与工艺').click();
+        assert.equal(await row('材料科学与工程').innerText(),'专业3');
+        await row('工程力学').click();
+        await picture('restored');
+        assert.equal(await row('工程力学').innerText(),'专业1');
+        await submit();await page.reload();
+        await page.locator('.ad-entry').first().waitFor();
+        const order=await page.locator('.ad-entry-heading p').evaluateAll(ps=>ps.map(p=>p.textContent.split(' · ')[0]));
+        assert.deepEqual(order,['工程力学','信息与计算科学','材料科学与工程']);
+      });
+    }
+    for(const existing of [false,true]){
+      await check(browser,'168-mode-'+existing,async({page,dlg,picture})=>{
+        if(existing){
+          await page.fill('#ad-create-plan input','快捷加入演练');await page.click('#ad-create-plan button');
+        }
+        await page.getByRole('button',{name:'按专业',exact:true}).click();
+        await page.locator('[data-rec-search]').fill('药学(中外合作办学)');
+        const card=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'213 组'});
+        const before=await card.innerText();
+        for(const value of ['色弱','色盲','奥克兰大学','80000','第4年','3+1','078'])assert.ok(before.includes(value),value);
+        await card.getByText('查看计划与来源',{exact:true}).click();
+        await card.locator('a[href*="aoff.whu.edu.cn"]').waitFor();
+        await picture('proof');
+        await card.getByRole('button',{name:'加入志愿表',exact:true}).click();
+        if(existing){
+          await page.locator('.ad-entry').filter({hasText:'药学(中外合作办学)'}).waitFor();
+          assert.equal(await page.locator('.ad-entry').count(),1);
+          await card.getByRole('button',{name:'已加入',exact:true,disabled:true}).waitFor();
+        }else{
+          await dlg.locator('.md-card').filter({hasText:'第4年'}).waitFor();
+          assert.equal(await page.locator('.ad-entry').count(),0);
+        }
+      });
+    }
+    for(const [school,group,line,diff,rehearsal] of [['长沙理工大学','210',485,115,77],['宁夏大学','106',548,52,49]]){
+      await check(browser,'162-'+group,async({page,dlg,open,picture})=>{
+        await open(school,group);await picture('line');
+        const lead=(await dlg.locator('.md-lead').first().innerText()).replace(/\s/g,'');
+        assert.ok(lead.includes('组线+'+diff+'分'),lead);
+        await dlg.getByRole('button',{name:'院校分析'}).click();
+        const analysis=(await page.getByRole('dialog',{name:'院校分析'}).innerText()).replace(/\s/g,'');
+        for(const label of ['投档线'+line+'分','组线分差+'+diff+'分','演练分差+'+rehearsal+'分'])assert.ok(analysis.includes(label),label);
+      });
+    }
+    await check(browser,'166-scope',async({page,dlg,open,picture})=>{
+      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'法学'});
+      await open('武汉大学','107');await picture('law');
+      const header=(await dlg.locator('.md-school').innerText()).replace(/\s/g,'');
+      assert.ok(header.includes('招生人数22')&&header.includes('当前匹配2'),header);
+      assert.equal(await dlg.locator('.md-card').count(),1);
+    });
+    await check(browser,'167-discipline',async({page,dlg,open,picture})=>{
+      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'经济学'});
+      await page.locator('[data-rec-search]').fill('武汉大学');
+      const economic=page.locator('.rec-expand[data-group="107"]');
+      assert.equal(await economic.count(),1,'经济学应包括有校方分类码的专业类和专业方向');
+      assert.match(await economic.innerText(),/可填专业（2）/);
+      await open('武汉大学','107');await picture('economics');
+      assert.deepEqual((await dlg.locator('.md-name').allTextContents()).sort(),['经济学(数智经济与管理创新班)','经济学类']);
+      assert.match((await dlg.locator('.md-school').innerText()).replace(/\s/g,''),/招生人数22当前匹配12人/);
+    });
+    await check(browser,'163-unknown',async({dlg,open,picture})=>{
+      await open('长沙理工大学');await picture('types');
+      const tabs=dlg.getByRole('tab'),names=await tabs.allTextContents();
+      assert.equal(new Set(names).size,names.length);
+      assert.match(names.join(' '),/普通类/);assert.match(names.join(' '),/中外合作/);
+      assert.match(await dlg.locator('.md-school').innerText(),/匹配计划合计/);
+      assert.doesNotMatch(await dlg.locator('.md-school').innerText(),/招生人数/);
+      const cards=await dlg.locator('.md-card').allInnerTexts();
+      assert.ok(cards.length>=2);
+      for(const text of cards)assert.match(text,/选科要求.+(物理|不限|不提科目要求)/);
+    },{province:'江西'});
+    await check(browser,'history-retry',async({page,dlg,open})=>{
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+        let first=true;
+        api.recommendationData=(p,y,...rest)=>{
+          if(y==='2025'&&first){first=false;return Promise.reject(new Error('fixture: offline'))}
+          if(y==='2024')return new Promise((resolve,reject)=>{
+            window.deliverHistory=()=>read(p,y,...rest).then(resolve,reject);
+          });
+          return read(p,y,...rest);
+        };
+      });
+      await open('武汉大学','107');
+      await dlg.getByText(/2025 年查询失败/).waitFor();
+      await dlg.locator('.md-card').filter({hasText:'法学'}).locator('.md-add').click();
+      await dlg.getByRole('button',{name:'重试'}).click();
+      await dlg.locator('.md-card').filter({hasText:'法学'}).getByText(/2614名/).first().waitFor();
+      assert.equal(await dlg.getByRole('button',{name:'专业1',exact:true}).count(),1);
+      await dlg.getByRole('tab',{name:/213/}).click();
+      await page.evaluate(()=>window.deliverHistory());
+      await dlg.getByText(/同省同科类同名专业历史参考/).waitFor();
+      assert.equal(await dlg.locator('.md-card').count(),1);
+      assert.doesNotMatch(await dlg.locator('.md-list').innerText(),/法学|2614名|1958名/);
+      assert.ok(await dlg.locator('.md-save').isDisabled());
+    });
+    for(const nested of ['clean','dirty','confirm','details']){
+      await check(browser,'165-navigation-'+nested,async({page,dlg,open})=>{
+        await page.goto('http://fixture.test/#home');
+        await page.locator('#portalApp').waitFor();
+        await page.goto('http://fixture.test/#admissions/plans');
+        await open('武汉大学','213');
+        if(nested!=='clean')await dlg.locator('.md-add').click();
+        if(nested==='confirm')await dlg.locator('.md-close').click();
+        if(nested==='details')await dlg.getByRole('button',{name:'院校详情'}).click();
+        await page.goBack();await page.waitForURL('**/#home');
+        await page.locator('#admissionsApp').waitFor({state:'hidden'});
+        assert.equal(await page.locator('#admissionsApp dialog[open]').count(),0,'离开路由不能留下原生弹窗');
+        assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
+        await page.locator('a[href="#my"]:visible').first().click();
+        await page.waitForURL('**/#my');
+        await page.goto('http://fixture.test/#admissions/plans');await page.locator('[data-rec-search]').waitFor();
+        assert.equal(await page.locator('.ad-entry').count(),0);
+        await open('武汉大学','213');assert.ok(await dlg.locator('.md-save').isDisabled());
+      });
+    }
+    for(const [width,height] of [[480,320],[568,320],[740,360]]){
+      await check(browser,'164-'+width,async({page,dlg,open,picture})=>{
+        await open('武汉大学','107');
+        for(const name of ['经济学(数智经济与管理创新班)','法学'])await dlg.locator('.md-card').filter({hasText:name}).locator('.md-add').click();
+        await dlg.locator('.md-save').click();
+        const review=page.locator('.rec-saved button');
+        await review.waitFor();await picture('saved');await reachable(review);await review.click();
+        const edit=page.locator('.ad-entry').first().getByRole('button',{name:'修改专业'});
+        await picture('list');await reachable(edit);
+        await edit.click();await dlg.waitFor();assert.equal(await dlg.locator('.md-add[aria-pressed=true]').count(),2);
+      },{width,height});
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

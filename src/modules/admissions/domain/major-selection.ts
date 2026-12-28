@@ -38,6 +38,23 @@ export function planLimit(profile:Profile,entries:readonly SelectionEntry[],targ
   return '';
 }
 
+// Keep real group positions when a filter hides a saved major. A manual
+// choice occupies its own place but is never editable from this dialog.
+export function groupDraft(stored:readonly SelectionEntry[],offered:readonly SelectionEntry[]){
+  const target=offered[0];
+  const visible=new Set(offered.map(e=>e.planId));
+  const initial:string[]=[],positions:number[]=[];
+  let others=0;
+  for(const e of stored){
+    if(!target||!sameGroup(e,target))continue;
+    if(e.planId&&visible.has(e.planId)){
+      initial.push(e.planId);
+      positions.push(initial.length+others);
+    }else if(target.groupCode&&(e.planId||e.majorId))others++;
+  }
+  return {initial,positions,others};
+}
+
 // Only replace the visible plan IDs of one school and group. Preserve other
 // directions, hand-entered choices and the original IDs/notes of retained rows.
 export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offered:readonly SelectionEntry[],slots:Slots,adjustment:Adjustment){
@@ -56,19 +73,25 @@ export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offer
   const selected=ids.map(id=>original.get(id)??byId.get(id)!);
   if(selected.some(e=>duplicate(kept,e)))return fail('已有相同的手填意向，请在志愿表中核对。');
   const next:SelectionEntry[]=[];
-  // Reuse retained positions so an adjustment-only edit never gathers
-  // interleaved choices together. New IDs go beside their selected neighbour.
+  // Explicit slots replace the original rows in place, including across
+  // hidden rows. Compact edits can also omit a row or insert before a retained
+  // row without placeholders. In that case use the retained IDs as anchors.
   const retained=new Set(ids.filter(id=>original.has(id)));
-  let cursor=0,remaining=retained.size;
+  const anchored=!slots.includes(null)&&(
+    ids.slice(previous.length).some(id=>retained.has(id))||
+    (ids.length<previous.length&&ids.every(id=>retained.has(id)))
+  );
+  const last=[...stored].reverse().find(e=>visible(e)||(target.groupCode&&sameGroup(e,target)&&(e.planId||e.majorId)));
+  let cursor=0,index=0;
   for(const entry of stored){
-    if(!visible(entry)){next.push(entry);continue}
-    if(!retained.has(entry.planId!)){
-      if(!retained.size&&cursor===0){next.push(...selected);cursor=selected.length}
-      continue;
-    }
-    while(cursor<selected.length&&!original.has(ids[cursor]!))next.push(selected[cursor++]!);
-    next.push(selected[cursor++]!);
-    if(--remaining===0){next.push(...selected.slice(cursor));cursor=selected.length}
+    if(!visible(entry))next.push(entry);
+    else if(anchored){
+      if(retained.has(entry.planId!)){
+        while(cursor<ids.length&&!retained.has(ids[cursor]!))next.push(selected[cursor++]!);
+        next.push(selected[cursor++]!);
+      }
+    }else if(slots[index++])next.push(selected[cursor++]!);
+    if(previous.length&&entry===last){next.push(...selected.slice(cursor));cursor=selected.length}
   }
   next.push(...selected.slice(cursor));
   const error=planLimit(profile,next,target);

@@ -433,5 +433,9 @@ html:has(dialog.md-picker[open]){overflow:hidden}
 }
 .ad-recommend .rec-saved button:enabled{color:white;background:#b74608;padding:9px 12px;border:0;border-radius:6px;font-size:14px}
 .ad #ad-list-title{scroll-margin-top:94px}
+@media(max-height:450px){
+  .ad #ad-list-title{scroll-margin-top:12px}
+  .ad-recommend .rec-card .rec-saved{scroll-margin:0}
+}
 .ad .ad-entry-actions button[hidden],.ad [data-review-back][hidden]{display:none}
 .ad .ad-entry input[readonly]{background:#f6f7fa;color:#465b71}

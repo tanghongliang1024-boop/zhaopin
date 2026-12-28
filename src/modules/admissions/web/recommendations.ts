@@ -2,10 +2,11 @@ import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, r
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
+import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
 import {openMajorDialog,type MajorGroup} from './major-dialog.ts';
 import {planLimit,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {planLimit} from '../domain/major-selection.ts';
-type Directory={admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
+type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   customize?:boolean;
@@ -253,6 +254,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     count.setAttribute('aria-live','polite');
     function school(i:Item){return directory.get(schools.get(i.plan.schoolName!)||'')}
     function major(i:Item){return catalog.get(majors.get(i.plan.majorName!)||'')}
+    const disciplines=new Map(items.map(i=>[i,major(i)?.discipline||directionDiscipline(i.plan,o.majors)]));
     function select(key:'region'|'discipline'|'owner'|'sort'|'job'|'kind'|'city'|'major',label:string,values:(string|undefined)[]){
       const field=doc.createElement('select');
       field.setAttribute('aria-label',label);
@@ -270,7 +272,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }
     tools.append(modes);
     const region=select('region','院校地区',items.map(i=>school(i)?.province));
-    const discipline=select('discipline','学科门类',items.map(i=>major(i)?.discipline));
+    const discipline=select('discipline','学科门类',items.map(i=>disciplines.get(i)));
     const owner=select('owner','办学性质',items.map(i=>school(i)?.ownership));
     const job=select('job','职业关键词',items.flatMap(i=>major(i)?.keywords||[]));
     const kind=select('kind','招生类型',items.map(i=>i.kind));
@@ -287,7 +289,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       box.append(node('p','在当前推荐中进一步筛选，离开本次方案后不保留。'));
       const city=choice('意向城市',items.filter(i=>!region.value||school(i)?.province===region.value).map(i=>school(i)?.city),filters.city);
-      const majorName=choice('意向专业',items.filter(i=>!discipline.value||major(i)?.discipline===discipline.value).map(i=>i.plan.majorName),filters.major);
+      const majorName=choice('意向专业',items.filter(i=>!discipline.value||disciplines.get(i)===discipline.value).map(i=>i.plan.majorName),filters.major);
       box.append(label,button('应用意向',()=>{
         Object.assign(filters,{city:city.value,major:majorName.value,excludeCoop:check.checked});
         if(check.checked&&kind.value==='中外合作办学'){kind.value='';filters.kind=''}
@@ -326,6 +328,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
+      const extra=majorFacts(plan);
+      for(const s of extra.sources){
+        const row=node('p'),a=doc.createElement('a');
+        a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=s.title+' ↗';
+        row.append(a);proof.append(row);
+      }
+      if(extra.durationRef)proof.append(node('p','学制据校方同年同名项目交叉参考，并非本省计划原表所列。'));
+      if(extra.auxiliary)proof.append(node('p','专业代号来自湖南招生辅助表，正式填报以省考试院当年计划为准。学费为每学年人民币金额，分段收费见专业提示。'));
       return proof;
     }
     function historyButton({plan}:Item){
@@ -358,7 +368,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const {plan,line}=item;
       const part=node('div','','rec-major');
       part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
-      const requirement=admissionWarning(plan);
+      const extra=majorFacts(plan);
+      const requirement=extra.notice||admissionWarning(plan);
+      if(extra.code||extra.fee||extra.duration)part.append(node('p','专业代码 '+(extra.code||'—')+
+        (extra.auxiliary?'（辅助表）':'')+' · 学费/学制 '+(extra.fee||'—')+' / '+(extra.duration||'—')+(extra.durationRef?'（学制参考）':'')));
       if(requirement)part.append(node('p',requirement,'rec-warning'));
       part.append(planProof(item));
       const old=historyButton(item);if(old)part.append(old);
@@ -403,6 +416,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const own=pool.filter(i=>i.plan.schoolName===p.schoolName);
       for(const items of schoolCards(own)){
         if(!items.includes(target))groups.push({items});
+      }
+      const all=schoolCards(items.filter(i=>i.plan.schoolName===p.schoolName));
+      for(const group of groups){
+        const full=all.find(g=>g.includes(group.items[0]!));
+        if(full)group.all=full;
       }
       // Show separately sourced special programmes as read-only. They never
       // participate in the ordinary recommendations or their writable count.
@@ -504,7 +522,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         &&(!filters.major||item.plan.majorName===filters.major)
         &&(!kind.value||item.kind===kind.value)
         &&(!region.value||school(item)?.province===region.value)
-        &&(!discipline.value||major(item)?.discipline===discipline.value)
+        &&(!discipline.value||disciplines.get(item)===discipline.value)
         &&(!owner.value||school(item)?.ownership===owner.value)
         &&(!job.value||major(item)?.keywords?.includes(job.value)));
       modes.replaceChildren(...['院校','专业'].map(value=>{
@@ -540,7 +558,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         if(o.review)saved.append(button('查看志愿表',o.review));
         (row||list).append(saved);
         trigger?.focus({preventScroll:true});
-        saved.scrollIntoView({block:'nearest'});
+        saved.scrollIntoView({block:'center'});
       }
       if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
     }
@@ -560,6 +578,15 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!signal.aborted)host.replaceChildren(node('p','暂时无法读取招生资料，手动填报仍可使用。'),button('重试',()=>load(year)));
     });
   }
+  function dispose(){
+    if(signal.aborted)return;
+    controller.abort();
+    for(const dialog of host.querySelectorAll('dialog')){
+      if(dialog.open)dialog.close();
+      dialog.remove();
+    }
+  }
+  doc.defaultView?.addEventListener('hashchange',dispose,{once:true,signal});
   load();
-  return ()=>controller.abort();
+  return dispose;
 }
