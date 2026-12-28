@@ -129,6 +129,31 @@ describe('admissions: conflicting edits on separate clients using simulated revi
     await c.choices.refresh();
     return c;
   }
+  for(const [key,edit] of [[profile,local],[plans,a]] as const){
+    it.each([0,1])('requires review after clearing an empty '+key+' at revision %i',async revision=>{
+      const storage=new MemoryStorage();
+      storage.setItem(storageKey('A',key),JSON.stringify({revision,base:null,value:edit,pending:true}));
+      const tombstone={choice_key:key,value:null,revision:revision+1};
+      const c=setup(storage,[tombstone]);
+      c.choices.connect(c.service);await c.choices.refresh();
+      expect(c.rows.get(key)).toEqual(tombstone);
+      expect(c.service.saveChoice).not.toHaveBeenCalled();
+      expect(c.choices.conflict(key)).toMatchObject({local:edit,remote:null,revision:revision+1});
+      expect(c.choices.getItem(key)).toBeNull();
+      c.choices.resolveConflict(key,c.choices.conflict(key),'remote');
+      await c.choices.refresh();
+      expect(c.choices.conflict(key)).toBeNull();
+      expect(c.service.saveChoice).not.toHaveBeenCalled();
+    });
+    it('accepts a new '+key+' made after seeing a cleared revision',async()=>{
+      const c=setup(new MemoryStorage(),[{choice_key:key,value:null,revision:2}]);
+      c.choices.connect(c.service);await c.choices.refresh();
+      c.choices.setItem(key,JSON.stringify(edit));await c.choices.refresh();
+      expect(c.choices.conflict(key)).toBeNull();
+      expect(c.service.saveChoice).toHaveBeenCalledWith(key,edit,2,'A');
+      expect(c.rows.get(key)?.value).toEqual(edit);
+    });
+  }
   it('never splices rank and year; persists the local alternative without writing it back until a decision',async()=>{
     const c=await reconnect(profile,base,local,remote);
     expect(current(c,profile)).toEqual(remote);
@@ -192,6 +217,21 @@ describe('admissions: conflicting edits on separate clients using simulated revi
     expect(c.rows.get(plans)?.value).toEqual(now);
     expect(c.choices.status(plans).phase).toBe('synced');
     expect(c.choices.conflict(plans)).toBeNull();
+  });
+  it.each([['day2','day3'],['day4','day3']])('keeps server time and revision for equivalent additions at %s vs %s',async (early,late)=>{
+    const saved=sheet(b.plans.a.entries,late);
+    const c=await reconnect(plans,start,sheet(a.plans.a.entries,early),saved);
+    expect(current(c,plans)).toEqual(saved);
+    expect(c.service.saveChoice).not.toHaveBeenCalled();
+    expect(c.rows.get(plans)).toEqual({choice_key:plans,revision:2,value:saved});
+  });
+  it('does not discard a genuine local change made alongside a duplicate',async()=>{
+    const mine=sheet({...a.plans.a.entries,e1:{...entry,note:'本机真实修改'}},'2026-12-28T08:00:00.000Z');
+    const saved=sheet(b.plans.a.entries,'2026-12-28T08:56:00.000Z');
+    const c=await reconnect(plans,start,mine,saved);
+    const expected=sheet({...saved.plans.a.entries,e1:{...entry,note:'本机真实修改'}},'2026-12-28T08:56:00.000Z');
+    expect(current(c,plans)).toEqual(expected);
+    expect(c.service.saveChoice).toHaveBeenCalledWith(plans,expected,2,'A');
   });
   it('keeps disjoint notes and additions, including a same-name direction in a separate group',async()=>{
     const note={...entry,note:'另一台已核对'};

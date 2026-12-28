@@ -108,11 +108,26 @@ function mergeRows(sheet:Dict,before:Dict,local:Dict,remote:Dict,merged:Dict,sam
   return entries;
 }
 
+// The stored version already represents identical intent. Keep its IDs,
+// timestamp and revision even when the offline device clock is ahead.
+function reconciledSheet(draft:Dict,remote:Dict,same:Equal){
+  const {updatedAt:localTime,...content}=draft;
+  const {updatedAt:serverTime,...stored}=remote;
+  if(same(content,stored))return remote;
+  // Genuine edits use the latest of the two canonical UTC times emitted by the editor.
+  const iso=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v);
+  if(iso(serverTime)&&iso(localTime)&&serverTime>localTime)return {...draft,updatedAt:serverTime};
+  return draft;
+}
+
 function sameSheet(sheet:Dict){
   return [sheet.id,sheet.createdAt,scope(sheet)];
 }
 export function reconcileChoices(key:string,base:unknown,mine:unknown,theirs:unknown,combined:unknown,same:Equal):Decision{
   if(same(mine,base)||same(mine,theirs))return choose(theirs);
+  // The caller supplies only newer remote revisions. Null here is an explicit
+  // clear, even when the previous value was also empty.
+  if(theirs===null)return review(theirs);
   if(same(theirs,base))return choose(mine);
   if(key==='gaojiu:admissions-profile:1')return review(theirs);
   if(key!=='gaojiu:admissions-plans:1')return choose(combined);
@@ -131,7 +146,7 @@ export function reconcileChoices(key:string,base:unknown,mine:unknown,theirs:unk
        !object(old.entries)||!object(a.entries)||!object(b.entries)||!object(target.entries))return review(theirs);
     const entries=mergeRows(target,old.entries,a.entries,b.entries,target.entries,same);
     if(!entries)return review(theirs);
-    plans[id]={...target,entries};
+    plans[id]=reconciledSheet({...target,entries},b,same);
   }
   if(Object.values(plans).filter(Boolean).length>30||
      (typeof combined.activeId==='string'&&combined.activeId&&!field(plans,combined.activeId)))return review(theirs);

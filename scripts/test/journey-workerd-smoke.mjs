@@ -58,8 +58,10 @@ try{
   assert.equal((await read('admissions')).records.decision[0].data.major,'仅限本地的电气专业');
   assert.equal((await read('career')).records.decision,undefined);
   const rows=await db.prepare('SELECT count(*) AS n FROM admission_workspaces').first();assert.equal(rows.n,1);
-  await call({op:'mutate',domain:'admissions',expectedRevision:1,commandId:randomUUID(),command:{type:'domain.clear',data:{confirm:true}}});
-  assert.equal((await db.prepare('SELECT count(*) AS n FROM admission_workspaces').first()).n,0);
-  await verifyAdmissionsClients({owner,call,dispatch});
+  const clear=async()=>{
+    await call({op:'mutate',domain:'admissions',expectedRevision:1,commandId:randomUUID(),command:{type:'domain.clear',data:{confirm:true}}});
+    assert.equal((await db.prepare('SELECT count(*) AS n FROM admission_workspaces').first()).n,0);
+  };
+  await verifyAdmissionsClients({owner,call,dispatch,clear});
   console.log('workerd and D1: migrations, health, signed PostgREST, write, replay, separate domains, physical clear passed; Miniflare '+require('miniflare/package.json').version);
 }finally{try{await runtime?.dispose();}finally{await pg.stop();}}

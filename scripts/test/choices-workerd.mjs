@@ -6,19 +6,20 @@ import {chromium} from 'playwright';
 // Two isolated browser stores. Only auth/session discovery and the unrelated
 // ordinary choices list are synthesized. Every admissions read, CAS and retry
 // goes through the built account adapter and the local workerd / D1 / PG stack.
-export async function verifyAdmissionsClients({owner,call,dispatch}){
+export async function verifyAdmissionsClients({owner,call,dispatch,clear}){
   const profile='gaojiu:admissions-profile:1',plans='gaojiu:admissions-plans:1';
   const first={province:'湖南',year:'2026',subjects:['物理','化学','生物'],track:'新高考选科',
     batch:'本科批',examType:'普通类',score:'600',rank:'18876',scoreMode:'estimate'};
   const start={activeId:'a',plans:{a:{province:'湖南',year:'2026',id:'a',name:'双端演练',
     createdAt:'2026-12-28T07:00:00.000Z',updatedAt:'2026-12-28T07:00:00.000Z',entries:{}}}};
   const read=async key=>(await call({op:'legacy.read'})).choices.find(x=>x.choice_key===key);
-  for(const [key,value] of [[profile,first],[plans,start]]){
-    // domain.clear in the enclosing test advanced both legacy tombstones.
-    assert.deepEqual(await read(key),{choice_key:key,revision:1,value:null});
-    const result=await call({op:'legacy.save',key,value,expectedRevision:1,commandId:randomUUID()});
-    assert.equal(result.revision,2);
-    assert.deepEqual((await read(key)).value,value);
+  async function seedAfterClear(){
+    for(const [key,value] of [[profile,first],[plans,start]]){
+      assert.deepEqual(await read(key),{choice_key:key,revision:1,value:null});
+      const result=await call({op:'legacy.save',key,value,expectedRevision:1,commandId:randomUUID()});
+      assert.equal(result.revision,2);
+      assert.deepEqual((await read(key)).value,value);
+    }
   }
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const base='https://client.test/',endpoint=base+'api/journey/v4';
@@ -30,7 +31,7 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
     const p=await browser.newPage({viewport:{width:which==='A'?375:1280,height:812},serviceWorkers:'block'});
     p.setDefaultTimeout(12000);
     p.on('pageerror',e=>errors.push(e.message));
-    await p.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
+    await p.clock.setFixedTime(new Date(which==='B'?'2026-12-28T08:56:00Z':'2026-12-28T08:00:00Z'));
     await p.addInitScript(id=>{
       const session={user:{id,email:'synthetic@example.test'},access_token:'isolated-test-only'};
       window.GAOJIU_CLOUD={url:location.origin,publishableKey:'local',journeyUrl:location.origin+'/api/journey/v4'};
@@ -65,11 +66,42 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
     });
     await p.goto(base+'#admissions/plans');
     await refresh(p);
-    assert.deepEqual(await snapshot(p,profile),first);
-    assert.deepEqual(await snapshot(p,plans),start);
+    assert.deepEqual(await snapshot(p,profile),which==='empty'?null:first);
+    assert.deepEqual(await snapshot(p,plans),which==='empty'?null:start);
     return p;
   }
   try{
+    // A first offline edit can race an explicit account clear of previously empty data.
+    const fresh=await client('empty');
+    await fresh.context().setOffline(true);
+    await fresh.waitForFunction(()=>!navigator.onLine);
+    const edits=[[profile,first,'高考信息'],[plans,start,'志愿表']];
+    for(const [key,value] of edits){
+      await fresh.evaluate(([k,v])=>GaojiuChoices.setItem(k,JSON.stringify(v)),[key,value]);
+      assert.deepEqual(await snapshot(fresh,key),value);
+      assert.equal((await read(key))?.revision??0,0);
+    }
+    await clear();
+    await fresh.context().setOffline(false);
+    await fresh.waitForFunction(()=>navigator.onLine);
+    await refresh(fresh);
+    assert.deepEqual(saves.filter(x=>x[3]===200),[],'stale offline edit must never overwrite a newer clear');
+    for(const [key,value,label] of edits){
+      assert.deepEqual(await read(key),{choice_key:key,value:null,revision:1});
+      const conflict=await fresh.evaluate(k=>GaojiuChoices.conflict(k),key);
+      assert.deepEqual(conflict.local,value);assert.equal(conflict.remote,null);
+      await button(fresh.locator('[data-ad-conflict="'+label+'"]'),'核对两版').click();
+      const dialog=fresh.getByRole('dialog',{name:'核对'+label,exact:true});
+      assert.match(await dialog.innerText(),/该版没有保留记录/);
+      await button(dialog,'保留已同步版').click();
+      await button(dialog,'确认选择').click();await refresh(fresh);
+      assert.equal(await snapshot(fresh,key),null);
+      assert.equal(await fresh.evaluate(k=>GaojiuChoices.conflict(k),key),null);
+    }
+    assert.deepEqual(saves.filter(x=>x[3]===200),[]);
+    await fresh.context().close();
+    console.log('Empty to cleared revision for both offline admissions records, no automatic republishing, confirmed empty copies.');
+    await seedAfterClear();
     const a=await client('A'),b=await client('B');
     const race=async(key,update,expected=2)=>{
       const startAt=saves.length;
@@ -90,7 +122,9 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
       await button(picker,'保存志愿').click();
       await p.locator('.rec-saved').waitFor();
     });
-    const remote=(await read(plans)).value;
+    const sameMajor=await read(plans),remote=sameMajor.value;
+    assert.equal(sameMajor.revision,3,'an equivalent save must not write a fourth revision');
+    assert.equal(remote.plans.a.updatedAt,'2026-12-28T08:56:00.000Z');
     const rows=Object.values(remote.plans.a.entries).filter(Boolean);
     assert.equal(rows.length,1,'simultaneous saves must not duplicate the major');
     assert.deepEqual([rows[0].schoolId,rows[0].groupCode,rows[0].planMajor],['whu','213','药学(中外合作办学)']);
@@ -116,7 +150,7 @@ export async function verifyAdmissionsClients({owner,call,dispatch}){
     await button(compare,'确认选择').click();
     await refresh(a);await refresh(b);
     assert.deepEqual(await read(profile),{choice_key:profile,revision:4,value:mine});
-    assert.deepEqual(saves.filter(x=>x[1]===profile),[['B',profile,2,200],['A',profile,2,409],['A',profile,3,200]]);
+    assert.deepEqual(saves.filter(x=>x[0]!=='empty'&&x[1]===profile),[['B',profile,2,200],['A',profile,2,409],['A',profile,3,200]]);
     for(const p of [a,b]){
       await p.reload();await refresh(p);
       assert.deepEqual(await snapshot(p,profile),mine);
