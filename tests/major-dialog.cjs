@@ -158,6 +158,24 @@ async function exercise(browser,width,height,folder,site){
       }
       await page.setViewportSize({width,height});
     }
+    // Use the real local shards in both completion orders. Public smoke
+    // checks never intercept the admissions data API or delay a response.
+    const slowYear=site||width===1280?'':width===375?'2024':'2025';
+    if(slowYear){
+      await page.evaluate(year=>{
+        const api=window.GaojiuAdmissionsFacts,read=api.recommendationData.bind(api);
+        let release;
+        const gate=new Promise(resolve=>{release=resolve});
+        api.recommendationData=async(province,y,...args)=>{
+          if(y===year){
+            api.recommendationData=read;
+            window.releaseHistory=release;
+            await gate;
+          }
+          return read(province,y,...args);
+        };
+      },slowYear);
+    }
     const trigger=await open('213');
     const text=await dlg.innerText();
     for(const pattern of [/武汉大学中外合作/,/4201/,/招生人数\s*2/,/专业代码\s*078/,/药学\(中外合作办学\)/,/80,?000/,/色弱/,/色盲/,/奥克兰/])assert.match(text,pattern);
@@ -186,6 +204,27 @@ async function exercise(browser,width,height,folder,site){
     assert.equal(await button(dlg,'加入志愿表').count(),4);
     assert.match(await dlg.innerText(),/招生人数\s*22/);
     assert.ok(await save().isDisabled());
+    const law=card('法学'),status=dlg.locator('.md-history');
+    if(slowYear){
+      await law.getByText(slowYear==='2024'?'2614名':'1958名',{exact:true}).waitFor();
+      assert.match(await status.innerText(),/查询历年专业记录中/);
+      assert.equal(await law.locator('.md-year').count(),2);
+      assert.equal(await law.getByText(slowYear==='2024'?'1958名':'2614名',{exact:true}).count(),0);
+      await shot('pending-'+slowYear);
+    }
+    if(slowYear)await page.evaluate(()=>window.releaseHistory());
+    await status.filter({hasText:/同省同科类同名专业历史参考|查询失败/}).waitFor();
+    assert.doesNotMatch(await status.innerText(),/查询失败/);
+    const byYear=await law.locator('.md-year').evaluateAll(rows=>rows.map(row=>
+      Array.from(row.children).slice(0,3).map(cell=>cell.textContent)
+    ));
+    assert.equal(byYear.length,3);
+    assert.deepEqual(byYear[0],['26年招生2人','最低分—','最低位次—']);
+    for(const [i,prefix,score,rank] of [[1,'25年招生',647,2614],[2,'24年招生',653,1958]]){
+      assert.ok(byYear[i][0].startsWith(prefix));
+      assert.deepEqual(byYear[i].slice(1),['最低分'+score+'分','最低位次'+rank+'名']);
+    }
+    console.log('PASS',width,'法学',slowYear?'延后 '+slowYear:'自然到达',JSON.stringify(byYear));
     await card('法学').getByText(/2614/).first().waitFor();
     assert.match(await card('法学').innerText(),/647.*2614.*653.*1958/s);
     assert.doesNotMatch(await card('法学').innerText(),/26年招生.{0,18}最低分\s*647/);
