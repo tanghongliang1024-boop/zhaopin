@@ -82,3 +82,10 @@
 - 09:58:47 针对独立实测的手填场景，先将扩展的 tests/major-dialog-regressions.cjs 指向 outputs/review426/6876e51 快照，运行前比对 simulation.js Git blob，18 通过 2 失败（manual-red），复现信息与计算科学和手填法学位置都被挤占。
 
 - 09:59:31–10:00:25 同一扩展脚本对修正的 7708fa92 共 20/20 通过（manual6）。撤回后再补、复选、刷新与重开核对各编号，手填法学保持第 2 位及原备注。所有已完成的本轮用例均无跳过。
+
+### 10:02–10:13 候选回归与截图纠正
+
+- 5bc0910，Codex 在同一 Windows 环境复跑 portable6、bundle6、old6、unit6（同 portable3、bundle4、old3、unit3），949 文件、公开资源、类型和架构通过，移动 19/19、Node 43/43、117 文件 3604/3604。独立 review426 以同参数加 numbered 复测原 3105 条组合，0 错序，扩展 27342 条含空位和满额，0 错误。Chrome 操作 6/6，纠错套件 20/20。见 outputs/review426/report-5bc0910.md。selector_sources 两宽各核对 105 项专业，共执行两轮各 1814 个字段断言，各 5 项筛选，210 个章程子窗来源一致，见 outputs/selector-sources/live-5bc0910.md。
+- 独立 selector_qa，见 outputs/selector-qa/r4-ledger.md 和 r5-ledger.md。上一轮三项并发超时同脚本、同时限串行复跑 4/4、6/6、4/4。5bc0910 共 61 项回归和 4 条复选场景通过。手填脚本先误切了目录全名，又忽略手填占位。两次工具失败保留；纠正后同一脚本 d1d4e571 在 6876e51 首败、5bc0910 通过。
+- 10:03–10:09 [API 35 设备](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52206277026) 离线 4/4，旧版至本次候选签名升级 [52207013188](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52207013188) 通过。辅助分支 73a4ef8 仅作探针，不合入产品。独立审查见 outputs/review426/upgrade-73a4ef8.md。此候选未发布，因下述样式修正需要重新签署和测试。
+- #172。开发者逐张查看 r5-flows 的 1280、375 确认提示截图，发现按钮下方大量空白。10:12:14 先给 node tests/major-dialog.cjs 增加几何和命中测试，5bc0910+6b6d5d5d 首轮双标签冲突提示实测底部空白 571 像素，超出 36 像素上限，后续中止（red-prompt）。固定定位四边约束会拉伸自动高度，改用内容高度并保留短屏最大高度。10:12:32 25efac90 在原流程复跑（prompt7），跨页冲突、四种短屏、1280/375/320 各保存和放弃共 11 个居中、底部留白和按钮命中检查通过，手工复看截图。首屏 632292 字节，gzip 173422，镜像 949 通过（size7），命令同 size5 加 node scripts/build/public-mirror.mjs --check。

@@ -29,6 +29,24 @@ async function exercise(browser,width,height,folder,site){
   const dlg=page.getByRole('dialog',{name:/可填专业/});
   const closed=()=>dlg.waitFor({state:'detached'});
   const close=()=>button(dlg,'关闭').click();
+  const checkPrompt=async label=>{
+    const prompt=page.getByRole('dialog',{name:'提示'});
+    await prompt.waitFor();await shot('prompt-'+label);
+    const size=await prompt.evaluate(el=>{
+      const rect=el.getBoundingClientRect(),buttons=[...el.querySelectorAll('button')];
+      return {
+        centered:Math.abs(rect.top+rect.bottom-innerHeight)<3&&Math.abs(rect.left+rect.right-innerWidth)<3,
+        accessible:buttons.length===2&&buttons.every(b=>{
+          const r=b.getBoundingClientRect();
+          return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+            b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        }),
+        blank:Math.round(rect.bottom-buttons.at(-1).getBoundingClientRect().bottom)
+      };
+    });
+    assert.ok(size.centered&&size.accessible&&size.blank>=0&&size.blank<=36,
+      '保存提示应居中贴合内容，两个按钮均可点 '+JSON.stringify(size));
+  };
   const tab=code=>dlg.getByRole('tab',{name:new RegExp(code)});
   const card=name=>dlg.locator('.rec-major').filter({hasText:name});
   const add=name=>button(card(name),'加入志愿表').click();
@@ -94,6 +112,7 @@ async function exercise(browser,width,height,folder,site){
       assert.ok(await save().isDisabled());
       await shot('conflict');
       await close();
+      await checkPrompt('stale');
       await button(page.getByRole('dialog',{name:'提示'}),'放弃并刷新').click();
       await closed();
       await entries.filter({hasText:'法学'}).waitFor();
@@ -133,6 +152,7 @@ async function exercise(browser,width,height,folder,site){
           }),'短屏 '+w+' 控件应可操作 '+await control.innerText());
         }
         await close();
+        await checkPrompt('short-'+w);
         await button(page.getByRole('dialog',{name:'提示'}),'取消').click();
         await closed();
       }
@@ -214,6 +234,7 @@ async function exercise(browser,width,height,folder,site){
     await close();
     const confirm=page.getByRole('dialog',{name:'提示'});
     assert.match(await confirm.innerText(),/已经修改，是否保存/);
+    await checkPrompt('dismiss');
     await button(confirm,'取消').click();
     await closed();
     assert.deepEqual(await stored(),before);
@@ -228,6 +249,7 @@ async function exercise(browser,width,height,folder,site){
     assert.ok(pickerHeight.height<=40,'专业服从与下拉应同一行');
     if(width>=1100)assert.ok((await dlg.locator('.md-more').first().boundingBox()).height<=32,'专业辅助操作不应套用旧版大按钮样式');
     await page.keyboard.press('Escape');
+    await checkPrompt('save');
     await button(confirm,'确定').click();
     await closed();await entries.nth(1).waitFor();
     assert.match(await entries.first().innerText(),/经济学\(数智经济与管理创新班\)/);
