@@ -431,6 +431,58 @@ test('review-profile-owner',320,async({page})=>{
   assert.ok(await btn(form,'保存高考信息').isEnabled());
   assert.deepEqual(await page.evaluate(()=>GaojiuAdmissions.getProfile()),newer);
 });
+for(const [label,down,up,detail,prevent] of [
+  ['fast',90,120,1,true],['held',450,540,1,true],['double',450,540,2,true],
+  ['delayed-double',680,780,2,true],['new-click',900,930,1,false]
+]){
+  test('boundary-'+label,320,async({page,card,dialog,book,shot})=>{
+    await (await whu(page,card,'213')).click();
+    const picker=dialog('可填专业');
+    await btn(picker,'加入志愿表').click();
+    const rect=await btn(picker,'保存志愿').boundingBox();
+    const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+    await page.clock.install({time:new Date('2026-12-28T08:00:00Z')});
+    await page.clock.pauseAt(new Date('2026-12-28T08:00:01Z'));
+    await page.mouse.click(x,y);await page.locator('.rec-saved').waitFor();
+    const after=await book();assert.equal(Object.values(after.plans[after.activeId].entries).filter(Boolean).length,1);
+    await page.clock.runFor(down);
+    const exposed=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('a')?.href,{x,y});
+    assert.equal(exposed,base+'graduate.html');
+    const navigations=[];
+    page.on('request',r=>{if(r.isNavigationRequest())navigations.push(r.url())});
+    await page.mouse.down({clickCount:detail});
+    await page.clock.runFor(up-down);
+    await page.mouse.up({clickCount:detail});
+    if(!prevent||navigations.length)await page.waitForURL('**/graduate.html');
+    await shot('outcome');
+    assert.deepEqual(navigations,prevent?[]:[exposed]);
+    assert.equal(page.url(),prevent?base+'#'+normal:exposed);
+    if(prevent)assert.deepEqual(await book(),after);
+  },{empty:true});
+}
+for(const [what,width] of [['entry',1280],['plan',320]]){
+  test('cross-stale-'+what,width,async({page,open,book,card,dialog,go,shot})=>{
+    const q=await open(),msg='只供复制的合成核验笔记';
+    await page.locator('.ad-entry-form [name=note]').fill(msg);
+    await (await whu(page,card)).click();
+    const picker=dialog('可填专业');
+    await btn(picker.locator('.md-card').filter({hasText:'法学'}),'加入志愿表').click();
+    if(what==='plan')await q.locator('details.ad-delete-plan summary').click();
+    await q.locator(what==='plan'?'[data-ad-delete-plan]':'[data-ad-remove]').click();
+    await page.locator('dialog.md-picker[data-stale]').waitFor();
+    await btn(picker,'关闭').click();await btn(dialog('提示'),'放弃并刷新').click();
+    await picker.waitFor({state:'detached'});await page.locator('.ad-entry').waitFor({state:'detached'});
+    await page.locator('[data-rec-search]').waitFor();
+    const after=await book(),notice=page.locator('[data-orphan-note]');
+    if(what==='plan')assert.equal(after.plans.a,null);else assert.equal(after.plans.a.entries.e2,null);
+    const first=await notice.allInnerTexts();await shot('list');
+    await go(sheetRoute);const second=await notice.allInnerTexts();await shot('sheet');
+    assert.equal(second.length,1);assert.ok(second[0].includes(msg));
+    assert.deepEqual(first,second);
+    await btn(notice,'放弃这份草稿').click();await go(normal);
+    assert.equal(await notice.count(),0);assert.deepEqual(await book(),after);
+  },{plan:{...plan,entries:{e2:pharmacy}}});
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{

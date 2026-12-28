@@ -166,6 +166,7 @@
   function loadAdmissions(path) {
     const required=[loadGroup('admissionsCore')];
     if(['schools','school','majors','major','plans','data'].includes(path))required.push(loadGroup('admissionsDirectory'));
+    if(path==='plans'||path==='profile')required.push(loadGroup('admissionsSimulation'));
     if(path==='plans')required.push(loadGroup('admissionsPlans'));
     if(path==='data')required.push(loadGroup('admissionsQuery'));
     if(path==='school')required.push(loadGroup('schoolProfile'));

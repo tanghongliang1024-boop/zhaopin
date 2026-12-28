@@ -170,14 +170,23 @@ export function openMajorDialog(o:Options){
     const view=doc.defaultView;
     if(!view||!event.detail)return;
     const {clientX,clientY}=event;
-    const release=()=>doc.removeEventListener('click',check,true);
+    // Measure the start of the next gesture. A press may end after the
+    // interval and a busy page can deliver a browser-recognized double late.
+    const until=view.performance.now()+500;
+    const near=(e:MouseEvent)=>Math.hypot(e.clientX-clientX,e.clientY-clientY)<=12;
+    let repeatedPress=false;
+    const start=(e:PointerEvent)=>{repeatedPress=near(e)&&view.performance.now()<=until};
     const check=(next:MouseEvent)=>{
-      if(next.detail&&Math.hypot(next.clientX-clientX,next.clientY-clientY)<=12){
+      if(next.detail&&near(next)&&(repeatedPress||next.detail>1||view.performance.now()<=until)){
         next.preventDefault();next.stopImmediatePropagation();
-      }else release();
+        repeatedPress=false;
+        return;
+      }
+      doc.removeEventListener('click',check,true);
+      doc.removeEventListener('pointerdown',start,true);
     };
+    doc.addEventListener('pointerdown',start,true);
     doc.addEventListener('click',check,true);
-    view.setTimeout(release,500);
   }
   function submit(event:MouseEvent){
     if(save.disabled||saving||signal.aborted)return;

@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
    window.GaojiuAdmissionsData={schools:[{id:'1',name:'甲大学',province:'湖南'},{id:'2',name:'乙大学',province:'湖北'}],majors:[{id:'a',name:'软件工程'},{id:'b',name:'数学'}]};
  });
  await page.addStyleTag({path:'admissions.css'});
+ await page.addScriptTag({path:'exam-years.js'});
  await page.addScriptTag({path:'simulation.js'});
  await page.addScriptTag({path:'voluntary.js'});
  await page.addScriptTag({path:'admissions.js'});
