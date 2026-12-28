@@ -229,12 +229,27 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
         click(screen, ".md-tab[data-group=\"213\"]");
         click(screen, ".md-add");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.repeatTap=[];window.addEventListener('click',function tap(e){"
+            + "const a=e.target.closest('a'); const label=e.target.closest('.md-save')?'save':"
+            + "a?.pathname.endsWith('/graduate.html')?'graduate':e.target.tagName;"
+            + "const result={label}; window.repeatTap.push(result);"
+            + "if(window.repeatTap.length===2)window.removeEventListener('click',tap,true);"
+            + "requestAnimationFrame(()=>result.prevented=e.defaultPrevented);},true)",null));
         float[] savePoint = centerOf(screen, ".md-save");
         touch(savePoint);
         // Reuse the original coordinates after the dialog closes. A locator
         // lookup for the second tap would miss click-through to bottom nav.
         awaitPage(screen, "document.querySelector('.rec-saved')");
         touch(savePoint);
+        awaitPage(screen, "window.repeatTap?.length===2 && window.repeatTap[0].label==='save' && window.repeatTap[1].prevented!==undefined");
+        CompletableFuture<String> taps = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.repeatTap", taps::complete));
+        String trace = taps.get(5, TimeUnit.SECONDS);
+        checkpoint("same coordinates: " + trace);
+        org.json.JSONObject repeated = new JSONArray(trace).getJSONObject(1);
+        if (!repeated.getBoolean("prevented")) throw new AssertionError("second tap not intercepted: " + trace);
         awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelectorAll('.ad-entry').length===1 && !" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
             + " && document.querySelector('.ad-entry [name=groupCode]').value==='213'");
         click(screen, open);
