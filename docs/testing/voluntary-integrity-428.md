@@ -19,3 +19,10 @@
 - 16:30:21，首份本地保护提交 a57a680 未推送，先在 5d86c5a 基线上重放为 d26f696。16:30:53–16:31:22，d26f696 + 6e240630af，red-labels 执行 FLOW_ONLY=^(label|double)- node tests/voluntary-integrity.cjs。11 项中 10 败 1 过。旧错年、错批次、历史演练和计划已变更仍声称可填，武大 107 仅手填法学后说可填 4 实际只能新选 3，按法学过滤后无新增仍说 1。手填英语和法学同组，列表显示 1，弹窗及表内两条。另有 375/320 鼠标双击、375 触点二次按下跳转选岗，仅 1280 桌面双击正常。见 red-labels 文本和截图。
 - 16:34:53，#204、#208。把当前清单的可选范围、变更核对和手填重复交给同一组判断，入口、无障碍名称、弹窗均区分查看和可填。已选和回执按实际志愿组统计，包括该组手填项。纠正 tests/recommend.cjs 原来在只读历史与跨省要求“可填专业”的错误预期。已变计划和专项分支也检查“查看专业”。
 - 16:35:03–16:37:49，d26f696 + 1ed365f34b，build-labels 构建和类型通过，green-labels 单独执行 7 个 label- 案例全部通过。reco-labels 执行 node tests/recommend.cjs 两宽通过，actions-labels 执行 node tests/voluntary-actions.cjs 30 项通过，dialog-labels 执行 node tests/major-dialog.cjs 双标签与三宽通过。没有据此放行 #214，另在 Android OfflineJourneyTest 记录同坐标触摸两次后路由及保存条数。
+
+## 连续输入和小屏布局
+
+- 16:38:34 将本地 9c3c64f 与前序更正重放到 #203 的 322f1b9 上，得 2eb447e。16:38:43 发起 Android [52258453426](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52258453426)，API 35 仪器操控两次触摸相同位置。16:42:52 记录原生年级选择及 Back 取消已成功，第二次触摸后重开组时取不到坐标，OfflineJourneyTest.java:240 失败。该失败未单独证明点击目的地。16:47:55 单独推送 b326722 加强设备测试，记录原触摸命中、第二次触摸命中和默认操作是否被阻止。
+- 16:39:11，#214 在成功提交后拦截 500 毫秒内原坐标附近 12px 的重复点击，键盘与不同位置可继续操作，提交失败不启用。16:39:27 build-double-1 构建及类型通过，2eb447e + 8d4f516813 的 double-1 执行 FLOW_ONLY=^double- node tests/voluntary-integrity.cjs，桌面、两组小屏鼠标、触屏模拟全 4 项通过。16:39:37 reg-double-1 执行 node tests/voluntary.cjs，1280/375 通过，320 首组按钮中心 y=584.36 已被底栏挡住。补 [#217](https://github.com/tanghongliang1024-boop/zhaopin/issues/217)。
+- 16:41:25，2eb447e + 482c4bbf3c，red-217 增上沿和下沿点击命中，320 先在原中心断言失败，截图 red-217/320-failed.png。补类别后摘要多一行，收紧文字分隔和窄屏间距。16:42:26 build-217 构建类型通过，green-217 同一文件三宽通过，含三视图、展开、添加、重排、刷新及返回。
+- 16:42–16:44，Codex 在 Chrome 原有[掌上高考](https://mnzy.gaokao.cn/voluntary)标签只读复核已授权模拟表，2/45，213 已填 1、107 已填 2，法学在前、大数据管理与应用在后，专业 3–6 显示添加。另一个[模拟填报](https://mnzy.gaokao.cn/)原标签开始为院校优先，按模式见院校、专业、职业优先。选择专业优先后搜索占位为“专业名称”，冲击和全部院校无结果。切回冲击与院校优先后仍无结果。未修改档案和志愿表。独立旁查 /root/flow428_reference 在原页被主会话占用时仅能打开访客页。现有高就按专业路径对空表和已建表处理不同，有回归测试，原站是否直接写入未获证实，不以本地行为作为一致性依据。

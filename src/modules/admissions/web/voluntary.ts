@@ -121,8 +121,8 @@ export function mount(host:HTMLElement,o:SheetOptions){
   const {catalog,context,state,list,plan}=o;
   const fixed=sheetRules(context),groups=sheetGroups(list,!!fixed);
   const primary=groups.filter(g=>!g.reserve),spares=groups.filter(g=>g.reserve);
-  const profile=[context.province,context.year+'年',context.examType,context.batch,context.subjects?.join(' / '),
-    context.score&&context.score+'分',context.rank&&'位次 '+context.rank].filter(Boolean).join('　');
+  const profile=[context.province,context.year+'年',context.examType,context.batch,context.subjects?.join('/'),
+    context.score&&context.score+'分',context.rank&&'位次 '+context.rank].filter(Boolean).join(' ');
   const details=new Map(list.map(e=>[e,catalog?.lookup(e)]));
   const sequence=(g:Place)=>(g.reserve?'备选':'志愿')+g.position;
   const mainTitle=(e:Entry)=>o.schoolById(e.schoolId)?.name||'院校待核';

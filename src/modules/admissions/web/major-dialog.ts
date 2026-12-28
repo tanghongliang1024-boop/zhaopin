@@ -61,7 +61,7 @@ export function openMajorDialog(o:Options){
     const path=doc.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',iconPaths[name]);svg.append(path);
     return svg;
   }
-  function button(cls:string,label:string,action:()=>void){
+  function button(cls:string,label:string,action:(event:MouseEvent)=>void){
     const b=el('button',cls,label);b.type='button';b.onclick=action;return b;
   }
   function link(label:string,url:string|undefined){
@@ -155,7 +155,22 @@ export function openMajorDialog(o:Options){
   }
   function dispose(){clear()}
   function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
-  function submit(){
+  // A successful commit removes the dialog synchronously. Consume a repeat
+  // tap at that point only, so it cannot activate the control exposed below.
+  function guardRepeat(event:MouseEvent){
+    const view=doc.defaultView;
+    if(!view||!event.detail)return;
+    const {clientX,clientY}=event;
+    const release=()=>doc.removeEventListener('click',check,true);
+    const check=(next:MouseEvent)=>{
+      if(next.detail&&Math.hypot(next.clientX-clientX,next.clientY-clientY)<=12){
+        next.preventDefault();next.stopImmediatePropagation();
+      }else release();
+    };
+    doc.addEventListener('click',check,true);
+    view.setTimeout(release,500);
+  }
+  function submit(event:MouseEvent){
     if(save.disabled||saving||signal.aborted)return;
     const adjustment=adjustLabel.hidden?original:adjust.value as Adjustment;
     const result=editGroup(profile,stored,scope,slots,adjustment,'numbered');
@@ -163,7 +178,7 @@ export function openMajorDialog(o:Options){
     saving=true;update();
     const problem=o.commit(result.next,first());
     if(problem){saving=false;error.textContent=problem;update();return}
-    clear();
+    guardRepeat(event);clear();
   }
   function requestClose(){
     if(!dirty()||readonly){leave();return}
@@ -172,7 +187,7 @@ export function openMajorDialog(o:Options){
     const group=sheetGroups([...stored,entry],!!sheetRules(profile)).find(g=>g.key===unitKey(entry))!;
     const index=(group.reserve?'备选':'志愿')+group.position;
     const cancel=button('md-reset','取消',()=>{prompt.close();if(!stale)leave()});
-    const ok=button('md-save',stale?'放弃并刷新':'确定',()=>{prompt.close();if(stale)leave();else submit()});
+    const ok=button('md-save',stale?'放弃并刷新':'确定',event=>{prompt.close();if(stale)leave();else submit(event)});
     const actions=el('div');actions.append(cancel,ok);
     prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
     box.append(prompt);prompt.onclose=()=>prompt.remove();prompt.showModal();
