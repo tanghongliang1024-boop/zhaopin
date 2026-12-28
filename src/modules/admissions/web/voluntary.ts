@@ -121,7 +121,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   const {catalog,context,state,list,plan}=o;
   const fixed=sheetRules(context),groups=sheetGroups(list,!!fixed);
   const primary=groups.filter(g=>!g.reserve),spares=groups.filter(g=>g.reserve);
-  const profile=[context.province,context.year+'年',context.batch,context.subjects?.join(' / '),
+  const profile=[context.province,context.year+'年',context.examType,context.batch,context.subjects?.join(' / '),
     context.score&&context.score+'分',context.rank&&'位次 '+context.rank].filter(Boolean).join('　');
   const details=new Map(list.map(e=>[e,catalog?.lookup(e)]));
   const sequence=(g:Place)=>(g.reserve?'备选':'志愿')+g.position;
@@ -206,7 +206,12 @@ export function mount(host:HTMLElement,o:SheetOptions){
   actions.append(choose,create,copy,download);tools.append(switcher,actions);
   const summary=el('section','vs-summary'),info=el('div','vs-info');
   const heading=el('div','vs-heading'),title=el('h1','',plan?.name||'我的志愿表');
-  heading.append(title);if(plan)heading.append(iconButton('修改表名称','pen',()=>manage('rename')));
+  heading.append(title);
+  if(plan){
+    const rename=iconButton('修改表名称','pen',()=>manage('rename'));
+    rename.disabled=!o.compatible;
+    heading.append(rename);
+  }
   const titleArea=el('div','vs-title');
   titleArea.append(heading,el('p','',profile));info.append(titleArea);
   const total=el('div','vs-capacity');
@@ -223,7 +228,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   }
   risk.append(bar,labels);info.append(total,risk);summary.append(info);
   const tip=el('div','vs-tip');tip.append(el('strong','','填报提醒'),el('span','',
-    !o.compatible?'这份志愿表的省份或年份和当前高考信息不同，请切换后再编辑。':
+    !o.compatible?'这份志愿表与当前高考信息的省份、年份、批次或类别不同，当前只读，请切换后再编辑。':
     !o.ready?'当前条件可整理意向。模拟推荐限湘鄂赣新高考普通类本科批。':
     !primary.length?'在模拟填报中选择专业，保存后即可在这里核对。':
     !catalog?'暂时无法匹配招生资料，原志愿已保留。请核对高考信息或重试。':

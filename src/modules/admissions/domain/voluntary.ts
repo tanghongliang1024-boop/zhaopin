@@ -1,5 +1,14 @@
 import type {SelectionEntry as Entry} from './major-selection.ts';
 export type SheetProfile={province:string;year:string;batch?:string;examType?:string};
+// Archived sheets predate the two fields. Use the original sheet defaults
+// for those records, never the visitor's newly selected batch or category.
+export function sheetScope(p:SheetProfile){
+  return {province:p.province,year:String(p.year),batch:p.batch??'本科批',examType:p.examType??'普通类'};
+}
+export function sheetMatches(p:SheetProfile,saved:SheetProfile){
+  const a=sheetScope(p),b=sheetScope(saved);
+  return !!p.province&&!!p.year&&!!a.batch&&!!a.examType&&a.province===b.province&&a.year===b.year&&a.batch===b.batch&&a.examType===b.examType;
+}
 export type Place={position:number;reserve:boolean};
 export type Assignment=Place&{key:string};
 export type Unit=Assignment&{items:Entry[]};

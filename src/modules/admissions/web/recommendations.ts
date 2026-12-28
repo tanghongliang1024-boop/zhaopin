@@ -6,7 +6,7 @@ export {examYearChoices} from '../domain/exam-years.ts';
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
 import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';
 import {groupAdjustment,groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
-export {unitKey,sheetGroups,sheetRules,stepChoice} from '../domain/voluntary.ts';
+export {unitKey,sheetGroups,sheetRules,stepChoice,sheetScope,sheetMatches} from '../domain/voluntary.ts';
 import {changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {editManual,planLimit} from '../domain/major-selection.ts';
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};

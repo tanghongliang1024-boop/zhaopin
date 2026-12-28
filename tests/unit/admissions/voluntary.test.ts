@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {sheetGroups,changeSheet,assignSlot,unitKey,sheetRules} from '../../../src/modules/admissions/domain/voluntary.ts';
+import {sheetGroups,changeSheet,assignSlot,unitKey,sheetRules,sheetMatches} from '../../../src/modules/admissions/domain/voluntary.ts';
 import {editManual,conflictedUnits,editGroup,planLimit,type SelectionEntry} from '../../../src/modules/admissions/domain/major-selection.ts';
 
 const hn={province:'湖南',year:'2026',batch:'本科批',examType:'普通类'};
@@ -11,6 +11,13 @@ const original=Object.freeze([a,b,d,c].map(e=>Object.freeze(e)));
 const keys=(rows:readonly SelectionEntry[])=>rows.map(e=>e.id);
 
 describe('湖南按院校专业组填报',()=>{
+ it('只允许省份、年份、批次和类别一致时编辑。老表按原始默认值识别，显式空值不算匹配',()=>{
+  const old={province:'湖南',year:'2026'};
+  expect(sheetMatches(hn,old)).toBe(true);
+  for(const patch of [{year:'2029'},{province:'广东'},{batch:'专科批'},{examType:'艺术类'},{batch:''},{examType:''}])
+   expect(sheetMatches({...hn,...patch},old)).toBe(false);
+  expect(sheetMatches({...hn,batch:'专科批'},{...hn,batch:'专科批'})).toBe(true);
+ });
  it('只有湖南普通本科批本年使用45个主位和10个模拟备选位',()=>{
   expect(sheetRules(hn)).toEqual({primary:45,reserve:10,perGroup:6});
   for(const p of [{year:'2025'},{province:'江西'},{examType:'艺术类'},{batch:'专科批'}])
@@ -164,6 +171,17 @@ describe('主表操作与旧清单',()=>{
    expect(result.next.plans.whu).toEqual(old);
    expect(manageSheets(result.next,'copy-1',{kind:'switch',id:'whu'},setup()).next.activeId).toBe('whu');
    expect(book.activeId).toBe('whu');expect(Object.keys(book.plans)).toEqual(['whu','deleted']);
+ });
+ it('创建记录真实批次和类别，复制继承来源，旧表沿用原始默认，忽略当前画像',()=>{
+   const config={...setup(),profile:{...hn,batch:'专科批',examType:'艺术类',score:'600'}};
+   const created=manageSheets(book,'whu',{kind:'new'},config).next.plans['copy-1'];
+   expect(created).toMatchObject({province:'湖南',year:'2026',batch:'专科批',examType:'艺术类'});
+   expect(created).not.toHaveProperty('score');
+   const legacy=manageSheets(book,'whu',{kind:'copy'},config).next.plans['copy-2'];
+   expect(legacy).toMatchObject(hn);
+   const saved={...book,plans:{whu:{...old,batch:'专科批',examType:'艺术类'}}};
+   expect(manageSheets(saved,'whu',{kind:'copy'},setup()).next.plans['copy-1'])
+    .toMatchObject({province:'湖南',year:'2026',batch:'专科批',examType:'艺术类'});
  });
  it('复制保留专业位和备注，换独立标识，删除标记不复活，不写原表',()=>{
    const copy=manageSheets(book,'whu',{kind:'copy'},setup());
