@@ -32,3 +32,12 @@
 - 16:45:16，2eb447e + e474aa3168，red-nav 执行 FLOW_ONLY=^navigation- node tests/voluntary-integrity.cjs。4 败 4 过。后退能释放弹窗和滚动，但前进丢失未保存选择，含关闭确认、院校详情和从志愿表重置。未改、主动放弃、换身份及换版本不恢复均通过。#211 是高就防止草稿丢失的修正，掌上高考只观察到弹窗主动关闭和切组规则，浏览器历史前进未取得依据。
 - 16:49:00，浏览器历史只附随机标识，标签页内存保留最后一份被导航打断的选择。回到同一历史项时检查身份、档案、整份表和资料版本、计划身份。成功保存、主动取消、跨账号和错版本不可恢复。原有切组丢弃临时选项不变，未提供跨刷新或关闭标签页的草稿恢复。
 - 16:49:06–16:49:54，cb71b91 + dce8f1a07c。nav-build1 构建和 tsc --noEmit 通过。nav-ui1 同一八项全过，reg-nav-1 执行 node tests/major-dialog-regressions.cjs 20 过。16:50:09–16:51:32，flow-all1 不设分组过滤完整执行 node tests/voluntary-integrity.cjs，28/28。flow-quick1 执行 node scripts/test/architecture.mjs、node scripts/build/public-mirror.mjs --check、node node_modules/vitest/vitest.mjs run tests/unit/admissions，架构、951 文件及 21 个文件 371 项通过，flow-guest1 执行 node tests/mock-choice.cjs 通过。无跳过，原有其他受影响回归和正式独立审查另记于 PR。
+
+## 首审发现及更正
+
+- 16:48–16:54，Android API 35 同一触摸脚本，b326722 [52259867284](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52259867284) 失败，日志确认第二次触摸后实际进入 graduate.html。cb71b91 [52259944934](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52259944934) 通过，设备日志首击 save 正常，第二击确实命中 graduate，默认跳转被阻止。以上未代替最终 APK 验证。
+- 16:51:30–16:54:01，前述 dce8f1a07c 与提交 47b4649（提交时仅续写记录，产品相同），flow-regular1 执行 node tests/voluntary.cjs 三宽，flow-actions1 执行 node tests/voluntary-actions.cjs 30 项，flow-grade1 执行 node tests/exam-changes.cjs 14 项，flow-grade2 执行 node tests/exam-grade.cjs 三宽，flow-dialog1 执行 node tests/major-dialog.cjs 三宽和双标签，flow-reco1 执行 node tests/recommend.cjs 两宽，通过。
+- 16:54–17:07，/root/flow428_audit 在固定 47b4649 独立复测七项历史问题，详见 outputs/flow428-audit/review47b/README.md。含触点、分组和回显，1920、1280、375、320 逐项看三专业的代码、学费、学制、人数和已收录分年数据。探针起初 6 个等待目标和 4 个缩写口径错误均保留。/root/flow428_review 正式审查代码及测试，复跑 28/28，另有四项实测阻塞，首轮不能通过。见 outputs/flow428-review/scope-02、other-01、other-base。江西计数属本轮回归。
+- 17:01:56–17:02:35，47b4649，review-red1 运行 FLOW_ONLY=^review- node tests/voluntary-integrity.cjs，3 过 5 败。#219 按学科和按专业单卡恢复后可选组扩大。#222 无组号同卡选非首项或多项少计一条。#223 跨页删目标后无旧稿出口。指定位置从首页进入仍通过，依独立复现改由高考信息往返三次，review-red2 两例均失败，#221 备选 10 提示和取消入口消失。
+- 17:03:10，按原候选计划身份恢复同校范围，在导航渲染前载入位置，按弹窗实际覆盖的正式填报单位统计，已删项核验笔记允许核对后放弃。review-build1 构建及类型通过，review-green1 7 过 1 败，已删笔记重复显示两次。17:04:03–17:04:50，人工触发 ownerChanged 的聚焦控件反例，owner-red 笔记、owner-red2 高考信息两项失败。#224 重建页面使旧控件同步触发失焦变更，重新采集已清理的草稿。该试验为 UI 身份事件，未使用生产账号，不能证明真实服务的权限性质。
+- 17:05:04–17:07:08，47b4649 + 94bddbb6c5，重建 DOM 时不再接收旧控件变更。review-green2 同一过滤器 10/10，flow-new-all 完整 38/38，flow-new-mock 旧清单通过，flow-new-profile 高考信息 14/14，flow-new-grade 三宽通过，均无跳过。其他回归、独立复审以及最终提交见 PR。

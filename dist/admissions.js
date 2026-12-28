@@ -234,6 +234,7 @@
   const profileIssue=p=>GaojiuSimulation.subjectError(p.province,p.track,Array.isArray(p.subjects)?p.subjects:[]);
   let displayedPlan='',displayedTarget='';
   function plansView(p) {
+    retainRemovedNotes();
     const store=plansState(), all=plans(), plan=currentPlan(store), list=entries(plan);
     const target=JSON.stringify([plan?.id,plan?.province,plan?.year,plan?.createdAt]);
     if(displayedTarget&&target!==displayedTarget){ui.drafts.clear();ui.sheet=null;}
@@ -280,7 +281,7 @@
   }
   function captureDraft(form) {
     const key=formKey(form);if(!key)return;
-    ui.drafts.set(key,{source:profileSources.get(form),values:formValues(form),baseline:ui.drafts.get(key)?.baseline||formValues(form,true)});
+    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),baseline:ui.drafts.get(key)?.baseline||formValues(form,true)});
   }
   function planDraftChanged(form){
     if(!form.dataset.entryForm&&form.id!=='ad-rename-plan')return false;
@@ -307,6 +308,33 @@
       next?.querySelector('input:not([readonly])')?.focus();
     };
     alert.append(reload);form.append(alert);
+  }
+  const removedNotes=new Map();
+  function retainRemovedNotes(){
+    if(!ui.planId||!ui.drafts.size)return;
+    const plan=plansState().plans?.[ui.planId];
+    for(const [key,draft] of ui.drafts){
+      if(!draft.entry||plan?.entries?.[draft.entry])continue;
+      removedNotes.set(id(),{group:draft.values.groupCode?.[0],note:draft.values.note?.[0]});
+      ui.drafts.delete(key);
+    }
+  }
+  function displayRemovedNotes(){
+    const nav=root.querySelector('.vs-nav');
+    if(!nav)return;
+    for(const [key,draft] of removedNotes){
+      const box=document.createElement('section');
+      box.setAttribute('data-orphan-note','');
+      box.className='ad-notice';box.setAttribute('role','status');
+      box.textContent='其他页面已删除该志愿。以下草稿仅供复制，未写回已删除的志愿。';
+      const text=document.createElement('p');
+      text.style.overflowWrap='anywhere';
+      text.textContent='组号 '+(draft.group||'未填写')+' · 笔记 '+(draft.note||'未填写');
+      const discard=document.createElement('button');
+      discard.className='ad-secondary';discard.type='button';discard.textContent='放弃这份草稿';
+      discard.onclick=()=>{removedNotes.delete(key);box.remove()};
+      box.append(text,discard);nav.after(box);
+    }
   }
   function restoreDrafts() {
     for(const form of root.querySelectorAll('form')){
@@ -365,6 +393,20 @@
         &&JSON.stringify(profile)===JSON.stringify(getProfile())&&window.GaojiuChoices.status?.(keys.plans)?.owner===owner
         &&(plan?plan.id===ui.planId&&sameTarget():!ui.planId&&!currentPlan(plansState()));
     }
+    // Only an opaque handle travels in browser history. Keep one draft in
+    // this tab, bound to its original history entry, owner, profile and book.
+    const hash=location.hash;
+    const token=history.state?.majorSelection||id();
+    if(!history.state?.majorSelection)history.replaceState({...history.state,majorSelection:token},'');
+    const previous=ui.interrupted;
+    const resume=previous?.token===token&&previous.hash===hash&&previous.owner===owner
+      &&previous.target===target&&previous.book===originalBook?previous.draft:undefined;
+    if(previous?.token===token){
+      ui.interrupted=null;
+      if(resume){
+        options.filters=previous.filters;options.place=previous.place;
+      }
+    }
     const context=canAdd||!plan?profile:GaojiuSimulation.sheetScope(plan);
     GaojiuVoluntary.tabs(tabs,{mode,context,list,place:options.place,
       cancel:()=>{delete options.place;render();},
@@ -393,20 +435,6 @@
         }});
     }
     if(!host||!ready||!facts()?.recommendationData||sheet&&(!canAdd||!list.length)){if(sheet)showSheet(null);return;}
-    // Only an opaque handle travels in browser history. Keep one draft in
-    // this tab, bound to its original history entry, owner, profile and book.
-    const hash=location.hash;
-    const token=history.state?.majorSelection||id();
-    if(!history.state?.majorSelection)history.replaceState({...history.state,majorSelection:token},'');
-    const previous=ui.interrupted;
-    const resume=previous?.token===token&&previous.hash===hash&&previous.owner===owner
-      &&previous.target===target&&previous.book===originalBook?previous.draft:undefined;
-    if(previous?.token===token){
-      ui.interrupted=null;
-      if(resume){
-        options.filters=previous.filters;options.place=previous.place;
-      }
-    }
     const mountOptions={
       resume,suspend:draft=>{
         if(location.hash!==hash&&window.GaojiuChoices.status?.(keys.plans)?.owner===owner)
@@ -497,8 +525,13 @@
     const planning=route.path==='admissions/plans';
     root.classList.toggle('vs-plans',planning);
     const summary=ui.notice&&!ui.error?status()+profileCard():profileCard()+status();
-    root.innerHTML=nav(route.path)+(planning&&sheetView()?'':summary)+body;
+    // Detaching a focused control fires a final change event synchronously.
+    // A disposed form must not repopulate a cleared draft (especially on sign-out).
+    ui.replacing=true;
+    try{root.innerHTML=nav(route.path)+(planning&&sheetView()?'':summary)+body;}
+    finally{ui.replacing=false;}
     restoreDrafts();
+    if(planning)displayRemovedNotes();
     const profile=root.querySelector('#ad-profile-form');
     if(profile){
       profileSources.set(profile,source);
@@ -671,6 +704,7 @@
     if(!query&&input.name==='majorSearch')select.options[0].text='专业待确定';
   }
   root.addEventListener('input',event=>{
+    if(ui.replacing)return;
     if(event.target.matches('#ad-add-entry input[type=search]'))filterChoices(event.target);
     if(event.target.id==='ad-search'){ui.page=1;ui.query=event.target.value;renderResults(routeInfo().path.split('/')[1]);}
     else if(event.target.closest('form')){
@@ -692,6 +726,7 @@
     }
   });
   root.addEventListener('change',event=>{
+    if(ui.replacing)return;
     const el=event.target;
 
     if(el.id==='ad-region-filter')ui.province=el.value;
@@ -728,7 +763,8 @@
       }
       return;
     }
-    if(event.detail?.ownerChanged){ui.interrupted=null;displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
+    if(!event.detail?.ownerChanged)retainRemovedNotes();
+    if(event.detail?.ownerChanged){removedNotes.clear();ui.interrupted=null;displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
     else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
     else if(!event.detail?.keys||event.detail.keys.includes(keys.plans))ui.planId=plansState().activeId||'';
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}

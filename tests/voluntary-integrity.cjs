@@ -315,6 +315,122 @@ for(const [state,width] of [['clean',375],['dirty',1280],['confirm',320],['detai
     assert.deepEqual(await book(),saved);
   },state==='reset'?{sheet:true}:{empty:true});
 }
+for(const how of ['discipline','single-major','reserve','reserve-cancel','sheet']){
+  test('review-restore-'+how,how==='reserve'?1280:320,async({page,card,row,book,nav,dialog,shot,go})=>{
+    const dialogBox=dialog('可填专业'),tabs=()=>dialogBox.getByRole('tab').evaluateAll(bs=>bs.map(b=>b.dataset.group));
+    const reselect=async()=>{
+      const target=await whu(page,card,'213');
+      await target.click();await btn(dialogBox,'加入志愿表').click();
+    };
+    const reserve=how.startsWith('reserve');
+    if(reserve){
+      await page.goto(base+'#admissions/profile');await page.locator('#ad-profile-form').waitFor();
+      await go(normal);
+      await go(sheetRoute);
+      await btn(row(10,true),'添加').click();
+      await page.locator('.vs-place').filter({hasText:'正为备选10'}).waitFor();await reselect();
+    }else if(how==='sheet'){
+      await btn(row(1),'修改专业').click();
+      await btn(dialogBox.locator('.md-card').filter({hasText:'大数据管理与应用'}),'加入志愿表').click();
+    }else if(how==='single-major'){
+      await btn(page,'按专业').click();await page.locator('[data-rec-search]').fill('药学(中外合作办学)');
+      const first=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'213 组'});
+      await btn(first,'加入志愿表').click();await btn(dialogBox,'加入志愿表').click();
+    }else{
+      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption('法学');
+      await (await whu(page,card)).click();await btn(dialogBox,'加入志愿表').click();
+    }
+    const original=await book(),before=await tabs();
+    if(how==='discipline')assert.deepEqual(before,['107']);
+    if(how==='single-major')assert.deepEqual(before,['213']);
+    const rewind=reserve?['.vs-summary','[data-rec-search]','#ad-profile-form']:['#portalApp'];
+    const forward=reserve?['[data-rec-search]','.vs-summary','[data-rec-search]']:[how==='sheet'?'.vs-summary':'[data-rec-search]'];
+    for(const selector of rewind){await page.goBack();await page.locator(selector).waitFor()}
+    for(const selector of forward){await page.goForward();await page.locator(selector).waitFor()}
+    await dialogBox.waitFor();await shot('restored');
+    assert.deepEqual(await book(),original);
+    assert.deepEqual(await tabs(),before,'恢复时不可放大或缩小原入口能切换的组');
+    if(how==='discipline'){
+      assert.deepEqual(await dialogBox.locator('.md-name').allTextContents(),['法学']);
+      assert.equal(await page.getByRole('combobox',{name:'学科门类',exact:true,includeHidden:true}).inputValue(),'法学');
+    }
+    if(reserve){
+      const hint=page.locator('.vs-place');
+      assert.match((await hint.allInnerTexts()).join(''),/正为备选10.*取消指定位置/s);
+      if(how==='reserve-cancel'){
+        await btn(dialogBox,'关闭').click();await btn(dialog('提示'),'取消').click();
+        await btn(hint,'取消指定位置').click();await hint.waitFor({state:'detached'});
+        await reselect();
+      }
+    }
+    await btn(dialogBox,'保存志愿').click();await dialogBox.waitFor({state:'detached'});
+    const result=await book(),entries=Object.values(result.plans[result.activeId].entries).filter(Boolean);
+    if(reserve){
+      const e=entries.find(e=>e.groupCode==='213');
+      assert.equal(!!e.reserve,how==='reserve');
+      if(how==='reserve')assert.equal(e.sheetPosition,10);
+      await btn(nav,how==='reserve'?'志愿表(1)':'志愿表(2)').click();
+      await btn(row(how==='reserve'?10:2,how==='reserve'),'已填专业1').waitFor();
+    }else assert.deepEqual(entries.map(e=>e.groupCode),how==='sheet'?['107','107']:[how==='discipline'?'107':'213']);
+  },{empty:['discipline','single-major'].includes(how),sheet:how==='sheet',plan:{...plan,entries:{e1:law}}});
+}
+for(const [part,width,majors] of [['transport',1280,['交通运输']],['both',320,['交通工程','交通运输']]]){
+  test('review-unnumbered-'+part,width,async({page,book,card,dialog,go,shot})=>{
+    await page.locator('[data-rec-search]').fill('长沙理工大学');
+    const item=card('');await item.click();const picker=dialog('可填专业');
+    for(const name of majors)await btn(picker.locator('.md-card').filter({has:btn(page,name)}),'加入志愿表').click();
+    assert.match(await picker.locator('.md-count').innerText(),new RegExp('已选 '+majors.length+' 个专业'));
+    await btn(picker,'保存志愿').click();await page.locator('.rec-saved').waitFor();
+    const message=await page.locator('.rec-saved').innerText();await shot('feedback');
+    const result=await book();
+    assert.deepEqual(Object.values(result.plans[result.activeId].entries).filter(Boolean).map(e=>e.planMajor),majors);
+    await go(sheetRoute);assert.equal(await page.locator('.vs-main .vs-expand').count(),majors.length);
+    assert.ok(message.includes(' · '+majors.length+' 个专业'),message);
+  },{profile:{province:'江西'},empty:true});
+}
+test('review-deleted-note',375,async({page,book,open,go,shot,dialog,sheet})=>{
+  const b=await open();
+  const text='核对专业方向：本机草稿';
+  await page.locator('.ad-entry-form [name=note]').fill(text);
+  await b.locator('[data-ad-remove]').click();
+  await page.locator('.ad-entry').waitFor({state:'detached'});
+  const before=await book();
+  assert.equal(before.plans.a.entries.e1,null);
+  const notice=page.locator('[data-orphan-note]');
+  assert.ok((await notice.allInnerTexts()).join('').includes(text),'已移除条目的旧笔记仍能核对');
+  await go(sheetRoute);await notice.scrollIntoViewIfNeeded();await shot('deleted');
+  await btn(notice,'放弃这份草稿').click();await notice.waitFor({state:'detached'});
+  assert.deepEqual(await book(),before);
+  await btn(sheet,'新建').click();await btn(dialog('新建志愿表'),'确定').click();
+  await dialog('新建志愿表').waitFor({state:'detached'});
+  const result=await book();assert.deepEqual(result.plans.a,before.plans.a);
+  assert.notEqual(result.activeId,'a');assert.deepEqual(result.plans[result.activeId].entries,{});
+},{plan:{...plan,entries:{e1:law}}});
+test('review-note-owner',375,async({page,book,shot})=>{
+  const note=page.locator('.ad-entry-form [name=note]');await note.fill('上个身份的未提交内容');
+  const next={...plan,name:'另一用户表',entries:{e1:{...law,note:'新用户的已存笔记'}}};
+  await page.evaluate(({key,next})=>{
+    GaojiuChoices.setItem(key,JSON.stringify({activeId:'a',plans:{a:next}}));
+    document.dispatchEvent(new CustomEvent('gaojiu:choices-changed',{detail:{ownerChanged:true}}));
+  },{key,next});
+  await shot('owner');
+  assert.equal(await note.inputValue(),'新用户的已存笔记');
+  assert.equal(await page.locator('[data-orphan-note]').count(),0);
+  assert.deepEqual((await book()).plans.a,next);
+},{plan:{...plan,entries:{e1:law}}});
+test('review-profile-owner',320,async({page})=>{
+  await page.goto(base+'#admissions/profile');
+  const form=page.locator('#ad-profile-form');
+  await form.locator('[name=score]').fill('601');
+  const newer={...profile,province:'广东',year:'2029',score:'580',rank:''};
+  await page.evaluate(({profileKey,newer})=>{
+    GaojiuChoices.setItem(profileKey,JSON.stringify(newer));
+    document.dispatchEvent(new CustomEvent('gaojiu:choices-changed',{detail:{ownerChanged:true}}));
+  },{profileKey,newer});
+  assert.deepEqual(await form.evaluate(f=>['province','year','score','rank'].map(k=>f.elements[k].value)),['广东','2029','580','']);
+  assert.ok(await btn(form,'保存高考信息').isEnabled());
+  assert.deepEqual(await page.evaluate(()=>GaojiuAdmissions.getProfile()),newer);
+});
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{

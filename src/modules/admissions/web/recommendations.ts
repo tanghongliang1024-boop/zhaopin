@@ -18,7 +18,7 @@ export type SheetCatalog={
     warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:(plan:Fact,year:number)=>Promise<ReturnType<typeof majorYear>>;
 };
-type Interrupted={selection:PendingSelection;fromList:boolean;version:string};
+type Interrupted={scope:string[];selection:PendingSelection;fromList:boolean;version:string};
 type Options={
   resume?:Interrupted;
   suspend?:(draft:Interrupted)=>void;
@@ -462,6 +462,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return cards;
     }
     const readOnlyReason=reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年且批次和类别相符的志愿表后可加入。':'';
+    function planKey(item:Item){
+      const p=item.plan;
+      return JSON.stringify([p.schoolName,p.schoolCode,p.batch,p.admissionType,p.groupCode,p.id,p.majorName]);
+    }
     function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement,fromList=false,resume?:PendingSelection){
       const target=rows[0]!,p=target.plan;
       const selected:MajorGroup={items:rows};
@@ -489,12 +493,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,
-        suspend:selection=>o.suspend?.({selection,fromList,version:packet.version}),
+        suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
         rank:myRank,points,
         readonly:readOnlyReason,
-        newPlan:createOnSave,commit:(next,selected)=>{
+        newPlan:createOnSave,commit:(next,selected,scope)=>{
           const active=asEntry(selected);
-          const count=next.filter(x=>unitKey(x)===unitKey(active)).length;
+          const displayed=new Set(scope.map(unitKey));
+          const count=next.filter(x=>displayed.has(unitKey(x))).length;
           if(placed&&o.place&&!fromList&&!selectedByKey.has(unitKey(active))){
             const result=assignSlot(o.entries,next,fixed,{...o.place,key:unitKey(active)});
             if(result.error)return result.error;
@@ -664,7 +669,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!draft||reference||readOnlyReason)return;
       const saved=draft.selection.rows,ids=new Set(saved.map(e=>e.planId));
       const rows=items.filter(i=>ids.has(i.plan.id));
-      const unchanged=draft.version===packet.version&&rows.length===saved.length&&rows.every(item=>{
+      const scope=new Set(draft.scope);
+      const pool=items.filter(item=>scope.has(planKey(item)));
+      const unchanged=pool.length===draft.scope.length&&rows.every(item=>pool.includes(item))&&
+        draft.version===packet.version&&rows.length===saved.length&&rows.every(item=>{
         const row=asEntry(item);
         return saved.some(e=>e.schoolId===row.schoolId&&e.groupCode===row.groupCode&&e.planId===row.planId&&e.planMajor===row.planMajor);
       });
@@ -675,7 +683,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         warning.setAttribute('role','alert');view?.querySelector('.vs-nav')?.after(warning);
         return;
       }
-      launch(rows,items,trigger,draft.fromList,draft.selection);
+      launch(rows,pool,trigger,draft.fromList,draft.selection);
     }
     if(canAdd)o.bindEditor?.(open);
     if(o.sheet){

@@ -12,7 +12,7 @@ type Options={
   resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
-  asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item)=>string;
+  asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item,scope:readonly SelectionEntry[])=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
   warning:(p:Fact)=>string|undefined;proof:(i:Item)=>HTMLElement;historyButton:(i:Item)=>HTMLButtonElement|null;
@@ -185,7 +185,7 @@ export function openMajorDialog(o:Options){
     const result=editGroup(profile,stored,scope,slots,adjustment,'numbered');
     if(result.error){error.textContent=result.error;return}
     saving=true;update();
-    const problem=o.commit(result.next,first());
+    const problem=o.commit(result.next,first(),scope);
     if(problem){saving=false;error.textContent=problem;update();return}
     guardRepeat(event);clear();
   }
