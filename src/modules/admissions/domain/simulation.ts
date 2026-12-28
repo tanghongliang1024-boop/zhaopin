@@ -1,5 +1,5 @@
 import {hunanTrends} from './hn-trend.ts';
-  type Choice = { id?: string; schoolId: string; majorId?: string; groupCode?: string };
+  type Choice = { id?: string; schoolId: string; majorId?: string; groupCode?: string; planId?: string; planMajor?: string };
   export function grouped(province: string, track: string): boolean {
     return ['湖南','湖北','江西'].includes(province) && track === '新高考选科';
   }
@@ -18,12 +18,14 @@ import {hunanTrends} from './hn-trend.ts';
   }
   export function duplicate(list: readonly Choice[], next: Choice): boolean {
     return list.some(item => (!next.id || item.id !== next.id)
-      && item.schoolId === next.schoolId && (item.majorId || '') === (next.majorId || '')
+      && item.schoolId === next.schoolId
+      && (item.planId && next.planId ? item.planId === next.planId
+        : (item.majorId || '') === (next.majorId || '') && (!!item.majorId || (!item.planId && !next.planId)))
       && (item.groupCode || '').trim() === (next.groupCode || '').trim());
   }
   export function audit(list: readonly Choice[]) {
     return { schools: new Set(list.map(item => item.schoolId)).size,
-      majorsPending: list.filter(item => !item.majorId).length,
+      majorsPending: list.filter(item => !item.majorId && !(item.planId && item.planMajor?.trim())).length,
       groupsPending: list.filter(item => !item.groupCode?.trim()).length };
   }
 
@@ -35,6 +37,7 @@ export type Fact = {
   schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
+  majorCode?:string; applicationMajorCode?:string; tuition?:string; studyLength?:string; duration?:string; campus?:string;
   id?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
   groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
@@ -214,7 +217,7 @@ export function specialPlans(rows:Fact[],line:Fact){
   if(!type)return [];
   return rows.filter(r=>r.type==='plan'&&r.level==='major'&&r.year===line.year&&r.province===line.province
     &&r.category===line.category&&r.schoolName===line.schoolName&&r.groupCode===line.groupCode
-    &&r.batch===line.batch&&r.admissionType===type+'计划'&&r.majorName&&Number.isInteger(r.planCount)&&r.planCount!>0);
+    &&(r.batch===line.batch||r.batch==='本科批（普通）')&&r.admissionType===type+'计划'&&r.majorName&&Number.isInteger(r.planCount)&&r.planCount!>0);
 }
 
 export function filingReferences(rows:Fact[],province:string,year:string,category:string,query:string){
