@@ -51,3 +51,8 @@
 - 18:27 起，/root/final428_review 从实际保存开始重放，与预先放置冲突不同。发现原作者测试在查到正确存储和表行后漏看顶部状态，旧保存回执仍能误导用户。选保留另一端、另一端清空或正常同步后再收到更新都能出现，且高考信息也有同类问题。证据 outputs/final428-review/receipt1、grades1。重新阻塞合并。
 - 18:29:02–18:30:08，98f9ad6 + e51994fde8。receipt-red-236 实际点击志愿保存和高考信息保存，等受控服务提交再变更服务端版本。9 过 4 败。receipt-db-red 本地真实 409 后同时显示“已保存”和“有两个版本”。receipt-grade-red 14 过 1 败，两个实际标签页分别保存 2029、2028 后首个页面已显示 2028 仍误报本页保存。补充快返回及解决冲突前切换被拒后的旧提示，85c19f212f 的 receipt-red-236b 为 8 过 6 败。
 - 18:30:25–18:31:26，98f9ad6 + a5621dea44。保存和要求先核对的反馈只在对应资料有效期内展示。收到新值或冲突时撤销旧反馈，保留错误来源与脏草稿。receipt-green-236 的 node tests/admissions-conflict.cjs 14/14，receipt-db-green 隔离服务接收竞争及选择另一组后检查真实回执，receipt-grade-green 的 node tests/exam-changes.cjs 15/15。receipt-quick 的构建、架构、952 文件、严格类型、440 项模块与契约均过，无跳过。命令和原始结果见 outputs/sync428/timeline。
+## 保存失败后的真实可见性 #237
+
+- 18:32–18:38，2ef1376，/root/final428_review 对 #236 原始反例复验通过，另由 /root/sync428_qa 同脚本回归 48/48，#236 的 7 个负对照在 98f9ad6 全败。共用存储时第二标签可能发送相同请求，须按服务拒绝和成功修订分开计数。/root/sync428_review 在复查失败反馈时发现新阻塞 #237。两个独立审查者在隔离 Chrome 实际用自建占用填满存储，点击保存备注，释放临时占用后从另一页改收藏、成绩或同一张表，原错误消失，读回却仍是原稿。见 outputs/sync428-review/quota5/trace.jsonl、outputs/final428-review/quota-before2/evidence.jsonl。保留各角色的首轮结论。
+- 18:36:21–18:38:11，2ef1376。node tests/admissions-conflict.cjs 在存储适配处单次抛 QuotaExceededError。quota-red-237，0c49e40180，14 过 2 败。quota-red-237b，ecad4f6d4a，加入同表其他专业更新后 14 过 3 败。手机截图显示即便原错误出现也离保存按钮很远。quota-red-237c，06441c928c，增加编辑器旁未保存提示、在屏位置和中心不被底栏遮挡的检查，14 过 3 败。原先顶部及写入断言保留。
+- 18:38:28–18:39:41，2ef1376 + 6500e82f9c。失败信息保留在草稿对应表单，更新后重绘提示。收到无关更新不替换保存失败。用户重试成功后清除提示，核对写入恰好一次且保留其他专业。quota-green-237 为 17/17（含受控存储和账号），quota-grade 15/15，quota-quick 构建、架构、镜像、类型及 440 项，quota-real 真实隔离服务均通过。无跳过。原版真实配额探针和受控抛错分开记录，新版独立复审另附 PR。

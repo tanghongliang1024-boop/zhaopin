@@ -285,7 +285,9 @@
   }
   function captureDraft(form) {
     const key=formKey(form);if(!key)return;
-    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),baseline:ui.drafts.get(key)?.baseline||formValues(form,true)});
+    const previous=ui.drafts.get(key);
+    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),
+      baseline:previous?.baseline||formValues(form,true),unsaved:previous?.unsaved});
   }
   function planDraftChanged(form){
     if(!form.dataset.entryForm&&form.id!=='ad-rename-plan')return false;
@@ -340,6 +342,16 @@
       box.append(text,discard);nav.after(box);
     }
   }
+  function unsavedWarning(form){
+    const existing=form.querySelector('[data-unsaved]');
+    if(existing)return existing;
+    const warning=document.createElement('p');
+    warning.dataset.unsaved='';
+    warning.className='ad-notice ad-full';
+    warning.textContent='本次编辑未保存。请检查本机存储空间后重试，离开前请复制保留。';
+    form.append(warning);
+    return warning;
+  }
   function restoreDrafts() {
     for(const form of root.querySelectorAll('form')){
       const snapshot=ui.drafts.get(formKey(form));if(!snapshot)continue;
@@ -349,6 +361,7 @@
         else if(el instanceof HTMLSelectElement)[...el.options].forEach(o=>{o.selected=selected.includes(o.value);});
         else if('value' in el)el.value=selected[0]||'';
       }
+      if(snapshot.unsaved)unsavedWarning(form);
       warnDraft(form);
     }
   }
@@ -594,7 +607,16 @@
     if(!canEdit()){ui.notice='方案已切换，请重新核对。';ui.error=true;render();return;}
     const store=plansState(), plan=currentPlan(store);if(!plan){ui.notice='请先创建一个志愿方案。';ui.error=true;render();return;}
     callback(plan,store);plan.updatedAt=new Date().toISOString();store.activeId=plan.id;
-    if(save(keys.plans,store,message)){if(form)ui.drafts.delete(formKey(form));render();}else updateStatus();
+    if(save(keys.plans,store,message)){
+      if(form)ui.drafts.delete(formKey(form));
+      render();return;
+    }
+    updateStatus();
+    if(form&&!ui.receipt&&formKey(form)){
+      captureDraft(form);
+      ui.drafts.get(formKey(form)).unsaved=true;
+      unsavedWarning(form).scrollIntoView({block:'center'});
+    }
   }
   function updateStatus() {
     const message=root.querySelector('.ei-error');
@@ -812,7 +834,9 @@
       return;
     }
     if(event.detail?.ownerChanged){removedNotes.clear();ui.interrupted=null;displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
-    else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
+    else if(ui.drafts.size){
+      if(!ui.error)ui.notice='账号资料有更新，正在编辑的内容仍在本页，尚未保存。';
+    }
     else if(!event.detail?.keys||event.detail.keys.includes(keys.plans))ui.planId=plansState().activeId||'';
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}
     if(!root.hidden&&(!event.detail?.keys||event.detail.keys.some(k=>Object.values(keys).includes(k))))render();

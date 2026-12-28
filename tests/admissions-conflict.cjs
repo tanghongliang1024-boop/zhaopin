@@ -22,6 +22,9 @@ const cases=[
   ['profile-remote',1280,'admissions/plans','remote'],
   ['plans-local',375,'admissions/plans?view=sheet','local'],
   ['plans-remote',320,'admissions/plans','remote'],
+  ['plans-quota-favorite',375,'admissions/plans','retry'],
+  ['plans-quota-added',320,'admissions/plans','retry'],
+  ['plans-quota-grade',1280,'admissions/plans','retry'],
   ['plans-receipt-fast',375,'admissions/plans','remote'],
   ['plans-receipt-race',375,'admissions/plans','remote'],
   ['plans-receipt-clear',1280,'admissions/plans','remote'],
@@ -36,7 +39,7 @@ const cases=[
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 async function run(browser,[name,width,route,prefer]){
   const sheet=name.startsWith('plans'),key=sheet?skey:pkey;
-  const receipt=name.includes('-receipt-');
+  const receipt=name.includes('-receipt-'),quota=name.startsWith('plans-quota-');
   const cold=name.startsWith('plans-cold');
   const start=cold?coldPlan('原'):sheet?note('原始笔记'):first;
   const local=cold?coldPlan('本机'):sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
@@ -69,13 +72,13 @@ async function run(browser,[name,width,route,prefer]){
     await page.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
     await page.goto(base+'#admissions');
     await page.locator('.ad-profile').waitFor();
-    await page.evaluate(async({key,pkey,start,first,local,remote,receipt})=>{
+    await page.evaluate(async({key,pkey,start,first,local,remote,receipt,quota})=>{
       const c=GaojiuChoices;
       const release=Promise.withResolvers();
-      if(!receipt)localStorage.setItem('gaojiu:account-choices:1:A/'+key,JSON.stringify({revision:1,value:local,base:start,pending:true}));
+      if(!receipt&&!quota)localStorage.setItem('gaojiu:account-choices:1:A/'+key,JSON.stringify({revision:1,value:local,base:start,pending:true}));
       let user='A',subscriber;
       const rows={[pkey]:{choice_key:pkey,revision:1,value:first},[key]:{choice_key:key,revision:2,value:remote}};
-      if(receipt)rows[key]={choice_key:key,revision:1,value:start};
+      if(receipt||quota)rows[key]={choice_key:key,revision:1,value:start};
       const calls=[];
       c.connect({ready:async()=>{},user:()=>({id:user}),subscribe:f=>{subscriber=f;return ()=>{}},
         readChoices:async(id,group)=>id==='A'&&group==='admissions'?structuredClone(Object.values(rows)):[],
@@ -90,6 +93,13 @@ async function run(browser,[name,width,route,prefer]){
           rows[k]={choice_key:k,revision:rev+1,value};return rev+1;
         }});
       await c.refresh();
+      window.testOtherRecord=async grade=>{
+        const changed=grade?pkey:'gaojiu:admissions-favorites:1';
+        const value=grade?{...first,score:'601',rank:'18383'}:{schools:{whu:true},majors:{}};
+        rows[changed]={choice_key:changed,value,revision:2};
+        await c.refresh();
+        return JSON.parse(c.getItem(changed));
+      };
       window.testReceipt=async later=>{
         if(later){release.resolve();await c.refresh()}
         rows[key]={choice_key:key,value:remote,revision:rows[key].revision+1};
@@ -98,10 +108,65 @@ async function run(browser,[name,width,route,prefer]){
       window.testState=()=>({raw:JSON.parse(c.getItem(key)),calls,remote:rows[key].value,phase:c.status(key).phase});
       window.testIncoming=async value=>{rows[key]={choice_key:key,value,revision:rows[key].revision+1};await c.refresh()};
       window.testSwitch=async next=>{user=next;subscriber({id:user});await c.refresh()};
-    },{key,pkey,start,first,local,remote,receipt});
+    },{key,pkey,start,first,local,remote,receipt,quota});
     await page.goto(base+'#'+route);
     const view=page.locator('[data-ad-conflict]');
     const state=()=>page.evaluate(()=>testState());
+    if(quota){
+      const editor=page.locator('.ad-entry-form[data-entry-form=n]');
+      const input=editor.locator('[name=note]'),save=button(editor,'保存备注');
+      const text='空间不足，尚未写入的本机笔记';
+      assert.equal(await input.inputValue(),'原始笔记');
+      await input.fill(text);
+      await page.evaluate(key=>{
+        const set=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(k,v){
+          if(k==='gaojiu:account-choices:1:A/'+key){
+            Storage.prototype.setItem=set;
+            throw new DOMException('容量测试','QuotaExceededError');
+          }
+          return set.call(this,k,v);
+        };
+      },key);
+      await save.click();
+      const failure=page.locator('.ad-status');
+      assert.match(await failure.innerText(),/保存未完成.*存储空间/);
+      const inline=editor.locator('[data-unsaved]');
+      assert.equal(await inline.count(),1,'编辑区旁边应立即出现未保存提示');
+      assert.match(await inline.innerText(),/未保存/);
+      assert.ok(await inline.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }),'失败反馈应在视口内且不被底栏遮挡');
+      const grade=name.endsWith('-grade'),added=name.endsWith('-added');
+      const expected=structuredClone(start);
+      if(added){
+        expected.plans.a.entries.m={...expected.plans.a.entries.n,id:'m',order:1,planId:'another',
+          planMajor:'大数据管理与应用',note:'另一页独立新增'};
+        await page.evaluate(book=>testIncoming(book),expected);
+      }else{
+        const received=await page.evaluate(grade=>testOtherRecord(grade),grade);
+        if(grade)assert.equal(received.score,'601');else assert.equal(received.schools.whu,true);
+      }
+      await shot('after');
+      assert.equal(await input.inputValue(),text);
+      assert.deepEqual(await state(),{raw:expected,remote:expected,phase:'synced',calls:[]});
+      assert.match(await failure.innerText(),/保存未完成.*存储空间/,'无关更新不能覆盖未写入错误');
+      assert.equal(await failure.getAttribute('role'),'alert');
+      assert.match(await inline.innerText(),/未保存/);
+      await save.click();
+      await page.evaluate(()=>GaojiuChoices.refresh());
+      const stored=await state();
+      assert.equal(stored.raw.plans.a.entries.n.note,text);
+      assert.deepEqual(stored.remote,stored.raw);
+      if(added)assert.deepEqual(stored.raw.plans.a.entries.m,expected.plans.a.entries.m);
+      assert.deepEqual(stored.calls,[{key,value:stored.raw,rev:added?2:1,id:'A'}]);
+      assert.match(await failure.innerText(),/核验笔记已保存/);
+      assert.doesNotMatch(await failure.innerText(),/保存未完成/);
+      assert.equal(await failure.getAttribute('role'),'status');
+      assert.equal(await inline.count(),0);
+      await shot('retry');assert.deepEqual(errors,[]);console.log('PASS',name);return;
+    }
     if(receipt){
       if(sheet){
         await page.locator('[data-rec-search]').fill('武汉大学');
