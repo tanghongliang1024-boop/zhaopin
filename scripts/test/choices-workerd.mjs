@@ -196,6 +196,42 @@ export async function verifyAdmissionsClients({owner,call,dispatch,clear}){
     await refresh(a);
     assert.deepEqual(await snapshot(a,plans),stored.value);
     assert.deepEqual(await read(plans),stored);
+    // Exercise the account button and verify the receipt against the actual
+    // store on the last free slot, then when the next import cannot fit.
+    const filled=structuredClone(stored.value);
+    for(let index=0;index<27;index++){
+      const id='slot'+index;
+      filled.plans[id]={...start.plans.a,id,name:'容量测试'+index};
+    }
+    assert.equal(Object.keys(filled.plans).length,29);
+    const seeded=await call({op:'legacy.save',key:plans,value:filled,expectedRevision:stored.revision,commandId:randomUUID()});
+    await refresh(b);
+    const guestImport=async id=>{
+      const guest={activeId:id,plans:{[id]:{...start.plans.a,id,name:'本机访客'+id}}};
+      await b.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[plans,guest]);
+      await b.locator('#accountEntry').click();
+      const dialog=b.locator('#accountDialog');
+      await button(dialog,'合并本机访客记录').click();
+      const status=dialog.locator('[data-status]');
+      await status.filter({hasText:/合并|未导入|失败|未完成|同步/}).waitFor();
+      const receipt=await status.innerText();
+      await dialog.locator('[data-close]').click();
+      assert.deepEqual(await b.evaluate(k=>JSON.parse(localStorage.getItem(k)),plans),guest);
+      return {receipt,guest};
+    };
+    const last=await guestImport('last');
+    assert.equal(last.receipt,'已合并本机访客记录。');
+    const full=await read(plans);
+    assert.equal(full.revision,seeded.revision+1);
+    assert.deepEqual(full.value,{...filled,plans:{...filled.plans,...last.guest.plans}});
+    const count=saves.length;
+    const extra=await guestImport('extra');
+    assert.match(extra.receipt,/未导入.*志愿表.*30/);
+    assert.doesNotMatch(extra.receipt,/已合并/);
+    assert.equal(saves.length,count);
+    assert.deepEqual(await read(plans),full);
+    assert.deepEqual(await snapshot(b,plans),full.value);
+    console.log('Account import button matched persisted data for 29+1 and 30+1; both guest originals retained.');
     assert.deepEqual(errors,[]);
     console.log('Two Chrome contexts, account-service, workerd, D1, PostgREST and PostgreSQL: three 409 conflicts, one 213 major, confirmed profile, reload and implicit slot protection passed.');
   }catch(error){console.error({errors,saves});throw error}

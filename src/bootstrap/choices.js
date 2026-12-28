@@ -259,7 +259,7 @@ import {reconcileChoices,importAdmissions} from '../modules/admissions/domain/re
     if (!owner) throw new Error('请先登录账号。');
     await refresh();
     if (generation !== version || status().phase !== 'synced') throw new Error('请在联网并同步账号后再导入。');
-    const changed = [];
+    const changed = [], notices = [];
     for (const key of keysFor(null)) {
       let guest;
       try { guest = JSON.parse(localStorage.getItem(key)); } catch { continue; }
@@ -273,9 +273,16 @@ import {reconcileChoices,importAdmissions} from '../modules/admissions/domain/re
       }
       const row = record(owner, key);
       // A saved deletion belongs to the account as much as a saved selection.
-      if (row.revision && row.value === null) continue;
-      let value = row.value === null ? guest : guardedKeys.includes(key) ?
-        importAdmissions(key,row.value,guest) : merge(key, null, row.value, guest);
+      if (row.revision && row.value === null) {
+        if (guardedKeys.includes(key)) notices.push((key===guardedKeys[0]?'高考信息':'志愿表')+'已在账号中清空，未导入。');
+        continue;
+      }
+      let value;
+      if (guardedKeys.includes(key)) {
+        const imported = importAdmissions(key,row.value,guest,same);
+        value=imported.value;
+        if (imported.notice) notices.push(imported.notice);
+      } else value = row.value === null ? guest : merge(key, null, row.value, guest);
       if (key === 'xiangqi:compare:1' && Array.isArray(row.value) && Array.isArray(guest)) {
         value = mergeList([], guest, row.value, true);
       }
@@ -284,7 +291,9 @@ import {reconcileChoices,importAdmissions} from '../modules/admissions/domain/re
     if (changed.length) announce(changed);
     await Promise.all(Object.values(channels).map(run));
     if (generation !== version) return '';
-    return status().phase === 'synced' ? '已合并本机访客记录。' : describe();
+    if (status().phase !== 'synced') return describe();
+    if (notices.length) return (changed.length?'已合并部分本机访客记录。':'')+notices.join('')+'访客原记录仍保存在本机。';
+    return changed.length?'已合并本机访客记录。':'没有可合并的新记录。';
   }
   window.addEventListener('storage', event => {
     if (event.storageArea !== localStorage) return;

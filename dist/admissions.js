@@ -747,7 +747,14 @@
     else if(el.id==='ad-level-filter')ui.level=el.value;
     else if(el.id==='ad-category-filter')ui.category=el.value;
     else if(el.id==='ad-favorites-filter'){ui.onlyFavorites=el.checked;if(!el.checked)history.replaceState(null,'','#'+routeInfo().path);}
-    else if(el.id==='ad-plan-select'){const store=plansState();if(store.plans?.[el.value]){store.activeId=el.value;if(save(keys.plans,store,'已切换方案。')){ui.planId=el.value;ui.drafts.clear();render();}else updateStatus();}return;}
+    else if(el.id==='ad-plan-select'){
+      const store=plansState();
+      if(!store.plans?.[el.value]){el.value=ui.planId;return;}
+      store.activeId=el.value;
+      if(save(keys.plans,store,'已切换方案。')){ui.planId=el.value;ui.drafts.clear();render();}
+      else{el.value=ui.planId;updateStatus();}
+      return;
+    }
     else {if(el.closest('form'))captureDraft(el.closest('form'));return;}
     ui.page=1;renderResults(routeInfo().path.split('/')[1]);
   });

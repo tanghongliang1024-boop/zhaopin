@@ -22,6 +22,7 @@ const cases=[
   ['profile-remote',1280,'admissions/plans','remote'],
   ['plans-local',375,'admissions/plans?view=sheet','local'],
   ['plans-remote',320,'admissions/plans','remote'],
+  ['plans-switch',375,'admissions/plans','remote'],
   ['plans-dirty-open',375,'admissions/profile','remote'],
   ['plans-dirty-closed',1280,'admissions/profile','remote'],
   ['plans-cold',320,'admissions/profile','remote'],
@@ -35,6 +36,11 @@ async function run(browser,[name,width,route,prefer]){
   const local=cold?coldPlan('本机'):sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
   let revision=2;
   let remote=cold?coldPlan('已同步'):sheet?note('已同步笔记'):{...first,year:'2027',rank:''};
+  if(name==='plans-switch'){
+    for(const version of [start,local,remote]){
+      version.plans.b={...note('乙表笔记').plans.a,id:'b',name:'乙表'};
+    }
+  }
   const ctx=await browser.newContext({viewport:{width,height:width===320?640:812},serviceWorkers:'block'});
   const page=await ctx.newPage(),errors=[];let directories=0;
   page.setDefaultTimeout(6500);page.on('pageerror',e=>errors.push(e.message));
@@ -75,6 +81,29 @@ async function run(browser,[name,width,route,prefer]){
     const state=()=>page.evaluate(()=>testState());
     assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
     assert.match(await view.innerText(),sheet?/志愿表/:/高考信息/);
+    if(name==='plans-switch'){
+      const select=page.locator('#ad-plan-select');
+      const input=page.locator('.ad-entry-form [name=note]');
+      assert.equal(await select.inputValue(),'a');
+      assert.equal(await input.inputValue(),'已同步笔记');
+      await select.selectOption('b');
+      await shot('denied');
+      assert.match(await page.locator('.ad-status').innerText(),/核对/);
+      assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
+      assert.equal(await select.inputValue(),'a','拒绝后表名必须和编辑区、活动表一致');
+      assert.equal(await input.inputValue(),'已同步笔记');
+      await button(view,'核对两版').click();
+      await button(page,'保留已同步版').click();
+      await button(page,'确认选择').click();
+      await view.waitFor({state:'detached'});
+      await select.selectOption('b');
+      await page.evaluate(()=>GaojiuChoices.refresh());
+      assert.equal(await select.inputValue(),'b');
+      assert.equal(await input.inputValue(),'乙表笔记');
+      const next={...remote,activeId:'b'};
+      assert.deepEqual(await state(),{raw:next,remote:next,phase:'synced',calls:[{key,value:next,rev:2,id:'A'}]});
+      await shot('switched');assert.deepEqual(errors,[]);console.log('PASS',name);return;
+    }
     if(name.startsWith('plans-dirty')){
       const input=page.locator('#ad-profile-form [name=score]');await input.fill('607');
       const other=await ctx.newPage();await other.goto(base+'#home');

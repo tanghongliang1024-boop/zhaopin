@@ -154,12 +154,32 @@ export function reconcileChoices(key:string,base:unknown,mine:unknown,theirs:unk
 }
 
 // A guest import has no shared revision. Existing account choices take precedence.
-export function importAdmissions(key:string,account:unknown,guest:unknown){
-  if(key==='gaojiu:admissions-profile:1')return account;
-  if(key!=='gaojiu:admissions-plans:1')return undefined;
-  if(!object(account)||!object(account.plans)||!object(guest)||!object(guest.plans))return account;
-  const added=Object.entries(guest.plans).filter(([id,sheet])=>!Object.hasOwn(account.plans as Dict,id)&&object(sheet)&&sheet.id===id);
-  const plans={...account.plans,...Object.fromEntries(added)};
-  if(!added.length||Object.values(plans).filter(Boolean).length>30)return account;
-  return {...account,plans,activeId:account.activeId||added[0]![0]};
+export function importAdmissions(key:string,account:unknown,guest:unknown,same:Equal):{value:unknown;notice?:string}{
+  if(key==='gaojiu:admissions-profile:1'){
+    if(account===null)return {value:guest};
+    return {value:account,notice:same(guest,account)?'':'账号已有高考信息，访客高考信息未导入。'};
+  }
+  if(!object(guest)||!object(guest.plans)||(account!==null&&(!object(account)||!object(account.plans)))){
+    return {value:account,notice:'未导入志愿表，请检查记录格式。'};
+  }
+  const existing=object(account)&&object(account.plans)?account.plans:{};
+  const additions:[string,Dict][]=[];
+  let skipped=0;
+  for(const [id,sheet] of Object.entries(guest.plans)){
+    if(sheet===null)continue;
+    if(!object(sheet)||sheet.id!==id||!id){
+      return {value:account,notice:'未导入志愿表，请检查记录格式。'};
+    }
+    if(!Object.hasOwn(existing,id))additions.push([id,sheet]);
+    else if(!same(existing[id],sheet))skipped++;
+  }
+  if(additions.length+Object.values(existing).filter(Boolean).length>30){
+    return {value:account,notice:'未导入访客志愿表，合并后超过 30 张上限。'};
+  }
+  const notice=skipped?skipped+' 张志愿表与账号已有或已删除的表冲突，未导入。':'';
+  if(!additions.length)return {value:account,notice};
+  const plans={...existing,...Object.fromEntries(additions)};
+  const book=object(account)?account:guest;
+  const activeId=typeof book.activeId==='string'&&field(plans,book.activeId)?book.activeId:additions[0]![0];
+  return {value:{...book,plans,activeId},notice};
 }

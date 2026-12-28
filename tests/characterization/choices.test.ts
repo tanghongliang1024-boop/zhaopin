@@ -301,13 +301,49 @@ describe('admissions: conflicting edits on separate clients using simulated revi
     expect(c.service.saveChoice).not.toHaveBeenCalled();
     expect(c.choices.conflict(plans)).toMatchObject({local:mine,remote:theirs});
   });
+  it.each([0,29,30])('reports the actual import into an account with %i sheets',async n=>{
+    const storage=new MemoryStorage();
+    const guest={activeId:'b',plans:{b:{...start.plans.a,id:'b'}}};
+    const sheets=Object.fromEntries(Array.from({length:n},(_,i)=>['a'+i,{...start.plans.a,id:'a'+i}]));
+    const account={activeId:'a0',plans:sheets};
+    storage.setItem(plans,JSON.stringify(guest));
+    const c=setup(storage,n?[{choice_key:plans,revision:3,value:account}]:[]);
+    c.choices.connect(c.service);await c.choices.refresh();
+    const result=await c.choices.importGuest();
+    if(n===30){
+      expect(result).toMatch(/未导入.*志愿表.*30/);
+      expect(result).not.toContain('已合并');
+      expect(c.service.saveChoice).not.toHaveBeenCalled();
+      expect(current(c,plans)).toEqual(account);
+    }else{
+      expect(result).toBe('已合并本机访客记录。');
+      expect(c.service.saveChoice).toHaveBeenCalledTimes(1);
+      expect(current(c,plans)).toEqual(n?{...account,plans:{...sheets,...guest.plans}}:guest);
+      expect(await c.choices.importGuest()).toMatch(/没有可合并的新记录/);
+      expect(c.service.saveChoice).toHaveBeenCalledTimes(1);
+    }
+    expect(JSON.parse(storage.getItem(plans)!)).toEqual(guest);
+  });
+  it('does not import a guest collection beyond the limit into a new account',async()=>{
+    const storage=new MemoryStorage();
+    const oversized=Object.fromEntries(Array.from({length:31},(_,i)=>['a'+i,{...start.plans.a,id:'a'+i}]));
+    storage.setItem(plans,JSON.stringify({plans:oversized,activeId:'a0'}));
+    const c=setup(storage,[]);
+    c.choices.connect(c.service);await c.choices.refresh();
+    expect(await c.choices.importGuest()).toMatch(/未导入.*志愿表.*30/);
+    expect(c.service.saveChoice).not.toHaveBeenCalled();
+    expect(current(c,plans)).toBeNull();
+  });
   it('accepts non-overlapping guest sheets without reactivating a deleted plan or replacing the active plan',async()=>{
     const storage=new MemoryStorage();
     const guest={activeId:'b',plans:{a:{...start.plans.a,name:'同ID'},b:{...start.plans.a,id:'b'},d:{...start.plans.a,id:'d'}}};
     const account={activeId:'a',plans:{...start.plans,d:null}};
     storage.setItem(plans,JSON.stringify(guest));
     const c=setup(storage,[{choice_key:plans,revision:3,value:account}]);
-    c.choices.connect(c.service);await c.choices.refresh();await c.choices.importGuest();await c.choices.refresh();
+    c.choices.connect(c.service);await c.choices.refresh();
+    const notice=await c.choices.importGuest();await c.choices.refresh();
+    expect(notice).toMatch(/已合并部分.*2 张志愿表.*未导入/);
+    expect(JSON.parse(storage.getItem(plans)!)).toEqual(guest);
     const expected={activeId:'a',plans:{...account.plans,b:guest.plans.b}};
     expect(current(c,plans)).toEqual(expected);
     expect(c.rows.get(plans)?.value).toEqual(expected);
@@ -317,7 +353,10 @@ describe('admissions: conflicting edits on separate clients using simulated revi
     storage.setItem(profile,JSON.stringify({...local,rank:'18383',onlyGuest:true}));
     storage.setItem(plans,JSON.stringify(a));
     const c=setup(storage,[{choice_key:profile,revision:3,value:remote},{choice_key:plans,revision:2,value:b}]);
-    c.choices.connect(c.service);await c.choices.refresh();await c.choices.importGuest();
+    c.choices.connect(c.service);await c.choices.refresh();
+    const notice=await c.choices.importGuest();
+    expect(notice).not.toContain('已合并');
+    expect(notice).toMatch(/高考信息.*1 张志愿表.*未导入/);
     expect(current(c,profile)).toEqual(remote);
     expect(current(c,plans)).toEqual(b);
     expect(JSON.parse(storage.getItem(profile)!)).toMatchObject({onlyGuest:true});
