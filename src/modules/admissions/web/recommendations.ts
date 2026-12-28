@@ -2,20 +2,24 @@ import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, r
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
-type Entry={schoolId:string;majorId:string;groupCode:string;note:string};
+import {openMajorDialog,type MajorGroup} from './major-dialog.ts';
+import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
+export {planLimit} from '../domain/major-selection.ts';
 type Directory={admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   customize?:boolean;
   ranks?:(year:string)=>Promise<Packet>;
   history?:(year:string)=>Promise<Packet>;
-  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;opened?:string};
+  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;returnTo?:string};
   profile:Candidate;
   manage?:()=>void;
   load:(year?:string)=>Promise<Packet>;
   schools:Directory[];majors:Directory[];
   entries:Entry[];
   canAdd:boolean;
+  createOnSave?:boolean;
+  commit?:(next:Entry[])=>string;
   add:(entry:Entry)=>void;
 };
 function uniqueIndex(items:Directory[]){
@@ -45,6 +49,15 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const profile=reference?{...o.profile,year,rank:''}:o.profile;
     const result=recommend(profile,packet.records);
     const canAdd=o.canAdd&&!reference;
+    const createOnSave=!!o.createOnSave&&!reference;
+    const cached=new Map<string,Promise<Packet>>();
+    function loadHistory(y:string){
+      const pending=cached.get(y);
+      if(pending)return pending;
+      const query=o.history!(y).catch(error=>{cached.delete(y);throw error});
+      cached.set(y,query);
+      return query;
+    }
     const {items,category,range,score,conflict}=result;
     const schools=uniqueIndex(o.schools);
     const majors=uniqueIndex(o.majors.filter(m=>m.levelLabel==='普通本科'));
@@ -203,6 +216,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function asEntry(item:Item):Entry{
       const {plan}=item;
       return {schoolId:schools.get(plan.schoolName!)||'',majorId:majors.get(plan.majorName!)||'',
+        ...(plan.id&&plan.majorName?{planId:plan.id,planMajor:plan.majorName}:{}),
         groupCode:plan.groupCode||'',note:[plan.year,plan.category,plan.batch,plan.admissionType,plan.subjectRequirements,plan.sourceLocator].join(' · ').slice(0,600)};
     }
     if(canAdd){
@@ -210,8 +224,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const checks:{label:string;band:string}[]=[];
       for(const entry of o.entries){
         const found=items.filter(item=>duplicate([entry],asEntry(item)));
-        const match=entry.schoolId&&entry.majorId&&found.length===1 ? found[0] : undefined;
-        const label=[directory.get(entry.schoolId)?.name||'院校待核',entry.groupCode?entry.groupCode+' 组':'未列组号',catalog.get(entry.majorId)?.name||'专业待核'].join(' · ');
+        const match=entry.schoolId&&(entry.majorId||entry.planId)&&found.length===1 ? found[0] : undefined;
+        const label=[directory.get(entry.schoolId)?.name||'院校待核',entry.groupCode?entry.groupCode+' 组':'未列组号',entry.planMajor||catalog.get(entry.majorId)?.name||'专业待核'].join(' · ');
         checks.push({label,band:match?.band||'待核'});
         if(!match||match.band==='待核')unknown++;
         else if(match.band==='高风险')high++;
@@ -226,7 +240,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         box.append(ul);
       }));
       host.append(node('p','当前表 · 高风险 '+high+' 项 · 无法唯一分档 '+unknown+' 项','rec-audit'));
-    }else if(!reference)host.append(node('p','可先浏览推荐，创建或切换到同省同年的方案后再加入。'));
+    }else if(!reference)host.append(node('p',createOnSave?'选择可填专业，首次保存志愿时自动创建模拟志愿表。':'切换到同省同年的方案后再加入。'));
     const filters=reference?{} as Options['filters']:o.filters;
     let {mode='院校',band='全部',limit=6}=filters;
     const tabs=node('div','','rec-tabs rec-bands'),tools=node('div','','rec-tools');
@@ -292,19 +306,15 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     });
     if(comparable)tools.prepend(compare);
     host.append(tabs,tools,count,list);
-    function restart(){limit=6;filters.opened='';draw()}
+    function restart(){limit=6;draw()}
     function subjectCount(rows:Item[]){return new Set(rows.map(i=>i.plan.majorName)).size}
     function admissionWarning(plan:Fact){
       const text=/外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求|较好的英语基础|不得转入|招考方向 试验班|谨慎报考|慎重报考|不允许转专业|学费为|办学地点/.test(plan.text||'')?plan.text:undefined;
       // 已逐项核验的完整提示优先展示，计划原文仍保留在来源详情。
       return plan.notice||text;
     }
-    function detail(item:Item){
+    function planProof(item:Item){
       const {plan,line}=item;
-      const part=node('div','','rec-major');
-      part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
-      const requirement=admissionWarning(plan);
-      if(requirement)part.append(node('p',requirement,'rec-warning'));
       const proof=node('details');
       proof.append(node('summary','查看计划与来源'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
       if(plan.noticeUrl&&/^https:\/\//.test(plan.noticeUrl)){
@@ -314,15 +324,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
-      part.append(proof);
-      if(o.history && plan.year>2024)part.append(button('历年录取',()=>{
+      return proof;
+    }
+    function historyButton({plan}:Item){
+      if(!o.history||plan.year<=2024)return null;
+      return button('历年录取',()=>{
         const box=popup('历年录取');
         box.append(node('p',[plan.schoolName,plan.majorName,profile.province,category,plan.admissionType].join(' · ')),
           node('p','同名专业往年记录，批次、校区和选科可能不同，不作为当年组线。'));
         for(let y=plan.year-1;y>=Math.max(2024,plan.year-2);y--){
           const section=node('section',y+' 年查询中…');box.append(section);
           const target=y;
-          o.history!(String(target)).then(old=>{
+          loadHistory(String(target)).then(old=>{
             if(!box.open||signal.aborted)return;
             const matches=majorHistory(old.records,plan,target);
             section.textContent=matches.length?'':target+' 年 · 暂无对应记录';
@@ -337,16 +350,30 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             }
           }).catch(()=>{section.textContent=target+' 年 · 查询失败，请重试'});
         }
-      }));
+      });
+    }
+    function detail(item:Item){
+      const {plan,line}=item;
+      const part=node('div','','rec-major');
+      part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
+      const requirement=admissionWarning(plan);
+      if(requirement)part.append(node('p',requirement,'rec-warning'));
+      part.append(planProof(item));
+      const old=historyButton(item);if(old)part.append(old);
       if(canAdd){
         const entry=asEntry(item);
-        const linked=entry.schoolId&&entry.majorId;
+        const linked=entry.schoolId&&entry.planId;
         const exists=linked&&duplicate(o.entries,entry);
         const add=button(!linked?'目录未唯一对应，请手动核对':exists?'已加入':'加入志愿表',()=>{
           if(!signal.aborted)o.add(entry);
         });
         add.disabled=!linked||!!exists;
         part.append(add);
+      }
+      if(createOnSave){
+        const pick=button('加入志愿表',()=>launch([item],[item],pick));
+        pick.disabled=!asEntry(item).schoolId||!item.plan.id;
+        part.append(pick);
       }
       return part;
     }
@@ -365,7 +392,41 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return cards;
     }
-    function card(rows:Item[]){
+    function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement){
+      const target=rows[0]!,p=target.plan;
+      const selected:MajorGroup={items:rows};
+      const groups:MajorGroup[]=[selected];
+      const own=pool.filter(i=>i.plan.schoolName===p.schoolName);
+      for(const items of schoolCards(own)){
+        if(!items.includes(target))groups.push({items});
+      }
+      // Show separately sourced special programmes as read-only. They never
+      // participate in the ordinary recommendations or their writable count.
+      if(mode==='院校'&&!filters.major&&!filters.kind&&!filters.discipline&&!filters.job&&!filters.compare){
+        for(const line of references.filter(r=>r.schoolName===p.schoolName)){
+          const special=specialPlans(packet.records,line);
+          if(!special.length)continue;
+          groups.push({reference:'须另核专项资格和选科，仅供查询，不能加入普通志愿。',
+            items:special.map(plan=>({plan,line,delta:null,band:'待核',kind:plan.admissionType!,referenceDelta:null,
+              trend:null,rankDelta:null,lineRank:null}))});
+        }
+      }
+      groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
+      const entry=asEntry(target);
+      openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,
+        rank:conflict?null:profile.rank?Number(profile.rank):range?.[1]??null,points:packet.records.filter(r=>r.type==='rank'),
+        readonly:reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年的志愿表后可加入。':'',
+        newPlan:createOnSave,commit:next=>{
+          filters.returnTo=entry.planId||'';
+          const error=o.commit!(next);
+          if(error)delete filters.returnTo;
+          return error;
+        },
+        school,major,warning:admissionWarning,proof:planProof,historyButton,history:o.history?loadHistory:undefined,popup,
+        compare:item=>item.trend?compareYears(item.trend):null,signal});
+    }
+    function card(rows:Item[],pool:Item[]){
+
       const first=rows[0]!;
       const {plan,line,delta,lineRank}=first;
       const info=school(first);
@@ -407,22 +468,17 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='专业'){
         el.append(detail(first));
       }else{
-        const key=JSON.stringify([plan.schoolName,plan.groupCode,plan.schoolCode,plan.batch,plan.sourceId,plan.sourceLocator]);
-        const panel=node('div','','rec-panel');
-        const toggle=button('可填专业（'+subjectCount(rows)+'）',()=>{
-          const open=Boolean(panel.hidden);
-          filters.opened=open?key:'';
-          setOpen(open);
-        });
+        const available=!!asEntry(first).schoolId&&rows.every(i=>!!i.plan.id)&&new Set(rows.map(i=>i.plan.id)).size===rows.length;
+        const label=available?'可填专业':'查看专业';
+        const toggle=button(label+'（'+rows.length+'）',()=>launch(rows,pool,toggle));
         toggle.className='rec-expand';
-        function setOpen(open:boolean){
-          toggle.setAttribute('aria-expanded',String(open));panel.hidden=!open;
-          if(previewWarning)previewWarning.hidden=open;
-          if(open&&!panel.childElementCount)panel.append(...rows.map(detail));
-        }
-        setOpen(filters.opened===key);
-        el.append(toggle,panel);
+        toggle.setAttribute('aria-haspopup','dialog');
+        toggle.setAttribute('aria-expanded','false');
+        toggle.dataset.group=plan.groupCode||'';
+        if(rows.some(i=>duplicate(o.entries,asEntry(i))))el.append(node('span','已加入','rec-picked'));
+        el.append(toggle);
       }
+      if(plan.id)el.dataset.plan=plan.id;
       return el;
     }
     function draw(){
@@ -463,7 +519,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const dir=sort.value==='组线从高到低'?-1:1;
         cards.sort((a,b)=>(a[0]!.line?.minScore??dir*Infinity)*dir-(b[0]!.line?.minScore??dir*Infinity)*dir);
       }
-      list.replaceChildren(...cards.slice(0,limit).map(card));
+      list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
+      if(filters.returnTo){
+        const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.returnTo);
+        delete filters.returnTo;
+        const trigger=row?.querySelector<HTMLButtonElement>('.rec-expand');
+        trigger?.focus({preventScroll:true});
+        trigger?.scrollIntoView({block:'nearest'});
+      }
       if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
     }
     input.addEventListener('input',restart,{signal});

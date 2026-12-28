@@ -29,6 +29,7 @@ var GaojiuSimulation = (() => {
     majorHistory: () => majorHistory,
     mountRecommendations: () => mountRecommendations,
     ordinaryPreview: () => ordinaryPreview,
+    planLimit: () => planLimit,
     recommend: () => recommend,
     replacesFirst: () => replacesFirst,
     sameScoreHistory: () => sameScoreHistory,
@@ -137,12 +138,12 @@ var GaojiuSimulation = (() => {
     return rest.size === 2 && subjects.length === 3 ? "" : "\u518D\u9009\u79D1\u76EE\u8BF7\u9009\u62E9 2 \u95E8";
   }
   function duplicate(list, next) {
-    return list.some((item) => (!next.id || item.id !== next.id) && item.schoolId === next.schoolId && (item.majorId || "") === (next.majorId || "") && (item.groupCode || "").trim() === (next.groupCode || "").trim());
+    return list.some((item) => (!next.id || item.id !== next.id) && item.schoolId === next.schoolId && (item.planId && next.planId ? item.planId === next.planId : (item.majorId || "") === (next.majorId || "") && (!!item.majorId || !item.planId && !next.planId)) && (item.groupCode || "").trim() === (next.groupCode || "").trim());
   }
   function audit(list) {
     return {
       schools: new Set(list.map((item) => item.schoolId)).size,
-      majorsPending: list.filter((item) => !item.majorId).length,
+      majorsPending: list.filter((item) => !item.majorId && !(item.planId && item.planMajor?.trim())).length,
       groupsPending: list.filter((item) => !item.groupCode?.trim()).length
     };
   }
@@ -300,7 +301,7 @@ var GaojiuSimulation = (() => {
     if (line.type !== "admission" || line.level !== "group" || line.province !== "\u6E56\u5357" || line.batch !== "\u672C\u79D1\u6279" || line.round !== "\u7B2C\u4E00\u6B21\u6295\u6863" || !line.groupCode || !line.schoolName) return [];
     const type = ["\u56FD\u5BB6\u4E13\u9879", "\u9AD8\u6821\u4E13\u9879"].find((t) => line.groupName === `\u7B2C${line.groupCode}\u7EC4(${t})`);
     if (!type) return [];
-    return rows.filter((r) => r.type === "plan" && r.level === "major" && r.year === line.year && r.province === line.province && r.category === line.category && r.schoolName === line.schoolName && r.groupCode === line.groupCode && r.batch === line.batch && r.admissionType === type + "\u8BA1\u5212" && r.majorName && Number.isInteger(r.planCount) && r.planCount > 0);
+    return rows.filter((r) => r.type === "plan" && r.level === "major" && r.year === line.year && r.province === line.province && r.category === line.category && r.schoolName === line.schoolName && r.groupCode === line.groupCode && (r.batch === line.batch || r.batch === "\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09") && r.admissionType === type + "\u8BA1\u5212" && r.majorName && Number.isInteger(r.planCount) && r.planCount > 0);
   }
   function filingReferences(rows, province, year, category, query) {
     const q = query.trim();
@@ -308,6 +309,624 @@ var GaojiuSimulation = (() => {
   }
   function majorHistory(rows, plan, year) {
     return rows.filter((r) => r.type === "admission" && r.level === "major" && r.province === plan.province && r.year === year && year < plan.year && r.category === plan.category && r.schoolName === plan.schoolName && r.majorName === plan.majorName && r.admissionType === plan.admissionType && (!r.schoolCode || !plan.schoolCode || r.schoolCode === plan.schoolCode) && Number.isFinite(r.minScore) && r.minScore > 0 && r.minScore <= 750);
+  }
+
+  // src/modules/admissions/domain/major-facts.ts
+  var whuCodes = { title: "\u6E56\u5357\u4E13\u4E1A\u4EE3\u53F7\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "http://www.555edu.com/school-2066-1-140/1281520.html" };
+  var whuTuition = { title: "\u6E56\u5357\u5B66\u8D39\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "https://www.gk100.com/read_816100249.htm" };
+  var whuRules = { title: "\u6B66\u6C49\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 15\u300119\u300120\u300122 \u6761", url: "https://www.eol.cn/news/dongtai/202606/t20260603_2740689.shtml" };
+  var whuSources = [whuCodes, whuTuition, whuRules];
+  var whu = [
+    { id: "16", name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "107", seats: 8, code: "031", fee: "4500", sources: whuSources },
+    { id: "17", name: "\u7ECF\u6D4E\u5B66(\u6570\u667A\u7ECF\u6D4E\u4E0E\u7BA1\u7406\u521B\u65B0\u73ED)", group: "107", seats: 2, code: "032", fee: "5850", sources: whuSources },
+    { id: "18", name: "\u7ECF\u6D4E\u5B66\u7C7B", group: "107", seats: 10, code: "033", fee: "5850", sources: whuSources },
+    { id: "15", name: "\u6CD5\u5B66", group: "107", seats: 2, code: "034", fee: "5850", sources: whuSources },
+    {
+      id: "74",
+      name: "\u836F\u5B66(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)",
+      group: "213",
+      seats: 2,
+      code: "078",
+      fee: "80000",
+      notice: "\u8272\u76F2\u3001\u8272\u5F31\u4E0D\u4E88\u5F55\u53D6\u3002\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002\u4E0E\u65B0\u897F\u5170\u5965\u514B\u5170\u5927\u5B66\u5408\u4F5C\uFF0C3+1 \u57F9\u517B\u3002\u524D 3 \u5E74\u6BCF\u5E74 80000 \u5143\uFF0C\u7B2C4\u5E74\u6309\u5965\u514B\u5170\u5927\u5B66\u5F53\u5E74\u6807\u51C6\u6536\u8D39\u3002\u5165\u5B66\u540E\u7B2C\u4E00\u5916\u8BED\u4E3A\u82F1\u8BED\u3002",
+      sources: [whuCodes, whuRules, { title: "\u6B66\u6C49\u5927\u5B66 \xB7 \u836F\u5B66\u8054\u5408\u57F9\u517B", url: "https://news.whu.edu.cn/info/1006/503077.htm" }]
+    }
+  ];
+  var industrial = {
+    id: "scut-hn-26-048",
+    group: "216",
+    name: "\u5DE5\u4E1A\u8BBE\u8BA1\uFF08\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\uFF09",
+    seats: 5,
+    code: "048",
+    fee: "68000",
+    notice: "\u4E0E\u65E5\u672C\u5343\u53F6\u5927\u5B66\u5408\u4F5C\uFF0C4+0 \u57F9\u517B\u3002\u4EC5\u5F55\u53D6\u586B\u62A5\u672C\u4E13\u4E1A\u5FD7\u613F\u7684\u8003\u751F\uFF0C\u5165\u5B66\u540E\u4E0D\u53EF\u8F6C\u4E13\u4E1A\u3002\u975E\u82F1\u8BED\u8BED\u79CD\u8003\u751F\u614E\u62A5\u3002",
+    sources: [
+      { title: "\u6E56\u5357\u4E13\u4E1A\u4EE3\u53F7\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "http://www.555edu.com/school-1512-1-140/1281083.html" },
+      { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 15\u300120\u300123 \u6761", url: "https://admission.scut.edu.cn/2026/0528/c30767a628133/page.htm" },
+      { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u8BBE\u8BA1\u5B66\u9662 \xB7 \u5DE5\u4E1A\u8BBE\u8BA1", url: "https://www2.scut.edu.cn/design/gysjwzwhzbxw/list.htm" }
+    ]
+  };
+  function verified2(p) {
+    if (p.province !== "\u6E56\u5357" || p.year !== 2026 || p.category !== "\u7269\u7406\u7C7B" || p.type !== "plan" || p.level !== "major") return;
+    const match = (ref) => ref.group === p.groupCode && ref.seats === p.planCount && ref.name === p.majorName;
+    if (p.schoolName === "\u6B66\u6C49\u5927\u5B66" && p.schoolCode === "10486" && p.batch === "\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09" && p.sourceId === "root-whu-plan" && p.admissionType === (p.groupCode === "213" ? "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" : "\u666E\u901A\u7C7B") && p.subjectRequirements === (p.groupCode === "213" ? "\u7269\u7406+\u5316\u5B66" : "\u7269\u7406"))
+      return whu.find((r) => p.id === "whu-whu-plan-18-2026-da39a3-" + r.id && match(r));
+    if (p.schoolName === "\u534E\u5357\u7406\u5DE5\u5927\u5B66" && p.sourceId === "scut-hn-26" && p.id === industrial.id && match(industrial) && p.batch === "\u672C\u79D1\u6279" && p.subjectRequirements === "\u7269\u7406+\u5316\u5B66" && p.admissionType === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" && p.majorCode === industrial.code) return industrial;
+  }
+  var durations = { "\u4E09\u5E74": "3\u5E74", "\u56DB\u5E74": "4\u5E74", "\u4E94\u5E74": "5\u5E74", "\u516D\u5E74": "6\u5E74", "\u516B\u5E74": "8\u5E74" };
+  function majorFacts(p) {
+    const ref = verified2(p);
+    const length = String(p.studyLength || p.duration || p.text?.match(/学制[：:\s]*([三四五六八3-8]年)/)?.[1] || (ref ? "4\u5E74" : "")).trim();
+    const fee = String(p.tuition || "").trim();
+    const code = String(p.applicationMajorCode || "").trim();
+    const conflict = !!ref && (!!fee && fee !== ref.fee || !!code && code !== ref.code);
+    return {
+      duration: durations[length] || length,
+      fee: conflict ? "" : fee || ref?.fee || "",
+      code: conflict ? "" : code || ref?.code || "",
+      notice: conflict ? "\u4E13\u4E1A\u4EE3\u53F7\u6216\u6536\u8D39\u8D44\u6599\u6709\u5DEE\u5F02\uFF0C\u8BF7\u6838\u5BF9\u539F\u8868\u3002" : ref?.notice || p.notice || "",
+      sources: ref?.sources ?? [],
+      auxiliary: !!ref,
+      conflict
+    };
+  }
+
+  // src/modules/admissions/domain/major-selection.ts
+  var hunanGroup = (profile, code) => profile.province === "\u6E56\u5357" && profile.year === "2026" && !!code.trim();
+  function toggleSlot(current, key, limit) {
+    const slots = [...current];
+    const index = slots.indexOf(key);
+    if (index >= 0) {
+      slots[index] = null;
+      while (slots.at(-1) === null) slots.pop();
+    } else if (slots.filter(Boolean).length < limit) {
+      const gap = slots.indexOf(null);
+      slots[gap < 0 ? slots.length : gap] = key;
+    }
+    return slots;
+  }
+  function sameGroup(a, b) {
+    return a.schoolId === b.schoolId && (a.groupCode || "").trim() === (b.groupCode || "").trim();
+  }
+  function planLimit(profile, entries, target) {
+    if (entries.length > 200) return "\u5355\u4E2A\u610F\u5411\u65B9\u6848\u6700\u591A\u6574\u7406 200 \u9879\uFF0C\u8BF7\u5EFA\u7ACB\u53E6\u4E00\u4E2A\u65B9\u6848\u3002";
+    if (hunanGroup(profile, target.groupCode)) {
+      const numbered = entries.filter((e) => e.groupCode?.trim());
+      const groupIds = new Set(numbered.map((e) => JSON.stringify([e.schoolId, e.groupCode.trim()])));
+      if (groupIds.size > 45) return "\u6E56\u5357\u672C\u79D1\u6279\u666E\u901A\u5FD7\u613F\u6700\u591A 45 \u4E2A\u9662\u6821\u4E13\u4E1A\u7EC4\u3002";
+      if (numbered.filter((e) => sameGroup(e, target) && !!(e.majorId || e.planId)).length > 6)
+        return "\u540C\u4E00\u9662\u6821\u4E13\u4E1A\u7EC4\u6700\u591A\u9009\u62E9 6 \u4E2A\u4E13\u4E1A\uFF0C\u8BF7\u5148\u53D6\u6D88\u4E00\u9879\u3002";
+    }
+    return "";
+  }
+  function editGroup(profile, stored, offered, slots, adjustment) {
+    const fail = (error2) => ({ error: error2, next: [...stored] });
+    const target = offered[0];
+    const byId = new Map(offered.map((e) => [e.planId, e]));
+    if (!target || byId.size !== offered.length || offered.some((e) => !e.schoolId || !e.planId?.trim() || !e.planMajor?.trim() || !sameGroup(e, target)))
+      return fail("\u62DB\u751F\u8BA1\u5212\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u8BF7\u6838\u5BF9\u9662\u6821\u3001\u4E13\u4E1A\u548C\u7EC4\u53F7\u3002");
+    const ids = slots.filter((s) => s !== null);
+    if (new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) return fail("\u9009\u62E9\u4E0E\u5F53\u524D\u4E13\u4E1A\u7EC4\u4E0D\u7B26\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002");
+    const visible = (e) => sameGroup(e, target) && !!e.planId && byId.has(e.planId);
+    const previous = stored.filter(visible);
+    const original = new Map(previous.map((e) => [e.planId, e]));
+    if (original.size !== previous.length) return fail("\u5DF2\u6709\u91CD\u590D\u8BA1\u5212\uFF0C\u8BF7\u5148\u6574\u7406\u5FD7\u613F\u8868\u3002");
+    const kept = stored.filter((e) => !visible(e));
+    const selected = ids.map((id) => original.get(id) ?? byId.get(id));
+    if (selected.some((e) => duplicate(kept, e))) return fail("\u5DF2\u6709\u76F8\u540C\u7684\u624B\u586B\u610F\u5411\uFF0C\u8BF7\u5728\u5FD7\u613F\u8868\u4E2D\u6838\u5BF9\u3002");
+    const next = [];
+    let inserted = false;
+    for (const entry of stored) {
+      if (!visible(entry)) {
+        next.push(entry);
+        continue;
+      }
+      if (!inserted) {
+        next.push(...selected);
+        inserted = true;
+      }
+    }
+    if (!inserted) next.push(...selected);
+    const error = planLimit(profile, next, target);
+    if (error && selected.length >= previous.length) return fail(error);
+    return { error: "", next: next.map((e) => {
+      if (!hunanGroup(profile, target.groupCode) || !e.planId || !sameGroup(e, target)) return e;
+      const copy = { ...e };
+      if (adjustment) copy.adjustment = adjustment;
+      else delete copy.adjustment;
+      return copy;
+    }) };
+  }
+  var positive = (v) => Number.isSafeInteger(v) && v > 0 ? v : null;
+  function majorYear(plan, year, history, current, myRank, myScore) {
+    const rows = history.filter((r) => !r.batch || !plan.batch || r.batch === plan.batch);
+    const scores = majorHistory(rows, plan, year);
+    const match = scores.length === 1 ? scores[0] : void 0;
+    const plans = rows.filter((r) => r.type === "plan" && r.level === "major" && year < plan.year && r.year === year && r.province === plan.province && r.category === plan.category && r.schoolName === plan.schoolName && r.majorName === plan.majorName && r.admissionType === plan.admissionType && (!r.schoolCode || !plan.schoolCode || r.schoolCode === plan.schoolCode));
+    const rank = positive(match?.minRank);
+    const points = rank === null ? [] : current.filter((r) => r.type === "rank" && r.province === plan.province && r.year === plan.year && r.category === plan.category && r.batch === "\u666E\u901A\u9AD8\u8003" && !r.scoreLabel && !r.isRange && Number.isSafeInteger(r.score) && r.score >= 0 && r.score <= 750 && positive(r.count) && positive(r.cumulative) && r.cumulative >= r.count && rank <= r.cumulative && rank > r.cumulative - r.count);
+    const equivalent = points.length === 1 ? points[0].score : null;
+    return {
+      year,
+      seats: plans.length === 1 ? positive(plans[0].planCount) : null,
+      score: match?.minScore ?? null,
+      rank,
+      gap: rank !== null && myRank !== null ? rank - myRank : null,
+      equivalent,
+      delta: equivalent !== null && myScore !== null ? Number((equivalent - myScore).toFixed(1)) : null
+    };
+  }
+
+  // src/modules/admissions/web/major-dialog.ts
+  var iconPaths = {
+    campus: "M2 9h20L12 3 2 9ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18",
+    chart: "M4 19V9m6 10V5m6 14v-6m5 6H2M13 9l3-3 2 2 4-5",
+    sort: "M3 5h10M3 10h7M3 15h4m10-10v14m-4-4 4 4 4-4",
+    search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5",
+    plus: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v10M7 12h10",
+    cross: "M5 5l14 14M5 19 19 5",
+    right: "M9 5l7 7-7 7"
+  };
+  var currentYear = (plan) => ({
+    year: plan.year,
+    seats: plan.planCount ?? null,
+    score: null,
+    rank: null,
+    gap: null,
+    equivalent: null,
+    delta: null
+  });
+  function shortSubject(p) {
+    const first = p.category.slice(0, 2), req = p.subjectRequirements || "\u5F85\u6838";
+    if ([first, first + "+\u4E0D\u9650", "\u4E0D\u9650\u9009\u8003", "\u4E0D\u63D0\u79D1\u76EE\u8981\u6C42", "\u4E0D\u9700\u8981\u9009\u8003\u79D1\u76EE"].includes(req)) return "\u4E0D\u9650";
+    return req.replace(/^首选(物理|历史)，再选/, "").replace(/^(物理|历史)[+,]/, "").replace("\u7269\u5316\u5FC5\u9009", "\u5316").replace("\u5316\u5B66", "\u5316").replace("\u751F\u7269", "\u751F").replace("\u601D\u60F3\u653F\u6CBB", "\u653F").replace("\u5730\u7406", "\u5730").replace("+", "\u4E14");
+  }
+  function title(item) {
+    const suffix = item.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" ? "\u4E2D\u5916\u5408\u4F5C" : item.plan.admissionType?.includes("\u4E13\u9879") ? item.plan.admissionType.replace("\u8BA1\u5212", "") : "";
+    return item.plan.schoolName + suffix;
+  }
+  function openMajorDialog(o) {
+    const { host, trigger, groups, stored, profile, signal, popup } = o;
+    if (signal.aborted || !host.isConnected || host.querySelector("dialog.md-picker[open]")) return;
+    const doc = host.ownerDocument;
+    function el(tag, cls = "", text = "") {
+      const n = doc.createElement(tag);
+      n.className = cls;
+      n.textContent = text;
+      return n;
+    }
+    function glyph(name) {
+      const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      const path = doc.createElementNS(svg.namespaceURI, "path");
+      path.setAttribute("d", iconPaths[name]);
+      svg.append(path);
+      return svg;
+    }
+    function button(cls, label, action) {
+      const b = el("button", cls, label);
+      b.type = "button";
+      b.onclick = action;
+      return b;
+    }
+    function link(label, url) {
+      if (!url || !/^https?:\/\//.test(url)) return el("span", "", "\u6682\u65E0\u539F\u6587\u94FE\u63A5");
+      const a = el("a", "", label + " \u2197");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      return a;
+    }
+    const box = el("dialog", "md-picker");
+    box.setAttribute("aria-label", "\u53EF\u586B\u4E13\u4E1A");
+    const head = el("div", "md-head"), schoolRow = el("div", "md-intro"), schoolInfo = el("div", "md-school");
+    const controls = el("div", "md-commands"), steer = el("div", "md-searches");
+    const back = button("md-close", "", requestClose);
+    back.setAttribute("aria-label", "\u5173\u95ED");
+    back.append(glyph("cross"));
+    const emblem = el("span", "md-seal");
+    emblem.setAttribute("aria-hidden", "true");
+    emblem.append(glyph("campus"), el("span", "", o.selected.items[0].plan.schoolName.slice(0, 2)));
+    const details = button("md-outline", "\u9662\u6821\u8BE6\u60C5", () => showSchool(false));
+    const stats = button("md-outline", "\u9662\u6821\u5206\u6790", () => showSchool(true));
+    details.prepend(glyph("campus"));
+    stats.prepend(glyph("chart"));
+    for (const b of [details, stats]) b.append(glyph("right"));
+    const sortLabel = el("label", "md-sort"), sort = el("select");
+    sort.setAttribute("aria-label", "\u6392\u5E8F");
+    for (const text of ["\u5F55\u53D6\u6982\u7387", "\u62DB\u751F\u4EBA\u6570", "\u6700\u4F4E\u4F4D\u6B21", "\u5B66\u8D39"]) sort.append(el("option", "", text));
+    sortLabel.append(glyph("sort"), sort);
+    const searchLabel = el("label", "md-find"), search = el("input");
+    search.type = "search";
+    search.placeholder = "\u8BF7\u8F93\u5165\u4E13\u4E1A\u540D\u79F0";
+    search.setAttribute("aria-label", search.placeholder);
+    searchLabel.append(search, glyph("search"));
+    steer.append(sortLabel, searchLabel);
+    controls.append(details, stats, steer);
+    schoolRow.append(emblem, schoolInfo, back, controls);
+    const strip = el("div", "md-strip"), tabs = el("div", "md-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "\u9662\u6821\u4E13\u4E1A\u7EC4");
+    strip.append(el("span", "md-groups", "\u9662\u6821\n\u4E13\u4E1A\u7EC4"), tabs);
+    head.append(schoolRow, strip);
+    const body = el("div", "md-body"), list = el("div", "md-list"), notice = el("p", "md-notice"), status = el("div", "md-history");
+    body.setAttribute("role", "tabpanel");
+    body.tabIndex = 0;
+    body.append(notice, list, status);
+    const footer = el("div", "md-footer"), feedback = el("div", "md-feedback"), count = el("span", "md-count");
+    count.setAttribute("aria-live", "polite");
+    const error = el("span", "md-error");
+    error.setAttribute("role", "alert");
+    const reset = button("md-reset", "\u91CD\u7F6E\u5FD7\u613F", () => {
+      initialize();
+      update();
+    });
+    const save = button("md-save", "\u4FDD\u5B58\u5FD7\u613F", submit);
+    const adjustLabel = el("label", "md-adjust", "\u4E13\u4E1A\u670D\u4ECE");
+    const adjust = el("select");
+    adjust.setAttribute("aria-label", "\u4E13\u4E1A\u670D\u4ECE");
+    for (const v of ["", "\u670D\u4ECE", "\u4E0D\u670D\u4ECE"]) {
+      const option = el("option", "", v || "\u672A\u9009\u62E9");
+      option.value = v;
+      adjust.append(option);
+    }
+    adjustLabel.append(adjust);
+    feedback.append(count, error);
+    footer.append(feedback, adjustLabel, reset, save);
+    box.append(head, body, footer);
+    host.append(box);
+    trigger.setAttribute("aria-expanded", "true");
+    let active = o.selected, scope = [], initial = [], slots = [];
+    let original = "", limit = 200, readonly = "", saving = false;
+    const buttons = /* @__PURE__ */ new Map();
+    const history = /* @__PURE__ */ new Map(), failed = /* @__PURE__ */ new Set();
+    const rendered = /* @__PURE__ */ new Map();
+    const first = () => active.items[0];
+    const plan = () => first().plan;
+    const picked = () => slots.filter((s) => s !== null);
+    function dirty() {
+      return JSON.stringify(initial) !== JSON.stringify(picked()) || picked().length > 0 && adjust.value !== original;
+    }
+    function initialize() {
+      scope = active.items.map(o.asEntry);
+      const target = scope[0];
+      const related = stored.filter((e) => sameGroup(e, target));
+      const offered = new Set(scope.map((e) => e.planId));
+      initial = related.filter((e) => e.planId && offered.has(e.planId)).map((e) => e.planId);
+      slots = [...initial];
+      original = related.find((e) => e.planId && e.adjustment)?.adjustment || "";
+      adjust.value = original;
+      const grouped2 = hunanGroup(profile, target.groupCode);
+      const others = related.filter((e) => (e.planId || e.majorId) && !offered.has(e.planId)).length;
+      limit = grouped2 ? Math.max(0, 6 - others) : 200;
+      readonly = active.reference || o.readonly;
+      if (!readonly && (offered.size !== scope.length || scope.some((e) => !e.schoolId || !e.planId)))
+        readonly = "\u9662\u6821\u6216\u8BA1\u5212\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u4EC5\u53EF\u67E5\u770B\uFF0C\u8BF7\u6838\u5BF9\u539F\u8868\u3002";
+      error.textContent = "";
+    }
+    function update() {
+      const n = picked().length;
+      adjustLabel.hidden = !!readonly || !n || !hunanGroup(profile, plan().groupCode || "");
+      reset.disabled = save.disabled = !!readonly || !dirty() || saving;
+      count.textContent = readonly ? "\u4EC5\u4F9B\u67E5\u770B" : n ? "\u5DF2\u9009 " + n + (limit <= 6 ? " / " + limit : "") + " \u4E2A\u4E13\u4E1A" : o.newPlan ? "\u9996\u6B21\u4FDD\u5B58\u5C06\u65B0\u5EFA\u6A21\u62DF\u5FD7\u613F\u8868" : "\u4EC5\u4FDD\u5B58\u5F53\u524D\u4E13\u4E1A\u7EC4";
+      for (const [id, b] of buttons) {
+        const pos = slots.indexOf(id);
+        b.setAttribute("aria-pressed", String(pos >= 0));
+        b.disabled = pos < 0 && n >= limit;
+        if (pos < 0) b.replaceChildren(glyph("plus"), "\u52A0\u5165\u5FD7\u613F\u8868");
+        else b.replaceChildren("\u4E13\u4E1A" + (pos + 1));
+      }
+      if (!readonly && n >= limit) count.textContent += " \xB7 \u5DF2\u8FBE\u4E0A\u9650";
+    }
+    function clear() {
+      signal.removeEventListener("abort", dispose);
+      trigger.setAttribute("aria-expanded", "false");
+      if (box.open) box.close();
+      box.remove();
+    }
+    function dispose() {
+      clear();
+    }
+    function leave() {
+      clear();
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+    function submit() {
+      if (save.disabled || saving || signal.aborted) return;
+      const result = editGroup(profile, stored, scope, slots, adjustLabel.hidden ? original : adjust.value);
+      if (result.error) {
+        error.textContent = result.error;
+        return;
+      }
+      saving = true;
+      update();
+      const problem = o.commit(result.next);
+      if (problem) {
+        saving = false;
+        error.textContent = problem;
+        update();
+        return;
+      }
+      clear();
+    }
+    function requestClose() {
+      if (!dirty() || readonly) {
+        leave();
+        return;
+      }
+      const prompt = el("dialog", "md-confirm");
+      prompt.setAttribute("aria-label", "\u63D0\u793A");
+      const number = new Set(stored.map((e) => JSON.stringify([e.schoolId, e.groupCode])));
+      const key = JSON.stringify([scope[0].schoolId, scope[0].groupCode]);
+      const index = number.has(key) ? [...number].indexOf(key) + 1 : number.size + 1;
+      const cancel = button("md-reset", "\u53D6\u6D88", () => {
+        prompt.close();
+        leave();
+      });
+      const ok = button("md-save", "\u786E\u5B9A", () => {
+        prompt.close();
+        submit();
+      });
+      const actions = el("div");
+      actions.append(cancel, ok);
+      prompt.append(el("h3", "", "\u63D0\u793A"), el("p", "", "\u5FD7\u613F" + index + "\u5DF2\u7ECF\u4FEE\u6539\uFF0C\u662F\u5426\u4FDD\u5B58\uFF1F"), el("small", "", "\u53D6\u6D88\u5C06\u653E\u5F03\u672C\u7EC4\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\u3002"), actions);
+      box.append(prompt);
+      prompt.onclose = () => prompt.remove();
+      prompt.showModal();
+    }
+    function showSchool(analysis) {
+      const item = first(), p = plan(), school = o.school(item);
+      const sub = popup(analysis ? "\u9662\u6821\u5206\u6790" : "\u9662\u6821\u8BE6\u60C5");
+      sub.append(el("h4", "", title(item) + " \xB7 " + (p.groupCode ? p.groupCode + " \u7EC4" : "\u672A\u5217\u7EC4\u53F7")));
+      if (!analysis) {
+        sub.append(
+          el("p", "", [school?.province, school?.city, school?.ownership, school?.supervisor].filter(Boolean).join(" / ")),
+          el("p", "", [p.province, p.year + " \u5E74", p.category, p.batch, p.admissionType, p.subjectRequirements].filter(Boolean).join(" \xB7 ")),
+          link("\u9662\u6821\u62DB\u751F\u5B98\u7F51", school?.admissionsUrl)
+        );
+      } else {
+        sub.append(
+          el("p", "", "\u6295\u6863\u7EBF " + (item.line ? item.line.minScore + " \u5206" : "\u6682\u65E0") + " \xB7 \u6211\u7684\u6210\u7EE9 " + (o.score !== null ? o.score + " \u5206" : "\u5F85\u6838") + " \xB7 \u7EC4\u7EBF\u540C\u5206\u672B\u4F4D " + (item.lineRank ? item.lineRank + " \u540D" : "\u6682\u65E0")),
+          el("p", "", "\u7EC4\u7EBF\u5206\u6863\u4EC5\u7528\u4E8E\u6A21\u62DF\u3002\u6CA1\u6709\u9010\u4E13\u4E1A\u5F55\u53D6\u6982\u7387\uFF0C\u9ED8\u8BA4\u6309\u5F80\u5E74\u4E13\u4E1A\u6700\u4F4E\u4F4D\u6B21\u4ECE\u5927\u5230\u5C0F\u6392\u5217\uFF0C\u540C\u4F4D\u6B21\u6309\u4E13\u4E1A\u4EE3\u53F7\u6392\u5E8F\u3002")
+        );
+        const trend = o.compare(item);
+        if (trend) sub.append(trend);
+      }
+      sub.append(o.proof(item));
+    }
+    function showMajor(item, topic) {
+      const sub = popup(topic), p = item.plan, info = o.major(item), extra = majorFacts(p);
+      sub.append(el("h4", "", p.majorName), el("p", "", [p.schoolName, p.admissionType, p.subjectRequirements, p.campus].filter(Boolean).join(" \xB7 ")));
+      if (topic === "\u4E13\u4E1A\u4F18\u52BF") {
+        sub.append(
+          el("p", "", [info?.discipline, info?.category, ...info?.keywords || []].filter(Boolean).join(" / ") || "\u8BE5\u65B9\u5411\u6682\u65E0\u5355\u5217\u7684\u4F18\u52BF\u8BC4\u4EF7\u3002"),
+          el("p", "", p.text || "\u8BF7\u7ED3\u5408\u5B66\u6821\u516C\u5E03\u7684\u57F9\u517B\u65B9\u6848\u4E86\u89E3\u4E13\u4E1A\u7279\u70B9\u3002")
+        );
+      } else {
+        sub.append(el("p", "", extra.notice || o.warning(p) || "\u6682\u672A\u63D0\u53D6\u8BE5\u4E13\u4E1A\u7684\u5355\u9879\u9650\u5236\uFF0C\u8BF7\u67E5\u9605\u5F53\u5E74\u62DB\u751F\u7AE0\u7A0B\u3002"));
+      }
+      for (const s of extra.sources) {
+        const row = el("p");
+        row.append(link(s.title, s.url));
+        sub.append(row);
+      }
+      sub.append(o.proof(item), link("\u62DB\u751F\u5B98\u7F51", o.school(item)?.admissionsUrl));
+    }
+    function years(item) {
+      const p = item.plan, rows = [currentYear(p)];
+      for (let y = p.year - 1; y >= Math.max(2024, p.year - 2); y--) {
+        const records = history.get(y);
+        if (!records) continue;
+        const row = majorYear(p, y, records, o.points, o.rank, o.score);
+        if (row.seats !== null || row.score !== null) rows.push(row);
+      }
+      return rows;
+    }
+    function yearLine(s) {
+      const row = el("div", "md-year");
+      const difference = (d, high, low, unit) => d === null ? "\u2014" : (d > 0 ? high : d < 0 ? low : "\u76F8\u540C") + (d === 0 ? "" : Math.abs(d) + unit);
+      const cells = [
+        [String(s.year).slice(-2) + "\u5E74\u62DB\u751F", s.seats !== null ? s.seats + "\u4EBA" : "\u2014"],
+        ["\u6700\u4F4E\u5206", s.score !== null ? s.score + "\u5206" : "\u2014"],
+        ["\u6700\u4F4E\u4F4D\u6B21", s.rank ? s.rank + "\u540D" : "\u2014"],
+        ["\u6BD4\u6211\u4F4D\u6B21", difference(s.gap, "\u9760\u540E", "\u9760\u524D", "\u540D")],
+        ["\u7B49\u6548\u5206", s.equivalent !== null ? s.equivalent + "\u5206" : "\u2014"],
+        ["\u7B49\u6548\u5206\u5DEE", difference(s.delta, "\u9AD8", "\u4F4E", "\u5206")]
+      ];
+      for (const [label, value] of cells) {
+        const cell = el("span", "", label);
+        cell.append(el("b", "", value));
+        row.append(cell);
+      }
+      return row;
+    }
+    function makeCard(item) {
+      const p = item.plan, entry = o.asEntry(item), extra = majorFacts(p);
+      const card = el("section", "rec-major md-card"), main = el("div", "md-main"), top = el("div", "md-line");
+      const band = el("span", "md-band", active.reference ? "\u4E13\u9879" : item.band);
+      band.dataset.tier = active.reference ? "\u4E13\u9879" : item.band;
+      const name = button("md-name", "", () => showMajor(item, "\u4E13\u4E1A\u8BE6\u60C5"));
+      name.append(el("strong", "", p.majorName), glyph("right"));
+      top.append(name);
+      const limits = extra.notice || o.warning(p);
+      const tags = [item.kind === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" ? "\u4E2D\u5916\u5408\u4F5C" : "", ...["\u8272\u76F2", "\u8272\u5F31"].filter((tag) => limits?.includes(tag))].filter(Boolean);
+      for (const text of tags) top.append(el("span", "md-tag", text));
+      main.append(top);
+      const description = [p.campus, p.text?.startsWith("\u542B ") ? p.text.split("\uFF1B")[0] : ""].filter(Boolean).join(" \xB7 ");
+      if (description && description !== limits) main.append(el("p", "md-summary", description));
+      if (limits) main.append(el("p", "rec-warning", limits));
+      const actions = el("div", "md-actions");
+      for (const label of ["\u4E13\u4E1A\u4F18\u52BF", "\u7AE0\u7A0B\u89E3\u6790"]) {
+        const action = button("md-more", label, () => showMajor(item, label));
+        action.append(glyph("right"));
+        actions.append(action);
+      }
+      const old = o.historyButton(item);
+      if (old) {
+        old.className = "md-more";
+        old.append(glyph("right"));
+        actions.append(old);
+      }
+      const proof = o.proof(item);
+      for (const s of extra.sources) {
+        const row = el("p");
+        row.append(link(s.title, s.url));
+        proof.append(row);
+      }
+      const summary = el("div", "md-figures");
+      const duration = extra.duration || "\u2014", fee = extra.fee || "\u2014";
+      const metrics = [
+        [String(p.year).slice(-2) + "\u5E74\u62DB\u751F", p.planCount + "\u4EBA", ""],
+        ["\u4E13\u4E1A\u4EE3\u7801", extra.code || "\u2014", extra.auxiliary ? "\u8F85\u52A9\u8868" : ""],
+        ["\u5B66\u8D39/\u5B66\u5236", fee + " / " + duration, extra.auxiliary && p.groupCode === "107" ? "\u53C2\u8003" : ""]
+      ];
+      for (const [label, value, origin] of metrics) {
+        const metric = el("span", "", label + " ");
+        metric.append(el("b", "", value));
+        if (origin) metric.append(el("small", "", origin));
+        summary.append(metric);
+      }
+      const lines = el("div", "md-years");
+      const source = el("div", "md-proof");
+      source.append(proof);
+      const lead = el("div", "md-lead");
+      lead.append(band, el("small", "", active.reference ? "\u5F85\u6838" : "\u7EC4\u7EBF"));
+      if (item.referenceDelta !== null) lead.append(el("b", "", (item.referenceDelta > 0 ? "+" : "") + Number(item.referenceDelta.toFixed(1)) + "\u5206"));
+      main.append(actions, summary, lines, source);
+      card.append(lead, main);
+      if (!readonly) {
+        const isManual = stored.some((e) => !e.planId && duplicate([e], entry));
+        const choose = button("md-add", isManual ? "\u5DF2\u624B\u586B" : "\u52A0\u5165\u5FD7\u613F\u8868", () => {
+          slots = toggleSlot(slots, entry.planId, limit);
+          error.textContent = "";
+          update();
+        });
+        if (isManual) choose.disabled = true;
+        else buttons.set(entry.planId, choose);
+        card.append(choose);
+      }
+      rendered.set(item, card);
+      return card;
+    }
+    function populate(resetPosition = false) {
+      const y = body.scrollTop;
+      const q = search.value.trim().toLowerCase();
+      const data = active.items.filter((item) => item.plan.majorName.toLowerCase().includes(q)).map((item) => {
+        const rows = years(item), facts = majorFacts(item.plan);
+        const last = rows.find((r) => r.rank !== null)?.rank;
+        const key = sort.value === "\u62DB\u751F\u4EBA\u6570" ? -item.plan.planCount : sort.value === "\u5B66\u8D39" ? /^\d+(\.\d+)?$/.test(facts.fee) ? Number(facts.fee) : Infinity : sort.value === "\u6700\u4F4E\u4F4D\u6B21" ? last ?? Infinity : last ? -last : Infinity;
+        return { item, rows, key, code: facts.code || "~" };
+      });
+      data.sort((a, b) => a.key - b.key || a.code.localeCompare(b.code));
+      const cards = data.map(({ item, rows }) => {
+        const card = rendered.get(item) || makeCard(item);
+        card.querySelector(".md-years").replaceChildren(...rows.map(yearLine));
+        return card;
+      });
+      const focus = doc.activeElement;
+      list.replaceChildren(...cards);
+      if (!cards.length) list.append(el("p", "md-empty", "\u6682\u65E0\u6570\u636E"));
+      if (focus instanceof HTMLElement && list.contains(focus)) focus.focus({ preventScroll: true });
+      body.scrollTop = resetPosition ? 0 : y;
+      update();
+    }
+    function loadYears() {
+      const load = o.history;
+      if (!load || plan().year <= 2024) return;
+      const targets = [plan().year - 1, plan().year - 2].filter((year) => year >= 2024 && !history.has(year));
+      const showStatus = () => {
+        status.replaceChildren();
+        if (failed.size) {
+          status.append(el("span", "", [...failed].join("\u3001") + " \u5E74\u67E5\u8BE2\u5931\u8D25\u3002"), button("md-more", "\u91CD\u8BD5", loadYears));
+        } else if (targets.some((y) => !history.has(y))) status.textContent = "\u67E5\u8BE2\u5386\u5E74\u4E13\u4E1A\u8BB0\u5F55\u4E2D\u2026";
+        else status.textContent = "\u540C\u7701\u540C\u79D1\u7C7B\u540C\u540D\u4E13\u4E1A\u5386\u53F2\u53C2\u8003\uFF0C\u6279\u6B21\u3001\u9009\u79D1\u3001\u6821\u533A\u53EF\u80FD\u53D8\u5316\u3002\u7B49\u6548\u5206\u6309\u6700\u4F4E\u4F4D\u6B21\u6362\u7B97\uFF0C\u7F3A\u5931\u6216\u6709\u591A\u6761\u8BB0\u5F55\u663E\u793A \u2014\u3002";
+      };
+      failed.clear();
+      showStatus();
+      for (const year of targets) load(String(year)).then((packet) => {
+        if (!box.open || signal.aborted) return;
+        history.set(year, packet.records);
+        populate();
+        showStatus();
+      }, () => {
+        if (box.open && !signal.aborted) {
+          failed.add(year);
+          showStatus();
+        }
+      });
+    }
+    function activate(group, focus) {
+      active = group;
+      initialize();
+      search.value = "";
+      buttons.clear();
+      rendered.clear();
+      const item = first(), p = plan();
+      const requirement = [...new Set(group.items.map((row) => shortSubject(row.plan)))];
+      const total = group.items.reduce((n, i) => n + i.plan.planCount, 0);
+      const summary = el("div", "md-meta");
+      for (const text of ["\u9662\u6821\u4EE3\u7801 " + (item.line?.schoolCode || "\u2014"), "\u62DB\u751F\u4EBA\u6570 " + total, "\u9009\u79D1\u8981\u6C42 " + (requirement.length === 1 ? requirement[0] : "\u8BE6\u89C1\u4E13\u4E1A")])
+        summary.append(el("span", "", text));
+      schoolInfo.replaceChildren(el("h3", "", title(item)), summary);
+      const hint = [];
+      if (readonly) hint.push(readonly);
+      if (!p.groupCode) hint.push("\u672A\u5217\u7EC4\u53F7\uFF0C\u4EE5\u4E0B\u5404\u4E13\u4E1A\u5355\u72EC\u6838\u5BF9\u62DB\u751F\u6761\u4EF6\u3002");
+      if (sort.value === "\u5F55\u53D6\u6982\u7387" && !active.reference) hint.push("\u6682\u65E0\u4E13\u4E1A\u5F55\u53D6\u6982\u7387\uFF0C\u6309\u5F80\u5E74\u6700\u4F4E\u4F4D\u6B21\u53C2\u8003\u6392\u5E8F\u3002");
+      notice.textContent = hint.join(" ");
+      body.setAttribute("aria-label", (p.groupCode || "\u672A\u5217\u7EC4\u53F7") + " \u4E13\u4E1A");
+      for (const [i, element] of [...tabs.children].entries()) {
+        const tab = element;
+        const selected = groups[i] === active;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected) {
+          if (focus) tab.focus({ preventScroll: true });
+          tabs.scrollLeft = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+        }
+      }
+      populate(true);
+    }
+    for (const [index, group] of groups.entries()) {
+      const item = group.items[0], code = item.plan.groupCode || "\u672A\u5217";
+      const tab = button("md-tab", "", () => {
+        if (group !== active) activate(group, true);
+      });
+      tab.setAttribute("role", "tab");
+      tab.dataset.group = code;
+      const badge = el("span", "", group.reference ? "\u4E13\u9879" : item.band);
+      badge.dataset.tier = group.reference ? "\u4E13\u9879" : item.band;
+      tab.append(el("span", "", "[" + code + "]"), badge);
+      tab.onkeydown = (e) => {
+        const i = { ArrowRight: (index + 1) % groups.length, ArrowLeft: (index + groups.length - 1) % groups.length, Home: 0, End: groups.length - 1 }[e.key];
+        if (i !== void 0) {
+          e.preventDefault();
+          if (i !== index) activate(groups[i], true);
+        }
+      };
+      tabs.append(tab);
+    }
+    search.oninput = () => populate(true);
+    sort.onchange = () => {
+      const prob = "\u6682\u65E0\u4E13\u4E1A\u5F55\u53D6\u6982\u7387\uFF0C\u6309\u5F80\u5E74\u6700\u4F4E\u4F4D\u6B21\u53C2\u8003\u6392\u5E8F\u3002";
+      notice.textContent = notice.textContent.replace(prob, "").trim();
+      if (sort.value === "\u5F55\u53D6\u6982\u7387" && !active.reference) notice.textContent += prob;
+      populate(true);
+    };
+    adjust.onchange = update;
+    box.oncancel = (e) => {
+      e.preventDefault();
+      requestClose();
+    };
+    box.onclick = (e) => {
+      if (e.target !== box) return;
+      const r = box.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) requestClose();
+    };
+    signal.addEventListener("abort", dispose, { once: true });
+    box.showModal();
+    activate(active, false);
+    loadYears();
   }
 
   // src/modules/admissions/web/recommendations.ts
@@ -339,6 +958,18 @@ var GaojiuSimulation = (() => {
       const profile = reference ? { ...o.profile, year, rank: "" } : o.profile;
       const result = recommend(profile, packet.records);
       const canAdd = o.canAdd && !reference;
+      const createOnSave = !!o.createOnSave && !reference;
+      const cached = /* @__PURE__ */ new Map();
+      function loadHistory(y) {
+        const pending = cached.get(y);
+        if (pending) return pending;
+        const query = o.history(y).catch((error) => {
+          cached.delete(y);
+          throw error;
+        });
+        cached.set(y, query);
+        return query;
+      }
       const { items, category, range, score, conflict } = result;
       const schools = uniqueIndex(o.schools);
       const majors = uniqueIndex(o.majors.filter((m) => m.levelLabel === "\u666E\u901A\u672C\u79D1"));
@@ -403,13 +1034,13 @@ var GaojiuSimulation = (() => {
         if (reference2 !== null) block.append(node("p", change < 0 ? "\u4ECA\u5E74\u7F29\u62DB\uFF0C\u6F14\u7EC3\u53D6\u4E09\u5E74\u7B49\u6548\u5206\u6700\u9AD8\u503C\u3002" : "\u6F14\u7EC3\u53D6\u4E09\u5E74\u7B49\u6548\u5206\u4E2D\u4F4D\u6570\u4E0E\u5F53\u5E74\u7EC4\u7EBF\u4E2D\u7684\u8F83\u9AD8\u503C\u3002"));
         return block;
       }
-      function popup(title) {
+      function popup(title2) {
         const box = doc.createElement("dialog");
         box.className = "rec-popup";
-        box.setAttribute("aria-label", title);
+        box.setAttribute("aria-label", title2);
         const close = button("\u5173\u95ED", () => box.close());
         const head = node("header");
-        head.append(node("h3", title), close);
+        head.append(node("h3", title2), close);
         box.append(head);
         host.append(box);
         box.addEventListener("close", () => box.remove(), { once: true });
@@ -521,6 +1152,7 @@ var GaojiuSimulation = (() => {
         return {
           schoolId: schools.get(plan.schoolName) || "",
           majorId: majors.get(plan.majorName) || "",
+          ...plan.id && plan.majorName ? { planId: plan.id, planMajor: plan.majorName } : {},
           groupCode: plan.groupCode || "",
           note: [plan.year, plan.category, plan.batch, plan.admissionType, plan.subjectRequirements, plan.sourceLocator].join(" \xB7 ").slice(0, 600)
         };
@@ -530,8 +1162,8 @@ var GaojiuSimulation = (() => {
         const checks = [];
         for (const entry of o.entries) {
           const found = items.filter((item) => duplicate([entry], asEntry(item)));
-          const match = entry.schoolId && entry.majorId && found.length === 1 ? found[0] : void 0;
-          const label = [directory.get(entry.schoolId)?.name || "\u9662\u6821\u5F85\u6838", entry.groupCode ? entry.groupCode + " \u7EC4" : "\u672A\u5217\u7EC4\u53F7", catalog.get(entry.majorId)?.name || "\u4E13\u4E1A\u5F85\u6838"].join(" \xB7 ");
+          const match = entry.schoolId && (entry.majorId || entry.planId) && found.length === 1 ? found[0] : void 0;
+          const label = [directory.get(entry.schoolId)?.name || "\u9662\u6821\u5F85\u6838", entry.groupCode ? entry.groupCode + " \u7EC4" : "\u672A\u5217\u7EC4\u53F7", entry.planMajor || catalog.get(entry.majorId)?.name || "\u4E13\u4E1A\u5F85\u6838"].join(" \xB7 ");
           checks.push({ label, band: match?.band || "\u5F85\u6838" });
           if (!match || match.band === "\u5F85\u6838") unknown++;
           else if (match.band === "\u9AD8\u98CE\u9669") high++;
@@ -546,7 +1178,7 @@ var GaojiuSimulation = (() => {
           box.append(ul);
         }));
         host.append(node("p", "\u5F53\u524D\u8868 \xB7 \u9AD8\u98CE\u9669 " + high + " \u9879 \xB7 \u65E0\u6CD5\u552F\u4E00\u5206\u6863 " + unknown + " \u9879", "rec-audit"));
-      } else if (!reference) host.append(node("p", "\u53EF\u5148\u6D4F\u89C8\u63A8\u8350\uFF0C\u521B\u5EFA\u6216\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u65B9\u6848\u540E\u518D\u52A0\u5165\u3002"));
+      } else if (!reference) host.append(node("p", createOnSave ? "\u9009\u62E9\u53EF\u586B\u4E13\u4E1A\uFF0C\u9996\u6B21\u4FDD\u5B58\u5FD7\u613F\u65F6\u81EA\u52A8\u521B\u5EFA\u6A21\u62DF\u5FD7\u613F\u8868\u3002" : "\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u65B9\u6848\u540E\u518D\u52A0\u5165\u3002"));
       const filters = reference ? {} : o.filters;
       let { mode = "\u9662\u6821", band = "\u5168\u90E8", limit = 6 } = filters;
       const tabs = node("div", "", "rec-tabs rec-bands"), tools = node("div", "", "rec-tools");
@@ -593,10 +1225,10 @@ var GaojiuSimulation = (() => {
         check.checked = !!filters.excludeCoop;
         const label = doc.createElement("label");
         label.append(check, doc.createTextNode("\u4E0D\u542B\u4E2D\u5916\u5408\u4F5C"));
-        function choice(title, values, current) {
+        function choice(title2, values, current) {
           const field = doc.createElement("select");
-          field.setAttribute("aria-label", title);
-          field.add(new Option(title + " \xB7 \u4E0D\u9650", ""));
+          field.setAttribute("aria-label", title2);
+          field.add(new Option(title2 + " \xB7 \u4E0D\u9650", ""));
           for (const v of new Set(values)) if (v) field.add(new Option(v, v));
           field.value = current || "";
           box.append(field);
@@ -643,7 +1275,6 @@ var GaojiuSimulation = (() => {
       host.append(tabs, tools, count, list);
       function restart() {
         limit = 6;
-        filters.opened = "";
         draw();
       }
       function subjectCount(rows) {
@@ -653,12 +1284,8 @@ var GaojiuSimulation = (() => {
         const text = /外语(?:语种|成绩|单科)|语种|英语考生|色盲|色弱|体检|慎报|限招|不招|不予录取|不得报考|特殊要求|另有要求|较好的英语基础|不得转入|招考方向 试验班|谨慎报考|慎重报考|不允许转专业|学费为|办学地点/.test(plan.text || "") ? plan.text : void 0;
         return plan.notice || text;
       }
-      function detail(item) {
+      function planProof(item) {
         const { plan, line } = item;
-        const part = node("div", "", "rec-major");
-        part.append(node("strong", plan.majorName), node("p", [plan.subjectRequirements, "\u8BA1\u5212 " + plan.planCount + " \u4EBA"].join(" \xB7 ")));
-        const requirement = admissionWarning(plan);
-        if (requirement) part.append(node("p", requirement, "rec-warning"));
         const proof = node("details");
         proof.append(node("summary", "\u67E5\u770B\u8BA1\u5212\u4E0E\u6765\u6E90"), node("p", plan.text || plan.admissionType || "\u62DB\u751F\u7C7B\u578B\u5F85\u6838"), evidence(plan));
         if (plan.noticeUrl && /^https:\/\//.test(plan.noticeUrl)) {
@@ -671,8 +1298,11 @@ var GaojiuSimulation = (() => {
         }
         if (plan.groupSource) proof.append(node("p", plan.groupSource));
         if (line) proof.append(evidence(line));
-        part.append(proof);
-        if (o.history && plan.year > 2024) part.append(button("\u5386\u5E74\u5F55\u53D6", () => {
+        return proof;
+      }
+      function historyButton({ plan }) {
+        if (!o.history || plan.year <= 2024) return null;
+        return button("\u5386\u5E74\u5F55\u53D6", () => {
           const box = popup("\u5386\u5E74\u5F55\u53D6");
           box.append(
             node("p", [plan.schoolName, plan.majorName, profile.province, category, plan.admissionType].join(" \xB7 ")),
@@ -682,7 +1312,7 @@ var GaojiuSimulation = (() => {
             const section = node("section", y + " \u5E74\u67E5\u8BE2\u4E2D\u2026");
             box.append(section);
             const target = y;
-            o.history(String(target)).then((old) => {
+            loadHistory(String(target)).then((old) => {
               if (!box.open || signal.aborted) return;
               const matches2 = majorHistory(old.records, plan, target);
               section.textContent = matches2.length ? "" : target + " \u5E74 \xB7 \u6682\u65E0\u5BF9\u5E94\u8BB0\u5F55";
@@ -705,16 +1335,31 @@ var GaojiuSimulation = (() => {
               section.textContent = target + " \u5E74 \xB7 \u67E5\u8BE2\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5";
             });
           }
-        }));
+        });
+      }
+      function detail(item) {
+        const { plan, line } = item;
+        const part = node("div", "", "rec-major");
+        part.append(node("strong", plan.majorName), node("p", [plan.subjectRequirements, "\u8BA1\u5212 " + plan.planCount + " \u4EBA"].join(" \xB7 ")));
+        const requirement = admissionWarning(plan);
+        if (requirement) part.append(node("p", requirement, "rec-warning"));
+        part.append(planProof(item));
+        const old = historyButton(item);
+        if (old) part.append(old);
         if (canAdd) {
           const entry = asEntry(item);
-          const linked = entry.schoolId && entry.majorId;
+          const linked = entry.schoolId && entry.planId;
           const exists = linked && duplicate(o.entries, entry);
           const add = button(!linked ? "\u76EE\u5F55\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u8BF7\u624B\u52A8\u6838\u5BF9" : exists ? "\u5DF2\u52A0\u5165" : "\u52A0\u5165\u5FD7\u613F\u8868", () => {
             if (!signal.aborted) o.add(entry);
           });
           add.disabled = !linked || !!exists;
           part.append(add);
+        }
+        if (createOnSave) {
+          const pick = button("\u52A0\u5165\u5FD7\u613F\u8868", () => launch([item], [item], pick));
+          pick.disabled = !asEntry(item).schoolId || !item.plan.id;
+          part.append(pick);
         }
         return part;
       }
@@ -737,17 +1382,77 @@ var GaojiuSimulation = (() => {
         }
         return cards;
       }
-      function card(rows) {
+      function launch(rows, pool, trigger) {
+        const target = rows[0], p = target.plan;
+        const selected = { items: rows };
+        const groups = [selected];
+        const own = pool.filter((i) => i.plan.schoolName === p.schoolName);
+        for (const items2 of schoolCards(own)) {
+          if (!items2.includes(target)) groups.push({ items: items2 });
+        }
+        if (mode === "\u9662\u6821" && !filters.major && !filters.kind && !filters.discipline && !filters.job && !filters.compare) {
+          for (const line of references.filter((r) => r.schoolName === p.schoolName)) {
+            const special = specialPlans(packet.records, line);
+            if (!special.length) continue;
+            groups.push({
+              reference: "\u987B\u53E6\u6838\u4E13\u9879\u8D44\u683C\u548C\u9009\u79D1\uFF0C\u4EC5\u4F9B\u67E5\u8BE2\uFF0C\u4E0D\u80FD\u52A0\u5165\u666E\u901A\u5FD7\u613F\u3002",
+              items: special.map((plan) => ({
+                plan,
+                line,
+                delta: null,
+                band: "\u5F85\u6838",
+                kind: plan.admissionType,
+                referenceDelta: null,
+                trend: null,
+                rankDelta: null,
+                lineRank: null
+              }))
+            });
+          }
+        }
+        groups.sort((a, b) => (a.items[0].plan.groupCode || "").localeCompare(b.items[0].plan.groupCode || "", "zh-CN", { numeric: true }));
+        const entry = asEntry(target);
+        openMajorDialog({
+          host,
+          trigger,
+          groups,
+          selected,
+          profile,
+          stored: o.entries,
+          asEntry,
+          score,
+          rank: conflict ? null : profile.rank ? Number(profile.rank) : range?.[1] ?? null,
+          points: packet.records.filter((r) => r.type === "rank"),
+          readonly: reference ? "\u5386\u53F2\u6F14\u7EC3\u4EC5\u4F9B\u6D4F\u89C8\uFF0C\u4E0D\u4F1A\u5199\u5165\u5F53\u5E74\u5FD7\u613F\u8868\u3002" : !o.commit || !canAdd && !createOnSave ? "\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u5FD7\u613F\u8868\u540E\u53EF\u52A0\u5165\u3002" : "",
+          newPlan: createOnSave,
+          commit: (next) => {
+            filters.returnTo = entry.planId || "";
+            const error = o.commit(next);
+            if (error) delete filters.returnTo;
+            return error;
+          },
+          school,
+          major,
+          warning: admissionWarning,
+          proof: planProof,
+          historyButton,
+          history: o.history ? loadHistory : void 0,
+          popup,
+          compare: (item) => item.trend ? compareYears(item.trend) : null,
+          signal
+        });
+      }
+      function card(rows, pool) {
         const first = rows[0];
         const { plan, line, delta, lineRank } = first;
         const info2 = school(first);
         const el = node("article", "", "rec-card");
         const badge = node("b", first.band);
         badge.dataset.tier = first.band;
-        const title = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7\uFF0C\u9010\u9879\u6838\u9A8C"));
-        title.prepend(badge);
+        const title2 = node("h3", plan.schoolName + (plan.groupCode ? " \u3014" + plan.groupCode + " \u7EC4\u3015" : " \xB7 \u672A\u5217\u7EC4\u53F7\uFF0C\u9010\u9879\u6838\u9A8C"));
+        title2.prepend(badge);
         const meta = [info2?.province, info2?.city, info2?.ownership === "\u672A\u6807\u6CE8" ? "" : info2?.ownership, info2?.supervisor, plan.batch, first.kind].filter(Boolean);
-        el.append(title, node("p", meta.join(" / "), "rec-meta"));
+        el.append(title2, node("p", meta.join(" / "), "rec-meta"));
         const metrics = node("div", "", "rec-metrics");
         function metric(label, value) {
           const block = node("span", label);
@@ -785,24 +1490,17 @@ var GaojiuSimulation = (() => {
         if (mode === "\u4E13\u4E1A") {
           el.append(detail(first));
         } else {
-          let setOpen2 = function(open) {
-            toggle.setAttribute("aria-expanded", String(open));
-            panel.hidden = !open;
-            if (previewWarning) previewWarning.hidden = open;
-            if (open && !panel.childElementCount) panel.append(...rows.map(detail));
-          };
-          var setOpen = setOpen2;
-          const key = JSON.stringify([plan.schoolName, plan.groupCode, plan.schoolCode, plan.batch, plan.sourceId, plan.sourceLocator]);
-          const panel = node("div", "", "rec-panel");
-          const toggle = button("\u53EF\u586B\u4E13\u4E1A\uFF08" + subjectCount(rows) + "\uFF09", () => {
-            const open = Boolean(panel.hidden);
-            filters.opened = open ? key : "";
-            setOpen2(open);
-          });
+          const available = !!asEntry(first).schoolId && rows.every((i) => !!i.plan.id) && new Set(rows.map((i) => i.plan.id)).size === rows.length;
+          const label = available ? "\u53EF\u586B\u4E13\u4E1A" : "\u67E5\u770B\u4E13\u4E1A";
+          const toggle = button(label + "\uFF08" + rows.length + "\uFF09", () => launch(rows, pool, toggle));
           toggle.className = "rec-expand";
-          setOpen2(filters.opened === key);
-          el.append(toggle, panel);
+          toggle.setAttribute("aria-haspopup", "dialog");
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.dataset.group = plan.groupCode || "";
+          if (rows.some((i) => duplicate(o.entries, asEntry(i)))) el.append(node("span", "\u5DF2\u52A0\u5165", "rec-picked"));
+          el.append(toggle);
         }
+        if (plan.id) el.dataset.plan = plan.id;
         return el;
       }
       function draw() {
@@ -846,7 +1544,14 @@ var GaojiuSimulation = (() => {
           const dir = sort.value === "\u7EC4\u7EBF\u4ECE\u9AD8\u5230\u4F4E" ? -1 : 1;
           cards.sort((a, b) => (a[0].line?.minScore ?? dir * Infinity) * dir - (b[0].line?.minScore ?? dir * Infinity) * dir);
         }
-        list.replaceChildren(...cards.slice(0, limit).map(card));
+        list.replaceChildren(...cards.slice(0, limit).map((rows) => card(rows, pool)));
+        if (filters.returnTo) {
+          const row = [...list.children].find((c) => c.dataset.plan === filters.returnTo);
+          delete filters.returnTo;
+          const trigger = row?.querySelector(".rec-expand");
+          trigger?.focus({ preventScroll: true });
+          trigger?.scrollIntoView({ block: "nearest" });
+        }
         if (cards.length > limit) list.append(button("\u663E\u793A\u66F4\u591A", () => {
           limit += 12;
           draw();

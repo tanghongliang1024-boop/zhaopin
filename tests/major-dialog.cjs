@@ -1,0 +1,198 @@
+'use strict';
+// Observed reference journey, synthetic profile, isolated browser. No account or production API writes.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const evidence=process.env.DIALOG_EVIDENCE;
+async function exercise(browser,width,height,folder,site){
+  const base=site||'http://example.test/';
+  const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{
+    const req=r.request(),url=new URL(req.url());
+    if(!['GET','HEAD'].includes(req.method())||!url.href.startsWith(base))return r.abort();
+    if(site)return r.continue();
+    const file=path.join(folder,url.pathname.slice(1)||'index.html');
+    return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
+  });
+  page.setDefaultTimeout(site?45000:9000);
+  const shot=async name=>{
+    if(evidence){
+      fs.mkdirSync(evidence,{recursive:true});
+      await page.screenshot({path:path.join(evidence,width+'-'+name+'.png')});
+    }
+  };
+  const button=(locator,name)=>locator.getByRole('button',{name,exact:typeof name==='string'});
+  const dlg=page.getByRole('dialog',{name:/可填专业/});
+  const closed=()=>dlg.waitFor({state:'detached'});
+  const close=()=>button(dlg,'关闭').click();
+  const tab=code=>dlg.getByRole('tab',{name:new RegExp(code)});
+  const card=name=>dlg.locator('.rec-major').filter({hasText:name});
+  const add=name=>button(card(name),'加入志愿表').click();
+  const save=()=>button(dlg,'保存志愿');
+  const reset=()=>button(dlg,'重置志愿');
+  const search=dlg.getByPlaceholder('请输入专业名称');
+  const field=page.locator('[data-rec-search]');
+  const entries=page.locator('.ad-entry');
+  const stored=()=>page.evaluate(()=>JSON.parse(GaojiuChoices.getItem('gaojiu:admissions-plans:1')||'null'));
+  const open=async(code,school='武汉大学')=>{
+    await field.fill(school);
+    await page.locator('[data-band="全部"]').click();
+    const row=page.locator('.rec-card').filter({hasText:code+' 组〕'});
+    const trigger=button(row,/可填专业/);
+    const label=await trigger.innerText();
+    await trigger.click();
+    await dlg.or(row.locator('.rec-major:visible')).first().waitFor();
+    assert.equal(await dlg.count(),1,school+code+' 应打开独立“可填专业”弹窗');
+    assert.equal(await row.locator('.rec-major').count(),0);
+    assert.equal(await tab(code).getAttribute('aria-selected'),'true');
+    assert.equal(await button(dlg,'加入志愿表').count()+await button(dlg,/^专业\d+$/).count(),Number(label.match(/\d+/)[0]));
+    assert.ok(await dlg.evaluate(d=>d.matches(':modal')&&d.contains(document.activeElement)));
+    return trigger;
+  };
+  try{
+    await page.goto(base+'#admissions/profile',{waitUntil:'domcontentloaded'});
+    const profile=page.locator('#ad-profile-form');
+    await profile.locator('summary').click();
+    for(const [key,value] of [['province','湖南'],['year','2026'],['track','新高考选科']])await profile.locator('[name='+key+']').selectOption(value);
+    await profile.locator('summary').click();
+    for(const s of ['物理','化学','生物'])await profile.locator('input[value="'+s+'"]').check();
+    await profile.locator('[name=score]').fill('600');
+    await profile.locator('.exam-range').filter({hasText:/18384.*18876/}).waitFor();
+    await profile.locator('.exam-start').click();
+    const before=await stored();
+    const trigger=await open('213');
+    const text=await dlg.innerText();
+    for(const pattern of [/武汉大学中外合作/,/4201/,/招生人数\s*2/,/专业代码\s*078/,/药学\(中外合作办学\)/,/80,?000/,/色弱/,/色盲/,/奥克兰/])assert.match(text,pattern);
+    assert.ok(await save().isDisabled()&&await reset().isDisabled());
+    const checkBounds=async()=>{
+      for(const el of [dlg,save(),reset(),search,tab(await dlg.locator('[role=tab][aria-selected=true]').getAttribute('data-group'))]){
+        const b=await el.boundingBox();
+        assert.ok(b&&b.x>=-1&&b.x+b.width<=width+1&&b.y>=-1&&b.height+b.y<=height+1,JSON.stringify(b));
+      }
+      assert.ok(await dlg.evaluate(d=>[d,...d.querySelectorAll('.rec-major')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+    };
+    await checkBounds();await shot('213');
+    await button(dlg,/院校详情/).click();
+    await page.getByRole('dialog',{name:'院校详情'}).getByText(/武汉大学/).first().waitFor();
+    await page.keyboard.press('Escape');
+    await button(dlg,/院校分析/).click();
+    await page.getByRole('dialog',{name:'院校分析'}).getByText(/投档/).first().waitFor();
+    await page.keyboard.press('Escape');
+    await add('药学');
+    await button(dlg,'专业1').waitFor();
+    assert.deepEqual(await stored(),before,'未保存不创建或改写方案');
+    await search.fill('法学');
+    await dlg.getByText('暂无数据',{exact:true}).waitFor();
+    await tab('107').click();
+    assert.equal(await search.inputValue(),'');
+    assert.equal(await button(dlg,'加入志愿表').count(),4);
+    assert.match(await dlg.innerText(),/招生人数\s*22/);
+    assert.ok(await save().isDisabled());
+    await card('法学').getByText(/2614/).first().waitFor();
+    assert.match(await card('法学').innerText(),/647.*2614.*653.*1958/s);
+    assert.doesNotMatch(await card('法学').innerText(),/26年招生.{0,18}最低分\s*647/);
+    await checkBounds();await shot('107');
+    await tab('213').click();
+    await button(dlg,'加入志愿表').waitFor();
+    await tab('107').click();
+    const sort=dlg.getByRole('combobox',{name:'排序'});
+    assert.deepEqual(await sort.locator('option').allTextContents(),['录取概率','招生人数','最低位次','学费']);
+    await sort.selectOption({label:'招生人数'});
+    assert.match(await dlg.locator('.rec-major').first().innerText(),/经济学类/);
+    await sort.selectOption({label:'学费'});
+    assert.match(await dlg.locator('.rec-major').first().innerText(),/大数据管理与应用/);
+    await add('大数据管理与应用');await add('法学');
+    await button(card('大数据管理与应用'),'专业1').click();
+    await button(card('法学'),'专业2').waitFor();
+    await add('经济学类');
+    await button(card('经济学类'),'专业1').waitFor();
+    await search.fill('法学');
+    assert.equal(await dlg.locator('.rec-major').count(),1);
+    await button(dlg,'专业2').waitFor();
+    await reset().click();
+    assert.ok(await reset().isDisabled()&&await save().isDisabled());
+    await search.fill('');
+    await add('法学');
+    await close();
+    const confirm=page.getByRole('dialog',{name:'提示'});
+    assert.match(await confirm.innerText(),/已经修改，是否保存/);
+    await button(confirm,'取消').click();
+    await closed();
+    assert.deepEqual(await stored(),before);
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    await open('107');
+    await add('经济学(数智经济与管理创新班)');await add('经济学类');
+    const adjust=dlg.getByRole('combobox',{name:'专业服从'});
+    assert.equal(await adjust.inputValue(),'');
+    await adjust.selectOption({label:'服从'});
+    await shot('picks');
+    await page.keyboard.press('Escape');
+    await button(confirm,'确定').click();
+    await closed();await entries.nth(1).waitFor();
+    assert.match(await entries.first().innerText(),/经济学\(数智经济与管理创新班\)/);
+    assert.match(await entries.nth(1).innerText(),/经济学类/);
+    assert.match(await entries.first().innerText(),/服从/);
+    assert.match(await page.locator('.ad-audit').innerText(),/专业待选 0/);
+    assert.equal(await field.inputValue(),'武汉大学');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await entries.nth(1).waitFor();
+    assert.equal(await entries.count(),2);
+    await open('107');
+    assert.equal(await adjust.inputValue(),'服从');
+    await button(card('经济学类'),'专业2').click();
+    await reset().click();
+    await button(card('经济学类'),'专业2').waitFor();
+    await button(card('经济学类'),'专业2').click();
+    await save().click();await closed();
+    assert.equal(await entries.count(),1);
+    await open('216','华南理工大学');
+    await add('工业设计');
+    await save().click();await closed();await entries.nth(1).waitFor();
+    assert.match(await entries.nth(1).innerText(),/工业设计（中外合作办学）/);
+    assert.equal(await entries.nth(1).locator('[name=groupCode]').inputValue(),'216');
+    await open('213');
+    await add('药学');
+    if(!site){
+      const unchanged=await stored();
+      await page.evaluate(()=>{
+        const setter=GaojiuChoices.setItem;
+        GaojiuChoices.setItem=(k,v)=>{if(k==='gaojiu:admissions-plans:1'){GaojiuChoices.setItem=setter;throw new Error('quota')}return setter(k,v)};
+      });
+      await save().click();
+      await dlg.getByRole('alert').filter({hasText:/保存未完成/}).waitFor();
+      assert.deepEqual(await stored(),unchanged);await button(dlg,'专业1').waitFor();
+    }
+    await save().click();await closed();await entries.nth(2).waitFor();
+    assert.match(await entries.nth(2).innerText(),/药学\(中外合作办学\)/);
+    if(!site){
+      const download=page.waitForEvent('download');
+      await page.locator('[data-ad-export]').click();
+      const file=await download,raw=fs.readFileSync(await file.path(),'utf8');
+      assert.match(raw,/经济学\(数智经济与管理创新班\).*107.*工业设计（中外合作办学）.*216.*药学\(中外合作办学\).*213/s);
+      await open('107');await add('法学');
+      await page.evaluate(()=>{
+        const key='gaojiu:admissions-plans:1';
+        const state=JSON.parse(GaojiuChoices.getItem(key));
+        state.plans[state.activeId].name='外部修改';
+        GaojiuChoices.setItem(key,JSON.stringify(state));
+      });
+      const changed=await stored();
+      await save().click();
+      await dlg.getByRole('alert').filter({hasText:/更新/}).waitFor();
+      assert.deepEqual(await stored(),changed,'同方案并发编辑不得覆盖');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS',base,folder,width,height,'213 107 216 模态、选择、顺序、回显、保存、移除',site?'公网静态':'本地异常与 CSV');
+  }finally{await page.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  try{
+    for(const [width,height,folder] of [[1280,820,'.'],[375,812,'dist'],[320,640,'dist']]){
+      await exercise(browser,width,height,folder,process.env.DIALOG_SITE);
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
