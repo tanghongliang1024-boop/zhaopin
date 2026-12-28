@@ -1,7 +1,83 @@
 """Negative controls for the Android emulator upgrade acceptance probe."""
 import unittest
 
-from verify_update import check_pair, select_emulator, verify_certificate, CERT, package_path
+from xml.etree import ElementTree
+
+from verify_update import login_ready, check_pair, select_emulator, verify_certificate, CERT, package_path
+
+
+class EntryControls(unittest.TestCase):
+    # The shipped HTML uses an anchor for registration and a submit button for login.
+    def setUp(self):
+        self.root = ElementTree.Element("hierarchy")
+        self.common = {"package": "com.gaojiu.career", "clickable": "true", "enabled": "true"}
+        ElementTree.SubElement(self.root, "node", dict(self.common, text="注册或登录高就",
+            clickable="false", bounds="[10,5][350,45]", **{"class": "android.widget.TextView"}))
+
+    def register(self):
+        return ElementTree.SubElement(self.root, "node", dict(self.common, bounds="[10,70][350,120]",
+            **{"class": "android.view.View", "content-desc": "注册账号"}))
+
+    def login(self):
+        return ElementTree.SubElement(self.root, "node", dict(self.common, text="登录",
+            bounds="[10,200][350,244]", **{"class": "android.widget.Button"}))
+
+    def ready(self):
+        return login_ready(ElementTree.tostring(self.root, encoding="utf-8"), 360, 640)
+
+    def test_title_only_and_each_missing_control(self):
+        with self.subTest("title"):
+            self.assertFalse(self.ready())
+        register = self.register()
+        with self.subTest("only registration"):
+            self.assertFalse(self.ready())
+        self.root.remove(register)
+        self.login()
+        with self.subTest("only login"):
+            self.assertFalse(self.ready())
+
+    def test_each_control_must_be_visible_enabled_clickable_in_app(self):
+        for key, value in [("visible-to-user", "false"), ("enabled", "false"), ("clickable", "false"),
+                           ("package", "other.app"), ("class", "android.widget.TextView"),
+                           ("bounds", "[1,1][1,22]"), ("bounds", "[22,1][2,33]"),
+                           ("bounds", "[1,640][240,680]"), ("bounds", "[360,0][400,22]"),
+                           ("bounds", "unknown")]:
+            for operation in ["login", "register"]:
+                with self.subTest(key=key, value=value, operation=operation):
+                    nodes = {"login": self.login(), "register": self.register()}
+                    nodes[operation].set(key, value)
+                    try:
+                        self.assertFalse(self.ready())
+                    finally:
+                        for node in nodes.values():
+                            self.root.remove(node)
+
+    def test_duplicate_or_overlapping_controls(self):
+        self.register()
+        self.login()
+        extra = self.login()
+        with self.subTest("duplicate"):
+            self.assertFalse(self.ready())
+        self.root.remove(extra)
+        self.root[-1].set("bounds", "[10,70][350,120]")
+        with self.subTest("overlap"):
+            self.assertFalse(self.ready())
+
+    def test_confusing_text_or_one_control_with_both_names(self):
+        register = self.register()
+        login = self.login()
+        login.set("text", "已有账号登录")
+        with self.subTest("not exact"):
+            self.assertFalse(self.ready())
+        self.root.remove(login)
+        register.set("text", "登录")
+        with self.subTest("one dual-labelled node"):
+            self.assertFalse(self.ready())
+
+    def test_two_distinct_real_controls(self):
+        self.register()
+        self.login()
+        self.assertTrue(self.ready())
 
 
 class UpgradeTest(unittest.TestCase):

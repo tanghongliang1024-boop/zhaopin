@@ -94,6 +94,51 @@ def package_path(output):
     return match.group(1)
 
 
+def entry_controls(xml, width, height):
+    # UIAutomator exposes the WebView registration anchor as a view and login as a button.
+    expected = {"注册账号": "android.view.View", "登录": "android.widget.Button"}
+    controls = {}
+    for node in ElementTree.fromstring(xml).iter("node"):
+        if node.get("package") != APP or node.get("visible-to-user", "true") != "true":
+            continue
+        if node.get("enabled") != "true" or node.get("clickable") != "true":
+            continue
+        labels = {node.get(attr, "").strip() for attr in ("text", "content-desc")} - {""}
+        if len(labels) != 1:
+            continue
+        label = labels.pop()
+        if expected.get(label) != node.get("class") or label not in expected:
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if not match:
+            continue
+        x, y, right, bottom = map(int, match.groups())
+        if not (0 <= x < right <= width and 0 <= y < bottom <= height):
+            continue
+        if label in controls:
+            return {}
+        controls[label] = {key: node.get(key) for key in ("package", "class", "enabled", "clickable")}
+        controls[label]["bounds"] = [x, y, right, bottom]
+    if controls.keys() != expected.keys():
+        return {}
+    ax, ay, ar, ab = controls["注册账号"]["bounds"]
+    bx, by, br, bb = controls["登录"]["bounds"]
+    if min(ar, br) > max(ax, bx) and min(ab, bb) > max(ay, by):
+        return {}
+    return controls
+
+
+def login_ready(xml, width, height):
+    return bool(entry_controls(xml, width, height))
+
+
+def screen_size(png):
+    require(png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR", "bad screen capture")
+    width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    require(width > 0 and height > 0, "missing display size")
+    return width, height
+
+
 def test_emulator(directory):
     require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
             and os.environ.get("GITHUB_REPOSITORY") == "tanghongliang1024-boop/zhaopin", "hosted CI only")
@@ -147,18 +192,25 @@ def test_emulator(directory):
         pid = shell("pidof", APP)
         require(pid.isdigit(), "missing process")
         # Wait for the login screen using actual rendered controls, with a finite attempt budget.
-        xml_file = "/data/local/tmp/gaojiu-ui-" + str(code) + ".xml"
-        for _ in range(6):
+        for attempt in range(6):
+            xml_file = f"/data/local/tmp/gaojiu-ui-{code}-{attempt}.xml"
             shell("uiautomator", "dump", xml_file)
             xml = adb("exec-out", "cat", xml_file, binary=True)
-            nodes = [node for node in ElementTree.fromstring(xml).iter("node") if node.get("package") == APP]
-            visible = "".join(n.get("text", "") + n.get("content-desc", "") for n in nodes)
-            if "登录" in visible and "注册" in visible:
+            screenshot = adb("exec-out", "screencap", "-p", binary=True)
+            width, height = screen_size(screenshot)
+            if login_ready(xml, width, height):
+                state["display"] = [width, height]
+                state["controls"] = entry_controls(xml, width, height)
                 break
         else:
             (evidence / (name + "-failed.png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
-            raise ValueError("no login/register UI from target WebView")
-        (evidence / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            # No raw XML, entered text, user data or unrelated views in the artifact.
+            labels = ("注册账号", "登录")
+            seen = [{key: node.get(key) for key in ("class", "clickable", "enabled", "bounds", "visible-to-user")}
+                    for node in ElementTree.fromstring(xml).iter("node") if node.get("package") == APP
+                    and any(node.get(attr) in labels for attr in ("text", "content-desc"))]
+            raise ValueError("missing distinct login/register controls: " + json.dumps(seen))
+        (evidence / (name + ".png")).write_bytes(screenshot)
         require(shell("pidof", APP) == pid, "process died or restarted")
         require(any(APP + "/" in line and "ResumedActivity" in line
                     for line in shell("dumpsys", "activity", "activities").splitlines()),
