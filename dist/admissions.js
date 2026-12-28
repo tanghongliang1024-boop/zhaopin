@@ -5,7 +5,8 @@
   const keys = {profile:'gaojiu:admissions-profile:1',plans:'gaojiu:admissions-plans:1',favorites:'gaojiu:admissions-favorites:1'};
   const provinces = '北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ');
   const subjects = ['物理','历史','化学','生物','思想政治','地理','技术'];
-  const years = ['2026','2027','2028'];
+  const gradeOptions = () => GaojiuSimulation.examYearChoices(Date.now());
+  const validYear = year => (typeof year==='string'||typeof year==='number') && gradeOptions().some(([value])=>value===String(year));
   const ui = {query:'',province:'',category:'',level:'',page:1,onlyFavorites:false,route:'',notice:'',error:false,pickSchool:'',pickMajor:'',planId:'',drafts:new Map()};
   const facts = () => window.GaojiuAdmissionsFacts;
   const dataLink = (school='',label='查询已收录招生数据',cls='ad-secondary') => '<a class="'+cls+'" href="'+esc(facts()?.linkFor(getProfile(),school)||'#admissions/data')+'">'+esc(label)+'</a>';
@@ -17,7 +18,7 @@
   const plansState = () => read(keys.plans,{plans:{},activeId:''});
   const favorites = () => read(keys.favorites,{schools:{},majors:{}});
   const values = obj => Object.values(obj || {}).filter(v=>v && typeof v==='object' && !Array.isArray(v));
-  const plans = () => values(plansState().plans).filter(p=>typeof p.id==='string' && provinces.includes(p.province) && years.includes(String(p.year)));
+  const plans = () => values(plansState().plans).filter(p=>typeof p.id==='string' && provinces.includes(p.province) && validYear(p.year));
   const entries = plan => values(plan?.entries).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||String(a.id).localeCompare(String(b.id)));
   const schoolById = id => (data().schools||[]).find(s=>s.id===id);
   const majorTitle = m => m.name+'（'+m.levelLabel+' · '+m.code+'）';
@@ -28,7 +29,7 @@
   const link = (path,label,cls='ad-secondary') => '<a class="'+cls+'" href="#admissions'+path+'">'+esc(label)+'</a>';
   const option = (value,label,current) => '<option value="'+esc(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
   const source = item => '<p class="ad-source">基础资料来源 '+external(item.sourceUrl,item.sourceTitle||'官方目录')+' · '+esc(item.sourceYear||'年份待核验')+' 年'+(item.verifiedAt?' · 核验 '+esc(item.verifiedAt):'')+(item.sourceYearNote?'<br>'+esc(item.sourceYearNote):'')+'</p>';
-  const validProfile = p => provinces.includes(p.province) && years.includes(String(p.year));
+  const validProfile = p => provinces.includes(p.province) && validYear(p.year);
   function save(key,value,message) {
     try {
       window.GaojiuChoices.setItem(key,JSON.stringify(value));
@@ -163,6 +164,7 @@
   }
   function examInformation() {
     const p=getProfile(), selected=Array.isArray(p.subjects)?p.subjects:[];
+    const grades=gradeOptions();
     const fields=(label,body)=>'<div class="ei-row"><span>'+label+'</span>'+body+'</div>';
     const select=(key,label,items,value)=>'<select name="'+key+'" aria-label="'+label+'">'+items.map(([v,t])=>option(v,t,value)).join('')+'</select>';
     const number=(name,label,value,max,unit,extra='')=>fields(label,'<div class="ei-number"><input type="number" name="'+name+'" aria-label="'+label+'" min="'+(name==='rank'?1:0)+'" max="'+max+'" step="'+(unit==='名'?1:0.1)+'" inputmode="decimal" value="'+esc(value??'')+'" '+extra+'><span>'+unit+'</span></div>');
@@ -170,8 +172,8 @@
     return '<dialog class="exam-dialog" aria-labelledby="ei-title"><form id="ad-profile-form" class="exam-info">'+
       '<header><h2 id="ei-title">请填写您的高考信息</h2><button type="button" aria-label="关闭" data-exam-close>×</button></header>'+
       '<div class="ei-pair ei-types">'+['普通类','艺术类'].map(v=>'<label><input type="radio" name="examType" value="'+v+'"'+((p.examType||'普通类')===v?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'+
-      '<div class="ei-pair">'+fields('考试地区',select('province','考试地区',[['','请选择'],...provinces.map(v=>[v,v])],p.province))+
-      fields('所属年级',select('year','所属年级',years.map((v,i)=>[v,['高三','高二','高一'][i]]),p.year||'2026'))+'</div>'+
+      '<div class="ei-pair ei-location-grade">'+fields('考试地区',select('province','考试地区',[['','请选择'],...provinces.map(v=>[v,v])],p.province))+
+      fields('所属年级',select('year','所属年级',grades,p.year||grades[0][0]))+'</div>'+
       '<div class="ei-art">'+fields('专业类别','<select aria-label="专业类别"><option>美术与设计类</option></select>')+'</div>'+
       '<div class="ad-subjects">'+fields('首选科目',chips(subjects.slice(0,2)))+fields('再选科目',chips(subjects.slice(2)))+'</div>'+
       '<div class="ei-ordinary"><div class="ei-pair">'+number('score','预估分数',p.score,1000,'分')+number('rank','对应位次',p.rank,9999999,'名')+'</div>'+

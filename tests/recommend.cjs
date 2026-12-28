@@ -19,10 +19,16 @@ const fs=require('node:fs');
      await picker.getByRole('button',{name:'关闭',exact:true}).click();
      await picker.waitFor({state:'detached'});
    };
+   await page.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
    await page.goto('http://example.test/#admissions/profile');
    const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
    assert.equal(await dialog.count(),1);
-   assert.equal(await dialog.locator('select[name=year] option').allTextContents().then(a=>a.join(' ')),'高三 高二 高一');
+   const grade=dialog.getByRole('combobox',{name:'所属年级',exact:true});
+   assert.deepEqual(await grade.locator('option').evaluateAll(list=>list.map(o=>[o.value,o.label])),
+     [['2027','高三2027年高考'],['2028','高二2028年高考'],['2029','高一2029年高考'],['2026','往届2026年高考']]);
+   assert.equal(await grade.inputValue(),'2027','新访客默认当前高三');
+   await grade.selectOption({label:'高一2029年高考'});
+   assert.equal(await grade.inputValue(),'2029');
    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
    const f=n=>page.locator('#ad-profile-form [name='+n+']');
    await f('province').selectOption('湖南');

@@ -1,6 +1,7 @@
 import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
+export {examYearChoices} from '../domain/exam-years.ts';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
 import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';

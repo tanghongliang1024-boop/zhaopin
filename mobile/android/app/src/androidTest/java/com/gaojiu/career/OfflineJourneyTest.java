@@ -162,6 +162,36 @@ public class OfflineJourneyTest {
             "location.hash=" + org.json.JSONObject.quote(route), null));
     }
 
+    private void exerciseExamGrade(ActivityScenario<MainActivity> screen) throws Exception {
+        // A fixed school term, independent of the emulator date. No saved profile is injected.
+        String field = "document.querySelector('#ad-profile-form [name=year]')";
+        awaitPage(screen, "document.querySelector('dialog.exam-dialog[open]')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.beforeGradeClock=Date.now; Date.now=()=>Date.parse('2026-12-28T08:00:00Z');"
+            + "GaojiuAdmissions.render()", null));
+        awaitPage(screen, field + "?.value==='2027' && Array.from(" + field + ".options,o=>o.label+'='+o.value).join('|')"
+            + "==='高三2027年高考=2027|高二2028年高考=2028|高一2029年高考=2029|往届2026年高考=2026'");
+        click(screen, "#ad-profile-form select[name=year]");
+        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("高一2029年高考"))
+            .perform(androidx.test.espresso.action.ViewActions.click());
+        awaitPage(screen, field + ".value==='2029' && document.querySelector('.exam-batch').innerText.includes('2029 年')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const f=document.querySelector('#ad-profile-form');"
+            + "f.elements.province.value='湖南'; f.elements.province.dispatchEvent(new Event('input',{bubbles:true}));"
+            + "for(const s of f.elements.subjects)if(['物理','化学','生物'].includes(s.value))s.click();"
+            + "f.elements.score.value='600'; f.elements.score.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "document.querySelectorAll('#ad-profile-form [name=subjects]:checked').length===3");
+        click(screen, "#ad-profile-form .ei-save");
+        awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().year==='2029'"
+            + " && document.querySelector('.ad-profile')?.innerText.includes('2029 年高考')");
+        click(screen, ".ad-profile a");
+        awaitPage(screen, field + "?.selectedOptions[0]?.label==='高一2029年高考' && " + field + ".value==='2029'");
+        checkpoint("native grade picker: selected, saved and reopened grade 1, exam year 2029");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));
+        awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");
+    }
+
     private void exerciseMajorDialog(ActivityScenario<MainActivity> screen) throws Exception {
         // Isolated account and local data. Drive the actual release WebView with touch and Back.
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -283,6 +313,7 @@ public class OfflineJourneyTest {
                 + "window.offlineRecommendation=groups.length===1 && groups[0].length===4 && groups[0][0].lineRank===4630 && result.range.join('-')==='18384-18876' && result.items.some(i=>"
                 + "i.plan.schoolName==='武汉大学' && i.plan.majorName==='大数据管理与应用' && i.line?.minScore===642 && i.band==='高风险')})", null));
             awaitPage(screen, "window.offlineRecommendation===true");
+            exerciseExamGrade(screen);
             exerciseMajorDialog(screen);
             openPlans(screen, "河北", "河南大学", "人工智能");
             awaitPage(screen, "(() => { const rows=document.querySelectorAll('.ad-facts-results tbody tr');"

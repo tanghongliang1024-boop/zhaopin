@@ -145,6 +145,7 @@ body:has(.exam-dialog[open]){overflow:hidden}
 @media(max-width:650px){
 #ad-profile-form.exam-info{padding:16px;gap:14px;font-size:14px}
 .ei-pair{gap:10px}
+.ei-location-grade{grid-template-columns:minmax(0,1fr) minmax(164px,1.25fr)}
 .ei-pair .ei-row{grid-template-columns:minmax(0,1fr);gap:4px}
 .ei-row{grid-template-columns:60px minmax(0,1fr);gap:6px}
 .ei-chips{gap:5px}
@@ -155,6 +156,7 @@ body:has(.exam-dialog[open]){overflow:hidden}
 .exam-info footer button{width:100%;font-size:14px}
 .exam-info footer .ei-save{grid-column:1/-1;min-height:24px}
 }
+@media(max-width:310px){.ei-location-grade{grid-template-columns:minmax(0,1fr)}}
 .exam-info .ei-types input{width:1px;height:1px}
 .exam-info .ad-subjects>.ei-row{display:grid;gap:10px}
 .exam-info .ei-chips label{width:100%}
