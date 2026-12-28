@@ -245,14 +245,15 @@ async function exercise(browser,width,height,folder,site){
     // The four choices are groups and directions, not their constituent subjects.
     assert.deepEqual(await dlg.locator('.md-name').allTextContents(),['经济学类','大数据管理与应用','经济学(数智经济与管理创新班)','法学']);
     for(const [code,n,seats] of [['317',2,11],['318',4,25],['V14',1,2],['V15',4,18]]){
-      await tab(code).click();
-      assert.equal(await dlg.locator('.rec-major').count(),n);
-      assert.match(await dlg.innerText(),/须另核专项资格/);
-      assert.match(await dlg.innerText(),new RegExp('招生人数 '+seats+'\\b'));
-      assert.equal(await button(dlg,'加入志愿表').count(),0);
-      assert.ok(await save().isDisabled());
+      await page.locator('dialog.md-picker[open] [role=tab][data-group="'+code+'"]').click();
+      const view=page.getByRole('dialog',{name:'查看专业',exact:true});
+      assert.equal(await view.locator('.rec-major').count(),n);
+      assert.match(await view.innerText(),/须另核专项资格/);
+      assert.match(await view.innerText(),new RegExp('招生人数 '+seats+'\\b'));
+      assert.equal(await button(view,'加入志愿表').count(),0);
+      assert.ok(await button(view,'保存志愿').isDisabled());
     }
-    await tab('110').click();
+    await page.getByRole('dialog',{name:'查看专业'}).locator('[role=tab][data-group="110"]').click();
     const choices=dlg.locator('.md-add');
     for(let i=0;i<6;i++)await choices.nth(i).click();
     assert.equal(await button(dlg,/^专业[1-6]$/).count(),6);

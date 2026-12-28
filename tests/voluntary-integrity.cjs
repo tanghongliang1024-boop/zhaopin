@@ -161,6 +161,104 @@ for(const [part,width] of [['note',1280],['rename',375],['other-entry',320],['be
     assert.deepEqual(await book(),before);
   });
 }
+const whu=async(page,card,code='107')=>{
+  await page.locator('[data-rec-search]').fill('武汉大学');
+  const item=card(code);
+  await item.waitFor();return item;
+};
+for(const [suffix,changes,paper,width] of [
+  ['year',{},{...plan,year:'2029'},375],
+  ['batch',{},{...plan,batch:'专科批'},320],
+  ['history',{year:'2029'},plan,1280],
+  ['changed',{},{...plan,entries:{e1:{...law,planMajor:'经济学类'}}},375]
+]){
+  test('label-'+suffix,width,async({page,card,book,shot,dialog})=>{
+    const before=await book();
+    if(suffix==='history')await page.getByText('查看 2026 年历史演练').click();
+    const trigger=await whu(page,card);
+    const actual=await trigger.innerText();
+    await trigger.click();
+    const view=page.locator('.md-picker[open]');
+    await view.waitFor();
+    assert.equal(await view.locator('.md-card').count(),4);
+    assert.equal(await btn(view,'加入志愿表').count(),0);
+    assert.ok(await btn(view,'保存志愿').isDisabled());
+    await shot('view');
+    assert.equal(actual,'查看专业(4)');
+    assert.equal(await trigger.getAttribute('data-available'),'0');
+    assert.equal(await dialog('查看专业').count(),1);
+    await btn(view,'关闭').click();
+    assert.deepEqual(await book(),before);
+  },{profile:changes,plan:paper});
+}
+for(const [mode,width] of [['manual',1280],['mixed',375],['all-manual',320]]){
+  test('label-'+mode,width,async({page,book,card,dialog,shot,go,row})=>{
+    const form=page.locator('#ad-add-entry');
+    for(const name of mode==='mixed'?['英语']:['法学']){
+      await form.locator('[name=schoolId]').selectOption('whu');
+      const major=form.locator('[name=majorId]'),choices=await major.locator('option').allTextContents();
+      const index=choices.findIndex(text=>text.startsWith(name+'（')&&text.includes('本科'));
+      assert.ok(index>0);await major.selectOption({index});
+      await form.locator('[name=groupCode]').fill('107');await btn(form,'加入当前方案').click();
+      await page.locator('.ad-entry').nth(1).waitFor();
+    }
+    const trigger=await whu(page,card);
+    if(mode==='all-manual'){
+      const select=page.locator('.ad-recommend select').filter({has:page.locator('option[value="法学"]')}).first();
+      await select.selectOption('法学');
+    }
+    const label=await trigger.innerText();
+    await trigger.click();
+    const picker=page.locator('.md-picker[open]');await picker.waitFor();
+    assert.equal(await picker.locator('.md-card').count(),mode==='all-manual'?1:4);
+    if(mode!=='mixed'){
+      const n=mode==='manual'?3:0;
+      assert.equal(await btn(picker,'加入志愿表').count(),n);
+      assert.ok(await btn(picker,'已手填').isDisabled());
+      await shot('duplicate');
+      assert.equal(label,n?'可填专业(3)':'查看专业(1)');
+      assert.equal(await trigger.getAttribute('data-available'),String(n));
+      assert.equal(await dialog(n?'可填专业':'查看专业').count(),1);
+      assert.ok(await btn(picker,'保存志愿').isDisabled());
+      await btn(picker,'关闭').click();return;
+    }
+    assert.equal(label,'可填专业(4)');
+    await btn(picker.locator('.md-card').filter({hasText:'法学'}),'加入志愿表').click();
+    assert.match(await picker.locator('.md-count').innerText(),/已选 2 \/ 6/);
+    await btn(picker,'保存志愿').click();
+    const saved=page.locator('.rec-saved');await saved.waitFor();
+    const after=await trigger.innerText(),feedback=await saved.innerText();await shot('saved');
+    await trigger.click();assert.match(await picker.locator('.md-count').innerText(),/已选 2 \/ 6/);
+    await btn(picker,'关闭').click();await go(sheetRoute);
+    const group=row(2);await btn(group,'已填专业2').click();await shot('sheet');
+    assert.deepEqual(await group.locator('.vs-major-info h4').allTextContents(),['英语','法学']);
+    assert.equal(Object.values((await book()).plans.a.entries).filter(Boolean).length,3);
+    assert.equal(after,'志愿2·已选2');assert.match(feedback,/107 组 · 2 个专业/);
+    await page.reload();await btn(group,'已填专业2').waitFor();await go(normal);
+    assert.equal(await (await whu(page,card)).innerText(),'志愿2·已选2');
+  },{plan:{...plan,entries:{e2:{...pharmacy,order:0,sheetPosition:1}}}});
+}
+for(const [width,delay,touch] of [[375,10,false],[320,90,false],[1280,10,false],[375,0,true]]){
+  test('double-'+width+(touch?'-touch':''),width,async({page,card,dialog,shot,book,nav})=>{
+    const trigger=await whu(page,card,'213');
+    await trigger.click();const picker=dialog('可填专业');
+    await btn(picker,'加入志愿表').click();
+    const save=btn(picker,'保存志愿');
+    if(touch){
+      const {x,y,width:w,height:h}=await save.boundingBox();
+      await page.touchscreen.tap(x+w/2,y+h/2);await page.touchscreen.tap(x+w/2,y+h/2);
+    }else await save.dblclick({delay});
+    await page.waitForLoadState('domcontentloaded');
+    await shot('result');
+    assert.equal(page.url(),base+'#'+normal,'第二击不应穿透跳转');
+    await page.locator('.rec-saved').waitFor();
+    const value=await book(),all=Object.values(value.plans).filter(Boolean);
+    assert.equal(all.length,1);assert.equal(Object.values(all[0].entries).filter(Boolean).length,1);
+    assert.deepEqual([all[0].batch,all[0].examType],['本科批','普通类']);
+    await btn(nav,'志愿表(1)').click();
+    await page.locator('.vs-summary').waitFor();
+  },{empty:true,touch});
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{

@@ -56,6 +56,10 @@ public class OfflineJourneyTest {
     }
 
     private void click(ActivityScenario<MainActivity> screen, String selector) throws Exception {
+        touch(centerOf(screen, selector));
+    }
+
+    private float[] centerOf(ActivityScenario<MainActivity> screen, String selector) throws Exception {
         String visible = "Array.from(document.querySelectorAll('" + selector + "')).find(e => e.getClientRects().length)";
         awaitPage(screen, visible);
         CompletableFuture<float[]> point = new CompletableFuture<>();
@@ -73,7 +77,10 @@ public class OfflineJourneyTest {
                 } catch (Exception error) { point.completeExceptionally(error); }
             });
         });
-        float[] xy = point.get(5, TimeUnit.SECONDS);
+        return point.get(5, TimeUnit.SECONDS);
+    }
+
+    private void touch(float[] xy) {
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
@@ -222,8 +229,13 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
         click(screen, ".md-tab[data-group=\"213\"]");
         click(screen, ".md-add");
-        click(screen, ".md-save");
-        awaitPage(screen, "!" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
+        float[] savePoint = centerOf(screen, ".md-save");
+        touch(savePoint);
+        // Reuse the original coordinates after the dialog closes. A locator
+        // lookup for the second tap would miss click-through to bottom nav.
+        awaitPage(screen, "document.querySelector('.rec-saved')");
+        touch(savePoint);
+        awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelectorAll('.ad-entry').length===1 && !" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
             + " && document.querySelector('.ad-entry [name=groupCode]').value==='213'");
         click(screen, open);
         awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1' && document.querySelector('.md-save').disabled");

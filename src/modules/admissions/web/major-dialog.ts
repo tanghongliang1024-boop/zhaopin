@@ -1,5 +1,5 @@
-import {duplicate,type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
-import {editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
+import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
+import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
 
 type Item=ReturnType<typeof recommend>['items'][number];
@@ -69,7 +69,6 @@ export function openMajorDialog(o:Options){
     const a=el('a','',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
   }
   const box=el('dialog','md-picker');
-  box.setAttribute('aria-label','可填专业');
   const head=el('div','md-head'),schoolRow=el('div','md-intro'),schoolInfo=el('div','md-school');
   const controls=el('div','md-commands'),steer=el('div','md-searches');
   const back=button('md-close','',requestClose);back.setAttribute('aria-label','关闭');back.append(glyph('cross'));
@@ -108,6 +107,7 @@ export function openMajorDialog(o:Options){
   box.append(head,body,footer);host.append(box);
   trigger.setAttribute('aria-expanded','true');
   let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],positions:number[]=[],slots:(string|null)[]=[];
+  let manual=new Set<string>();
   let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false,touched=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
@@ -120,18 +120,14 @@ export function openMajorDialog(o:Options){
     scope=active.items.map(o.asEntry);
     const target=scope[0]!;
     const related=stored.filter(e=>sameGroup(e,target));
-    const offered=new Set(scope.map(e=>e.planId));
     ({initial,positions,others}=groupDraft(stored,scope));
     slots=[...initial];touched=false;
     original=groupAdjustment(related);
     adjust.value=original;
     const grouped=hunanGroup(profile,target.groupCode);
     limit=grouped?Math.max(0,6-others):200;
-    readonly=active.reference||o.readonly;
-    if(!readonly&&scope.some(e=>o.conflicts.has(unitKey(e))))
-      readonly='招生计划已变更，原专业已保留，请先到志愿表核对。';
-    if(!readonly&&(offered.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
-      readonly='院校或计划未唯一对应，仅可查看，请核对原表。';
+    ({reason:readonly,manual}=majorAccess(profile,stored,scope,o.conflicts,active.reference||o.readonly));
+    box.setAttribute('aria-label',readonly?'查看专业':'可填专业');
     error.textContent='';
   }
   function update(){
@@ -280,8 +276,8 @@ export function openMajorDialog(o:Options){
     if(item.delta!==null)lead.append(el('b','',difference(item.delta)));
     main.append(actions,summary,lines,source);
     card.append(lead,main);
-    if(!readonly){
-      const isManual=stored.some(e=>!e.planId&&duplicate([e],entry));
+    const isManual=manual.has(entry.planId!);
+    if(!readonly||isManual){
       const choose=button('md-add',isManual?'已手填':'加入志愿表',()=>{
         touched=true;slots=toggleSlot(slots,entry.planId!,limit);
         error.textContent='';update();
