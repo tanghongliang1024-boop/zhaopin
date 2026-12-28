@@ -26,3 +26,9 @@
 - 16:39:11，#214 在成功提交后拦截 500 毫秒内原坐标附近 12px 的重复点击，键盘与不同位置可继续操作，提交失败不启用。16:39:27 build-double-1 构建及类型通过，2eb447e + 8d4f516813 的 double-1 执行 FLOW_ONLY=^double- node tests/voluntary-integrity.cjs，桌面、两组小屏鼠标、触屏模拟全 4 项通过。16:39:37 reg-double-1 执行 node tests/voluntary.cjs，1280/375 通过，320 首组按钮中心 y=584.36 已被底栏挡住。补 [#217](https://github.com/tanghongliang1024-boop/zhaopin/issues/217)。
 - 16:41:25，2eb447e + 482c4bbf3c，red-217 增上沿和下沿点击命中，320 先在原中心断言失败，截图 red-217/320-failed.png。补类别后摘要多一行，收紧文字分隔和窄屏间距。16:42:26 build-217 构建类型通过，green-217 同一文件三宽通过，含三视图、展开、添加、重排、刷新及返回。
 - 16:42–16:44，Codex 在 Chrome 原有[掌上高考](https://mnzy.gaokao.cn/voluntary)标签只读复核已授权模拟表，2/45，213 已填 1、107 已填 2，法学在前、大数据管理与应用在后，专业 3–6 显示添加。另一个[模拟填报](https://mnzy.gaokao.cn/)原标签开始为院校优先，按模式见院校、专业、职业优先。选择专业优先后搜索占位为“专业名称”，冲击和全部院校无结果。切回冲击与院校优先后仍无结果。未修改档案和志愿表。独立旁查 /root/flow428_reference 在原页被主会话占用时仅能打开访客页。现有高就按专业路径对空表和已建表处理不同，有回归测试，原站是否直接写入未获证实，不以本地行为作为一致性依据。
+
+## 浏览器导航与组合回归
+
+- 16:45:16，2eb447e + e474aa3168，red-nav 执行 FLOW_ONLY=^navigation- node tests/voluntary-integrity.cjs。4 败 4 过。后退能释放弹窗和滚动，但前进丢失未保存选择，含关闭确认、院校详情和从志愿表重置。未改、主动放弃、换身份及换版本不恢复均通过。#211 是高就防止草稿丢失的修正，掌上高考只观察到弹窗主动关闭和切组规则，浏览器历史前进未取得依据。
+- 16:49:00，浏览器历史只附随机标识，标签页内存保留最后一份被导航打断的选择。回到同一历史项时检查身份、档案、整份表和资料版本、计划身份。成功保存、主动取消、跨账号和错版本不可恢复。原有切组丢弃临时选项不变，未提供跨刷新或关闭标签页的草稿恢复。
+- 16:49:06–16:49:54，cb71b91 + dce8f1a07c。nav-build1 构建和 tsc --noEmit 通过。nav-ui1 同一八项全过，reg-nav-1 执行 node tests/major-dialog-regressions.cjs 20 过。16:50:09–16:51:32，flow-all1 不设分组过滤完整执行 node tests/voluntary-integrity.cjs，28/28。flow-quick1 执行 node scripts/test/architecture.mjs、node scripts/build/public-mirror.mjs --check、node node_modules/vitest/vitest.mjs run tests/unit/admissions，架构、951 文件及 21 个文件 371 项通过，flow-guest1 执行 node tests/mock-choice.cjs 通过。无跳过，原有其他受影响回归和正式独立审查另记于 PR。

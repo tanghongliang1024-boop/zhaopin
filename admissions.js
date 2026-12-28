@@ -393,7 +393,25 @@
         }});
     }
     if(!host||!ready||!facts()?.recommendationData||sheet&&(!canAdd||!list.length)){if(sheet)showSheet(null);return;}
+    // Only an opaque handle travels in browser history. Keep one draft in
+    // this tab, bound to its original history entry, owner, profile and book.
+    const hash=location.hash;
+    const token=history.state?.majorSelection||id();
+    if(!history.state?.majorSelection)history.replaceState({...history.state,majorSelection:token},'');
+    const previous=ui.interrupted;
+    const resume=previous?.token===token&&previous.hash===hash&&previous.owner===owner
+      &&previous.target===target&&previous.book===originalBook?previous.draft:undefined;
+    if(previous?.token===token){
+      ui.interrupted=null;
+      if(resume){
+        options.filters=previous.filters;options.place=previous.place;
+      }
+    }
     const mountOptions={
+      resume,suspend:draft=>{
+        if(location.hash!==hash&&window.GaojiuChoices.status?.(keys.plans)?.owner===owner)
+          ui.interrupted={token,owner,hash,target,book:originalBook,draft,filters:{...options.filters},place:options.place};
+      },
       restore,customize:mode==='custom'||profile.customize===true,createOnSave:!plan,place:sheet?undefined:options.place,
       sheet:sheet?showSheet:undefined,bindDiagnosis:show=>{diagnose=show;},filters:recommendationState.filters,profile,canAdd,entries:canAdd?entries(plan):[],schools:data().schools,majors:data().majors,
       ranks:year=>facts().recommendationData(profile.province,year,['rank']),
@@ -710,7 +728,7 @@
       }
       return;
     }
-    if(event.detail?.ownerChanged){displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
+    if(event.detail?.ownerChanged){ui.interrupted=null;displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
     else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
     else if(!event.detail?.keys||event.detail.keys.includes(keys.plans))ui.planId=plansState().activeId||'';
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}

@@ -4,8 +4,12 @@ import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntar
 
 type Item=ReturnType<typeof recommend>['items'][number];
 export type MajorGroup={items:Item[];all?:Item[];reference?:string};
+export type PendingSelection={
+  rows:SelectionEntry[];slots:(string|null)[];adjustment:string;search:string;sort:string;touched:boolean;
+};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
+  resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
   asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item)=>string;
@@ -153,7 +157,12 @@ export function openMajorDialog(o:Options){
     trigger.setAttribute('aria-expanded','false');
     if(box.open)box.close();box.remove();
   }
-  function dispose(){clear()}
+  function dispose(){
+    if(box.open&&dirty()&&!saving&&!stale&&!readonly){
+      o.suspend({rows:scope,slots,adjustment:adjust.value,search:search.value,sort:sort.value,touched});
+    }
+    clear();
+  }
   function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
   // A successful commit removes the dialog synchronously. Consume a repeat
   // tap at that point only, so it cannot activate the control exposed below.
@@ -420,5 +429,12 @@ export function openMajorDialog(o:Options){
     update();
   });
   signal.addEventListener('abort',dispose,{once:true});
-  box.showModal();activate(active,false);loadYears();
+  box.showModal();activate(active,false);
+  if(o.resume&&!readonly){
+    slots=[...o.resume.slots];touched=o.resume.touched;
+    adjust.value=o.resume.adjustment;search.value=o.resume.search;sort.value=o.resume.sort;
+    notice.textContent='已恢复本页未保存的选择，请核对后保存。 '+notice.textContent;
+    populate(true);
+  }
+  loadYears();
 }

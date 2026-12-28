@@ -259,6 +259,62 @@ for(const [width,delay,touch] of [[375,10,false],[320,90,false],[1280,10,false],
     await page.locator('.vs-summary').waitFor();
   },{empty:true,touch});
 }
+for(const [state,width] of [['clean',375],['dirty',1280],['confirm',320],['details',375],['reset',375],['other-owner',375],['other-version',320],['discard',320]]){
+  test('navigation-'+state,width,async({page,card,book,dialog,row,shot})=>{
+    const original=await book();
+    if(state==='reset'){
+      await btn(row(1),'修改专业').click();
+    }else await (await whu(page,card,'213')).click();
+    const picker=dialog('可填专业');await picker.waitFor();
+    if(state==='reset')await btn(picker,'重置志愿').click();
+    else if(state!=='clean'){
+      await btn(picker,'加入志愿表').click();
+      await picker.locator('.md-adjust select').selectOption('服从');
+      if(state==='confirm')await btn(picker,'关闭').click();
+      if(state==='details')await btn(picker,'院校详情').click();
+      if(state==='discard'){
+        await btn(picker,'关闭').click();await btn(dialog('提示'),'取消').click();
+        await picker.waitFor({state:'detached'});
+      }
+    }
+    await page.goBack();await page.waitForURL('**/#home');
+    await page.locator('#admissionsApp').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#admissionsApp dialog[open]').count(),0);
+    assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
+    assert.deepEqual(await book(),original);
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(history.state)),/药学|物理|合成备注|whu-plan/);
+    if(state==='other-owner')await page.evaluate(()=>document.dispatchEvent(new CustomEvent('gaojiu:choices-changed',{detail:{ownerChanged:true}})));
+    if(state==='other-version')await page.evaluate(({key,plan})=>GaojiuChoices.setItem(key,JSON.stringify({activeId:'a',plans:{a:plan}})),{key,plan});
+    const current=await book();
+    await page.goForward();
+    await page.waitForURL('**/#admissions/plans*');
+    if(state==='reset')await page.locator('.vs-summary').waitFor();
+    else await page.locator('[data-rec-search]').waitFor();
+    await shot('returned');
+    assert.deepEqual(await book(),current);
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(history.state)),/药学|物理|合成备注|whu-plan/);
+    if(['clean','discard','other-owner','other-version'].includes(state)){
+      assert.equal(await picker.count(),0,'清洁、主动放弃或已失效的选择不得重放');
+      await (await whu(page,card,'213')).click();
+      assert.ok(await btn(picker,'保存志愿').isDisabled());return;
+    }
+    assert.equal(await picker.count(),1,'前进回到同一历史页必须找回未保存选择');
+    assert.match(await picker.innerText(),/恢复.*未保存/);
+    assert.ok(await btn(picker,'保存志愿').isEnabled());
+    if(state!=='reset'){
+      assert.equal(await btn(picker,'专业1').count(),1);
+      assert.equal(await picker.locator('.md-adjust select').inputValue(),'服从');
+    }
+    await btn(picker,'保存志愿').click();await picker.waitFor({state:'detached'});
+    const saved=await book(),list=Object.values(saved.plans[saved.activeId].entries).filter(Boolean);
+    if(state==='reset')assert.deepEqual(list.map(e=>e.planMajor),['药学(中外合作办学)']);
+    else assert.deepEqual(list.map(e=>[e.groupCode,e.planMajor,e.adjustment]),[['213','药学(中外合作办学)','服从']]);
+    await page.goBack();await page.waitForURL('**/#home');
+    await page.goForward();await page.locator(state==='reset'?'.vs-summary':'[data-rec-search]').waitFor();
+    assert.equal(await picker.count(),0,'已成功保存，不得再次恢复');
+    assert.deepEqual(await book(),saved);
+  },state==='reset'?{sheet:true}:{empty:true});
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{
