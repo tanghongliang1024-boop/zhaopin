@@ -24,3 +24,8 @@
 - 16:13:19–16:14:53，9601e21 + tests/exam-changes.cjs，node tests/exam-changes.cjs，red-209。失败 7，通过 1。真实浏览器两个同源访客标签页，以 storage 事件为屏障。变年、省份、首次、外部改位次、同时改年、通知前提交六项均发生旧稿写入，广东保存未关闭，只有无关收藏变更能正常保存。未跳过。附各项截图。
 - 16:18:15 修正。以高考信息渲染时的身份和原文为草稿基准，自动位次回填后同步草稿。响应通知、重绘及提交前复核，冲突时禁用三种提交，保留草稿和重新读取入口。普通省份保存成功回到志愿首页，开始模拟仍进入模拟填报。补重绘后各字段断言和等待路由结束的条件，纳入完整发布检查。
 - 16:18:21–16:19:31，9601e21 + d57e1d40c0。green-209 同一浏览器命令 8/8。grade-03 执行 node tests/exam-grade.cjs 三宽通过，manual-03 执行 node tests/mock-choice.cjs 通过，recommend-03 执行 node tests/recommend.cjs 两宽通过。node --check admissions.js、git diff --check 通过。无真实账号和服务端写入，浏览器双页不能证明独立设备离线同步，也不证明数据库原子性。后续独立复审见 PR。
+
+## 短横屏实测与提示位置
+
+- 16:20–16:28，600ca269792db9866216bac50208f803f825e4b9，/root/grade428_review 正式测试旧版 7 败 1 过、候选 8/8。独立双页 8 组和普通尺寸保存反馈 8 组通过，限定范围代码和测试通过。见 outputs/grade428-review/review-600ca26.md。/root/grade428qa 最初 2,047 检查点、多标签 84、广东保存字段 72 通过。随后专测 568×320、640×360、667×375、812×375、915×412，前四种短横屏共 12 个画面存在保存回执部分或全部不可见，240 个检查点中失败 21 个，见 outputs/grade428-qa/review-600ca26.md、r2-visibility/trace.jsonl。增记 [#215](https://github.com/tanghongliang1024-boop/zhaopin/issues/215)，本轮未通过。
+- 16:25:59，600ca26 + 5acd3a37aa，node tests/exam-changes.cjs 增加短横屏两个入口、提示唯一性、首屏位置和触点。red-215 9/10，直接保存后提示在首屏之外。16:28:02 改为成功信息优先于资料卡显示。16:28:14–16:28:54，600ca26 + 015e326758，green-215 同命令 10/10，ui-215 执行 node tests/exam-grade.cjs 三宽通过，guard-215 执行 node scripts/build/public-mirror.mjs --check 951 文件及 node tests/mock-choice.cjs 通过。上述 Chrome 均未跳过用例，独立新增尺寸复核另记。

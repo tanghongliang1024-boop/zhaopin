@@ -441,7 +441,8 @@
     root.classList.add('ad');
     const planning=route.path==='admissions/plans';
     root.classList.toggle('vs-plans',planning);
-    root.innerHTML=nav(route.path)+(planning&&sheetView()?'':profileCard()+status())+body;
+    const summary=ui.notice&&!ui.error?status()+profileCard():profileCard()+status();
+    root.innerHTML=nav(route.path)+(planning&&sheetView()?'':summary)+body;
     restoreDrafts();
     const profile=root.querySelector('#ad-profile-form');
     if(profile){

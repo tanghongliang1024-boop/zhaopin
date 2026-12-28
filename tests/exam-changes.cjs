@@ -7,10 +7,11 @@ const evidence=process.env.EXAM_EVIDENCE;
 const key='gaojiu:admissions-profile:1';
 const saved={examType:'普通类',province:'湖南',year:'2026',track:'新高考选科',
   subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate',batch:'本科批'};
-const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong'];
+const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong','save-landscape','plans-landscape'];
 async function run(browser,name,i){
-  const width=[1280,375,320][i%3];
-  const c=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
+  const landscape=name.endsWith('-landscape');
+  const width=landscape?568:[1280,375,320][i%3];
+  const c=await browser.newContext({viewport:{width,height:landscape?320:780},serviceWorkers:'block'});
   c.setDefaultTimeout(9000);
   const errors=[];
   await c.route('**/*',r=>{
@@ -29,7 +30,7 @@ async function run(browser,name,i){
     const p=await c.newPage();
     p.on('pageerror',e=>errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-28T07:39:36Z'));
-    await p.goto('http://term.test/#admissions/profile');
+    await p.goto(name==='plans-landscape'?'http://term.test/#admissions/plans':'http://term.test/#admissions/profile');
     await form(p).waitFor();
     return p;
   };
@@ -44,17 +45,24 @@ async function run(browser,name,i){
   let a;
   try{
     a=await init();
-    if(name!=='initial'){
+    if(name==='plans-landscape')await first(a,'600');
+    else if(name!=='initial'){
       const before=['other-rank','both-years'].includes(name)?{...saved,year:'2027',rank:''}:saved;
       await a.evaluate(({key,before})=>{GaojiuChoices.setItem(key,JSON.stringify(before));GaojiuAdmissions.render()},{key,before});
     }
-    if(name==='save-guangdong'){
+    if(name==='save-guangdong'||landscape){
       await field(a,'province').selectOption('广东');
       await save(a).click();
       assert.equal((await state(a)).province,'广东');
       await form(a).waitFor({state:'hidden'});
       assert.ok(await form(a).isHidden(),'保存成功应关闭弹窗');
-      await a.locator('.ad-status').filter({hasText:'高考信息已保存'}).waitFor();
+      const status=a.locator('.ad-status span').filter({hasText:'高考信息已保存'});
+      await status.waitFor();
+      assert.equal(await status.count(),1);
+      assert.ok(await status.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return r.top>=0 && r.bottom<=innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
+      }),'保存成功必须在首屏显示且无遮挡');
       await snap(a,'done');return;
     }
     const b=await init();
