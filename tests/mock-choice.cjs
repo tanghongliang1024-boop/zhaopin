@@ -15,6 +15,7 @@ const assert=require('node:assert/strict');
  });
  await page.addStyleTag({path:'admissions.css'});
  await page.addScriptTag({path:'simulation.js'});
+ await page.addScriptTag({path:'voluntary.js'});
  await page.addScriptTag({path:'admissions.js'});
  await page.evaluate(()=>GaojiuAdmissions.render());
  const field=n=>page.locator('[name="'+n+'"]');

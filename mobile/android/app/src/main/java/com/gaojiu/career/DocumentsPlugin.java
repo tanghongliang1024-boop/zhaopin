@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -50,11 +51,17 @@ public class DocumentsPlugin extends Plugin {
     // A process restart cancels the export. Private documents never enter saved instance state.
     @Override protected Bundle saveInstanceState() { return null; }
 
+    private void complete(PluginCall call, boolean saved) {
+        JSObject result = new JSObject();
+        result.put("saved", saved);
+        call.resolve(result);
+    }
+
     @ActivityCallback
     private void documentSelected(PluginCall call, ActivityResult result) {
         choosing.set(false);
         if (call == null) return;
-        if (result.getResultCode() == Activity.RESULT_CANCELED) { call.resolve(); return; }
+        if (result.getResultCode() == Activity.RESULT_CANCELED) { complete(call, false); return; }
         Uri uri = result.getData() == null ? null : result.getData().getData();
         if (result.getResultCode() != Activity.RESULT_OK || uri == null || !"content".equals(uri.getScheme())) {
             call.reject("未取得保存位置。");
@@ -68,7 +75,7 @@ public class DocumentsPlugin extends Plugin {
                 call.reject("无法写入文件，请重新选择保存位置。", error);
                 return;
             }
-            call.resolve();
+            complete(call, true);
         });
     }
 }

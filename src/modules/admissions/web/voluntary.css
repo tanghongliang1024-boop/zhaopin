@@ -1,0 +1,230 @@
+/* 志愿填报导航和志愿表仅在方案页加载。 */
+.ad.vs-plans{--vs-orange:#ff721b;--vs-ink:#161c28;--vs-line:#ededed;--vs-muted:#707784;--vs-pale:#fff7ef;--vs-nav:49px}
+.ad.vs-plans .ad-profile{padding:12px 20px;gap:8px;border:0;border-radius:7px;background:linear-gradient(98deg,#fff3e7,#fffbf6)}
+.vs-plans .ad-profile>div{display:flex;align-items:center;flex-wrap:wrap;gap:2px 25px}
+.ad.vs-plans .ad-profile h1{font-size:21px;color:#342414;margin:0}
+.vs-plans .ad-profile .ad-eyebrow{display:none}
+.vs-plans .ad-profile .ad-muted{margin:0}
+.vs-plans .ad-status{min-height:0;margin:4px 0 12px}
+.vs-nav,.vs-sheet,.vs-place{font-size:14px;line-height:1.55;color:var(--vs-ink)}
+.ad.vs-plans .vs-nav{display:flex;align-items:flex-end;position:sticky;top:0;gap:0;z-index:6;height:var(--vs-nav);background:linear-gradient(90deg,#fff5ea,#fffcf9);border-bottom:1px solid var(--vs-orange)}
+.vs-plans :is(.vs-nav,.vs-sheet,.vs-place) button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;min-width:0;margin:0;cursor:pointer;padding:0 9px;min-height:36px;border-radius:6px;color:inherit;background:none;border:1px solid transparent}
+.vs-plans :is(.vs-nav,.vs-sheet,.vs-place) button:hover:enabled{background:#fff3e8;color:#d45300}
+.vs-plans :is(.vs-nav,.vs-sheet) button:disabled{cursor:default;opacity:.5}
+.vs-plans :is(.vs-nav,.vs-sheet) svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;flex:none}
+.vs-plans :is(.vs-nav,.vs-sheet) button:focus-visible,.vs-sheet .vs-switcher input:focus-visible+span{outline:2px solid #1557b6;outline-offset:-2px}
+.ad.vs-plans .vs-nav>button{width:168px;height:calc(var(--vs-nav) - 1px);padding:0;font-size:18px;font-weight:600;border-radius:10px 10px 0 0;gap:7px;white-space:nowrap}
+.ad.vs-plans .vs-nav>button span{color:#e75400;margin-left:-6px}
+.ad.vs-plans .vs-nav>button[aria-pressed=true]{background:var(--vs-orange);color:white;position:relative}
+.ad.vs-plans .vs-nav>button[aria-pressed=true] span{color:inherit}
+.ad.vs-plans .vs-nav>button[aria-pressed=true]:after{content:"";position:absolute;height:10px;width:10px;bottom:-1px;right:-11px;background:radial-gradient(circle at 100% 0,transparent 9.5px,var(--vs-orange) 10px)}
+.vs-place{padding:4px 12px;background:var(--vs-pale);color:#ab4109;display:flex;align-items:center;justify-content:space-between}
+.ad.vs-plans .ad-simulation{display:flex;flex-wrap:wrap;align-items:center;gap:3px 16px;margin:0;padding:12px 18px;background:white;border:none;border-radius:0;color:#72604b;font-size:14px}
+.ad.vs-plans .ad-simulation :is(h2,strong){font-size:14px;margin:0}
+.vs-plans .ad-simulation ol{display:none}
+.ad.vs-plans .ad-recommend.ad-panel{padding:16px 20px;background:white;border:0;border-radius:0}
+.vs-plans .ad-recommend .rec-card>.rec-expand{width:130px;min-height:40px;font-size:16px;padding:5px 6px;border:1px solid #ff6b14;border-radius:7px;color:#ee5800;line-height:1.4;font-weight:400;scroll-margin:65px 0}
+.vs-plans .ad-recommend .rec-card>.rec-expand[data-chosen]{background:var(--vs-orange);color:white;border-color:var(--vs-orange)}
+.vs-plans .ad-recommend .rec-card>.rec-expand:enabled:hover{background:#e96307;color:white}
+.ad .vs-sheet{background:white;padding:16px 20px 32px;min-width:0;overflow-wrap:anywhere}
+.vs-sheet:empty{display:none}
+.vs-tools,.vs-actions,.vs-info,.vs-heading,.vs-row-tools,.vs-switcher,.vs-tip,.vs-labels,.vs-facts,.vs-major,.vs-empty{display:flex;align-items:center}
+.vs-tools{justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
+.vs-sheet .vs-switcher{border-radius:6px;border:1px solid #e5e5e5;background:#fafafa}
+.vs-sheet .vs-switcher label{display:block;position:relative;cursor:pointer;text-align:center}
+.vs-sheet .vs-switcher label span{display:block;border-radius:6px;padding:0 15px;line-height:35px;color:#363636}
+.ad .vs-sheet .vs-switcher input[type=radio]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0;margin:0}
+.vs-sheet .vs-switcher input:checked+span{background:var(--vs-orange);color:white;box-shadow:0 0 0 1px var(--vs-orange)}
+.vs-actions{gap:7px}
+.vs-plans .vs-sheet button.vs-outline{color:#ee5b04;border-color:var(--vs-orange);padding-inline:18px}
+.vs-sheet .vs-info{margin:16px 0;gap:28px}
+.vs-title{flex:1;min-width:0}
+.vs-sheet .vs-heading h1{font-size:21px;line-height:1.45;font-weight:700;margin:0;color:#151515}
+.vs-heading{gap:3px}
+.vs-plans .vs-sheet button.vs-icon,.vs-plans .vs-nav button.vs-icon{width:36px;height:36px;min-height:36px;flex-shrink:0;color:#89919b;padding:0}
+.vs-sheet .vs-title p{font-size:14px;color:#555e6d;margin-top:3px}
+.vs-capacity{min-width:95px;text-align:center;border-left:1px solid var(--vs-line);padding-left:23px;color:#525865;font-size:18px}
+.vs-capacity b{color:#ed5a00;font-size:26px;line-height:1}
+.vs-capacity small{display:block;font-size:13px}
+.vs-risk{min-width:220px;width:38%}
+.vs-bar{display:flex;height:8px;background:#edf0f3;border-radius:8px;overflow:hidden}
+.vs-sheet [data-tier]{--tone:#848c97}
+.vs-sheet [data-tier="冲"]{--tone:#ff792c}
+.vs-sheet [data-tier="稳"]{--tone:#3490ed}
+.vs-sheet [data-tier="保"]{--tone:#14a683}
+.vs-sheet [data-tier="高风险"]{--tone:#df475b}
+.vs-bar i{background:var(--tone)}
+.vs-labels{gap:4px 14px;flex-wrap:wrap;justify-content:space-between;margin-top:8px}
+.vs-labels span{font-size:13px;color:#333b48;display:inline-flex;align-items:center;gap:4px}
+.vs-labels small{font-size:12px;color:#666d78}
+.vs-labels span:before{content:"";background:var(--tone);width:8px;height:8px;border-radius:50%}
+.vs-tip{gap:4px 14px;border-radius:5px;padding:10px 14px;background:var(--vs-pale);color:#67432c}
+.vs-tip strong{color:#db5600;white-space:nowrap}
+.vs-warning{margin-top:10px;padding:8px 14px;color:#ac4d14;border:1px dashed #ffa46c;border-radius:5px;font-size:13px}
+.vs-feedback:not(:empty){width:fit-content;margin:0 0 7px;padding:3px 12px;border-radius:6px;background:#eaf8f0;color:#176342}
+.vs-content{margin-top:8px}
+.vs-row{border-bottom:1px solid var(--vs-line);padding:18px 0}
+.vs-row-head{display:grid;align-items:start;grid-template-columns:64px minmax(0,1fr) auto;gap:14px}
+.vs-index{display:inline-flex;align-items:center;justify-content:center;min-width:61px;color:#e55b02;font-size:14px;background:#fff1e6;border-radius:4px;line-height:26px;padding:0 5px;font-weight:600}
+.vs-lead,.vs-tail{display:flex;flex-direction:column;align-items:center;gap:13px}
+.vs-band{white-space:nowrap;display:grid;place-content:center;min-width:45px;height:48px;padding:0 5px 7px;background:var(--tone);color:white;font-size:16px;font-weight:bold;clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%)}
+.vs-sheet .vs-school h3{font-size:18px;line-height:1.45;color:#131a24}
+.vs-sheet .vs-more{color:inherit;font-size:19px;padding:2px 8px}
+.vs-sheet .vs-meta{font-size:14px;color:#445365;margin:6px 0 12px}
+.vs-sheet .vs-link{color:#c94c00;background:#fff1e6;display:inline-block;margin-left:10px;border-radius:4px;padding:1px 7px}
+.vs-sheet .vs-facts{gap:5px 36px;font-size:16px;flex-wrap:wrap;font-weight:600}
+.vs-sheet .vs-facts span{min-width:110px}
+.vs-tail{align-items:flex-end;justify-content:space-between;align-self:stretch}
+.vs-row-tools{gap:1px}
+.vs-plans .vs-sheet button.vs-expand{color:#ef6007;font-size:16px;min-width:124px;padding:0;gap:9px;justify-content:flex-end}
+.vs-expand[aria-expanded=true] svg{transform:rotate(180deg)}
+.vs-empty{gap:20px}
+.vs-row.vs-empty{padding:15px 0}
+.vs-empty .vs-index{color:#737783;background:#f5f6f8}
+.vs-plans .vs-empty button.vs-outline{min-width:116px}
+.vs-members{margin-top:15px;border-radius:7px;padding:0 16px;background:#fff9f4}
+.vs-major{gap:15px;padding:14px 0}
+.vs-major+.vs-major{border-top:1px dashed #ebdbce}
+.vs-major-index{color:#9f5f32;font-size:14px;flex:0 0 auto}
+.vs-major-info{flex:1;min-width:0}
+.vs-major-info h4{margin:0 0 5px;font-size:16px}
+.vs-sheet .vs-restrictions{color:#ac4714;margin-bottom:9px}
+.vs-sheet .vs-major .vs-facts{font-size:14px;gap:4px 24px;font-weight:400}
+.vs-plans .vs-major button.vs-outline{margin-left:auto;background:white;min-width:120px;min-height:40px}
+.vs-major .vs-row-tools{align-self:flex-start}
+.vs-major details{margin-top:6px;font-size:13px;color:#5c6471}
+.vs-major details summary{cursor:pointer;color:#996039;width:fit-content}
+.vs-major details a{color:#25619f}
+.vs-sheet .vs-hint,.vs-sheet .vs-note{color:#68717e;font-size:13px;margin-top:6px}
+.vs-history{margin:8px 0}
+.vs-year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 10px;line-height:1.8;color:var(--vs-muted);font-size:13px}
+.vs-year b{font-weight:500;color:#212733}
+.vs-sheet .vs-adjust{font-size:14px;margin-top:8px}
+.vs-sheet .vs-reserve h2{margin-top:24px;font-size:18px}
+.vs-scroll{width:100%;overflow:auto;border:1px solid #e4e6eb;border-radius:6px;margin-top:12px}
+.vs-sheet table{border-collapse:collapse;width:100%;min-width:1100px;table-layout:fixed;font-size:13px;line-height:1.45}
+.vs-sheet :is(td,th){padding:7px 5px;text-align:center;border-right:1px solid #e9ebee;border-bottom:1px solid #e9ebee;white-space:pre-line;color:#242936;background:#fff}
+.vs-sheet th{background:#fff2e5;font-weight:600}
+.vs-sheet th:nth-child(1){width:43px}
+.vs-sheet th:is(:nth-child(2),:nth-child(5),:nth-child(8),:nth-child(9)){width:68px}
+.vs-sheet th:is(:nth-child(3),:nth-child(6)){width:124px}
+.vs-sheet th:nth-child(n+11){width:112px}
+.vs-scroll tbody:nth-child(odd) td{background:#fffbf7}
+.vs-sheet td[rowspan]{vertical-align:middle}
+.vs-plans .vs-dialog{border:0;position:fixed;inset:0;margin:auto;padding:18px 24px;width:min(408px,94vw);height:fit-content;max-height:92dvh;overflow:auto;border-radius:14px;color:#141922;box-shadow:0 10px 40px #3332;font-size:16px}
+.vs-dialog::backdrop{background:#12151b70}
+.vs-dialog header,.vs-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vs-dialog footer{justify-content:center}
+.vs-dialog-body{display:grid;gap:10px;margin:12px 0 22px}
+.vs-dialog .vs-error{color:#b51e1e;font-size:14px;margin:10px 0}
+.vs-plans .vs-dialog footer button{min-width:93px;min-height:40px;border-color:#e0e0e0}
+.vs-plans .vs-dialog footer button.vs-ok{color:white;background:var(--vs-orange);border-color:var(--vs-orange)}
+@media(max-width:1040px){
+  .vs-year{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dashed #e9e3de;padding:6px 0}
+  .vs-labels span{flex-direction:column;gap:0}
+  .vs-sheet .vs-info{gap:14px}
+}
+@media(max-width:760px){
+  .ad.vs-plans{--vs-nav:44px}
+  .ad.vs-plans .vs-nav>button{flex:1 1 25%;font-size:15px;gap:1px}
+  .ad.vs-plans .vs-nav>button span{margin:0}
+  .vs-nav>button svg{display:none}
+  .ad.vs-plans .ad-profile{align-items:start;flex-direction:row;padding:9px}
+  .ad.vs-plans .ad-profile p,.ad.vs-plans .ad-profile .ad-muted{font-size:13px}
+  .ad.vs-plans .ad-profile a{white-space:nowrap;font-size:13px;padding:6px 7px}
+  .ad.vs-plans .ad-profile h1{display:none}
+  .ad.vs-plans .ad-simulation,.ad.vs-plans .ad-recommend.ad-panel{padding:10px}
+  .ad .vs-sheet{padding:10px 9px 70px}
+  .vs-tools{justify-content:space-between;gap:5px}
+  .vs-tools .vs-switcher{width:100%}
+  .vs-tools .vs-switcher label{flex:1}
+  .vs-tools .vs-switcher label span{font-size:14px;padding:0 4px}
+  .vs-tools .vs-actions{width:100%;justify-content:space-between;gap:0}
+  .vs-plans .vs-sheet .vs-actions button{padding:0 5px;gap:3px}
+  .vs-actions svg{max-width:16px}
+  .vs-sheet .vs-info{flex-wrap:wrap;gap:8px;margin:5px 0 10px}
+  .vs-sheet .vs-heading h1{font-size:17px}
+  .vs-sheet .vs-title p{font-size:12px}
+  .vs-sheet .vs-capacity{min-width:74px;padding-left:10px;font-size:15px}
+  .vs-capacity b{font-size:21px}
+  .vs-capacity small{font-size:12px}
+  .vs-risk{width:100%}
+  .vs-labels{margin-top:5px;gap:3px}
+  .vs-labels span{flex-direction:row;font-size:12px;gap:3px}
+  .vs-tip,.vs-warning{font-size:12px;padding:7px 8px;gap:7px}
+  .vs-row{padding:12px 0}
+  .vs-row-head{grid-template-columns:48px minmax(0,1fr);gap:6px 8px}
+  .vs-index{font-size:12px;min-width:48px;line-height:23px;padding:0 2px}
+  .vs-band{font-size:12px;min-width:36px;height:39px}
+  .vs-sheet .vs-school h3{font-size:16px}
+  .vs-sheet .vs-meta{font-size:12px;margin:4px 0 6px}
+  .vs-sheet .vs-facts,.vs-sheet .vs-major .vs-facts{font-size:13px;gap:3px 12px}
+  .vs-sheet .vs-facts span{min-width:0}
+  .vs-tail{grid-column:1/-1;flex-direction:row;align-items:center;gap:0}
+  .vs-plans .vs-sheet button.vs-expand{font-size:15px;min-width:0;gap:4px;min-height:40px}
+  .vs-plans .vs-sheet button.vs-icon{width:38px;height:40px}
+  .vs-members{padding:0 9px;margin-top:6px}
+  .vs-major{display:grid;grid-template-columns:1fr auto;align-items:center;padding:5px 0;gap:4px}
+  .vs-major-info{grid-column:1/-1;grid-row:2;padding-bottom:7px;font-size:13px}
+  .vs-major-info h4{font-size:15px}
+  .vs-major .vs-row-tools{grid-column:2;grid-row:1}
+  .vs-sheet .vs-year{grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px;gap:3px}
+  .vs-sheet .vs-history{width:100%}
+  .vs-sheet .vs-hint{font-size:12px}
+  .vs-empty{padding:10px 0;justify-content:space-between}
+}
+@media(max-width:520px){
+  .ad.vs-plans .vs-nav>button{font-size:13px;flex:1 1 auto}
+  .vs-plans .ad-recommend .rec-card>.rec-expand{width:100%}
+}
+@media(max-width:360px){
+  .ad.vs-plans .vs-nav>button{font-size:12px}
+  .vs-plans .vs-sheet button.vs-icon{width:35px}
+  .vs-plans .vs-sheet .vs-actions button{font-size:13px;padding:0 3px}
+}
+@media(max-height:480px){
+  .ad.vs-plans{--vs-nav:36px}
+  .vs-sheet .vs-feedback:not(:empty){font-size:12px;padding:1px 8px}
+}
+/* 院校专业组的摘要和弹窗使用同一口径。 */
+.vs-plans .rec-group-facts{display:flex;gap:4px 24px;flex-wrap:wrap;color:#19273a;font-size:16px}
+.vs-plans .rec-group-facts b{min-width:120px}
+.vs-plans .rec-grouped h3{word-spacing:-.16em;color:#101b30}
+.vs-plans .rec-grouped .rec-metrics{padding:1px 0;gap:4px 26px}
+.vs-plans .rec-grouped .rec-metrics span{display:flex;align-items:center;gap:6px;color:#717b8b;font-size:14px}
+.vs-plans .rec-grouped .rec-metrics strong{font-size:14px;font-weight:500}
+.vs-plans .rec-grouped .rec-meta{color:#435369}
+@media(min-width:741px){
+  .vs-plans .ad-recommend .rec-grouped{padding:17px 0 17px 60px;position:relative;gap:6px 12px}
+  .vs-plans .rec-grouped h3:before{content:"";position:absolute;top:18px;left:2px;width:40px;height:40px;border-radius:50%;z-index:1;box-shadow:0 0 0 1px #7e9ab3;border:2px solid white;background:#eaf2fc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 12 16 5l12 7H4Zm4 3v9m5-9v9m6-9v9m5-9v9M5 27h22' fill='none' stroke='%233a648b' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center/31px no-repeat}
+  .vs-plans .rec-grouped h3 [data-tier]{width:44px;height:53px;position:absolute;left:2px;top:40px;padding:19px 0 6px;border-radius:0;clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%);background:#8692a4;color:white;text-align:center}
+  .vs-plans .rec-grouped h3 [data-tier="冲"]{background:#ff781c}
+  .vs-plans .rec-grouped h3 [data-tier="高风险"]{background:#e64e5f}
+  .vs-plans .rec-grouped h3 [data-tier="稳"]{background:#3080cf}
+  .vs-plans .rec-grouped h3 [data-tier="保"]{background:#13926f}
+  .vs-plans .rec-grouped .rec-group-facts{margin-top:5px}
+  .vs-plans .ad-recommend .rec-grouped>.rec-expand{grid-row:3/6;align-self:end}
+}
+@media(max-width:740px){
+  .vs-plans .rec-group-facts{gap:4px 12px;font-size:14px}
+  .vs-plans .rec-group-facts b{min-width:0}
+  .vs-plans .rec-grouped .rec-metrics{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
+  .vs-plans .rec-grouped .rec-metrics span{font-size:12px;flex-wrap:wrap;gap:2px 4px}
+  .vs-plans .rec-grouped .rec-metrics strong{font-size:13px}
+}
+.vs-tail .vs-feedback:not(:empty){margin:0;font-size:13px}
+.vs-dialog footer{margin:0;padding:0;border:0;background:white}
+.ad .vs-dialog .vs-error:empty{display:none}
+@media(max-width:760px){
+  .vs-tail{flex-wrap:wrap}
+  .vs-tail .vs-feedback{flex-basis:100%}
+}
+@media(max-height:500px){
+  .vs-plans .vs-dialog[open]{display:flex;flex-direction:column;padding:8px 16px;max-height:calc(100dvh - 16px);overflow:hidden}
+  .vs-dialog .vs-dialog-body{min-height:0;max-height:100%;overflow:auto;margin:5px 0;gap:4px;padding:4px}
+  .vs-dialog .vs-dialog-body label{grid-template-columns:max-content 1fr;align-items:center}
+  .vs-dialog header,.vs-dialog footer,.vs-dialog .vs-error{flex-shrink:0}
+  .vs-dialog .vs-dialog-body input:not([type=checkbox]),.vs-dialog .vs-dialog-body select{min-height:36px;padding-block:5px}
+  .vs-dialog .vs-dialog-body .vs-hint,.vs-dialog .vs-error{margin:2px 0}
+  .vs-dialog footer{padding:6px 0 0}
+}

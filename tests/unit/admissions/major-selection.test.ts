@@ -48,7 +48,7 @@ it('拒绝跨组、丢失计划、同一计划重复、手动条目冲突和歧�
   expect(selection.editGroup(hunan,[manual,unrelated],offered,['group'],'').next).toEqual([manual,unrelated,broad]);
   expect(selection.editGroup(hunan,[stored,{...stored,id:'dupe'}],offered,[],'').error).toBeTruthy();
 });
-it('湖南 2026 本科批普通志愿同组 6 个、共 45 组，包含筛选外的已保存项，不误限年份或未注明组号的项目',()=>{
+it('湖南 2026 本科批普通志愿同组 6 个、共 45 组，包含筛选外的已保存项，非当年不套用，当年未编号方向独占志愿位',()=>{
   const six=Array.from({length:6},(_,i)=>({...broad,planId:'p'+i}));
   expect(selection.editGroup(hunan,six.slice(1),[law],['law107'],'').error).toBe('');
   expect(selection.editGroup(hunan,six,[law],['law107'],'').error).toMatch(/6/);
@@ -56,7 +56,8 @@ it('湖南 2026 本科批普通志愿同组 6 个、共 45 组，包含筛选外
   expect(selection.editGroup(hunan,groups,[law],['law107'],'').error).toMatch(/45/);
   expect(selection.editGroup(hunan,groups.slice(1),[law],['law107'],'').error).toBe('');
   expect(selection.editGroup({...hunan,year:'2025'},six,[law],['law107'],'').error).toBe('');
-  expect(selection.editGroup(hunan,groups,[{...law,groupCode:''}],['law107'],'').error).toBe('');
+  expect(selection.editGroup(hunan,groups,[{...law,groupCode:''}],['law107'],'').error).toMatch(/45/);
+  expect(selection.editGroup(hunan,groups.slice(1),[{...law,groupCode:''}],['law107'],'').error).toBe('');
   const full=Array.from({length:200},(_,i)=>({...base,id:'m'+i,groupCode:''}));
   expect(selection.editGroup(hunan,full,[broad],['group'],'').error).toMatch(/200/);
 });

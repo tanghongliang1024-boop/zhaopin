@@ -22,6 +22,8 @@ const steps=[
   ['tests/recommend.cjs'],
   ['tests/major-dialog.cjs'],
   ['tests/major-dialog-regressions.cjs'],
+  ['tests/voluntary.cjs'],
+  ['tests/voluntary-actions.cjs'],
   ['tests/e2e/ui/instant-home.cjs'],
   ['tests/e2e/ui/school-profile.cjs'],
   ['tests/e2e/ui/major-schools.cjs'],

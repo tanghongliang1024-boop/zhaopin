@@ -151,7 +151,7 @@ async function reachable(b){
       await page.locator('[data-rec-search]').fill('武汉大学');
       const economic=page.locator('.rec-expand[data-group="107"]');
       assert.equal(await economic.count(),1,'经济学应包括有校方分类码的专业类和专业方向');
-      assert.match(await economic.innerText(),/可填专业（2）/);
+      assert.match(await economic.innerText(),/可填专业\(2\)/);
       await open('武汉大学','107');await picture('economics');
       assert.deepEqual((await dlg.locator('.md-name').allTextContents()).sort(),['经济学(数智经济与管理创新班)','经济学类']);
       assert.match((await dlg.locator('.md-school').innerText()).replace(/\s/g,''),/招生人数22当前匹配12人/);
@@ -219,7 +219,8 @@ async function reachable(b){
         await dlg.locator('.md-save').click();
         const review=page.locator('.rec-saved button');
         await review.waitFor();await picture('saved');await reachable(review);await review.click();
-        const edit=page.locator('.ad-entry').first().getByRole('button',{name:'修改专业'});
+        const edit=page.locator('.vs-main .vs-row').first().getByRole('button',{name:'修改专业'});
+        await edit.waitFor();
         await picture('list');await reachable(edit);
         await edit.click();await dlg.waitFor();assert.equal(await dlg.locator('.md-add[aria-pressed=true]').count(),2);
       },{width,height});

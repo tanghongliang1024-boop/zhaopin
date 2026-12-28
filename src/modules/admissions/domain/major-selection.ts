@@ -1,9 +1,11 @@
 import {duplicate,majorHistory,type Fact,type Candidate} from './simulation.ts';
 
+import {keepPositions,sheetGroups,sheetRules,unitKey} from './voluntary.ts';
+
 export type Adjustment=''|'服从'|'不服从';
 export type SelectionEntry={
   id?:string; schoolId:string; majorId:string; groupCode:string; note:string;
-  planId?:string; planMajor?:string; adjustment?:Adjustment;
+  planId?:string; planMajor?:string; adjustment?:Adjustment; reserve?:boolean; sheetPosition?:number;
 };
 type Profile=Pick<Candidate,'year'|'province'>;
 type Slots=readonly (string|null)[];
@@ -26,13 +28,89 @@ export function sameGroup(a:SelectionEntry,b:SelectionEntry){
   return a.schoolId===b.schoolId && (a.groupCode||'').trim()===(b.groupCode||'').trim();
 }
 
+// The source may reuse a row-based plan ID after an upstream re-sort.
+export function changedPlan(saved:SelectionEntry,offered:SelectionEntry){
+  return !!saved.planId&&saved.planId===offered.planId&&sameGroup(saved,offered)&&
+    (!saved.planMajor?.trim()||saved.planMajor.trim()!==offered.planMajor?.trim());
+}
+
+export function conflictedUnits(stored:readonly SelectionEntry[],offered:readonly SelectionEntry[]){
+  // Check the full catalogue before filtering. Two live directions may share
+  // a name. A retired ID with a same-name replacement needs manual review.
+  const byGroup=new Map<string,SelectionEntry[]>();
+  const key=(e:SelectionEntry)=>JSON.stringify([e.schoolId,(e.groupCode||'').trim()]);
+  for(const row of stored){
+    if(!row.planId)continue;
+    const group=key(row);
+    if(!byGroup.has(group))byGroup.set(group,[]);
+    byGroup.get(group)!.push(row);
+  }
+  const conflicts=new Set<string>();
+  const current=new Map<string,Set<string>>();
+  const candidates:SelectionEntry[]=[];
+  for(const row of offered){
+    const group=key(row);
+    if(!row.planId||!byGroup.has(group))continue;
+    candidates.push(row);
+    if(!current.has(group))current.set(group,new Set());
+    current.get(group)!.add(row.planId);
+  }
+  for(const row of candidates){
+    const group=key(row);
+    const clash=byGroup.get(group)!.some(saved=>changedPlan(saved,row)||
+      (!current.get(group)!.has(saved.planId!)&&!!saved.planMajor?.trim()&&saved.planMajor.trim()===row.planMajor?.trim()));
+    if(clash)conflicts.add(unitKey(row));
+  }
+  return conflicts;
+}
+
+type ManualChange=
+ | {kind:'append';entry:SelectionEntry}
+ | {kind:'remove';id:string}
+ | {kind:'regroup';id:string;code:string};
+export function editManual(profile:Profile,stored:readonly SelectionEntry[],change:ManualChange){
+  const fail=(error:string)=>({error,next:[...stored]});
+  const fixed=!!sheetRules(profile);
+  const adding=change.kind==='append';
+  const id=adding?change.entry.id:change.id;
+  const matches=stored.filter(e=>e.id===id);
+  if(!id||matches.length!==(adding?0:1))return fail('该志愿已变化，请重新核对。');
+  if(change.kind==='remove'){
+    return {error:'',next:keepPositions(stored,stored.filter(e=>e.id!==id),fixed)};
+  }
+  const original=matches[0];
+  const choice=adding?{...change.entry}:{...original!,groupCode:change.code.trim()};
+  if(choice.planId)return fail('计划专业组由原表确定。');
+  if(duplicate(stored,choice))return fail(adding?'当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。':'修改后与已有志愿重复，请核对专业组代码。');
+
+  // A new member follows the destination group, even if its row precedes
+  // that group's first recorded major. A split leaves the old slot occupied.
+  const groups=sheetGroups(stored,fixed);
+  const target=groups.find(g=>g.key===unitKey(choice));
+  const source=original&&groups.find(g=>g.key===unitKey(original));
+  const place=target||source;
+  if(place?.reserve)choice.reserve=true;
+  else delete choice.reserve;
+  if(target||source?.items.length===1)choice.sheetPosition=place!.position;
+  else delete choice.sheetPosition;
+
+  const rows=adding?[...stored,choice]:stored.map(e=>e===original?choice:e);
+  const anchored=keepPositions(stored,rows,fixed);
+  const error=planLimit(profile,anchored,choice);
+  if(error)return fail(error);
+  // Record the slot assigned to a new group without sorting interleaved rows.
+  return {error:'',next:keepPositions(anchored,anchored,fixed)};
+}
+
 export function planLimit(profile:Profile,entries:readonly SelectionEntry[],target:SelectionEntry){
-  if(entries.length>200)return '单个意向方案最多整理 200 项，请建立另一个方案。';
-  if(hunanGroup(profile,target.groupCode)){
-    const numbered=entries.filter(e=>e.groupCode?.trim());
-    const groupIds=new Set(numbered.map(e=>JSON.stringify([e.schoolId,e.groupCode.trim()])));
-    if(groupIds.size>45)return '湖南本科批普通志愿最多 45 个院校专业组。';
-    if(numbered.filter(e=>sameGroup(e,target)&&!!(e.majorId||e.planId)).length>6)
+  const fixed=sheetRules(profile);
+  const planned=fixed&&entries.every(e=>e.planId&&e.groupCode?.trim());
+  if(!planned&&entries.length>200)return '单个意向方案最多整理 200 项，请建立另一个方案。';
+  if(fixed){
+    const groups=sheetGroups(entries,true);
+    if(groups.filter(g=>!g.reserve).length>fixed.primary)return '湖南本科批普通志愿最多 45 个院校专业组。';
+    if(groups.filter(g=>g.reserve).length>fixed.reserve)return '模拟备选区最多放置 10 个院校专业组。';
+    if(target.groupCode?.trim()&&entries.filter(e=>sameGroup(e,target)).length>fixed.perGroup)
       return '同一院校专业组最多选择 6 个专业，请先取消一项。';
   }
   return '';
@@ -42,15 +120,15 @@ export function planLimit(profile:Profile,entries:readonly SelectionEntry[],targ
 // choice occupies its own place but is never editable from this dialog.
 export function groupDraft(stored:readonly SelectionEntry[],offered:readonly SelectionEntry[]){
   const target=offered[0];
-  const visible=new Set(offered.map(e=>e.planId));
+  const visible=new Map(offered.map(e=>[e.planId,e]));
   const initial:string[]=[],positions:number[]=[];
   let others=0;
   for(const e of stored){
     if(!target||!sameGroup(e,target))continue;
-    if(e.planId&&visible.has(e.planId)){
+    if(e.planId&&visible.has(e.planId)&&!changedPlan(e,visible.get(e.planId)!)){
       initial.push(e.planId);
       positions.push(initial.length+others);
-    }else if(target.groupCode&&(e.planId||e.majorId))others++;
+    }else if(target.groupCode)others++;
   }
   return {initial,positions,others};
 }
@@ -67,10 +145,16 @@ export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offer
   if(new Set(ids).size!==ids.length||ids.some(id=>!byId.has(id)))return fail('选择与当前专业组不符，请重新选择。');
   const visible=(e:SelectionEntry)=>sameGroup(e,target)&&!!e.planId&&byId.has(e.planId);
   const previous=stored.filter(visible);
+  if(previous.some(e=>changedPlan(e,byId.get(e.planId)!)))return fail('招生计划已变更，原专业已保留，请核对志愿表。');
   const original=new Map(previous.map(e=>[e.planId,e]));
   if(original.size!==previous.length)return fail('已有重复计划，请先整理志愿表。');
   const kept=stored.filter(e=>!visible(e));
-  const selected=ids.map(id=>original.get(id)??byId.get(id)!);
+  const anchor=target.groupCode?stored.find(e=>sameGroup(e,target)):undefined;
+  const selected=ids.map(id=>{
+    const item=original.get(id)??byId.get(id)!;
+    if(!anchor?.sheetPosition)return item;
+    return {...item,sheetPosition:anchor.sheetPosition,...(anchor.reserve?{reserve:true}:{})};
+  });
   if(selected.some(e=>duplicate(kept,e)))return fail('已有相同的手填意向，请在志愿表中核对。');
   const next:SelectionEntry[]=[];
   // Explicit slots replace the original rows in place, including across

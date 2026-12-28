@@ -200,6 +200,72 @@ public class OfflineJourneyTest {
         back();
         awaitPage(screen, "!" + modal + " && document.querySelectorAll('.ad-entry').length===1");
         checkpoint("saved, reopened and verified WHU group, major direction and Back");
+        awaitPage(screen, "document.querySelector('.rec-expand[data-group=\"213\"]')?.innerText==='志愿1·已选1'"
+            + " && document.querySelector('.vs-nav button:nth-child(3)')?.textContent==='志愿表(1)'");
+        click(screen, ".vs-nav button:nth-child(3)");
+        String group = ".vs-main .vs-row[data-index=\"1\"]";
+        awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row').length===45"
+            + " && document.querySelectorAll('.vs-reserve .vs-row').length===10"
+            + " && document.querySelector('.vs-main .vs-row')?.innerText.includes('武汉大学中外合作 [213组]')");
+        click(screen, group + " .vs-expand");
+        awaitPage(screen, "document.querySelectorAll('.vs-major').length===6"
+            + " && document.querySelector('.vs-major')?.innerText.includes('078')"
+            + " && document.querySelector('.vs-major')?.innerText.includes('80000')");
+        click(screen, ".vs-major .vs-outline");
+        awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1' && !document.querySelector('.md-reset').disabled");
+        click(screen, ".md-reset");
+        awaitPage(screen, "document.querySelector('.md-add')?.innerText==='加入志愿表' && !document.querySelector('.md-save').disabled");
+        click(screen, ".md-add");
+        click(screen, ".md-save");
+        awaitPage(screen, "!" + modal + " && document.querySelector('.vs-expand')?.getAttribute('aria-expanded')==='true'"
+            + " && document.querySelector('.vs-feedback')?.innerText.includes('已保存')");
+        click(screen, ".vs-switcher label:nth-child(2) input");
+        awaitPage(screen, "document.querySelector('.vs-history')?.innerText.includes('606')");
+        click(screen, ".vs-switcher label:nth-child(3) input");
+        awaitPage(screen, "document.querySelectorAll('.vs-main th').length===13"
+            + " && document.querySelectorAll('.vs-main tbody tr').length===6"
+            + " && document.querySelector('.vs-main tbody')?.innerText.includes('078')");
+        verifySheetExport(screen);
+        click(screen, ".vs-nav button:first-child");
+        awaitPage(screen, "document.querySelector('[data-rec-search]')?.value==='武汉大学'"
+            + " && document.querySelector('.rec-expand[data-group=\"213\"]')?.innerText==='志愿1·已选1'");
+        checkpoint("verified grouped sheet, six slots, edit and save, details, grid and return");
+    }
+
+    // Intercept only the system chooser. The plugin, bridge and FileProvider
+    // write are real. Cancellation must never be presented as a saved CSV.
+    private void verifySheetExport(ActivityScenario<MainActivity> screen) throws Exception {
+        String export = ".vs-actions .vs-outline";
+        String feedback = "document.querySelector('.vs-feedback')?.innerText";
+        Intents.init();
+        try {
+            Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null));
+            click(screen, export);
+            awaitPage(screen, feedback + ".includes('已取消保存')");
+            Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
+        } finally {
+            Intents.release();
+        }
+        android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        java.io.File file = java.io.File.createTempFile("gaojiu-choices", ".csv", context.getCacheDir());
+        Intents.init();
+        try {
+            Intent selection = new Intent().setData(androidx.core.content.FileProvider.getUriForFile(context,
+                context.getPackageName() + ".fileprovider", file));
+            Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, selection));
+            click(screen, export);
+            awaitPage(screen, feedback + ".includes('志愿草表已保存')");
+            Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
+            String csv = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue("Saved CSV must include the verified choice and its position",
+                csv.contains("药学(中外合作办学)") && csv.contains("213") && csv.contains("志愿1"));
+            checkpoint("verified CSV cancellation, native save and contents of WHU 213");
+        } finally {
+            Intents.release();
+            file.delete();
+        }
     }
 
     @Test public void offlinePlansShowSourceSeatsCampusAndSeparateDirections() throws Exception {

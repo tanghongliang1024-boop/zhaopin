@@ -20,7 +20,7 @@ async function save(link, request, documents) {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  await documents.save({ ...request, data });
+  return documents.save({ ...request, data });
 }
 
 export function mountDownloads(doc, documents) {
@@ -30,7 +30,13 @@ export function mountDownloads(doc, documents) {
     const request = exportRequest(link.href, link.download, doc.location.origin);
     if (!request) return;
     event.preventDefault();
-    void save(link, request, documents).catch(error => doc.defaultView.alert(error.message || '保存失败，请重试。'));
+    const complete = status => link.dispatchEvent(new doc.defaultView.CustomEvent('gaojiu:download-result', { detail: status }));
+    void save(link, request, documents).then(result => {
+      if (typeof result?.saved === 'boolean') complete(result.saved ? 'saved' : 'cancelled');
+    }, error => {
+      complete('error');
+      doc.defaultView.alert(error?.message || '保存失败，请重试。');
+    });
   };
   doc.addEventListener('click', download, true);
   return () => doc.removeEventListener('click', download, true);

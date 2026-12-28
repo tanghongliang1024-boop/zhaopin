@@ -947,5 +947,7 @@
   "updates-data.json",
   "updates-version.json",
   "updates.js",
+  "voluntary.css",
+  "voluntary.js",
   "workbook.js"
 ]
