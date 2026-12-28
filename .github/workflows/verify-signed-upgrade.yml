@@ -26,9 +26,9 @@ jobs:
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
             --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/octet-stream' \
             --write-out 'Candidate draft HTTP %{http_code}\n' \
-            'https://api.github.com/repos/tanghongliang1024-boop/zhaopin/releases/assets/955630716' \
+            'https://api.github.com/repos/tanghongliang1024-boop/zhaopin/releases/assets/955687623' \
             -o gaojiu-v4.1.26.apk
-          echo 'd6a1b325408780e8276cdf89df1f512408049f3e340897ae4f3b07f5a4d01b28  gaojiu-v4.1.26.apk' | sha256sum --check --strict
+          echo '353cbf16ef384debaba4322ee2cd737333d2915e566fe90deb80b43c7a911fc3  gaojiu-v4.1.26.apk' | sha256sum --check --strict
       - name: Stage only this signed APK for this run
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -59,7 +59,7 @@ jobs:
           set -euo pipefail
           cp .candidate/gaojiu-v4.1.26.apk "$RUNNER_TEMP/gaojiu-v4.1.26.apk"
           cd "$RUNNER_TEMP"
-          echo 'd6a1b325408780e8276cdf89df1f512408049f3e340897ae4f3b07f5a4d01b28  gaojiu-v4.1.26.apk' | sha256sum --check --strict
+          echo '353cbf16ef384debaba4322ee2cd737333d2915e566fe90deb80b43c7a911fc3  gaojiu-v4.1.26.apk' | sha256sum --check --strict
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 \
             --write-out 'Previous public APK HTTP %{http_code}\n' \
             'https://github.com/tanghongliang1024-boop/zhaopin/releases/download/android-v4.1.25/gaojiu-v4.1.25.apk' \
