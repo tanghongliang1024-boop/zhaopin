@@ -514,6 +514,25 @@
   });
   document.addEventListener('gaojiu:choices-status',()=>{const el=root.querySelector('[data-ad-sync]');if(el)el.textContent=window.GaojiuChoices.describe();});
   document.addEventListener('gaojiu:choices-changed',event=>{
+    // Same-owner storage/sync notifications must not destroy a pending modal.
+    // A different identity always takes the normal teardown path immediately.
+    const open=root.querySelector('dialog.md-picker[open]');
+    if(open&&!event.detail?.ownerChanged&&!root.hidden){
+      const affected=event.detail?.keys;
+      if(!affected||affected.includes(keys.profile)||affected.includes(keys.plans)){
+        if(!open.hasAttribute('data-stale')){
+          open.setAttribute('data-stale','');
+          open.dispatchEvent(new Event('gaojiu:selection-stale'));
+          const host=open.parentElement;
+          open.addEventListener('close',()=>{
+            if(host?.isConnected&&routeInfo().path==='admissions/plans'){
+              ui.planId='';ui.notice='已载入其他页面更新的高考信息和方案。';ui.error=false;render();
+            }
+          },{once:true});
+        }
+      }
+      return;
+    }
     if(event.detail?.ownerChanged){displayedPlan='';displayedTarget='';recommendationState=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
     else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}

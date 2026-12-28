@@ -7,10 +7,11 @@ const path=require('node:path');
 const evidence=process.env.DIALOG_EVIDENCE;
 async function exercise(browser,width,height,folder,site){
   const base=site||'http://example.test/';
-  const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+  const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',r=>{
+  await page.context().route('**/*',r=>{
     const req=r.request(),url=new URL(req.url());
     if(!['GET','HEAD'].includes(req.method())||!url.href.startsWith(base))return r.abort();
     if(site)return r.continue();
@@ -62,6 +63,61 @@ async function exercise(browser,width,height,folder,site){
     await profile.locator('[name=score]').fill('600');
     await profile.locator('.exam-range').filter({hasText:/18384.*18876/}).waitFor();
     await profile.locator('.exam-start').click();
+    await field.waitFor();
+    if(!site&&width===1280){
+      // Real storage events, same guest across two tabs. Wait for the event explicitly.
+      const second=await page.context().newPage();
+      const external=async action=>{
+        await page.evaluate(()=>{
+          window.changedFromOtherTab=new Promise(resolve=>window.addEventListener('storage',function receive(e){
+            if(!e.key?.startsWith('gaojiu:admissions-'))return;
+            window.removeEventListener('storage',receive);
+            resolve();
+          }));
+        });
+        await action();
+        await page.evaluate(()=>window.changedFromOtherTab);
+      };
+      await second.goto(base+'#admissions/plans');
+      await open('213');await add('药学');
+      await search.fill('药学');
+      await second.locator('[data-rec-search]').fill('武汉大学');
+      await second.locator('.rec-expand[data-group="107"]').click();
+      const modal=second.getByRole('dialog',{name:'可填专业'});
+      await button(modal.locator('.rec-major').filter({hasText:'法学'}),'加入志愿表').click();
+      await external(()=>button(modal,'保存志愿').click());
+      const other=await stored();
+      assert.equal(await dlg.count(),1,'另一页保存不能销毁本页未提交的志愿');
+      assert.equal(await search.inputValue(),'药学');
+      await button(dlg,'专业1').waitFor();
+      assert.match(await dlg.getByRole('alert').innerText(),/已更新/);
+      assert.ok(await save().isDisabled());
+      await shot('conflict');
+      await close();
+      await button(page.getByRole('dialog',{name:'提示'}),'放弃并刷新').click();
+      await closed();
+      await entries.filter({hasText:'法学'}).waitFor();
+      assert.deepEqual(await stored(),other);
+      await open('213');await add('药学');
+      await second.goto(base+'#admissions/profile');
+      await second.locator('#ad-profile-form [name=year]').selectOption('2027');
+      await external(()=>second.locator('#ad-profile-form .exam-start').click());
+      assert.ok(await save().isDisabled());
+      assert.match(await dlg.getByRole('alert').innerText(),/已更新/);
+      await button(dlg,'专业1').waitFor();
+      assert.deepEqual(await stored(),other);
+      await page.evaluate(()=>document.dispatchEvent(new CustomEvent('gaojiu:choices-changed',{detail:{ownerChanged:true}})));
+      await closed();
+      assert.equal(await page.locator('.md-picker').count(),0,'切换身份必须清除旧弹窗');
+      await second.close();
+      await page.evaluate(()=>{
+        const key='gaojiu:admissions-profile:1',p=JSON.parse(GaojiuChoices.getItem(key));
+        GaojiuChoices.setItem(key,JSON.stringify({...p,year:'2026',score:'600',rank:'18876'}));
+        GaojiuChoices.removeItem('gaojiu:admissions-plans:1');GaojiuAdmissions.render();
+      });
+      await field.waitFor();
+      console.log('PASS 真实双标签首次建表及高考年份更新，身份切换清除弹窗');
+    }
     const before=await stored();
     const trigger=await open('213');
     const text=await dlg.innerText();
@@ -209,7 +265,7 @@ async function exercise(browser,width,height,folder,site){
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',base,folder,width,height,'213 107 216 模态、选择、顺序、回显、保存、移除',site?'公网静态':'本地异常与 CSV');
-  }finally{await page.close()}
+  }finally{await context.close()}
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});

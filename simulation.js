@@ -578,7 +578,7 @@ var GaojiuSimulation = (() => {
     host.append(box);
     trigger.setAttribute("aria-expanded", "true");
     let active = o.selected, scope = [], initial = [], slots = [];
-    let original = "", limit = 200, readonly = "", saving = false;
+    let original = "", limit = 200, readonly = "", saving = false, stale = false;
     const buttons = /* @__PURE__ */ new Map();
     const history = /* @__PURE__ */ new Map(), failed = /* @__PURE__ */ new Set();
     const rendered = /* @__PURE__ */ new Map();
@@ -608,12 +608,14 @@ var GaojiuSimulation = (() => {
     function update() {
       const n = picked().length;
       adjustLabel.hidden = !!readonly || !n || !hunanGroup(profile, plan().groupCode || "");
-      reset.disabled = save.disabled = !!readonly || !dirty() || saving;
+      reset.disabled = save.disabled = !!readonly || !dirty() || saving || stale;
+      adjust.disabled = stale;
+      if (stale) error.textContent = "\u5176\u4ED6\u9875\u9762\u7684\u9AD8\u8003\u4FE1\u606F\u6216\u65B9\u6848\u5DF2\u66F4\u65B0\u3002\u5DF2\u4FDD\u7559\u672C\u9875\u9009\u62E9\u4F9B\u6838\u5BF9\uFF0C\u8BF7\u5173\u95ED\u540E\u5237\u65B0\u3002";
       count.textContent = readonly ? "\u4EC5\u4F9B\u67E5\u770B" : n ? "\u5DF2\u9009 " + n + (limit <= 6 ? " / " + limit : "") + " \u4E2A\u4E13\u4E1A" : o.newPlan ? "\u9996\u6B21\u4FDD\u5B58\u5C06\u65B0\u5EFA\u6A21\u62DF\u5FD7\u613F\u8868" : "\u4EC5\u4FDD\u5B58\u5F53\u524D\u4E13\u4E1A\u7EC4";
       for (const [id, b] of buttons) {
         const pos = slots.indexOf(id);
         b.setAttribute("aria-pressed", String(pos >= 0));
-        b.disabled = pos < 0 && n >= limit;
+        b.disabled = stale || pos < 0 && n >= limit;
         if (pos < 0) b.replaceChildren(glyph("plus"), "\u52A0\u5165\u5FD7\u613F\u8868");
         else b.replaceChildren("\u4E13\u4E1A" + (pos + 1));
       }
@@ -662,15 +664,16 @@ var GaojiuSimulation = (() => {
       const index = number.has(key) ? [...number].indexOf(key) + 1 : number.size + 1;
       const cancel = button("md-reset", "\u53D6\u6D88", () => {
         prompt.close();
-        leave();
+        if (!stale) leave();
       });
-      const ok = button("md-save", "\u786E\u5B9A", () => {
+      const ok = button("md-save", stale ? "\u653E\u5F03\u5E76\u5237\u65B0" : "\u786E\u5B9A", () => {
         prompt.close();
-        submit();
+        if (stale) leave();
+        else submit();
       });
       const actions = el("div");
       actions.append(cancel, ok);
-      prompt.append(el("h3", "", "\u63D0\u793A"), el("p", "", "\u5FD7\u613F" + index + "\u5DF2\u7ECF\u4FEE\u6539\uFF0C\u662F\u5426\u4FDD\u5B58\uFF1F"), el("small", "", "\u53D6\u6D88\u5C06\u653E\u5F03\u672C\u7EC4\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\u3002"), actions);
+      prompt.append(el("h3", "", "\u63D0\u793A"), el("p", "", stale ? "\u662F\u5426\u653E\u5F03\u672C\u9875\u4FEE\u6539\u5E76\u5237\u65B0\uFF1F" : "\u5FD7\u613F" + index + "\u5DF2\u7ECF\u4FEE\u6539\uFF0C\u662F\u5426\u4FDD\u5B58\uFF1F"), el("small", "", stale ? "\u5176\u4ED6\u9875\u9762\u5DF2\u66F4\u65B0\uFF0C\u65E0\u6CD5\u8986\u76D6\u65B0\u65B9\u6848\u3002" : "\u53D6\u6D88\u5C06\u653E\u5F03\u672C\u7EC4\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\u3002"), actions);
       box.append(prompt);
       prompt.onclose = () => prompt.remove();
       prompt.showModal();
@@ -923,6 +926,13 @@ var GaojiuSimulation = (() => {
       const r = box.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) requestClose();
     };
+    box.addEventListener("gaojiu:selection-stale", () => {
+      stale = true;
+      const prompt = box.querySelector(".md-confirm[open]");
+      if (prompt) prompt.close();
+      for (const b of tabs.querySelectorAll("button")) b.disabled = true;
+      update();
+    });
     signal.addEventListener("abort", dispose, { once: true });
     box.showModal();
     activate(active, false);

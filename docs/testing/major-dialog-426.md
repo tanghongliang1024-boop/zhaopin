@@ -37,3 +37,9 @@
 - 09:12 9f5a53d+eb02351f。迁移原行内断言到真正弹窗，保留其他路径。node tests/recommend.cjs（rec1.log，1280 和 375）、node tests/mock-choice.cjs（mock1.log）通过。node --test tests/recommend.test.mjs tests/simulation.test.mjs（old1.log）41/41。重跑专业选择 vitest（domain2.log）8/8，含 #153。09:13 独立测试 selector_qa 固定 git 9f5a53d，node initial.cjs candidate01 9f5a53d764cb057e3135a61b0715ee2e20618d5a dist，原 16 个断言 16 通过，0 异常、0 缺资源。见 outputs/selector-qa/candidate01。
 - 09:14 9f5a53d+99af5911。首轮截图和样式探针发现 #154 服从选项两行高 61.69px，桌面辅助按钮高 41px。新增断言后 node tests/major-dialog.cjs 在桌面服从标签处失败（red-layout.log），后续未执行。node --test mobile/tests/release.test.mjs 首次 1 失败 1 通过，旧版 code 27 预期 28，red-android.log。
 - 09:14–09:15 9f5a53d+2895da83。限定旧按钮选择器作用域，调整服从选项及手机输入框，升级 4.1.26。node scripts/build/public-mirror.mjs 同步 949 文件。复跑上两命令，layout2.log 3/3（含 110 组六项上限与四个只读专项组），android2.log 2/2（仅版本与落地页）。npm.cmd run audit:business 追踪 49 项，0 错误，business1.log。初筛生成 .test-artifacts/business/admissions-gaps.json，274536 格中 27631 格缺计划，4427 格仍需核查，#127 全国完整性未通过。新增离线设备测试，需远端 Android API 35 实际执行，未以浏览器结果替代。
+
+### 09:15–09:20 独立复核纠正 #155
+
+- selector_qa 对 9f5a53d 运行 flows01，1280 与 375 共 10/10 项通过，含专项、按组重置、撤回补位、服从项和跨组保存。guards01 和 concurrency01 发现其他标签存储事件直接销毁当前选择。concurrency02 09:18–09:19 UTC+8 隔离同源新建方案、已有表变化和新年份三种情况均失去未保存选择，事件延迟时提交保护仍有效。登记 #155。相关脚本、截图及事件日志在 outputs/selector-qa 同名目录。
+- 09:16 提交 1e38028，09:18 建立草稿 PR #156。09:19 原 node tests/major-dialog.cjs 增补真实双标签；首次 red-sync.log 失败在单标签的 Playwright fixture，未验证产品。换显式 newContext 后 1e38028+e4e2aaba，red-sync2.log 真实 storage 事件触发预期 1 实际 0，A 页未提交选择被销毁。
+- 09:20 1e38028+728117b7，同一身份更新时拦截旧方案写入，保留待确认选择和搜索，放弃后加载新方案。身份变化立即卸载。node scripts/build-simulation.mjs、node scripts/build/public-mirror.mjs 后复跑上述浏览器用例，双标签首次建表、年份变化、身份切换、三宽主流程均通过（sync3.log）。npm.cmd run typecheck && npm.cmd run lint:architecture 通过（type2.log）。npm.cmd --prefix mobile run sync:android && npm.cmd --prefix mobile test 19/19 无跳过（mobile1.log），本地 Capacitor 生成的工作区路径已还原，不纳入分支。

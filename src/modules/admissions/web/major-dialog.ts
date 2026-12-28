@@ -95,7 +95,7 @@ export function openMajorDialog(o:Options){
   box.append(head,body,footer);host.append(box);
   trigger.setAttribute('aria-expanded','true');
   let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],slots:(string|null)[]=[];
-  let original:Adjustment='',limit=200,readonly='',saving=false;
+  let original:Adjustment='',limit=200,readonly='',saving=false,stale=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
   const rendered=new Map<Item,HTMLElement>();
@@ -123,12 +123,14 @@ export function openMajorDialog(o:Options){
   function update(){
     const n=picked().length;
     adjustLabel.hidden=!!readonly||!n||!hunanGroup(profile,plan().groupCode||'');
-    reset.disabled=save.disabled=!!readonly||!dirty()||saving;
+    reset.disabled=save.disabled=!!readonly||!dirty()||saving||stale;
+    adjust.disabled=stale;
+    if(stale)error.textContent='其他页面的高考信息或方案已更新。已保留本页选择供核对，请关闭后刷新。';
     count.textContent=readonly?'仅供查看':n?'已选 '+n+(limit<=6?' / '+limit:'')+' 个专业':o.newPlan?'首次保存将新建模拟志愿表':'仅保存当前专业组';
     for(const [id,b] of buttons){
       const pos=slots.indexOf(id);
       b.setAttribute('aria-pressed',String(pos>=0));
-      b.disabled=pos<0&&n>=limit;
+      b.disabled=stale||(pos<0&&n>=limit);
       if(pos<0)b.replaceChildren(glyph('plus'),'加入志愿表');
       else b.replaceChildren('专业'+(pos+1));
     }
@@ -156,10 +158,10 @@ export function openMajorDialog(o:Options){
     const number=new Set(stored.map(e=>JSON.stringify([e.schoolId,e.groupCode])));
     const key=JSON.stringify([scope[0]!.schoolId,scope[0]!.groupCode]);
     const index=number.has(key)?[...number].indexOf(key)+1:number.size+1;
-    const cancel=button('md-reset','取消',()=>{prompt.close();leave()});
-    const ok=button('md-save','确定',()=>{prompt.close();submit()});
+    const cancel=button('md-reset','取消',()=>{prompt.close();if(!stale)leave()});
+    const ok=button('md-save',stale?'放弃并刷新':'确定',()=>{prompt.close();if(stale)leave();else submit()});
     const actions=el('div');actions.append(cancel,ok);
-    prompt.append(el('h3','','提示'),el('p','','志愿'+index+'已经修改，是否保存？'),el('small','','取消将放弃本组未保存的修改。'),actions);
+    prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':'志愿'+index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
     box.append(prompt);prompt.onclose=()=>prompt.remove();prompt.showModal();
   }
   function showSchool(analysis:boolean){
@@ -364,6 +366,13 @@ export function openMajorDialog(o:Options){
     const r=box.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)requestClose();
   };
+  box.addEventListener('gaojiu:selection-stale',()=>{
+    stale=true;
+    const prompt=box.querySelector<HTMLDialogElement>('.md-confirm[open]');
+    if(prompt)prompt.close();
+    for(const b of tabs.querySelectorAll('button'))b.disabled=true;
+    update();
+  });
   signal.addEventListener('abort',dispose,{once:true});
   box.showModal();activate(active,false);loadYears();
 }
