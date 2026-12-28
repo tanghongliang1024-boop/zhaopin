@@ -184,6 +184,7 @@ export async function verifyAdmissionsClients({owner,call,dispatch,clear}){
     assert.equal(stored.revision,prior.revision+1,'a competing claim to slot 1 requires confirmation');
     assert.deepEqual(Object.values(stored.value.plans[active].entries).filter(Boolean).map(e=>e.groupCode),['107']);
     await button(a,'核对两版').click();
+    assert.doesNotMatch(await a.locator('.ad-status').innerText(),/志愿已保存到/,'during competing slot review');
     const versions=a.getByRole('dialog',{name:'核对志愿表',exact:true}).locator('.ad-versions section');
     assert.equal(await versions.count(),2);
     for(const [index,code] of ['213','107'].entries()){
@@ -195,6 +196,7 @@ export async function verifyAdmissionsClients({owner,call,dispatch,clear}){
     await button(a,'保留已同步版').click();await button(a,'确认选择').click();
     await refresh(a);
     assert.deepEqual(await snapshot(a,plans),stored.value);
+    assert.doesNotMatch(await a.locator('.ad-status').innerText(),/志愿已保存到/,'after choosing the other group');
     assert.deepEqual(await read(plans),stored);
     // Exercise the account button and verify the receipt against the actual
     // store on the last free slot, then when the next import cannot fit.

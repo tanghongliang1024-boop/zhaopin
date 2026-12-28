@@ -34,10 +34,14 @@
     try {
       window.GaojiuChoices.setItem(key,JSON.stringify(value));
       ui.notice=message || '已保存。';ui.error=false;
+      ui.receipt={key,text:ui.notice};
       document.dispatchEvent(new CustomEvent('gaojiu:admissions-changed'));
       return true;
     } catch (e) {
-      ui.notice=e?.code==='choice-conflict'?'请先核对两个版本再保存。':'保存未完成，请检查浏览器存储空间或稍后重试。';ui.error=true;return false;
+      const conflict=e?.code==='choice-conflict';
+      ui.notice=conflict?'请先核对两个版本再保存。':'保存未完成，请检查浏览器存储空间或稍后重试。';
+      ui.receipt=conflict?{key,text:ui.notice}:null;
+      ui.error=true;return false;
     }
   }
   function summary() {
@@ -759,7 +763,26 @@
     ui.page=1;renderResults(routeInfo().path.split('/')[1]);
   });
   document.addEventListener('gaojiu:choices-status',()=>{const el=root.querySelector('[data-ad-sync]');if(el)el.textContent=window.GaojiuChoices.describe();});
+  // A save receipt describes one version. A new value or a conflict supersedes
+  // it, even when the plan ID is unchanged or the editor keeps its dirty fields.
+  function expireReceipt(detail){
+    const changed=key=>detail?.ownerChanged||!detail?.keys||detail.keys.includes(key);
+    if(changed(keys.plans)||changed(keys.profile)){
+      const filters=recommendationState?.filters;
+      if(filters){delete filters.feedback;delete filters.returnTo;}
+      if(ui.sheet)delete ui.sheet.message;
+      root.querySelector('.rec-saved')?.remove();
+    }
+    if(!ui.receipt||!changed(ui.receipt.key))return;
+    if(ui.notice===ui.receipt.text){
+      ui.notice='';ui.error=false;
+      const old=root.querySelector('.ad-status');
+      if(old)old.outerHTML=status();
+    }
+    ui.receipt=null;
+  }
   document.addEventListener('gaojiu:choices-changed',event=>{
+    expireReceipt(event.detail);
     if(event.detail?.ownerChanged){disposeConflicts?.();disposeConflicts=null;}
     // Same-owner storage/sync notifications must not destroy a pending modal.
     // A different identity always takes the normal teardown path immediately.

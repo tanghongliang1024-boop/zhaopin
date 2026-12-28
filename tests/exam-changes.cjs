@@ -7,7 +7,7 @@ const evidence=process.env.EXAM_EVIDENCE;
 const key='gaojiu:admissions-profile:1';
 const saved={examType:'普通类',province:'湖南',year:'2026',track:'新高考选科',
   subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate',batch:'本科批'};
-const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong','save-landscape','plans-landscape','cancel-escape','cancel-close','cancel-escape-landscape','cancel-close-landscape'];
+const cases=['change-year','change-province','initial','other-rank','both-years','before-event','unrelated','save-guangdong','save-landscape','plans-landscape','cancel-escape','cancel-close','cancel-escape-landscape','cancel-close-landscape','replace-feedback'];
 async function run(browser,name,i){
   const landscape=name.endsWith('-landscape');
   const width=landscape?568:[1280,375,320][i%3];
@@ -49,6 +49,21 @@ async function run(browser,name,i){
     else if(name!=='initial'){
       const before=['other-rank','both-years'].includes(name)?{...saved,year:'2027',rank:''}:saved;
       await a.evaluate(({key,before})=>{GaojiuChoices.setItem(key,JSON.stringify(before));GaojiuAdmissions.render()},{key,before});
+    }
+    if(name==='replace-feedback'){
+      await field(a,'year').selectOption({label:'高一2029年高考'});
+      await save(a).click();
+      const feedback=a.locator('.ad-status span');
+      await feedback.filter({hasText:'高考信息已保存'}).waitFor();
+      const b=await init();
+      await field(b,'year').selectOption({label:'高二2028年高考'});
+      await save(b).click();
+      await b.locator('.ad-status span').filter({hasText:'高考信息已保存'}).waitFor();
+      await a.locator('.ad-profile').filter({hasText:'2028 年高考'}).waitFor();
+      assert.equal((await state(a)).year,'2028');
+      await snap(a,'remote');
+      assert.doesNotMatch(await feedback.innerText(),/高考信息已保存/,'另一页更新后不能显示本页旧保存回执');
+      return;
     }
     if(name.startsWith('cancel-')){
       await field(a,'year').selectOption({label:'高一2029年高考'});

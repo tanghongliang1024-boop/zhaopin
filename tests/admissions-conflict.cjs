@@ -22,6 +22,11 @@ const cases=[
   ['profile-remote',1280,'admissions/plans','remote'],
   ['plans-local',375,'admissions/plans?view=sheet','local'],
   ['plans-remote',320,'admissions/plans','remote'],
+  ['plans-receipt-fast',375,'admissions/plans','remote'],
+  ['plans-receipt-race',375,'admissions/plans','remote'],
+  ['plans-receipt-clear',1280,'admissions/plans','remote'],
+  ['plans-receipt-later',320,'admissions/plans','remote'],
+  ['profile-receipt-race',375,'admissions/profile','remote'],
   ['plans-switch',375,'admissions/plans','remote'],
   ['plans-dirty-open',375,'admissions/profile','remote'],
   ['plans-dirty-closed',1280,'admissions/profile','remote'],
@@ -31,11 +36,18 @@ const cases=[
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 async function run(browser,[name,width,route,prefer]){
   const sheet=name.startsWith('plans'),key=sheet?skey:pkey;
+  const receipt=name.includes('-receipt-');
   const cold=name.startsWith('plans-cold');
   const start=cold?coldPlan('原'):sheet?note('原始笔记'):first;
   const local=cold?coldPlan('本机'):sheet?note('本机核对稿'):{...first,score:'601',rank:'18383'};
   let revision=2;
   let remote=cold?coldPlan('已同步'):sheet?note('已同步笔记'):{...first,year:'2027',rank:''};
+  if(receipt&&sheet){
+    start.plans.a.entries={};
+    remote.plans.a.entries.extra={...remote.plans.a.entries.n,id:'extra',planId:'other',
+      order:1,planMajor:'大数据管理与应用'};
+    if(name.endsWith('-clear'))remote=null;
+  }
   if(name==='plans-switch'){
     for(const version of [start,local,remote]){
       version.plans.b={...note('乙表笔记').plans.a,id:'b',name:'乙表'};
@@ -57,28 +69,85 @@ async function run(browser,[name,width,route,prefer]){
     await page.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
     await page.goto(base+'#admissions');
     await page.locator('.ad-profile').waitFor();
-    await page.evaluate(async({key,pkey,start,first,local,remote})=>{
+    await page.evaluate(async({key,pkey,start,first,local,remote,receipt})=>{
       const c=GaojiuChoices;
-      localStorage.setItem('gaojiu:account-choices:1:A/'+key,JSON.stringify({revision:1,value:local,base:start,pending:true}));
+      const release=Promise.withResolvers();
+      if(!receipt)localStorage.setItem('gaojiu:account-choices:1:A/'+key,JSON.stringify({revision:1,value:local,base:start,pending:true}));
       let user='A',subscriber;
       const rows={[pkey]:{choice_key:pkey,revision:1,value:first},[key]:{choice_key:key,revision:2,value:remote}};
+      if(receipt)rows[key]={choice_key:key,revision:1,value:start};
       const calls=[];
       c.connect({ready:async()=>{},user:()=>({id:user}),subscribe:f=>{subscriber=f;return ()=>{}},
         readChoices:async(id,group)=>id==='A'&&group==='admissions'?structuredClone(Object.values(rows)):[],
         saveChoice:async(k,value,rev,id)=>{
           calls.push({key:k,value,rev,id});
-          if(id!=='A'||k!==key||rev!==rows[key].revision)throw Error('unexpected owner or revision');
+          if(id!=='A'||k!==key)throw Error('unexpected owner or key');
+          if(receipt){
+            await release.promise;
+            if(rev!==rows[key].revision)throw Object.assign(new Error('version conflict'),{code:'conflict'});
+          }
+          if(rev!==rows[key].revision)throw Error('unexpected revision');
           rows[k]={choice_key:k,revision:rev+1,value};return rev+1;
         }});
       await c.refresh();
+      window.testReceipt=async later=>{
+        if(later){release.resolve();await c.refresh()}
+        rows[key]={choice_key:key,value:remote,revision:rows[key].revision+1};
+        release.resolve();await c.refresh();
+      };
       window.testState=()=>({raw:JSON.parse(c.getItem(key)),calls,remote:rows[key].value,phase:c.status(key).phase});
       window.testIncoming=async value=>{rows[key]={choice_key:key,value,revision:rows[key].revision+1};await c.refresh()};
       window.testSwitch=async next=>{user=next;subscriber({id:user});await c.refresh()};
-    },{key,pkey,start,first,local,remote});
+    },{key,pkey,start,first,local,remote,receipt});
     await page.goto(base+'#'+route);
     const view=page.locator('[data-ad-conflict]');
-    await view.waitFor();
     const state=()=>page.evaluate(()=>testState());
+    if(receipt){
+      if(sheet){
+        await page.locator('[data-rec-search]').fill('武汉大学');
+        await page.locator('.rec-expand[data-group="213"]').first().click();
+        const dialog=page.getByRole('dialog',{name:'可填专业',exact:true});
+        await button(dialog,'加入志愿表').click();
+        await button(dialog,'保存志愿').click();
+        if(!name.endsWith('-fast'))await page.locator('.rec-saved').waitFor();
+      }else{
+        await page.locator('#ad-profile-form [name=year]').selectOption({label:'高一2029年高考'});
+        await button(page,'保存高考信息').click();
+      }
+      const status=page.locator('.ad-status span');
+      const previous=sheet?/志愿已保存到「合成表」，共 1 项/:/高考信息已保存/;
+      await status.filter({hasText:previous}).waitFor();
+      await page.waitForFunction(()=>testState().calls.length===1);
+      const submitted=await state();
+      if(sheet)assert.deepEqual(Object.values(submitted.raw.plans.a.entries).map(e=>e.groupCode),['213']);
+      else assert.equal(submitted.raw.year,'2029');
+      const later=name.endsWith('-later');
+      await page.evaluate(later=>testReceipt(later),later);
+      const history=[];
+      if(!later){
+        await view.waitFor();
+        assert.equal((await state()).phase,'conflict');
+        history.push(await status.innerText());
+        await shot('review');
+        await button(view,'核对两版').click();
+        await button(page,'保留已同步版').click();
+        await button(page,'确认选择').click();
+        await page.evaluate(()=>GaojiuChoices.refresh());
+      }
+      await view.waitFor({state:'detached'});
+      assert.deepEqual(await state(),{raw:remote,remote,phase:'synced',calls:[{key,value:submitted.raw,rev:1,id:'A'}]});
+      if(sheet){
+        await page.locator('[data-rec-search]').waitFor();
+        assert.equal(await page.locator('.ad-entry').count(),remote?2:0);
+        if(remote)assert.match(await page.locator('.ad-audit').innerText(),/2 项/);
+        assert.equal(await page.locator('.rec-saved').count(),0);
+      }else assert.match(await page.locator('.ad-profile').innerText(),/2027 年高考/);
+      history.push(await status.innerText());
+      await shot('final');
+      assert.doesNotMatch(history.join(' | '),previous,'新版本不能沿用已被替换的保存提示');
+      assert.deepEqual(errors,[]);console.log('PASS',name);return;
+    }
+    await view.waitFor();
     assert.deepEqual(await state(),{raw:remote,calls:[],remote,phase:'conflict'});
     assert.match(await view.innerText(),sheet?/志愿表/:/高考信息/);
     if(name==='plans-switch'){
@@ -96,6 +165,7 @@ async function run(browser,[name,width,route,prefer]){
       await button(page,'保留已同步版').click();
       await button(page,'确认选择').click();
       await view.waitFor({state:'detached'});
+      assert.doesNotMatch(await page.locator('.ad-status').innerText(),/请先核对两个版本/,'选择已解决后需撤销旧错误');
       await select.selectOption('b');
       await page.evaluate(()=>GaojiuChoices.refresh());
       assert.equal(await select.inputValue(),'b');
