@@ -114,6 +114,35 @@ for (const [hash,ready,maxRaw,maxGzip] of [
   assert.deepEqual(errors,[]);
 });
 
+test('lazy simulation preserves exam dates, loads once on demand and recovers from a failed request',async t => {
+  let fail=true;
+  const {page,requests,noDownloads,errors}=await visit(t,{hash:'#admissions',mobile:true,intercept:(file,route)=>{
+    if(file==='simulation.js'&&fail){fail=false;return route.abort().then(()=>true)}
+  }});
+  await expect(page.locator('[data-plan-years]')).toBeVisible();
+  noDownloads(['simulation.js','voluntary.js','admissions-data.js']);
+  const navigate=hash=>page.evaluate(path=>location.hash=path,hash);
+  await navigate('#admissions/profile');
+  await expect(page.locator('#sectionStatus button')).toBeVisible();
+  assert.equal(requests.filter(f=>f==='simulation.js').length,1);
+  await page.locator('#sectionStatus button').click();
+  const field=page.locator('#ad-profile-form [name=year]');
+  await expect(field).toBeVisible();
+  assert.ok((await field.locator('option').allTextContents()).includes('高一2029年高考'));
+  await field.selectOption('2029');
+  const form=page.locator('#ad-profile-form');
+  await form.locator('[name=province]').selectOption('湖南');
+  for(const s of ['物理','化学','生物'])await form.locator('input[value="'+s+'"]').check();
+  await form.locator('[name=score]').fill('600');
+  await form.getByRole('button',{name:'保存高考信息',exact:true}).click();
+  await page.waitForURL('**/#admissions/plans');
+  await expect(page.locator('#ad-manage')).toBeVisible();
+  assert.equal(await page.evaluate(()=>GaojiuAdmissions.getProfile().year),'2029');
+  assert.equal(requests.filter(f=>f==='simulation.js').length,2);
+  assert.equal(requests.filter(f=>f==='voluntary.js').length,1);
+  assert.deepEqual(errors,[]);
+});
+
 test('all 31 provincial previews and the national preview render the same totals, examples and links as the complete release',async t => {
   const {page,noDownloads,errors}=await visit(t,{hash:'#admissions'});
   await expect(page.locator('[data-plan-years]')).toBeVisible();

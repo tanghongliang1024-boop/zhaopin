@@ -228,3 +228,10 @@
   .vs-dialog .vs-dialog-body .vs-hint,.vs-dialog .vs-error{margin:2px 0}
   .vs-dialog footer{padding:6px 0 0}
 }
+
+@media(max-width:360px) {
+  .vs-sheet .vs-info{gap:5px;margin:4px 0 6px}
+  .vs-tip,.vs-warning{padding:5px 7px}
+  .vs-warning{margin-top:6px}
+  .vs-row{padding:9px 0}
+}

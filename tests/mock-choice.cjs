@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
    window.GaojiuAdmissionsData={schools:[{id:'1',name:'甲大学',province:'湖南'},{id:'2',name:'乙大学',province:'湖北'}],majors:[{id:'a',name:'软件工程'},{id:'b',name:'数学'}]};
  });
  await page.addStyleTag({path:'admissions.css'});
+ await page.addScriptTag({path:'exam-years.js'});
  await page.addScriptTag({path:'simulation.js'});
  await page.addScriptTag({path:'voluntary.js'});
  await page.addScriptTag({path:'admissions.js'});
@@ -96,7 +97,15 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('#ad-create-plan').count(),0);
  assert.equal(await page.locator('.ad-entry h3').innerText(),'乙大学');
  assert.match(await page.locator('.ad-profile-error').innerText(),/首选/);
+ // Replay each stale write from the same editable view. After a rejected
+ // year/province change the new view is intentionally read-only.
+ const original=await page.evaluate(()=>GaojiuChoices.get('gaojiu:admissions-plans:1'));
+ const restore=async()=>{
+   await page.evaluate(original=>{GaojiuChoices.set('gaojiu:admissions-plans:1',original);GaojiuAdmissions.render()},original);
+   assert.ok(await field('schoolId').isEnabled());
+ };
  for(const patch of [{year:'2028'},{province:'江西'},{updatedAt:'2027-02-01T00:00:00Z'}]){
+   await restore();
    const before=await page.evaluate(patch=>{
      const key='gaojiu:admissions-plans:1',state=JSON.parse(GaojiuChoices.get(key));
      Object.assign(state.plans[state.activeId],patch);
@@ -107,6 +116,7 @@ const assert=require('node:assert/strict');
    await page.click('#ad-add-entry button');
    assert.equal(await page.evaluate(saved=>GaojiuChoices.get('gaojiu:admissions-plans:1')===saved,before),true,'同 ID 不同省年或版本不得串表');
  }
+ await restore();
  const untouched=await page.evaluate(()=>{
    const key='gaojiu:admissions-plans:1';
    const state=JSON.parse(GaojiuChoices.get(key));

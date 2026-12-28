@@ -15,9 +15,10 @@ const fs=require('node:fs');
    });
    page.setDefaultTimeout(5000);
    const picker=page.getByRole('dialog',{name:'可填专业'});
-   const closePicker=async()=>{
-     await picker.getByRole('button',{name:'关闭',exact:true}).click();
-     await picker.waitFor({state:'detached'});
+   const readOnly=page.getByRole('dialog',{name:'查看专业',exact:true});
+   const closePicker=async(active=picker)=>{
+     await active.getByRole('button',{name:'关闭',exact:true}).click();
+     await active.waitFor({state:'detached'});
    };
    await page.clock.setFixedTime(new Date('2026-12-28T08:00:00Z'));
    await page.goto('http://example.test/#admissions/profile');
@@ -330,11 +331,11 @@ const fs=require('node:fs');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
    await box.getByText('查看 2026 年历史演练').click();
    await box.locator('[data-rec-search]').fill('武汉大学');
-   await group.getByRole('button',{name:/可填专业.*4/}).click();
+   await group.getByRole('button',{name:'查看专业(4)',exact:true}).click();
    assert.match(await box.innerText(),/历史演练/);
-   assert.equal(await picker.getByText('加入志愿表').count(),0);
-   assert.match(await picker.innerText(),/历史演练/);
-     await closePicker();
+   assert.equal(await readOnly.getByText('加入志愿表').count(),0);
+   assert.match(await readOnly.innerText(),/历史演练/);
+     await closePicker(readOnly);
    await box.getByText('返回高考信息年份').click();
    await box.getByText(/未使用其他年份替代/).waitFor();
    await page.evaluate(()=>location.hash='admissions/profile');
@@ -345,12 +346,12 @@ const fs=require('node:fs');
    const mining=box.locator('article').filter({hasText:'中国矿业大学'});
    assert.equal(await mining.count(),1,'无组号的同校计划不可占满首屏');
    assert.match(await mining.innerText(),/未列组号.*逐项核验/);
-   await mining.getByRole('button',{name:/可填专业/}).click();
-   assert.match(await picker.locator('.rec-major').filter({hasText:'人工智能'}).first().innerText(),/26年招生 3人/);
-   assert.match(await picker.locator('.rec-major').filter({hasText:'地球物理学'}).first().innerText(),/26年招生 2人/);
-   assert.equal(await picker.getByText('加入志愿表').count(),0,'省份不同时禁止写入');
-   assert.match(await picker.innerText(),/同省同年/);
-     await closePicker();
+   await mining.getByRole('button',{name:/^查看专业\(\d+\)$/}).click();
+   assert.match(await readOnly.locator('.rec-major').filter({hasText:'人工智能'}).first().innerText(),/26年招生 3人/);
+   assert.match(await readOnly.locator('.rec-major').filter({hasText:'地球物理学'}).first().innerText(),/26年招生 2人/);
+   assert.equal(await readOnly.getByText('加入志愿表').count(),0,'省份不同时禁止写入');
+   assert.match(await readOnly.innerText(),/同省同年/);
+     await closePicker(readOnly);
    // Resolve the prior request last. It must never replace the newer target.
    const finalTitle=await page.evaluate(async()=>{
      const host=document.createElement('section');

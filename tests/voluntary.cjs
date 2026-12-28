@@ -93,7 +93,12 @@ async function run(browser,width,height){
   assert.equal(await sheet.locator('.vs-reserve .vs-row').count(),10);
   await row(1).getByText(/武汉大学中外合作.*213/).first().waitFor();
   assert.match(await row(1).innerText(),/26年招生\s*2人.*院校代码\s*4201.*选科要求.*化/s);
-  await visible(btn(row(1),'已填专业1'),'首个组的已填专业');
+  const expand=btn(row(1),'已填专业1');
+  await visible(expand,'首个组的已填专业');
+  assert.ok(await expand.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return [r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y)));
+  }),'首组按钮上下沿均须可点');
   await checkWidth();await shot('04-first');
   await btn(row(1),'已填专业1').click();
   assert.equal(await row(1).locator('.vs-major').count(),6);

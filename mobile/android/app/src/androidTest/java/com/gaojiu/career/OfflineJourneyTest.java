@@ -56,6 +56,10 @@ public class OfflineJourneyTest {
     }
 
     private void click(ActivityScenario<MainActivity> screen, String selector) throws Exception {
+        touch(centerOf(screen, selector));
+    }
+
+    private float[] centerOf(ActivityScenario<MainActivity> screen, String selector) throws Exception {
         String visible = "Array.from(document.querySelectorAll('" + selector + "')).find(e => e.getClientRects().length)";
         awaitPage(screen, visible);
         CompletableFuture<float[]> point = new CompletableFuture<>();
@@ -73,7 +77,10 @@ public class OfflineJourneyTest {
                 } catch (Exception error) { point.completeExceptionally(error); }
             });
         });
-        float[] xy = point.get(5, TimeUnit.SECONDS);
+        return point.get(5, TimeUnit.SECONDS);
+    }
+
+    private void touch(float[] xy) {
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
@@ -222,8 +229,43 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
         click(screen, ".md-tab[data-group=\"213\"]");
         click(screen, ".md-add");
-        click(screen, ".md-save");
-        awaitPage(screen, "!" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.repeatTap=[];window.addEventListener('pointerdown',function down(e){"
+            + "window.press=[Math.round(e.timeStamp),Math.round(performance.now()),e.pointerType];"
+            + "if(window.repeatTap.length)window.removeEventListener('pointerdown',down,true);},true);"
+            + "window.addEventListener('click',function tap(e){"
+            + "const a=e.target.closest('a'); const label=e.target.closest('.md-save')?'save':"
+            + "a?.pathname.endsWith('/graduate.html')?'graduate':e.target.tagName;"
+            + "const result={label,down:window.press,event:Math.round(e.timeStamp),"
+            + "now:Math.round(performance.now()),detail:e.detail,x:e.clientX,y:e.clientY};"
+            + "window.repeatTap.push(result);"
+            + "const record=()=>sessionStorage.setItem('tapTrace',JSON.stringify(window.repeatTap));record();"
+            + "if(window.repeatTap.length===2)window.removeEventListener('click',tap,true);"
+            + "requestAnimationFrame(()=>{result.prevented=e.defaultPrevented;"
+            + "result.frame=Math.round(performance.now());record();});},true)",null));
+        float[] savePoint = centerOf(screen, ".md-save");
+        touch(savePoint);
+        // Reuse the original coordinates after the dialog closes. A locator
+        // lookup for the second tap would miss click-through to bottom nav.
+        awaitPage(screen, "document.querySelector('.rec-saved')");
+        touch(savePoint);
+        // Allow the probe to read the trace on a navigation failure too. The assertions
+        // below still require the exact two targets, interception and original page.
+        awaitPage(screen, "location.pathname.endsWith('/graduate.html') || "
+            + "(window.repeatTap?.length===2 && window.repeatTap[1].prevented!==undefined)");
+        CompletableFuture<String> taps = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "JSON.parse(sessionStorage.getItem('tapTrace'))", taps::complete));
+        String trace = taps.get(5, TimeUnit.SECONDS);
+        checkpoint("same coordinates: " + trace);
+        JSONArray events = new JSONArray(trace);
+        if (events.length() != 2 || !"save".equals(events.getJSONObject(0).getString("label")))
+            throw new AssertionError("unexpected first press: " + trace);
+        org.json.JSONObject repeated = events.getJSONObject(1);
+        if (!"graduate".equals(repeated.getString("label")))
+            throw new AssertionError("did not hit bottom navigation: " + trace);
+        if (!repeated.getBoolean("prevented")) throw new AssertionError("second tap not intercepted: " + trace);
+        awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelectorAll('.ad-entry').length===1 && !" + modal + " && document.querySelector('.ad-entry')?.innerText.includes('药学(中外合作办学)')"
             + " && document.querySelector('.ad-entry [name=groupCode]').value==='213'");
         click(screen, open);
         awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1' && document.querySelector('.md-save').disabled");
