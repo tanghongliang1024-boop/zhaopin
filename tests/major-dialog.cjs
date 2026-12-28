@@ -205,25 +205,31 @@ async function exercise(browser,width,height,folder,site){
     assert.match(await dlg.innerText(),/招生人数\s*22/);
     assert.ok(await save().isDisabled());
     const law=card('法学'),status=dlg.locator('.md-history');
-    if(slowYear){
-      await law.getByText(slowYear==='2024'?'2614名':'1958名',{exact:true}).waitFor();
-      assert.match(await status.innerText(),/查询历年专业记录中/);
-      assert.equal(await law.locator('.md-year').count(),2);
-      assert.equal(await law.getByText(slowYear==='2024'?'1958名':'2614名',{exact:true}).count(),0);
-      await shot('pending-'+slowYear);
-    }
-    if(slowYear)await page.evaluate(()=>window.releaseHistory());
-    await status.filter({hasText:/同省同科类同名专业历史参考|查询失败/}).waitFor();
-    assert.doesNotMatch(await status.innerText(),/查询失败/);
-    const byYear=await law.locator('.md-year').evaluateAll(rows=>rows.map(row=>
+    // WHU's published plan counts (jhrs) differ from students admitted (lqrs).
+    const expectedYears=[
+      ['26年招生2人','最低分—','最低位次—'],
+      ['25年招生5人','最低分647分','最低位次2614名'],
+      ['24年招生5人','最低分653分','最低位次1958名']
+    ];
+    const readLawYears=()=>law.locator('.md-year').evaluateAll(rows=>rows.map(row=>
       Array.from(row.children).slice(0,3).map(cell=>cell.textContent)
     ));
-    assert.equal(byYear.length,3);
-    assert.deepEqual(byYear[0],['26年招生2人','最低分—','最低位次—']);
-    for(const [i,prefix,score,rank] of [[1,'25年招生',647,2614],[2,'24年招生',653,1958]]){
-      assert.ok(byYear[i][0].startsWith(prefix));
-      assert.deepEqual(byYear[i].slice(1),['最低分'+score+'分','最低位次'+rank+'名']);
+    if(slowYear){
+      await law.getByText(slowYear==='2024'?'2614名':'1958名',{exact:true}).waitFor();
+      const pending=await status.innerText(),partial=await readLawYears();
+      assert.match(pending,/查询历年专业记录中/);
+      assert.deepEqual(partial,[expectedYears[0],expectedYears[slowYear==='2024'?1:2]]);
+      assert.equal(await law.getByText(slowYear==='2024'?'1958名':'2614名',{exact:true}).count(),0);
+      console.log('PASS',width,'法学',pending,JSON.stringify(partial));
+      await shot('pending-'+slowYear);
+      await law.locator('.md-years').scrollIntoViewIfNeeded();
+      await shot('pending-law-'+slowYear);
+      await page.evaluate(()=>window.releaseHistory());
     }
+    await status.filter({hasText:/同省同科类同名专业历史参考|查询失败/}).waitFor();
+    assert.doesNotMatch(await status.innerText(),/查询失败/);
+    const byYear=await readLawYears();
+    assert.deepEqual(byYear,expectedYears);
     console.log('PASS',width,'法学',slowYear?'延后 '+slowYear:'自然到达',JSON.stringify(byYear));
     await card('法学').getByText(/2614/).first().waitFor();
     assert.match(await card('法学').innerText(),/647.*2614.*653.*1958/s);
