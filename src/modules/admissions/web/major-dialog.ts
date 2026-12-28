@@ -7,7 +7,7 @@ type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];versio
 type Options={
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;
-  asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[])=>string;
+  asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item)=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
   warning:(p:Fact)=>string|undefined;proof:(i:Item)=>HTMLElement;historyButton:(i:Item)=>HTMLButtonElement|null;
@@ -95,7 +95,7 @@ export function openMajorDialog(o:Options){
   box.append(head,body,footer);host.append(box);
   trigger.setAttribute('aria-expanded','true');
   let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],slots:(string|null)[]=[];
-  let original:Adjustment='',limit=200,readonly='',saving=false,stale=false;
+  let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
   const rendered=new Map<Item,HTMLElement>();
@@ -113,7 +113,7 @@ export function openMajorDialog(o:Options){
     original=related.find(e=>e.planId&&e.adjustment)?.adjustment||'';
     adjust.value=original;
     const grouped=hunanGroup(profile,target.groupCode);
-    const others=related.filter(e=>(e.planId||e.majorId)&&!offered.has(e.planId)).length;
+    others=target.groupCode?related.filter(e=>(e.planId||e.majorId)&&!offered.has(e.planId)).length:0;
     limit=grouped?Math.max(0,6-others):200;
     readonly=active.reference||o.readonly;
     if(!readonly&&(offered.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
@@ -126,9 +126,15 @@ export function openMajorDialog(o:Options){
     reset.disabled=save.disabled=!!readonly||!dirty()||saving||stale;
     adjust.disabled=stale;
     if(stale)error.textContent='其他页面的高考信息或方案已更新。已保留本页选择供核对，请关闭后刷新。';
-    count.textContent=readonly?'仅供查看':n?'已选 '+n+(limit<=6?' / '+limit:'')+' 个专业':o.newPlan?'首次保存将新建模拟志愿表':'仅保存当前专业组';
+    const total=n+others;
+    count.textContent=readonly?'仅供查看':total?'已选 '+total+(limit<=6?' / 6':'')+' 个专业':o.newPlan?'首次保存将新建模拟志愿表':'仅保存当前专业组';
+    // With external filters the visible list is a subset of the group. Read
+    // positions from the same proposed edit that will actually be committed.
+    const proposed=others&&!readonly?editGroup(profile,stored,scope,slots,original):null;
+    const positions=proposed&&!proposed.error?proposed.next.filter(e=>sameGroup(e,scope[0]!)&&(e.planId||e.majorId))
+      .map(e=>e.planId):slots;
     for(const [id,b] of buttons){
-      const pos=slots.indexOf(id);
+      const pos=positions.indexOf(id);
       b.setAttribute('aria-pressed',String(pos>=0));
       b.disabled=stale||(pos<0&&n>=limit);
       if(pos<0)b.replaceChildren(glyph('plus'),'加入志愿表');
@@ -148,7 +154,7 @@ export function openMajorDialog(o:Options){
     const result=editGroup(profile,stored,scope,slots,(adjustLabel.hidden?original:adjust.value) as Adjustment);
     if(result.error){error.textContent=result.error;return}
     saving=true;update();
-    const problem=o.commit(result.next);
+    const problem=o.commit(result.next,first());
     if(problem){saving=false;error.textContent=problem;update();return}
     clear();
   }
@@ -242,10 +248,12 @@ export function openMajorDialog(o:Options){
     }
     const summary=el('div','md-figures');
     const duration=extra.duration||'—',fee=extra.fee||'—';
+    if(extra.durationRef)proof.append(el('p','','学制据校方同年同名项目交叉参考，并非本省计划原表所列。'));
+    if(extra.auxiliary)proof.append(el('p','','专业代号来自湖南招生辅助表，正式填报以省考试院当年计划为准。学费为每学年人民币金额，分段收费见专业提示。'));
     const metrics=[
       [String(p.year).slice(-2)+'年招生',p.planCount+'人',''],
       ['专业代码',extra.code||'—',extra.auxiliary?'辅助表':''],
-      ['学费/学制',fee+' / '+duration,extra.auxiliary&&p.groupCode==='107'?'参考':''],
+      ['学费/学制',fee+' / '+duration,extra.durationRef?'学制参考':''],
     ] as const;
     for(const [label,value,origin] of metrics){
       const metric=el('span','',label+' ');metric.append(el('b','',value));
@@ -324,6 +332,8 @@ export function openMajorDialog(o:Options){
     schoolInfo.replaceChildren(el('h3','',title(item)),summary);
     const hint=[];
     if(readonly)hint.push(readonly);
+    else if(others)hint.push('本组另有 '+others+' 个已选专业未在本列表显示，保存将保留这些专业。'+
+      (hunanGroup(profile,p.groupCode||'')?'专业服从适用于整组计划。':''));
     if(!p.groupCode)hint.push('未列组号，以下各专业单独核对招生条件。');
     if(sort.value==='录取概率'&&!active.reference)hint.push('暂无专业录取概率，按往年最低位次参考排序。');
     notice.textContent=hint.join(' ');

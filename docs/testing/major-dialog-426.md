@@ -43,3 +43,19 @@
 - selector_qa 对 9f5a53d 运行 flows01，1280 与 375 共 10/10 项通过，含专项、按组重置、撤回补位、服从项和跨组保存。guards01 和 concurrency01 发现其他标签存储事件直接销毁当前选择。concurrency02 09:18–09:19 UTC+8 隔离同源新建方案、已有表变化和新年份三种情况均失去未保存选择，事件延迟时提交保护仍有效。登记 #155。相关脚本、截图及事件日志在 outputs/selector-qa 同名目录。
 - 09:16 提交 1e38028，09:18 建立草稿 PR #156。09:19 原 node tests/major-dialog.cjs 增补真实双标签；首次 red-sync.log 失败在单标签的 Playwright fixture，未验证产品。换显式 newContext 后 1e38028+e4e2aaba，red-sync2.log 真实 storage 事件触发预期 1 实际 0，A 页未提交选择被销毁。
 - 09:20 1e38028+728117b7，同一身份更新时拦截旧方案写入，保留待确认选择和搜索，放弃后加载新方案。身份变化立即卸载。node scripts/build-simulation.mjs、node scripts/build/public-mirror.mjs 后复跑上述浏览器用例，双标签首次建表、年份变化、身份切换、三宽主流程均通过（sync3.log）。npm.cmd run typecheck && npm.cmd run lint:architecture 通过（type2.log）。npm.cmd --prefix mobile run sync:android && npm.cmd --prefix mobile test 19/19 无跳过（mobile1.log），本地 Capacitor 生成的工作区路径已还原，不纳入分支。
+
+### 09:21–09:35 逐项资料、跨组顺序和小屏反馈
+
+- 独立数据审查 selector_sources 对照 2026 湖南首投 ZIP 内表、校方计划和章程，先完成原表摘录 outputs/selector-sources/hn-2026-physics-audit.json（SHA256 feae5d11bc14a238b16426febcc589438f85a7ede94baf17ad33c979cec924c7）和 review-153.md。仓库内[逐项交叉清单](major-dialog-426-sources.tsv)记录来源行、科类范围内的方向、考生选科、名额、费用、专业代号与首投。未以下发的程序数据反推预期。105 项为武大 59、华工 41、中南 319 组 5，覆盖 22 个组，其中专项仅查阅。
+- 09:21 c520d4f 新增来源测试，node node_modules/vitest/vitest.mjs run tests/unit/admissions/major-facts.test.ts 104 失败 3 通过（red-fields.log）。#157 武大 107 的收费未指向已找到的校方原件，切组其他记录缺少代号、限制或收费依据。只在计划键、学校、招生类型、选科、年份、方向、组号和人数一致时补展示。09:23 c520d4f+c0b8f736 复跑同命令并加 tests/unit/admissions/major-selection.test.ts，115/115，npm.cmd run typecheck 通过（fields2.log）。
+- 09:22 selector_qa 在 c520d4f 复核 #155。concurrency03 四例含事件延迟，refresh01 两宽含取消返回与放弃刷新，6/6 通过。另有 order01、discover01、landscape01、hidden01 独立首败，分别登记 #158、#159、#160、#161。limit01 实际保存并重开 45 组，拒绝第 46 组后原选择仍在，删除一组后可补入。见 outputs/selector-qa。
+- 09:25 c520d4f+e7c11117 新增交错位置测试，专业选择 vitest 8 通过 1 败（red-order.log）。只改服从时第 2 项被移到末尾。修正保留条目的位置和插入顺序。c520d4f+2e3cab81 复跑两测试文件 116/116（order2.log）。
+- 09:26 c520d4f+26727ad4 保存后输出原卡片状态数为 0，预期 1（red-return.log）。加入原卡状态、清单定位、继续选择与从清单修改专业，含跨组上移后回显。09:27 c520d4f+16a14a8e 三宽及双页通过（return2.log），node tests/recommend.cjs 两宽和 npm.cmd run typecheck 通过（rec2.log、type3.log）。
+- 09:28 c520d4f+0a6087cd 短屏 568×320 切组后关闭按钮不在可点区域（red-short.log）。以短屏固定头尾替代滚动头部。09:29 c520d4f+738da9f7 补测 568×320、640×360、812×375、384×380 全通过（short2.log）。09:33 c520d4f+aeb3748f 筛选外已选两项，再选法学实际专业1、预期专业3（red-hidden.log），改用当前整组待提交顺序预览编号，显示隐藏数和整组说明，按专业的单项按钮也在满额时就地提示。09:34 c520d4f+57b591b5 双页、四短屏和三宽通过（hidden2.log）。以上交互测试均为 Codex 执行 node tests/major-dialog.cjs，DIALOG_EVIDENCE 指向同名日志旁的截图目录，重建走 node scripts/build-simulation.mjs 和 node scripts/build/public-mirror.mjs。失败轮次均中止，未执行后续场景，重跑全程无跳过。
+
+### 资料使用范围
+
+- [湖南省考试院首投表](https://www.hneeb.cn/hnxxg/741/742/2026071901.zip)只作组号、院校代号和分数复核。专业代号为湖南辅助资料，来源分别为[武大](http://www.555edu.com/school-2066-1-140/1281520.html)、[华工](http://www.555edu.com/school-1512-1-140/1281083.html)、[中南](http://www.555edu.com/school-2053-1-140/1281723.html)，中南另对照[第二份明细](https://www.6617.com/p_524021008729.html)。正式填报按省级当年计划。
+- 清单 W、S、C 分别定位已有数据包的武大计划 JSON、华工计划表和中南国家专项计划 JSON。W费见[武大收费目录](https://info.whu.edu.cn/info/1576/299383.htm)，W章见[武大章程](https://aoff.whu.edu.cn/info/1067/26992.htm)。S费见[华工教育收费](https://xxgk.scut.edu.cn/2026/0724/c51a49401/page.htm)，S章见[华工章程](https://admission.scut.edu.cn/2026/0528/c30767a628133/page.htm)。C费见[中南新生标准](https://xxgk.csu.edu.cn/info/1049/5513.htm)，C章见[中南章程](https://zhaosheng.csu.edu.cn/info/1218/2622.htm)。12 条费用未核实不填。收费分段显示，表内数字仅为首阶段年费。
+- 华工 048 有[设计学院培养说明](https://www2.scut.edu.cn/design/gysjwzwhzbxw/list.htm)。其余同名项目年限按[联招](https://admission.scut.edu.cn/2026/0518/c30830a627157/page.htm)和[澳招](https://admission.scut.edu.cn/2026/0507/c30767a626261/page.htm)同年项目交叉参考，标注“学制参考”，不当作在湘原计划所列。039 另有按四学年收费的依据。类别内不同学制和未匹配的方向不套用四年。
+

@@ -56,12 +56,21 @@ export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offer
   const selected=ids.map(id=>original.get(id)??byId.get(id)!);
   if(selected.some(e=>duplicate(kept,e)))return fail('已有相同的手填意向，请在志愿表中核对。');
   const next:SelectionEntry[]=[];
-  let inserted=false;
+  // Reuse retained positions so an adjustment-only edit never gathers
+  // interleaved choices together. New IDs go beside their selected neighbour.
+  const retained=new Set(ids.filter(id=>original.has(id)));
+  let cursor=0,remaining=retained.size;
   for(const entry of stored){
     if(!visible(entry)){next.push(entry);continue}
-    if(!inserted){next.push(...selected);inserted=true}
+    if(!retained.has(entry.planId!)){
+      if(!retained.size&&cursor===0){next.push(...selected);cursor=selected.length}
+      continue;
+    }
+    while(cursor<selected.length&&!original.has(ids[cursor]!))next.push(selected[cursor++]!);
+    next.push(selected[cursor++]!);
+    if(--remaining===0){next.push(...selected.slice(cursor));cursor=selected.length}
   }
-  if(!inserted)next.push(...selected);
+  next.push(...selected.slice(cursor));
   const error=planLimit(profile,next,target);
   if(error&&selected.length>=previous.length)return fail(error);
   return {error:'',next:next.map(e=>{

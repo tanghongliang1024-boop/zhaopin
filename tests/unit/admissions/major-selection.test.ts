@@ -98,3 +98,19 @@ it('武大同校专项仅作为组内参考，校方本科批（普通）必须�
     expect(specialPlans([{...offer,...patch}],line)).toEqual([]);
   }
 });
+
+it('组间条目穿插时只改服从不得重排，删除不前移其他保留专业，补位跟随原锚点',()=>{
+  const second={...law,id:'e3',note:'法学备注'};
+  const third={...broad,id:'e4'};
+  const order=[stored,unrelated,second,third];
+  const adjust=selection.editGroup(hunan,order,offered,['economics','law107','group'],'服从');
+  expect(adjust.next.map(e=>e.id)).toEqual(['e1','e2','e3','e4']);
+  expect(adjust.next[1]).toEqual(unrelated);
+  expect(adjust.next[2]).toEqual({...second,adjustment:'服从'});
+  const visible=[economics,broad];
+  expect(selection.editGroup(hunan,order,visible,['economics','group'],'不服从').next.map(e=>e.id)).toEqual(['e1','e2','e3','e4']);
+  expect(selection.editGroup(hunan,order,visible,['group'],'').next).toEqual([unrelated,second,third]);
+  expect(selection.editGroup(hunan,order,visible,['group','economics'],'').next).toEqual([third,unrelated,second,stored]);
+  expect(selection.editGroup(hunan,[stored,unrelated,second],offered,['economics','group','law107'],'').next)
+    .toEqual([stored,unrelated,broad,second]);
+});

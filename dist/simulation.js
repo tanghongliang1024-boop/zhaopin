@@ -311,61 +311,170 @@ var GaojiuSimulation = (() => {
     return rows.filter((r) => r.type === "admission" && r.level === "major" && r.province === plan.province && r.year === year && year < plan.year && r.category === plan.category && r.schoolName === plan.schoolName && r.majorName === plan.majorName && r.admissionType === plan.admissionType && (!r.schoolCode || !plan.schoolCode || r.schoolCode === plan.schoolCode) && Number.isFinite(r.minScore) && r.minScore > 0 && r.minScore <= 750);
   }
 
-  // src/modules/admissions/domain/major-facts.ts
-  var whuCodes = { title: "\u6E56\u5357\u4E13\u4E1A\u4EE3\u53F7\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "http://www.555edu.com/school-2066-1-140/1281520.html" };
-  var whuTuition = { title: "\u6E56\u5357\u5B66\u8D39\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "https://www.gk100.com/read_816100249.htm" };
-  var whuRules = { title: "\u6B66\u6C49\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 15\u300119\u300120\u300122 \u6761", url: "https://www.eol.cn/news/dongtai/202606/t20260603_2740689.shtml" };
-  var whuSources = [whuCodes, whuTuition, whuRules];
-  var whu = [
-    { id: "16", name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "107", seats: 8, code: "031", fee: "4500", sources: whuSources },
-    { id: "17", name: "\u7ECF\u6D4E\u5B66(\u6570\u667A\u7ECF\u6D4E\u4E0E\u7BA1\u7406\u521B\u65B0\u73ED)", group: "107", seats: 2, code: "032", fee: "5850", sources: whuSources },
-    { id: "18", name: "\u7ECF\u6D4E\u5B66\u7C7B", group: "107", seats: 10, code: "033", fee: "5850", sources: whuSources },
-    { id: "15", name: "\u6CD5\u5B66", group: "107", seats: 2, code: "034", fee: "5850", sources: whuSources },
-    {
-      id: "74",
-      name: "\u836F\u5B66(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)",
-      group: "213",
-      seats: 2,
-      code: "078",
-      fee: "80000",
-      notice: "\u8272\u76F2\u3001\u8272\u5F31\u4E0D\u4E88\u5F55\u53D6\u3002\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002\u4E0E\u65B0\u897F\u5170\u5965\u514B\u5170\u5927\u5B66\u5408\u4F5C\uFF0C3+1 \u57F9\u517B\u3002\u524D 3 \u5E74\u6BCF\u5E74 80000 \u5143\uFF0C\u7B2C4\u5E74\u6309\u5965\u514B\u5170\u5927\u5B66\u5F53\u5E74\u6807\u51C6\u6536\u8D39\u3002\u5165\u5B66\u540E\u7B2C\u4E00\u5916\u8BED\u4E3A\u82F1\u8BED\u3002",
-      sources: [whuCodes, whuRules, { title: "\u6B66\u6C49\u5927\u5B66 \xB7 \u836F\u5B66\u8054\u5408\u57F9\u517B", url: "https://news.whu.edu.cn/info/1006/503077.htm" }]
-    }
-  ];
-  var industrial = {
-    id: "scut-hn-26-048",
-    group: "216",
-    name: "\u5DE5\u4E1A\u8BBE\u8BA1\uFF08\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\uFF09",
-    seats: 5,
-    code: "048",
-    fee: "68000",
-    notice: "\u4E0E\u65E5\u672C\u5343\u53F6\u5927\u5B66\u5408\u4F5C\uFF0C4+0 \u57F9\u517B\u3002\u4EC5\u5F55\u53D6\u586B\u62A5\u672C\u4E13\u4E1A\u5FD7\u613F\u7684\u8003\u751F\uFF0C\u5165\u5B66\u540E\u4E0D\u53EF\u8F6C\u4E13\u4E1A\u3002\u975E\u82F1\u8BED\u8BED\u79CD\u8003\u751F\u614E\u62A5\u3002",
-    sources: [
-      { title: "\u6E56\u5357\u4E13\u4E1A\u4EE3\u53F7\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09", url: "http://www.555edu.com/school-1512-1-140/1281083.html" },
-      { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 15\u300120\u300123 \u6761", url: "https://admission.scut.edu.cn/2026/0528/c30767a628133/page.htm" },
-      { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u8BBE\u8BA1\u5B66\u9662 \xB7 \u5DE5\u4E1A\u8BBE\u8BA1", url: "https://www2.scut.edu.cn/design/gysjwzwhzbxw/list.htm" }
-    ]
+  // src/modules/admissions/domain/hn-major-details.ts
+  var details = {
+    "whu-whu-plan-18-2026-da39a3-16": { name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "107", type: "\u666E\u901A\u7C7B", seats: 8, subjects: "\u7269\u7406", code: "031", codeRow: 3, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-17": { name: "\u7ECF\u6D4E\u5B66(\u6570\u667A\u7ECF\u6D4E\u4E0E\u7BA1\u7406\u521B\u65B0\u73ED)", group: "107", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406", code: "032", codeRow: 4, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-18": { name: "\u7ECF\u6D4E\u5B66\u7C7B", group: "107", type: "\u666E\u901A\u7C7B", seats: 10, subjects: "\u7269\u7406", code: "033", codeRow: 5, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-15": { name: "\u6CD5\u5B66", group: "107", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406", code: "034", codeRow: 6, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-20": { name: "\u5BC6\u7801\u79D1\u5B66\u4E0E\u6280\u672F(\u521B\u65B0\u73ED)", group: "108", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "035", codeRow: 7, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-22": { name: "\u8BA1\u7B97\u673A\u7C7B(\u56FD\u5BB6\u7F51\u7EDC\u5B89\u5168\u5B66\u9662)", group: "108", type: "\u666E\u901A\u7C7B", seats: 8, subjects: "\u7269\u7406+\u5316\u5B66", code: "036", codeRow: 8, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-21": { name: "\u8BA1\u7B97\u673A\u79D1\u5B66\u4E0E\u6280\u672F(\u5F18\u6BC5\u73ED)", group: "108", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "037", codeRow: 9, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-19": { name: "\u4EBA\u5DE5\u667A\u80FD(\u81EA\u5F3A\u73ED)", group: "108", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "038", codeRow: 10, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-23": { name: "\u8BA1\u7B97\u673A\u7C7B(\u8BA1\u7B97\u673A\u5B66\u9662)", group: "108", type: "\u666E\u901A\u7C7B", seats: 29, subjects: "\u7269\u7406+\u5316\u5B66", code: "039", codeRow: 11, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-24": { name: "\u4EBA\u5DE5\u667A\u80FD", group: "108", type: "\u666E\u901A\u7C7B", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "040", codeRow: 12, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-30": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED(\u667A\u6167\u80FD\u6E90\u4E0E\u667A\u80FD\u5236\u9020\u7C7B)", group: "109", type: "\u666E\u901A\u7C7B", seats: 10, subjects: "\u7269\u7406+\u5316\u5B66", code: "041", codeRow: 13, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-25": { name: "\u5BFC\u822A\u5DE5\u7A0B(\u667A\u80FD\u5BFC\u822A\u521B\u65B0\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "042", codeRow: 14, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-36": { name: "\u7535\u6C14\u5DE5\u7A0B\u53CA\u5176\u81EA\u52A8\u5316(\u667A\u80FD\u7535\u6C14\u521B\u65B0\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "043", codeRow: 15, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-34": { name: "\u667A\u80FD\u5236\u9020\u5DE5\u7A0B(\u673A\u5668\u4EBA\u4E0E\u667A\u80FD\u673A\u68B0\u8BD5\u9A8C\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "044", codeRow: 16, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-26": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED(\u78B3\u4E2D\u548C\u81EA\u5F3A\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "045", codeRow: 17, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-32": { name: "\u5FAE\u7535\u5B50\u79D1\u5B66\u4E0E\u5DE5\u7A0B(\u96C6\u6210\u7535\u8DEF\u5B66\u9662)", group: "109", type: "\u666E\u901A\u7C7B", seats: 7, subjects: "\u7269\u7406+\u5316\u5B66", code: "046", codeRow: 18, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-28": { name: "\u65F6\u7A7A\u4FE1\u606F\u5DE5\u7A0B", group: "109", type: "\u666E\u901A\u7C7B", seats: 14, subjects: "\u7269\u7406+\u5316\u5B66", code: "047", codeRow: 19, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-38": { name: "\u7535\u6C14\u5DE5\u7A0B\u53CA\u5176\u81EA\u52A8\u5316", group: "109", type: "\u666E\u901A\u7C7B", seats: 24, subjects: "\u7269\u7406+\u5316\u5B66", code: "048", codeRow: 20, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-27": { name: "\u673A\u5668\u4EBA\u5DE5\u7A0B(\u5177\u8EAB\u673A\u5668\u4EBA\u81EA\u5F3A\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "049", codeRow: 21, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-29": { name: "\u7535\u5B50\u4FE1\u606F\u7C7B(\u521B\u65B0\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "050", codeRow: 22, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-31": { name: "\u7535\u5B50\u4FE1\u606F\u7C7B(\u7535\u5B50\u4FE1\u606F\u5B66\u9662)", group: "109", type: "\u666E\u901A\u7C7B", seats: 27, subjects: "\u7269\u7406+\u5316\u5B66", code: "051", codeRow: 23, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-35": { name: "\u9065\u611F\u79D1\u5B66\u4E0E\u6280\u672F(\u77E5\u5353\u521B\u65B0\u73ED)", group: "109", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "052", codeRow: 24, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-33": { name: "\u9065\u611F\u79D1\u5B66\u4E0E\u6280\u672F", group: "109", type: "\u666E\u901A\u7C7B", seats: 16, subjects: "\u7269\u7406+\u5316\u5B66", code: "053", codeRow: 25, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-37": { name: "\u673A\u5668\u4EBA\u5DE5\u7A0B", group: "109", type: "\u666E\u901A\u7C7B", seats: 8, subjects: "\u7269\u7406+\u5316\u5B66", code: "054", codeRow: 26, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-41": { name: "\u751F\u7269\u79D1\u5B66(\u5F18\u6BC5\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "055", codeRow: 27, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-54": { name: "\u6570\u5B66\u7C7B(\u62D4\u5C16\u8BD5\u9A8C\u73ED\u7FA4)", group: "110", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "056", codeRow: 28, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-52": { name: "\u7269\u7406\u5B66(\u62D4\u5C16\u8BD5\u9A8C\u73ED\u7FA4)", group: "110", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "057", codeRow: 29, years: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "whu-whu-plan-18-2026-da39a3-49": { name: "\u5316\u5B66\u7C7B(\u65B0\u80FD\u6E90\u81EA\u5F3A\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "058", codeRow: 30, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-46": { name: "\u6570\u5B66\u7C7B", group: "110", type: "\u666E\u901A\u7C7B", seats: 9, subjects: "\u7269\u7406+\u5316\u5B66", code: "059", codeRow: 31, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-53": { name: "\u751F\u7269\u79D1\u5B66\u7C7B", group: "110", type: "\u666E\u901A\u7C7B", seats: 11, subjects: "\u7269\u7406+\u5316\u5B66", code: "060", codeRow: 32, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-51": { name: "\u7269\u7406\u5B66\u7C7B", group: "110", type: "\u666E\u901A\u7C7B", seats: 11, subjects: "\u7269\u7406+\u5316\u5B66", code: "061", codeRow: 33, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-47": { name: "\u5316\u5B66\u7C7B", group: "110", type: "\u666E\u901A\u7C7B", seats: 9, subjects: "\u7269\u7406+\u5316\u5B66", code: "062", codeRow: 34, fee: "4500", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-45": { name: "\u4E34\u5E8A\u533B\u5B66(5+3\u4E00\u4F53\u5316)", group: "110", type: "\u666E\u901A\u7C7B", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "063", codeRow: 35, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u30025+3\u4E00\u4F53\u5316\uFF0C\u672C\u79D1\u5B66\u5236\u4E94\u5E74\u3002" },
+    "whu-whu-plan-18-2026-da39a3-48": { name: "\u53E3\u8154\u533B\u5B66(5+3\u4E00\u4F53\u5316)", group: "110", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "064", codeRow: 36, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u30025+3\u4E00\u4F53\u5316\uFF0C\u672C\u79D1\u5B66\u5236\u4E94\u5E74\u3002" },
+    "whu-whu-plan-18-2026-da39a3-40": { name: "\u4E34\u5E8A\u533B\u5B66(5+3\u4E00\u4F53\u5316\u4E2D\u6CD5\u81EA\u5F3A\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "065", codeRow: 37, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u30025+3\u4E00\u4F53\u5316\uFF0C\u672C\u79D1\u5B66\u5236\u4E94\u5E74\u3002" },
+    "whu-whu-plan-18-2026-da39a3-44": { name: "\u53E3\u8154\u533B\u5B66(5\u5E74)", group: "110", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "066", codeRow: 38, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002" },
+    "whu-whu-plan-18-2026-da39a3-55": { name: "\u4E34\u5E8A\u533B\u5B66(\u5353\u8D8A\u533B\u5E08\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "067", codeRow: 39, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002\u8F85\u52A9\u8868\u6807\u6CE85+X\u57F9\u517B\uFF0C\u672C\u79D1\u5B66\u5236\u4E94\u5E74\u3002" },
+    "whu-whu-plan-18-2026-da39a3-43": { name: "\u53E3\u8154\u533B\u5B66(\u5353\u8D8A\u533B\u5E08\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "068", codeRow: 40, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002\u8F85\u52A9\u8868\u6807\u6CE85+X\u57F9\u517B\uFF0C\u672C\u79D1\u5B66\u5236\u4E94\u5E74\u3002" },
+    "whu-whu-plan-18-2026-da39a3-50": { name: "\u7406\u79D1\u8BD5\u9A8C\u73ED(\u5F18\u6BC5\u53CC\u5B66\u4F4D\u8BD5\u9A8C\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 7, subjects: "\u7269\u7406+\u5316\u5B66", code: "069", codeRow: 41, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-42": { name: "\u7406\u79D1\u8BD5\u9A8C\u73ED(\u5F18\u6BC5\u5B66\u5802)", group: "110", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "070", codeRow: 42, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-39": { name: "\u5730\u7403\u7269\u7406\u5B66(\u6570\u667A\u5730\u7A7A\u5F18\u6BC5\u73ED)", group: "110", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "071", codeRow: 43, fee: "5850", years: 4 },
+    "whu-whu-plan-18-2026-da39a3-73": { name: "\u5730\u7403\u7269\u7406\u5B66(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "211", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "072", codeRow: 44, fee: "88000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002" },
+    "whu-whu-plan-18-2026-da39a3-75": { name: "\u673A\u68B0\u8BBE\u8BA1\u5236\u9020\u53CA\u5176\u81EA\u52A8\u5316(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "211", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 10, subjects: "\u7269\u7406+\u5316\u5B66", code: "073", codeRow: 45, fee: "98000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002" },
+    "whu-whu-plan-18-2026-da39a3-70": { name: "\u667A\u6167\u6C34\u5229(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "211", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "074", codeRow: 46, fee: "98000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002" },
+    "whu-whu-plan-18-2026-da39a3-71": { name: "\u7535\u6C14\u5DE5\u7A0B\u53CA\u5176\u81EA\u52A8\u5316(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "211", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "075", codeRow: 47, fee: "115000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002" },
+    "whu-whu-plan-18-2026-da39a3-69": { name: "\u7535\u5B50\u4FE1\u606F\u5DE5\u7A0B(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "211", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "076", codeRow: 48, fee: "115000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002" },
+    "whu-whu-plan-18-2026-da39a3-72": { name: "\u5EFA\u7B51\u5B66(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "212", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "077", codeRow: 49, fee: "72000", years: 5, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002\u524D4\u5E7472000\u5143/\u5E74\uFF0C\u7B2C5\u5E74\u6309\u82F1\u56FD\u9093\u8FEA\u5927\u5B66\u5F53\u5E74\u76F8\u5173\u4E13\u4E1A\u6536\u8D39\u3002" },
+    "whu-whu-plan-18-2026-da39a3-74": { name: "\u836F\u5B66(\u4E2D\u5916\u5408\u4F5C\u529E\u5B66)", group: "213", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "078", codeRow: 50, fee: "80000", years: 4, notice: "\u4E2D\u5916\u5408\u4F5C\u9879\u76EE\u4EC5\u5F55\u53D6\u660E\u786E\u586B\u62A5\u672C\u4E13\u4E1A\u7684\u8003\u751F\u3002\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002\u4E0E\u65B0\u897F\u5170\u5965\u514B\u5170\u5927\u5B66\u5408\u4F5C\uFF0C3+1 \u57F9\u517B\u3002\u5165\u5B66\u540E\u7B2C\u4E00\u5916\u8BED\u4E3A\u82F1\u8BED\u3002\u524D3\u5E7480000\u5143/\u5E74\uFF0C\u7B2C4\u5E74\u6309\u65B0\u897F\u5170\u5965\u514B\u5170\u5927\u5B66\u5F53\u5E74\u76F8\u5173\u4E13\u4E1A\u6536\u8D39\u3002" },
+    "whu-whu-plan-18-2026-da39a3-59": { name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "317", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 5, subjects: "\u7269\u7406", code: "080", codeRow: 51, fee: "4500", years: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-63": { name: "\u5DE5\u5546\u7BA1\u7406\u7C7B", group: "317", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 6, subjects: "\u7269\u7406", code: "081", codeRow: 52, fee: "5850", years: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-58": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED(\u6570\u667A\u5EFA\u7EF4\u4E0E\u8F6F\u4EF6\u7C7B)", group: "318", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 7, subjects: "\u7269\u7406+\u5316\u5B66", code: "082", codeRow: 53, fee: "4500", years: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-61": { name: "\u667A\u6167\u6C34\u5229(\u73B0\u4EE3\u5316\u6C34\u7F51\u65B9\u5411)", group: "318", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "083", codeRow: 54, fee: "4500", years: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-60": { name: "\u836F\u5B66\u7C7B(\u79D1\u6280\u83C1\u82F1\u73ED)", group: "318", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "084", codeRow: 55, fee: "4500", years: 4, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-62": { name: "\u65F6\u7A7A\u4FE1\u606F\u5DE5\u7A0B", group: "318", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 9, subjects: "\u7269\u7406+\u5316\u5B66", code: "085", codeRow: 56, fee: "4500", years: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "whu-whu-plan-18-2026-da39a3-68": { name: "\u65B0\u95FB\u4F20\u64AD\u5B66\u7C7B(\u56FD\u9645\u4F20\u64AD\u3001\u667A\u80FD\u4F20\u64AD\u8BD5\u9A8C\u73ED)", group: "V14", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406", code: "087", codeRow: 57, fee: "5850", years: 4, notice: "\u9AD8\u6821\u4E13\u9879\u53E6\u6838\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "whu-whu-plan-18-2026-da39a3-66": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED(\u6570\u667A\u5EFA\u7EF4\u4E0E\u8F6F\u4EF6\u7C7B)", group: "V15", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "088", codeRow: 58, fee: "4500", years: 4, notice: "\u9AD8\u6821\u4E13\u9879\u53E6\u6838\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "whu-whu-plan-18-2026-da39a3-65": { name: "\u667A\u6167\u6C34\u5229(\u73B0\u4EE3\u5316\u6C34\u7F51\u65B9\u5411)", group: "V15", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "089", codeRow: 59, fee: "4500", years: 4, notice: "\u9AD8\u6821\u4E13\u9879\u53E6\u6838\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "whu-whu-plan-18-2026-da39a3-64": { name: "\u65F6\u7A7A\u4FE1\u606F\u5DE5\u7A0B", group: "V15", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "090", codeRow: 60, fee: "4500", years: 4, notice: "\u9AD8\u6821\u4E13\u9879\u53E6\u6838\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "whu-whu-plan-18-2026-da39a3-67": { name: "\u4E34\u5E8A\u533B\u5B66(5\u5E74)", group: "V15", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "091", codeRow: 61, fee: "5850", years: 5, notice: "\u8272\u5F31\u3001\u8272\u76F2\u4E0D\u5F55\u3002\u9AD8\u6821\u4E13\u9879\u53E6\u6838\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "scut-hn-26-022": { name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "111", type: "\u666E\u901A\u7C7B", seats: 6, subjects: "\u7269\u7406+\u4E0D\u9650", code: "022", codeRow: 2, durationRef: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "scut-hn-26-023": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08AI\u5148\u8FDB\u6280\u672F\u62D4\u5C16\u73ED\uFF09\uFF08\u542B\u8BA1\u7B97\u673A\u79D1\u5B66\u4E0E\u6280\u672F\uFF08\u62D4\u5C16\u57FA\u5730\u73ED\uFF09\u3001\u4FE1\u606F\u5DE5\u7A0B\uFF08\u62D4\u5C16\u73ED\uFF09\u3001\u81EA\u52A8\u5316\uFF08\u62D4\u5C16\u73ED\uFF09\uFF09", group: "112", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "023", codeRow: 3, fee: "6850" },
+    "scut-hn-26-024": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u9A90\u9AA5\u73ED\uFF09\uFF08\u542B\u8BA1\u7B97\u673A\u79D1\u5B66\u4E0E\u6280\u672F\uFF08\u7B49\u666E\u901A\u7C7B\u7406\u5DE5\u79D1\u4E13\u4E1A\uFF09\uFF09", group: "112", type: "\u666E\u901A\u7C7B", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "024", codeRow: 4, fee: "6850" },
+    "scut-hn-26-025": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08AI\u4E0E\u4F4E\u7A7A\u6280\u672F\uFF09\uFF08\u542B\u667A\u80FD\u79D1\u5B66\u4E0E\u6280\u672F\u3001\u4F4E\u7A7A\u6280\u672F\u4E0E\u5DE5\u7A0B\uFF09", group: "113", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "025", codeRow: 5, fee: "6850", durationRef: 4 },
+    "scut-hn-26-026": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u5148\u8FDB\u6750\u6599\uFF09\uFF08\u542B\u9AD8\u5206\u5B50\u6750\u6599\u4E0E\u5DE5\u7A0B\u3001\u6750\u6599\u79D1\u5B66\u4E0E\u5DE5\u7A0B\u3001\u529F\u80FD\u6750\u6599\u3001\u751F\u7269\u6750\u6599\uFF09", group: "113", type: "\u666E\u901A\u7C7B", seats: 8, subjects: "\u7269\u7406+\u5316\u5B66", code: "026", codeRow: 6, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002" },
+    "scut-hn-26-027": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u6167\u5316\u5DE5\u4E0E\u4F4E\u78B3\u5DE5\u7A0B\uFF09\uFF08\u542B\u5E94\u7528\u5316\u5B66\u3001\u5316\u5B66\u5DE5\u7A0B\u4E0E\u5DE5\u827A\u3001\u80FD\u6E90\u5316\u5B66\u5DE5\u7A0B\u3001\u5236\u836F\u5DE5\u7A0B\u3001\u8F7B\u5316\u5DE5\u7A0B\u3001\u73AF\u5883\u5DE5\u7A0B\uFF09", group: "113", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "027", codeRow: 7, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002" },
+    "scut-hn-26-028": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u80FD\u4EA4\u901A\u4E0E\u6570\u5B57\u5EFA\u9020\uFF09\uFF08\u542B\u667A\u6167\u4EA4\u901A\u3001\u667A\u80FD\u5EFA\u9020\u3001\u571F\u6728\u5DE5\u7A0B\u3001\u6C34\u52A1\u5DE5\u7A0B\u3001\u5DE5\u7A0B\u529B\u5B66\u3001\u8239\u8236\u4E0E\u6D77\u6D0B\u5DE5\u7A0B\uFF09", group: "113", type: "\u666E\u901A\u7C7B", seats: 10, subjects: "\u7269\u7406+\u5316\u5B66", code: "028", codeRow: 8, fee: "6850", durationRef: 4 },
+    "scut-hn-26-029": { name: "\u7535\u5B50\u79D1\u5B66\u4E0E\u6280\u672F", group: "113", type: "\u666E\u901A\u7C7B", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "029", codeRow: 9, fee: "6850", durationRef: 4 },
+    "scut-hn-26-030": { name: "\u4FE1\u606F\u5DE5\u7A0B", group: "113", type: "\u666E\u901A\u7C7B", seats: 10, subjects: "\u7269\u7406+\u5316\u5B66", code: "030", codeRow: 10, fee: "6850", durationRef: 4 },
+    "scut-hn-26-031": { name: "\u7535\u6C14\u5DE5\u7A0B\u53CA\u5176\u81EA\u52A8\u5316", group: "113", type: "\u666E\u901A\u7C7B", seats: 12, subjects: "\u7269\u7406+\u5316\u5B66", code: "031", codeRow: 11, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002" },
+    "scut-hn-26-032": { name: "\u91D1\u878D\u79D1\u6280", group: "114", type: "\u666E\u901A\u7C7B", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "032", codeRow: 12, durationRef: 4, notice: "\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "scut-hn-26-033": { name: "\u81EA\u52A8\u5316\uFF08\u201C\u81EA\u52A8\u5316+\u5DE5\u5546\u7BA1\u7406\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "114", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "033", codeRow: 13, fee: "6850", durationRef: 4 },
+    "scut-hn-26-034": { name: "\u57CE\u4E61\u89C4\u5212\uFF08\u201C\u57CE\u4E61\u89C4\u5212+\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "114", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "034", codeRow: 14, fee: "6850", durationRef: 4 },
+    "scut-hn-26-035": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u7406\u5DE5\u4EA4\u53C9\u521B\u65B0\u73ED\uFF09\uFF08\u542B\u5E94\u7528\u5316\u5B66\uFF08\u62D4\u5C16\u57FA\u5730\u73ED\uFF09\u3001\u5E94\u7528\u7269\u7406\u5B66\uFF08\u4E25\u6D4E\u6148\u82F1\u624D\u73ED\uFF09\u3001\u5DE5\u7A0B\u529B\u5B66\uFF08\u521B\u65B0\u73ED\uFF09\uFF09", group: "114", type: "\u666E\u901A\u7C7B", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "035", codeRow: 15, fee: "6850" },
+    "scut-hn-26-036": { name: "\u7269\u7406\u5B66\u7C7B\uFF08\u542B\u5E94\u7528\u7269\u7406\u5B66\u3001\u5149\u7535\u4FE1\u606F\u79D1\u5B66\u4E0E\u5DE5\u7A0B\uFF09", group: "114", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "036", codeRow: 16, fee: "6850", durationRef: 4 },
+    "scut-hn-26-037": { name: "\u80FD\u6E90\u4E0E\u52A8\u529B\u5DE5\u7A0B", group: "114", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "037", codeRow: 17, fee: "6850", durationRef: 4 },
+    "scut-hn-26-038": { name: "\u81EA\u52A8\u5316", group: "114", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "038", codeRow: 18, fee: "6850", durationRef: 4 },
+    "scut-hn-26-039": { name: "\u8F6F\u4EF6\u5DE5\u7A0B", group: "114", type: "\u666E\u901A\u7C7B", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "039", codeRow: 19, fee: "6850", durationRef: 4, notice: "\u7B2C\u4E00\u3001\u4E8C\u5B66\u5E746850\u5143/\u5E74\uFF0C\u7B2C\u4E09\u3001\u56DB\u5B66\u5E7416000\u5143/\u5E74\u3002" },
+    "scut-hn-26-040": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u5353\u8D8A\u4EBA\u624D\u73ED\uFF09\uFF08\u542B\u7535\u6C14\u5DE5\u7A0B\u53CA\u5176\u81EA\u52A8\u5316\uFF08\u5353\u8D8A\u73ED\uFF09\u3001\u80FD\u6E90\u4E0E\u52A8\u529B\u5DE5\u7A0B\uFF08\u4F4E\u78B3\u4E0E\u667A\u6167\u80FD\u6E90\u5353\u8D8A\u73ED\uFF09\u3001\u8F6F\u4EF6\u5DE5\u7A0B\uFF08\u5353\u8D8A\u73ED\uFF09\u3001\u8F6F\u4EF6\u5DE5\u7A0B\uFF08\u5DE5\u8F6F\u5353\u8D8A\u73ED\uFF09\u3001\u7535\u5B50\u79D1\u5B66\u4E0E\u6280\u672F\uFF08\u5353\u8D8A\u73ED\uFF09\u3001\u98DF\u54C1\u79D1\u5B66\u4E0E\u5DE5\u7A0B\uFF08\u672A\u6765\u98DF\u54C1\u5353\u8D8A\u73ED\uFF09\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "040", codeRow: 20, fee: "6850", notice: "\u5176\u4E2D\u8F6F\u4EF6\u5DE5\u7A0B\u65B9\u5411\u7B2C\u4E00\u3001\u4E8C\u5B66\u5E746850\u5143/\u5E74\uFF0C\u7B2C\u4E09\u3001\u56DB\u5B66\u5E7416000\u5143/\u5E74\u3002" },
+    "scut-hn-26-041": { name: "\u98DF\u54C1\u79D1\u5B66\u4E0E\u5DE5\u7A0B\uFF08\u201C\u98DF\u54C1\u79D1\u5B66\u4E0E\u5DE5\u7A0B+\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "041", codeRow: 21, fee: "6850", durationRef: 4 },
+    "scut-hn-26-042": { name: "\u5316\u5B66\u5DE5\u7A0B\u4E0E\u5DE5\u827A\uFF08\u201C\u5316\u5B66\u5DE5\u7A0B\u4E0E\u5DE5\u827A+\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "042", codeRow: 22, fee: "6850", durationRef: 4 },
+    "scut-hn-26-043": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u80FD\u88C5\u5907\u4E0E\u5148\u8FDB\u5236\u9020\uFF09\uFF08\u542B\u673A\u68B0\u5DE5\u7A0B\u3001\u673A\u68B0\u7535\u5B50\u5DE5\u7A0B\u3001\u667A\u80FD\u8F66\u8F86\u5DE5\u7A0B\u3001\u5DE5\u4E1A\u8BBE\u8BA1\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 16, subjects: "\u7269\u7406+\u5316\u5B66", code: "043", codeRow: 23, fee: "6850", durationRef: 4 },
+    "scut-hn-26-044": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u751F\u547D\u79D1\u5B66\u4E0E\u5065\u5EB7\u5DE5\u7A0B\uFF09\uFF08\u542B\u98DF\u54C1\u79D1\u5B66\u4E0E\u5DE5\u7A0B\u3001\u98DF\u54C1\u8D28\u91CF\u4E0E\u5B89\u5168\u3001\u751F\u7269\u5DE5\u7A0B\u3001\u751F\u7269\u5236\u836F\u3001\u751F\u7269\u6280\u672F\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "044", codeRow: 24, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002" },
+    "scut-hn-26-045": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u9662\u58EB\u7279\u8272\u73ED\uFF09\uFF08\u542B\u673A\u68B0\u7C7B\uFF08\u9662\u58EB\u7279\u8272\u73ED\uFF09\u3001\u6750\u6599\u7C7B\uFF08\u9662\u58EB\u7279\u8272\u73ED\uFF09\u3001\u5EFA\u7B51\u7C7B\uFF08\u9662\u58EB\u7279\u8272\u73ED\uFF09\u3001\u667A\u80FD\u5EFA\u9020\uFF08\u9662\u58EB\u7279\u8272\u73ED\uFF09\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "045", codeRow: 25, fee: "6850" },
+    "scut-hn-26-046": { name: "\u6570\u5B66\u7C7B\uFF08\u542B\u6570\u5B66\u4E0E\u5E94\u7528\u6570\u5B66\u3001\u4FE1\u606F\u4E0E\u8BA1\u7B97\u79D1\u5B66\u3001\u7EDF\u8BA1\u5B66\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66", code: "046", codeRow: 26, fee: "6850", durationRef: 4 },
+    "scut-hn-26-047": { name: "\u8BA1\u7B97\u673A\u7C7B\uFF08\u542B\u8BA1\u7B97\u673A\u79D1\u5B66\u4E0E\u6280\u672F\u3001\u4FE1\u606F\u5B89\u5168\uFF09", group: "115", type: "\u666E\u901A\u7C7B", seats: 8, subjects: "\u7269\u7406+\u5316\u5B66", code: "047", codeRow: 27, fee: "6850", durationRef: 4 },
+    "scut-hn-26-048": { name: "\u5DE5\u4E1A\u8BBE\u8BA1\uFF08\u4E2D\u5916\u5408\u4F5C\u529E\u5B66\uFF09", group: "216", type: "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66", seats: 5, subjects: "\u7269\u7406+\u5316\u5B66", code: "048", codeRow: 28, fee: "68000", years: 4, notice: "\u4E0E\u65E5\u672C\u5343\u53F6\u5927\u5B66\u5408\u4F5C\uFF0C4+0 \u57F9\u517B\u3002\u4EC5\u5F55\u53D6\u586B\u62A5\u672C\u4E13\u4E1A\u5FD7\u613F\u7684\u8003\u751F\uFF0C\u5165\u5B66\u540E\u4E0D\u53EF\u8F6C\u4E13\u4E1A\u3002\u6821\u65B9\u63D0\u9192\u975E\u82F1\u8BED\u8BED\u79CD\u8003\u751F\u614E\u62A5\u3002" },
+    "scut-hn-26-049": { name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 5, subjects: "\u7269\u7406+\u4E0D\u9650", code: "049", codeRow: 29, durationRef: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "scut-hn-26-050": { name: "\u73AF\u5883\u5DE5\u7A0B\uFF08\u201C\u73AF\u5883\u5DE5\u7A0B+\u5DE5\u5546\u7BA1\u7406\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "050", codeRow: 30, fee: "6850", durationRef: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-051": { name: "\u57CE\u4E61\u89C4\u5212\uFF08\u201C\u57CE\u4E61\u89C4\u5212+\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "051", codeRow: 31, fee: "6850", durationRef: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-052": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u6167\u5316\u5DE5\u4E0E\u4F4E\u78B3\u5DE5\u7A0B\uFF09\uFF08\u542B\u5E94\u7528\u5316\u5B66\u3001\u5316\u5B66\u5DE5\u7A0B\u4E0E\u5DE5\u827A\u3001\u80FD\u6E90\u5316\u5B66\u5DE5\u7A0B\u3001\u5236\u836F\u5DE5\u7A0B\u3001\u8F7B\u5316\u5DE5\u7A0B\u3001\u73AF\u5883\u5DE5\u7A0B\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "052", codeRow: 32, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-053": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u80FD\u4EA4\u901A\u4E0E\u6570\u5B57\u5EFA\u9020\uFF09\uFF08\u542B\u667A\u6167\u4EA4\u901A\u3001\u667A\u80FD\u5EFA\u9020\u3001\u571F\u6728\u5DE5\u7A0B\u3001\u6C34\u52A1\u5DE5\u7A0B\u3001\u5DE5\u7A0B\u529B\u5B66\u3001\u8239\u8236\u4E0E\u6D77\u6D0B\u5DE5\u7A0B\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "053", codeRow: 33, fee: "6850", durationRef: 4, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-054": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u751F\u547D\u79D1\u5B66\u4E0E\u5065\u5EB7\u5DE5\u7A0B\uFF09\uFF08\u542B\u98DF\u54C1\u79D1\u5B66\u4E0E\u5DE5\u7A0B\u3001\u98DF\u54C1\u8D28\u91CF\u4E0E\u5B89\u5168\u3001\u751F\u7269\u5DE5\u7A0B\u3001\u751F\u7269\u5236\u836F\u3001\u751F\u7269\u6280\u672F\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 4, subjects: "\u7269\u7406+\u5316\u5B66", code: "054", codeRow: 34, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-055": { name: "\u5EFA\u7B51\u7C7B\uFF08\u542B\u5EFA\u7B51\u5B66\u3001\u57CE\u4E61\u89C4\u5212\uFF09", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "055", codeRow: 35, fee: "6850", notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-056": { name: "\u4E34\u5E8A\u533B\u5B66\u7C7B\uFF08\u542B\u4E34\u5E8A\u533B\u5B66\u3001\u533B\u5B66\u5F71\u50CF\u5B66)", group: "320", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "056", codeRow: 36, fee: "7660", durationRef: 5, notice: "\u4E0D\u5F55\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002" },
+    "scut-hn-26-057": { name: "\u5927\u6570\u636E\u7BA1\u7406\u4E0E\u5E94\u7528", group: "V17", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u4E0D\u9650", code: "057", codeRow: 37, durationRef: 4, notice: "\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002\u6682\u672A\u6838\u5B9E\u8BE5\u65B9\u5411\u7684\u6821\u65B9\u6536\u8D39\u6807\u51C6\u3002" },
+    "scut-hn-26-058": { name: "\u8F7B\u5316\u5DE5\u7A0B\uFF08\u201C\u8F7B\u5316\u5DE5\u7A0B+\u5DE5\u5546\u7BA1\u7406\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "V18", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "058", codeRow: 38, fee: "6850", durationRef: 4, notice: "\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "scut-hn-26-059": { name: "\u73AF\u5883\u5DE5\u7A0B\uFF08\u201C\u73AF\u5883\u5DE5\u7A0B+\u5DE5\u5546\u7BA1\u7406\u201D\u53CC\u5B66\u58EB\u5B66\u4F4D\u590D\u5408\u578B\u4EBA\u624D\u57F9\u517B\u9879\u76EE\uFF09", group: "V18", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "059", codeRow: 39, fee: "6850", durationRef: 4, notice: "\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "scut-hn-26-060": { name: "\u5DE5\u79D1\u8BD5\u9A8C\u73ED\uFF08\u667A\u6167\u5316\u5DE5\u4E0E\u4F4E\u78B3\u5DE5\u7A0B\uFF09\uFF08\u542B\u5E94\u7528\u5316\u5B66\u3001\u5316\u5B66\u5DE5\u7A0B\u4E0E\u5DE5\u827A\u3001\u80FD\u6E90\u5316\u5B66\u5DE5\u7A0B\u3001\u5236\u836F\u5DE5\u7A0B\u3001\u8F7B\u5316\u5DE5\u7A0B\u3001\u73AF\u5883\u5DE5\u7A0B\uFF09", group: "V18", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66", code: "060", codeRow: 40, fee: "6850", durationRef: 4, notice: "\u4E0D\u5F55\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "scut-hn-26-061": { name: "\u5EFA\u7B51\u7C7B\uFF08\u542B\u5EFA\u7B51\u5B66\u3001\u57CE\u4E61\u89C4\u5212\uFF09", group: "V18", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66", code: "061", codeRow: 41, fee: "6850", notice: "\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "scut-hn-26-062": { name: "\u4E34\u5E8A\u533B\u5B66\u7C7B\uFF08\u542B\u4E34\u5E8A\u533B\u5B66\u3001\u533B\u5B66\u5F71\u50CF\u5B66)", group: "V18", type: "\u9AD8\u6821\u4E13\u9879\u8BA1\u5212", seats: 1, subjects: "\u7269\u7406+\u5316\u5B66", code: "062", codeRow: 42, fee: "7660", durationRef: 5, notice: "\u4E0D\u5F55\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u3002\u53E6\u6838\u9AD8\u6821\u4E13\u9879\u8D44\u683C\u5E76\u987B\u8FBE\u7279\u6B8A\u7C7B\u578B\u63A7\u5236\u7EBF\u3002" },
+    "csu-special-6a2cbb7364c224b55278da65": { name: "\u9EBB\u9189\u5B66", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 3, subjects: "\u7269\u7406+\u5316\u5B66+\u751F\u7269", code: "113", codeRow: 85, fee: "7800", years: 5, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u4E0D\u5F55\u3002" },
+    "csu-special-6a2cbb7364c224b55278da64": { name: "\u7CBE\u795E\u533B\u5B66", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66+\u751F\u7269", code: "114", codeRow: 86, fee: "7800", years: 5, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u4E0D\u5F55\u3002" },
+    "csu-special-6a2cbb7364c224b55278da66": { name: "\u9884\u9632\u533B\u5B66", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 6, subjects: "\u7269\u7406+\u5316\u5B66+\u751F\u7269", code: "115", codeRow: 87, fee: "7800", years: 5, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u6821\u65B9\u7AE0\u7A0B\u7B2C 21 \u6761\u7684\u5217\u4E3E\u672A\u5355\u5217\u9884\u9632\u533B\u5B66\uFF0C\u5177\u4F53\u4F53\u68C0\u8981\u6C42\u5E94\u53E6\u6838\u3002" },
+    "csu-special-6a2cbb7364c224b55278da68": { name: "\u4E34\u5E8A\u836F\u5B66", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66+\u751F\u7269", code: "116", codeRow: 88, fee: "7800", years: 5, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u4E0D\u5F55\u3002" },
+    "csu-special-6a2cbb7364c224b55278da67": { name: "\u6CD5\u533B\u5B66", group: "319", type: "\u56FD\u5BB6\u4E13\u9879\u8BA1\u5212", seats: 2, subjects: "\u7269\u7406+\u5316\u5B66+\u751F\u7269", code: "117", codeRow: 89, fee: "7800", years: 5, notice: "\u56FD\u5BB6\u4E13\u9879\u8D44\u683C\u53E6\u6838\u3002\u8272\u5F31\u3001\u8272\u76F2\u53CA\u7AE0\u7A0B\u6240\u5217\u5355\u8272\u8BC6\u522B\u4E0D\u5168\u8005\u4E0D\u5F55\u3002" }
   };
+
+  // src/modules/admissions/domain/major-facts.ts
+  function sources(p, row) {
+    const code = (url) => ({ title: "\u6E56\u5357\u4E13\u4E1A\u4EE3\u53F7\u8F85\u52A9\u8868\uFF08\u7B2C\u4E09\u65B9\uFF09\u7B2C " + row.codeRow + " \u884C", url });
+    const list = [];
+    if (p.sourceId === "root-whu-plan") {
+      list.push(
+        code("http://www.555edu.com/school-2066-1-140/1281520.html"),
+        { title: "\u6B66\u6C49\u5927\u5B66 2026 \u5E74\u6536\u8D39\u76EE\u5F55\u7B2C 1\u30012 \u9875", url: "https://info.whu.edu.cn/info/1576/299383.htm" },
+        { title: "\u6B66\u6C49\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 14\u300115\u300119\u300120\u300122 \u6761", url: "https://aoff.whu.edu.cn/info/1067/26992.htm" }
+      );
+      if (row.code === "078") list.push({ title: "\u6B66\u6C49\u5927\u5B66 \xB7 \u836F\u5B66\u8054\u5408\u57F9\u517B", url: "https://news.whu.edu.cn/info/1006/503077.htm" });
+    } else if (p.sourceId === "scut-hn-26") {
+      list.push(
+        code("http://www.555edu.com/school-1512-1-140/1281083.html"),
+        { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u6559\u80B2\u6536\u8D39\u516C\u793A\u7B2C 1 \u9875", url: "https://xxgk.scut.edu.cn/2026/0724/c51a49401/page.htm" },
+        { title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 13\u300115\u300119\u300120\u300123 \u6761", url: "https://admission.scut.edu.cn/2026/0528/c30767a628133/page.htm" }
+      );
+      if (row.code === "048") list.push({ title: "\u534E\u5357\u7406\u5DE5\u5927\u5B66\u8BBE\u8BA1\u5B66\u9662 \xB7 \u5DE5\u4E1A\u8BBE\u8BA1", url: "https://www2.scut.edu.cn/design/gysjwzwhzbxw/list.htm" });
+      if (row.durationRef) list.push(
+        { title: "\u540C\u540D\u9879\u76EE\u5B66\u5236\u53C2\u8003\uFF08\u8054\u62DB\uFF09", url: "https://admission.scut.edu.cn/2026/0518/c30830a627157/page.htm" },
+        { title: "\u540C\u540D\u9879\u76EE\u5B66\u5236\u53C2\u8003\uFF08\u6FB3\u62DB\uFF09", url: "https://admission.scut.edu.cn/2026/0507/c30767a626261/page.htm" }
+      );
+    } else {
+      list.push(
+        code("http://www.555edu.com/school-2053-1-140/1281723.html"),
+        { title: "\u4E2D\u5357\u5927\u5B66 2026 \u7EA7\u5B66\u8D39\u6807\u51C6\u7B2C 2 \u9875", url: "https://xxgk.csu.edu.cn/info/1049/5513.htm" },
+        { title: "\u4E2D\u5357\u5927\u5B66\u62DB\u751F\u7AE0\u7A0B\u7B2C 21 \u6761", url: "https://zhaosheng.csu.edu.cn/info/1218/2622.htm" }
+      );
+    }
+    return list;
+  }
   function verified2(p) {
-    if (p.province !== "\u6E56\u5357" || p.year !== 2026 || p.category !== "\u7269\u7406\u7C7B" || p.type !== "plan" || p.level !== "major") return;
-    const match = (ref) => ref.group === p.groupCode && ref.seats === p.planCount && ref.name === p.majorName;
-    if (p.schoolName === "\u6B66\u6C49\u5927\u5B66" && p.schoolCode === "10486" && p.batch === "\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09" && p.sourceId === "root-whu-plan" && p.admissionType === (p.groupCode === "213" ? "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" : "\u666E\u901A\u7C7B") && p.subjectRequirements === (p.groupCode === "213" ? "\u7269\u7406+\u5316\u5B66" : "\u7269\u7406"))
-      return whu.find((r) => p.id === "whu-whu-plan-18-2026-da39a3-" + r.id && match(r));
-    if (p.schoolName === "\u534E\u5357\u7406\u5DE5\u5927\u5B66" && p.sourceId === "scut-hn-26" && p.id === industrial.id && match(industrial) && p.batch === "\u672C\u79D1\u6279" && p.subjectRequirements === "\u7269\u7406+\u5316\u5B66" && p.admissionType === "\u4E2D\u5916\u5408\u4F5C\u529E\u5B66" && p.majorCode === industrial.code) return industrial;
+    if (p.province !== "\u6E56\u5357" || p.year !== 2026 || p.category !== "\u7269\u7406\u7C7B" || p.type !== "plan" || p.level !== "major" || !p.id || !Object.hasOwn(details, p.id)) return;
+    const r = details[p.id];
+    if (r.name !== p.majorName || r.seats !== p.planCount || r.group !== p.groupCode || r.subjects !== p.subjectRequirements || r.type !== p.admissionType) return;
+    if (p.id.startsWith("whu-whu-plan-18-2026-") && p.schoolName === "\u6B66\u6C49\u5927\u5B66" && p.schoolCode === "10486" && p.batch === "\u672C\u79D1\u6279\uFF08\u666E\u901A\uFF09" && p.sourceId === "root-whu-plan") return r;
+    if (p.batch !== "\u672C\u79D1\u6279" || p.majorCode !== r.code) return;
+    if (p.id.startsWith("scut-hn-26-") && p.schoolName === "\u534E\u5357\u7406\u5DE5\u5927\u5B66" && p.sourceId === "scut-hn-26") return r;
+    if (p.id.startsWith("csu-special-") && p.schoolName === "\u4E2D\u5357\u5927\u5B66" && p.sourceId === "csu-hn-special-26") return r;
   }
   var durations = { "\u4E09\u5E74": "3\u5E74", "\u56DB\u5E74": "4\u5E74", "\u4E94\u5E74": "5\u5E74", "\u516D\u5E74": "6\u5E74", "\u516B\u5E74": "8\u5E74" };
   function majorFacts(p) {
     const ref = verified2(p);
-    const length = String(p.studyLength || p.duration || p.text?.match(/学制[：:\s]*([三四五六八3-8]年)/)?.[1] || (ref ? "4\u5E74" : "")).trim();
-    const fee = String(p.tuition || "").trim();
-    const code = String(p.applicationMajorCode || "").trim();
-    const conflict = !!ref && (!!fee && fee !== ref.fee || !!code && code !== ref.code);
+    const raw = String(p.studyLength || p.duration || p.text?.match(/学制[：:\s]*([三四五六八3-8]年)/)?.[1] || "").trim();
+    const length = Object.hasOwn(durations, raw) ? durations[raw] : raw;
+    const years = ref?.years || ref?.durationRef;
+    const fee = String(p.tuition || "").trim(), code = String(p.applicationMajorCode || "").trim();
+    const conflict = !!ref && (!!fee && !!ref.fee && fee !== ref.fee || !!code && code !== ref.code || !!length && !!ref.years && length !== ref.years + "\u5E74");
     return {
-      duration: durations[length] || length,
+      duration: conflict ? "" : length || (years ? years + "\u5E74" : ""),
+      durationRef: !!ref?.durationRef && !length,
       fee: conflict ? "" : fee || ref?.fee || "",
       code: conflict ? "" : code || ref?.code || "",
-      notice: conflict ? "\u4E13\u4E1A\u4EE3\u53F7\u6216\u6536\u8D39\u8D44\u6599\u6709\u5DEE\u5F02\uFF0C\u8BF7\u6838\u5BF9\u539F\u8868\u3002" : ref?.notice || p.notice || "",
-      sources: ref?.sources ?? [],
+      notice: conflict ? "\u4E13\u4E1A\u4EE3\u53F7\u3001\u5B66\u5236\u6216\u6536\u8D39\u8D44\u6599\u6709\u5DEE\u5F02\uFF0C\u8BF7\u6838\u5BF9\u539F\u8868\u3002" : ref?.notice || p.notice || "",
+      sources: ref ? sources(p, ref) : [],
       auxiliary: !!ref,
       conflict
     };
@@ -415,18 +524,28 @@ var GaojiuSimulation = (() => {
     const selected = ids.map((id) => original.get(id) ?? byId.get(id));
     if (selected.some((e) => duplicate(kept, e))) return fail("\u5DF2\u6709\u76F8\u540C\u7684\u624B\u586B\u610F\u5411\uFF0C\u8BF7\u5728\u5FD7\u613F\u8868\u4E2D\u6838\u5BF9\u3002");
     const next = [];
-    let inserted = false;
+    const retained = new Set(ids.filter((id) => original.has(id)));
+    let cursor = 0, remaining = retained.size;
     for (const entry of stored) {
       if (!visible(entry)) {
         next.push(entry);
         continue;
       }
-      if (!inserted) {
-        next.push(...selected);
-        inserted = true;
+      if (!retained.has(entry.planId)) {
+        if (!retained.size && cursor === 0) {
+          next.push(...selected);
+          cursor = selected.length;
+        }
+        continue;
+      }
+      while (cursor < selected.length && !original.has(ids[cursor])) next.push(selected[cursor++]);
+      next.push(selected[cursor++]);
+      if (--remaining === 0) {
+        next.push(...selected.slice(cursor));
+        cursor = selected.length;
       }
     }
-    if (!inserted) next.push(...selected);
+    next.push(...selected.slice(cursor));
     const error = planLimit(profile, next, target);
     if (error && selected.length >= previous.length) return fail(error);
     return { error: "", next: next.map((e) => {
@@ -528,11 +647,11 @@ var GaojiuSimulation = (() => {
     const emblem = el("span", "md-seal");
     emblem.setAttribute("aria-hidden", "true");
     emblem.append(glyph("campus"), el("span", "", o.selected.items[0].plan.schoolName.slice(0, 2)));
-    const details = button("md-outline", "\u9662\u6821\u8BE6\u60C5", () => showSchool(false));
+    const details2 = button("md-outline", "\u9662\u6821\u8BE6\u60C5", () => showSchool(false));
     const stats = button("md-outline", "\u9662\u6821\u5206\u6790", () => showSchool(true));
-    details.prepend(glyph("campus"));
+    details2.prepend(glyph("campus"));
     stats.prepend(glyph("chart"));
-    for (const b of [details, stats]) b.append(glyph("right"));
+    for (const b of [details2, stats]) b.append(glyph("right"));
     const sortLabel = el("label", "md-sort"), sort = el("select");
     sort.setAttribute("aria-label", "\u6392\u5E8F");
     for (const text of ["\u5F55\u53D6\u6982\u7387", "\u62DB\u751F\u4EBA\u6570", "\u6700\u4F4E\u4F4D\u6B21", "\u5B66\u8D39"]) sort.append(el("option", "", text));
@@ -543,7 +662,7 @@ var GaojiuSimulation = (() => {
     search.setAttribute("aria-label", search.placeholder);
     searchLabel.append(search, glyph("search"));
     steer.append(sortLabel, searchLabel);
-    controls.append(details, stats, steer);
+    controls.append(details2, stats, steer);
     schoolRow.append(emblem, schoolInfo, back, controls);
     const strip = el("div", "md-strip"), tabs = el("div", "md-tabs");
     tabs.setAttribute("role", "tablist");
@@ -578,7 +697,7 @@ var GaojiuSimulation = (() => {
     host.append(box);
     trigger.setAttribute("aria-expanded", "true");
     let active = o.selected, scope = [], initial = [], slots = [];
-    let original = "", limit = 200, readonly = "", saving = false, stale = false;
+    let original = "", others = 0, limit = 200, readonly = "", saving = false, stale = false;
     const buttons = /* @__PURE__ */ new Map();
     const history = /* @__PURE__ */ new Map(), failed = /* @__PURE__ */ new Set();
     const rendered = /* @__PURE__ */ new Map();
@@ -598,7 +717,7 @@ var GaojiuSimulation = (() => {
       original = related.find((e) => e.planId && e.adjustment)?.adjustment || "";
       adjust.value = original;
       const grouped2 = hunanGroup(profile, target.groupCode);
-      const others = related.filter((e) => (e.planId || e.majorId) && !offered.has(e.planId)).length;
+      others = target.groupCode ? related.filter((e) => (e.planId || e.majorId) && !offered.has(e.planId)).length : 0;
       limit = grouped2 ? Math.max(0, 6 - others) : 200;
       readonly = active.reference || o.readonly;
       if (!readonly && (offered.size !== scope.length || scope.some((e) => !e.schoolId || !e.planId)))
@@ -611,9 +730,12 @@ var GaojiuSimulation = (() => {
       reset.disabled = save.disabled = !!readonly || !dirty() || saving || stale;
       adjust.disabled = stale;
       if (stale) error.textContent = "\u5176\u4ED6\u9875\u9762\u7684\u9AD8\u8003\u4FE1\u606F\u6216\u65B9\u6848\u5DF2\u66F4\u65B0\u3002\u5DF2\u4FDD\u7559\u672C\u9875\u9009\u62E9\u4F9B\u6838\u5BF9\uFF0C\u8BF7\u5173\u95ED\u540E\u5237\u65B0\u3002";
-      count.textContent = readonly ? "\u4EC5\u4F9B\u67E5\u770B" : n ? "\u5DF2\u9009 " + n + (limit <= 6 ? " / " + limit : "") + " \u4E2A\u4E13\u4E1A" : o.newPlan ? "\u9996\u6B21\u4FDD\u5B58\u5C06\u65B0\u5EFA\u6A21\u62DF\u5FD7\u613F\u8868" : "\u4EC5\u4FDD\u5B58\u5F53\u524D\u4E13\u4E1A\u7EC4";
+      const total = n + others;
+      count.textContent = readonly ? "\u4EC5\u4F9B\u67E5\u770B" : total ? "\u5DF2\u9009 " + total + (limit <= 6 ? " / 6" : "") + " \u4E2A\u4E13\u4E1A" : o.newPlan ? "\u9996\u6B21\u4FDD\u5B58\u5C06\u65B0\u5EFA\u6A21\u62DF\u5FD7\u613F\u8868" : "\u4EC5\u4FDD\u5B58\u5F53\u524D\u4E13\u4E1A\u7EC4";
+      const proposed = others && !readonly ? editGroup(profile, stored, scope, slots, original) : null;
+      const positions = proposed && !proposed.error ? proposed.next.filter((e) => sameGroup(e, scope[0]) && (e.planId || e.majorId)).map((e) => e.planId) : slots;
       for (const [id, b] of buttons) {
-        const pos = slots.indexOf(id);
+        const pos = positions.indexOf(id);
         b.setAttribute("aria-pressed", String(pos >= 0));
         b.disabled = stale || pos < 0 && n >= limit;
         if (pos < 0) b.replaceChildren(glyph("plus"), "\u52A0\u5165\u5FD7\u613F\u8868");
@@ -643,7 +765,7 @@ var GaojiuSimulation = (() => {
       }
       saving = true;
       update();
-      const problem = o.commit(result.next);
+      const problem = o.commit(result.next, first());
       if (problem) {
         saving = false;
         error.textContent = problem;
@@ -779,10 +901,12 @@ var GaojiuSimulation = (() => {
       }
       const summary = el("div", "md-figures");
       const duration = extra.duration || "\u2014", fee = extra.fee || "\u2014";
+      if (extra.durationRef) proof.append(el("p", "", "\u5B66\u5236\u636E\u6821\u65B9\u540C\u5E74\u540C\u540D\u9879\u76EE\u4EA4\u53C9\u53C2\u8003\uFF0C\u5E76\u975E\u672C\u7701\u8BA1\u5212\u539F\u8868\u6240\u5217\u3002"));
+      if (extra.auxiliary) proof.append(el("p", "", "\u4E13\u4E1A\u4EE3\u53F7\u6765\u81EA\u6E56\u5357\u62DB\u751F\u8F85\u52A9\u8868\uFF0C\u6B63\u5F0F\u586B\u62A5\u4EE5\u7701\u8003\u8BD5\u9662\u5F53\u5E74\u8BA1\u5212\u4E3A\u51C6\u3002\u5B66\u8D39\u4E3A\u6BCF\u5B66\u5E74\u4EBA\u6C11\u5E01\u91D1\u989D\uFF0C\u5206\u6BB5\u6536\u8D39\u89C1\u4E13\u4E1A\u63D0\u793A\u3002"));
       const metrics = [
         [String(p.year).slice(-2) + "\u5E74\u62DB\u751F", p.planCount + "\u4EBA", ""],
         ["\u4E13\u4E1A\u4EE3\u7801", extra.code || "\u2014", extra.auxiliary ? "\u8F85\u52A9\u8868" : ""],
-        ["\u5B66\u8D39/\u5B66\u5236", fee + " / " + duration, extra.auxiliary && p.groupCode === "107" ? "\u53C2\u8003" : ""]
+        ["\u5B66\u8D39/\u5B66\u5236", fee + " / " + duration, extra.durationRef ? "\u5B66\u5236\u53C2\u8003" : ""]
       ];
       for (const [label, value, origin] of metrics) {
         const metric = el("span", "", label + " ");
@@ -874,6 +998,7 @@ var GaojiuSimulation = (() => {
       schoolInfo.replaceChildren(el("h3", "", title(item)), summary);
       const hint = [];
       if (readonly) hint.push(readonly);
+      else if (others) hint.push("\u672C\u7EC4\u53E6\u6709 " + others + " \u4E2A\u5DF2\u9009\u4E13\u4E1A\u672A\u5728\u672C\u5217\u8868\u663E\u793A\uFF0C\u4FDD\u5B58\u5C06\u4FDD\u7559\u8FD9\u4E9B\u4E13\u4E1A\u3002" + (hunanGroup(profile, p.groupCode || "") ? "\u4E13\u4E1A\u670D\u4ECE\u9002\u7528\u4E8E\u6574\u7EC4\u8BA1\u5212\u3002" : ""));
       if (!p.groupCode) hint.push("\u672A\u5217\u7EC4\u53F7\uFF0C\u4EE5\u4E0B\u5404\u4E13\u4E1A\u5355\u72EC\u6838\u5BF9\u62DB\u751F\u6761\u4EF6\u3002");
       if (sort.value === "\u5F55\u53D6\u6982\u7387" && !active.reference) hint.push("\u6682\u65E0\u4E13\u4E1A\u5F55\u53D6\u6982\u7387\uFF0C\u6309\u5F80\u5E74\u6700\u4F4E\u4F4D\u6B21\u53C2\u8003\u6392\u5E8F\u3002");
       notice.textContent = hint.join(" ");
@@ -983,9 +1108,9 @@ var GaojiuSimulation = (() => {
       const { items, category, range, score, conflict } = result;
       const schools = uniqueIndex(o.schools);
       const majors = uniqueIndex(o.majors.filter((m) => m.levelLabel === "\u666E\u901A\u672C\u79D1"));
-      const sources = new Map(packet.sources.map((s) => [s.id, s]));
+      const sources2 = new Map(packet.sources.map((s) => [s.id, s]));
       function evidence(f) {
-        const source = sources.get(f.sourceId || "");
+        const source = sources2.get(f.sourceId || "");
         const block = node("p", f.sourceLocator || "\u539F\u8868\u4F4D\u7F6E\u5F85\u6838");
         if (source && /^https?:\/\//.test(source.url)) {
           const link = doc.createElement("a");
@@ -1139,15 +1264,15 @@ var GaojiuSimulation = (() => {
         return;
       }
       const comparable = items.filter((i) => i.trend).length;
-      const details = node("details");
-      details.append(
+      const details2 = node("details");
+      details2.append(
         node("summary", comparable ? "\u5982\u4F55\u5206\u6863 \xB7 \u542B\u4E09\u5E74\u5BF9\u6BD4" : "\u5982\u4F55\u5206\u6863 \xB7 \u540C\u5E74\u4E13\u4E1A\u7EC4\u6295\u6863\u5206\u5DEE\u6F14\u7EC3"),
         node("p", "\u6309\u6A21\u62DF\u5206\u6570\u51CF\u6F14\u7EC3\u7EBF\u5206\u6863\u3002\u901A\u5E38\u4F7F\u7528\u540C\u5E74\u540C\u79D1\u7C7B\u672C\u79D1\u4E13\u4E1A\u7EC4\u6295\u6863\u7EBF\u3002\u4F4E\u4E8E \u221220 \u5206\u4E3A\u9AD8\u98CE\u9669\uFF0C\u221220 \u81F3\u4E0D\u8DB3 0 \u5206\u4E3A\u51B2\uFF0C0 \u81F3\u4E0D\u8DB3 10 \u5206\u4E3A\u7A33\uFF0C10 \u5206\u53CA\u4EE5\u4E0A\u4E3A\u4FDD\u3002\u4EC5\u4E3A\u7EC3\u4E60\u9608\u503C\uFF0C\u4E0D\u4EE3\u8868\u4E13\u4E1A\u5F55\u53D6\u7EBF\u3001\u8D44\u683C\u6216\u5F55\u53D6\u6982\u7387\u3002"),
         node("p", "\u4EC5\u5C55\u793A\u5DF2\u6536\u5F55\u4E14\u80FD\u6838\u5BF9\u9009\u79D1\u7684\u666E\u901A\u7C7B\u53CA\u4E2D\u5916\u5408\u4F5C\u672C\u79D1\u8BA1\u5212\u3002\u5408\u4F5C\u9879\u76EE\u987B\u6838\u5BF9\u8D39\u7528\u548C\u5916\u8BED\u8981\u6C42\uFF0C\u5B9A\u5236\u65B9\u6848\u4E0D\u81EA\u52A8\u7EB3\u5165\u3002\u7EC4\u7EBF\u540C\u5206\u672B\u4F4D\u53D6\u81EA\u540C\u5E74\u4E00\u5206\u4E00\u6BB5\u8868\u3002\u804C\u4E1A\u5173\u952E\u8BCD\u6309\u4E13\u4E1A\u76EE\u5F55\u6807\u7B7E\u7B5B\u9009\uFF0C\u4E0D\u4EE3\u8868\u5C31\u4E1A\u7387\u3002\u7F3A\u5C11\u552F\u4E00\u5BF9\u5E94\u7EC4\u7EBF\u6216\u53EF\u7528\u5206\u6570\u65F6\u6807\u4E3A\u5F85\u6838\u3002\u6570\u636E\u7248\u672C " + packet.version)
       );
-      if (comparable) details.append(node("p", "\u6709\u4E09\u5E74\u53EF\u6BD4\u8D44\u6599\u7684 " + comparable + " \u7EC4\u6309\u5F53\u5E74\u7EC4\u7EBF\u548C\u4E09\u5E74\u7B49\u6548\u5206\u4E2D\u4F4D\u6570\u4E2D\u8F83\u9AD8\u8005\u6F14\u7EC3\u3002\u8F83\u4E0A\u5E74\u7F29\u62DB\u65F6\u53D6\u4E09\u5E74\u6700\u9AD8\u503C\u3002\u5176\u4F59\u6309\u5F53\u5E74\u7EC4\u7EBF\u6F14\u7EC3\u3002\u8BED\u79CD\u3001\u4F53\u68C0\u7B49\u9650\u5236\u987B\u53E6\u67E5\u62DB\u751F\u7AE0\u7A0B\u3002"));
-      if (result.row) details.append(evidence(result.row));
-      host.append(details);
+      if (comparable) details2.append(node("p", "\u6709\u4E09\u5E74\u53EF\u6BD4\u8D44\u6599\u7684 " + comparable + " \u7EC4\u6309\u5F53\u5E74\u7EC4\u7EBF\u548C\u4E09\u5E74\u7B49\u6548\u5206\u4E2D\u4F4D\u6570\u4E2D\u8F83\u9AD8\u8005\u6F14\u7EC3\u3002\u8F83\u4E0A\u5E74\u7F29\u62DB\u65F6\u53D6\u4E09\u5E74\u6700\u9AD8\u503C\u3002\u5176\u4F59\u6309\u5F53\u5E74\u7EC4\u7EBF\u6F14\u7EC3\u3002\u8BED\u79CD\u3001\u4F53\u68C0\u7B49\u9650\u5236\u987B\u53E6\u67E5\u62DB\u751F\u7AE0\u7A0B\u3002"));
+      if (result.row) details2.append(evidence(result.row));
+      host.append(details2);
       if (o.customize && !reference) {
         const picks = node("section", "", "exam-picks");
         picks.append(node("h3", "\u5B9A\u5236\u65B9\u6848"), node("p", "\u6BCF\u6863\u6309\u6F14\u7EC3\u7EBF\u5206\u5DEE\u7EDD\u5BF9\u503C\u9009\u53D6\u4E00\u6240\u4E0D\u540C\u9662\u6821\uFF0C\u672A\u5339\u914D\u6863\u4F4D\u7559\u7A7A\u3002\u8BF7\u5728\u4E0B\u65B9\u6838\u5BF9\u540E\u52A0\u5165\u8349\u7A3F\u3002"));
@@ -1363,7 +1488,9 @@ var GaojiuSimulation = (() => {
           const add = button(!linked ? "\u76EE\u5F55\u672A\u552F\u4E00\u5BF9\u5E94\uFF0C\u8BF7\u624B\u52A8\u6838\u5BF9" : exists ? "\u5DF2\u52A0\u5165" : "\u52A0\u5165\u5FD7\u613F\u8868", () => {
             if (!signal.aborted) o.add(entry);
           });
-          add.disabled = !linked || !!exists;
+          const reason = linked && !exists ? planLimit(profile, [...o.entries, entry], entry) : "";
+          add.disabled = !linked || !!exists || !!reason;
+          if (reason) part.append(node("p", reason, "rec-warning"));
           part.append(add);
         }
         if (createOnSave) {
@@ -1392,7 +1519,7 @@ var GaojiuSimulation = (() => {
         }
         return cards;
       }
-      function launch(rows, pool, trigger) {
+      function launch(rows, pool, trigger, fromList = false) {
         const target = rows[0], p = target.plan;
         const selected = { items: rows };
         const groups = [selected];
@@ -1435,10 +1562,18 @@ var GaojiuSimulation = (() => {
           points: packet.records.filter((r) => r.type === "rank"),
           readonly: reference ? "\u5386\u53F2\u6F14\u7EC3\u4EC5\u4F9B\u6D4F\u89C8\uFF0C\u4E0D\u4F1A\u5199\u5165\u5F53\u5E74\u5FD7\u613F\u8868\u3002" : !o.commit || !canAdd && !createOnSave ? "\u5207\u6362\u5230\u540C\u7701\u540C\u5E74\u7684\u5FD7\u613F\u8868\u540E\u53EF\u52A0\u5165\u3002" : "",
           newPlan: createOnSave,
-          commit: (next) => {
-            filters.returnTo = entry.planId || "";
+          commit: (next, selected2) => {
+            const active = asEntry(selected2);
+            const count2 = next.filter((x) => x.schoolId === active.schoolId && x.groupCode === active.groupCode && x.planId).length;
+            if (!fromList) {
+              filters.returnTo = entry.planId || "";
+              filters.feedback = "\u5DF2\u4FDD\u5B58 \xB7 " + selected2.plan.schoolName + (active.groupCode ? " " + active.groupCode + " \u7EC4" : "") + " \xB7 " + count2 + " \u4E2A\u4E13\u4E1A";
+            }
             const error = o.commit(next);
-            if (error) delete filters.returnTo;
+            if (error) {
+              delete filters.returnTo;
+              delete filters.feedback;
+            } else if (fromList) o.review?.();
             return error;
           },
           school,
@@ -1559,14 +1694,26 @@ var GaojiuSimulation = (() => {
           const row = [...list.children].find((c) => c.dataset.plan === filters.returnTo);
           delete filters.returnTo;
           const trigger = row?.querySelector(".rec-expand");
+          const saved = node("div", filters.feedback || "\u5DF2\u4FDD\u5B58", "rec-saved");
+          saved.setAttribute("role", "status");
+          delete filters.feedback;
+          if (o.review) saved.append(button("\u67E5\u770B\u5FD7\u613F\u8868", o.review));
+          (row || list).append(saved);
           trigger?.focus({ preventScroll: true });
-          trigger?.scrollIntoView({ block: "nearest" });
+          saved.scrollIntoView({ block: "nearest" });
         }
         if (cards.length > limit) list.append(button("\u663E\u793A\u66F4\u591A", () => {
           limit += 12;
           draw();
         }));
       }
+      if (canAdd) o.bindEditor?.((entry, trigger) => {
+        if (signal.aborted || !entry.planId) return false;
+        const group = schoolCards(items).find((rows) => rows.some((i) => duplicate([entry], asEntry(i))));
+        if (!group) return false;
+        launch(group, items, trigger, true);
+        return true;
+      });
       input.addEventListener("input", restart, { signal });
       draw();
     }

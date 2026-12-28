@@ -119,6 +119,25 @@ async function exercise(browser,width,height,folder,site){
       console.log('PASS 真实双标签首次建表及高考年份更新，身份切换清除弹窗');
     }
     const before=await stored();
+    if(width===1280&&!site){
+      for(const [w,h] of [[568,320],[640,360],[812,375],[384,380]]){
+        await page.setViewportSize({width:w,height:h});
+        await open('213');await add('药学');
+        await tab('107').click();
+        await add('法学');
+        await shot('short-'+w);
+        for(const control of [button(dlg,'关闭'),tab('107'),button(card('法学'),/^专业1$/),save(),search]){
+          assert.ok(await control.evaluate(el=>{
+            const r=el.getBoundingClientRect();
+            return r.y>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }),'短屏 '+w+' 控件应可操作 '+await control.innerText());
+        }
+        await close();
+        await button(page.getByRole('dialog',{name:'提示'}),'取消').click();
+        await closed();
+      }
+      await page.setViewportSize({width,height});
+    }
     const trigger=await open('213');
     const text=await dlg.innerText();
     for(const pattern of [/武汉大学中外合作/,/4201/,/招生人数\s*2/,/专业代码\s*078/,/药学\(中外合作办学\)/,/80,?000/,/色弱/,/色盲/,/奥克兰/])assert.match(text,pattern);
@@ -216,8 +235,48 @@ async function exercise(browser,width,height,folder,site){
     assert.match(await entries.first().innerText(),/服从/);
     assert.match(await page.locator('.ad-audit').innerText(),/专业待选 0/);
     assert.equal(await field.inputValue(),'武汉大学');
+    const visibleCenter=locator=>locator.evaluate(el=>{
+      const b=el.getBoundingClientRect();
+      return b.top>=0&&b.bottom<=innerHeight&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    });
+    const savedView=page.locator('.rec-card').getByRole('status');
+    assert.equal(await savedView.count(),1,'保存反馈应在原卡片可见');
+    assert.match(await savedView.innerText(),/已保存.*107.*2/s);
+    const review=button(savedView,'查看志愿表');
+    assert.ok(await visibleCenter(review));
+    await shot('saved');
+    await review.click();
+    const listTitle=page.getByRole('heading',{name:'志愿意向清单'});
+    assert.ok(await visibleCenter(listTitle));
+    await shot('list');
+    await button(page,'继续选专业').click();
+    assert.ok(await visibleCenter(review));
+    await button(page.locator('.ad-recommend'),'我的志愿表').click();
+    assert.ok(await visibleCenter(listTitle),'我的志愿表应直接定位已填意向');
+    await button(entries.first(),'修改专业').click();
+    await button(card('经济学类'),'专业2').waitFor();
+    await adjust.selectOption({label:'不服从'});
+    await save().click();await closed();
+    await entries.first().filter({hasText:'不服从'}).waitFor();
+    await button(entries.first(),'修改专业').click();
+    await adjust.selectOption({label:'服从'});
+    await save().click();await closed();
+    await entries.first().filter({hasText:'专业服从：服从'}).waitFor();
     await page.reload({waitUntil:'domcontentloaded'});
     await entries.nth(1).waitFor();
+    assert.equal(await entries.count(),2);
+    const discipline=page.getByRole('combobox',{name:'学科门类',exact:true});
+    await discipline.selectOption({label:'法学'});
+    await open('107');await add('法学');
+    assert.equal(await button(card('法学'),/^专业\d+$/).innerText(),'专业3','筛选前选中的两个专业仍占据位置');
+    assert.match(await dlg.innerText(),/已选 3 \/ 6/);
+    assert.match(await dlg.innerText(),/另有 2 .*整组/);
+    await save().click();await closed();
+    await entries.nth(2).filter({hasText:'法学'}).waitFor();
+    await discipline.selectOption({index:0});
+    await open('107');
+    await button(card('法学'),'专业3').click();
+    await save().click();await closed();
     assert.equal(await entries.count(),2);
     await open('107');
     assert.equal(await adjust.inputValue(),'服从');
@@ -246,6 +305,23 @@ async function exercise(browser,width,height,folder,site){
     }
     await save().click();await closed();await entries.nth(2).waitFor();
     assert.match(await entries.nth(2).innerText(),/药学\(中外合作办学\)/);
+    if(width===1280&&!site){
+      await open('107');await add('法学');
+      await save().click();await closed();await entries.nth(3).waitFor();
+      const order=()=>entries.locator('.ad-entry-heading p').evaluateAll(ps=>ps.map(p=>p.textContent.split(' · ')[0]));
+      await entries.nth(1).locator('[data-ad-move=down]').click();
+      await entries.nth(2).locator('[data-ad-move=down]').click();
+      const expected=['经济学(数智经济与管理创新班)','工业设计（中外合作办学）','药学(中外合作办学)','法学'];
+      assert.deepEqual(await order(),expected);
+      await button(entries.first(),'修改专业').click();
+      await adjust.selectOption({label:'不服从'});
+      await save().click();await closed();
+      assert.deepEqual(await order(),expected,'修改服从不能移动其他组');
+      await button(entries.nth(3),'修改专业').click();
+      await button(card('法学'),/^专业\d+$/).click();
+      await save().click();await closed();
+      assert.deepEqual(await order(),expected.slice(0,3));
+    }
     if(!site){
       const download=page.waitForEvent('download');
       await page.locator('[data-ad-export]').click();

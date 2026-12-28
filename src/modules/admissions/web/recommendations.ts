@@ -3,7 +3,7 @@ import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
 import {openMajorDialog,type MajorGroup} from './major-dialog.ts';
-import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
+import {planLimit,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {planLimit} from '../domain/major-selection.ts';
 type Directory={admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
@@ -11,9 +11,11 @@ type Options={
   customize?:boolean;
   ranks?:(year:string)=>Promise<Packet>;
   history?:(year:string)=>Promise<Packet>;
-  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;returnTo?:string};
+  filters:{compare?:boolean;excludeCoop?:boolean;city?:string;major?:string;kind?:string;mode?:string;band?:string;limit?:number;query?:string;region?:string;discipline?:string;owner?:string;sort?:string;job?:string;returnTo?:string;feedback?:string};
   profile:Candidate;
   manage?:()=>void;
+  review?:()=>void;
+  bindEditor?:(open:(entry:Entry,trigger:HTMLButtonElement)=>boolean)=>void;
   load:(year?:string)=>Promise<Packet>;
   schools:Directory[];majors:Directory[];
   entries:Entry[];
@@ -367,7 +369,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const add=button(!linked?'目录未唯一对应，请手动核对':exists?'已加入':'加入志愿表',()=>{
           if(!signal.aborted)o.add(entry);
         });
-        add.disabled=!linked||!!exists;
+        const reason=linked&&!exists?planLimit(profile,[...o.entries,entry],entry):'';
+        add.disabled=!linked||!!exists||!!reason;
+        if(reason)part.append(node('p',reason,'rec-warning'));
         part.append(add);
       }
       if(createOnSave){
@@ -392,7 +396,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return cards;
     }
-    function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement){
+    function launch(rows:Item[],pool:Item[],trigger:HTMLButtonElement,fromList=false){
       const target=rows[0]!,p=target.plan;
       const selected:MajorGroup={items:rows};
       const groups:MajorGroup[]=[selected];
@@ -416,10 +420,16 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,
         rank:conflict?null:profile.rank?Number(profile.rank):range?.[1]??null,points:packet.records.filter(r=>r.type==='rank'),
         readonly:reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年的志愿表后可加入。':'',
-        newPlan:createOnSave,commit:next=>{
-          filters.returnTo=entry.planId||'';
+        newPlan:createOnSave,commit:(next,selected)=>{
+          const active=asEntry(selected);
+          const count=next.filter(x=>x.schoolId===active.schoolId&&x.groupCode===active.groupCode&&x.planId).length;
+          if(!fromList){
+            filters.returnTo=entry.planId||'';
+            filters.feedback='已保存 · '+selected.plan.schoolName+(active.groupCode?' '+active.groupCode+' 组':'')+' · '+count+' 个专业';
+          }
           const error=o.commit!(next);
-          if(error)delete filters.returnTo;
+          if(error){delete filters.returnTo;delete filters.feedback}
+          else if(fromList)o.review?.();
           return error;
         },
         school,major,warning:admissionWarning,proof:planProof,historyButton,history:o.history?loadHistory:undefined,popup,
@@ -524,11 +534,23 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.returnTo);
         delete filters.returnTo;
         const trigger=row?.querySelector<HTMLButtonElement>('.rec-expand');
+        const saved=node('div',filters.feedback||'已保存','rec-saved');
+        saved.setAttribute('role','status');
+        delete filters.feedback;
+        if(o.review)saved.append(button('查看志愿表',o.review));
+        (row||list).append(saved);
         trigger?.focus({preventScroll:true});
-        trigger?.scrollIntoView({block:'nearest'});
+        saved.scrollIntoView({block:'nearest'});
       }
       if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
     }
+    if(canAdd)o.bindEditor?.((entry,trigger)=>{
+      if(signal.aborted||!entry.planId)return false;
+      const group=schoolCards(items).find(rows=>rows.some(i=>duplicate([entry],asEntry(i))));
+      if(!group)return false;
+      launch(group,items,trigger,true);
+      return true;
+    });
     input.addEventListener('input',restart,{signal});
     draw();
   }
