@@ -1,4 +1,4 @@
-import {sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
+import {groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
 import type {Plan,SheetAction} from '../application/manage-sheets.ts';
@@ -29,7 +29,7 @@ type SheetOptions={
   schoolById:(id:string)=>{name:string;province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   majorById:(id:string)=>{name:string}|undefined;
   commit:(rows:Entry[],active?:Entry)=>string;manage:(action:SheetAction)=>string;
-  place:(slot:Place)=>string;exportPlan:()=>string;
+  place:(slot:Place)=>string;exportPlan:(notify:(text:string)=>void)=>string;
 };
 
 function controls(doc:Document){
@@ -127,6 +127,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   const sequence=(g:Place)=>(g.reserve?'备选':'志愿')+g.position;
   const mainTitle=(e:Entry)=>o.schoolById(e.schoolId)?.name||'院校待核';
   const majorTitle=(e:Entry)=>e.planMajor||o.majorById(e.majorId)?.name||'专业待确定';
+  const tier=(g:Unit)=>groupBand(g.items.map(e=>details.get(e)?.item.band||'待核'));
   const description=(g:Unit)=>g.items.map(e=>details.get(e)).find((x):x is Description=>!!x);
   const name=(g:Unit)=>(description(g)?.name||mainTitle(g.items[0]!))+(g.items[0]!.groupCode?' ['+g.items[0]!.groupCode+'组]':'');
   const years=[0,1,2].map(i=>Number(context.year)-i);
@@ -135,7 +136,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   let alive=true;
   function notify(text:string){
     message.textContent=text;
-    if(text)message.scrollIntoView({block:'nearest'});
+    if(text)message.scrollIntoView({block:'center'});
   }
   function write(command:SheetCommand){
     const change=changeSheet(list,!!fixed,command);
@@ -200,7 +201,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   const choose=button('切换',()=>manage('switch'),'swap');
   choose.disabled=!o.plans.length;
   const create=button('新建',()=>manage('new'),'add'),copy=button('复制',()=>manage('copy'),'copy');
-  const download=button('导出',()=>notify(o.exportPlan()||'已导出志愿草表 CSV'),'download','vs-outline');
+  const download=button('导出',()=>notify(o.exportPlan(notify)),'download','vs-outline');
   copy.disabled=!plan;download.disabled=!list.length;
   actions.append(choose,create,copy,download);tools.append(switcher,actions);
   const summary=el('section','vs-summary'),info=el('div','vs-info');
@@ -212,10 +213,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   total.append(el('b','',String(primary.length)),el('span','',fixed?' / '+fixed.primary:' 组'),el('small','',fixed?'已填 / 可填':'已填志愿'));
   const risk=el('div','vs-risk'),bar=el('div','vs-bar'),labels=el('div','vs-labels');
   for(const band of ['冲','稳','保','高风险','待核']){
-    const n=primary.filter(g=>{
-      const bands=new Set(g.items.map(e=>details.get(e)?.item.band||'待核'));
-      return (bands.size===1?[...bands][0]:'待核')===band;
-    }).length;
+    const n=primary.filter(g=>tier(g)===band).length;
     if(!n&&band.length>1)continue;
     const portion=primary.length?n/primary.length*100:0;
     const part=el('i');part.dataset.tier=band;part.style.width=portion+'%';bar.append(part);
@@ -313,7 +311,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       }
       info.append(d.proof());
     }else info.append(el('p','vs-hint',entry.planId?'原计划待核对':'手填意向 · 未核对招生计划'));
-    if(entry.note&&(!d||!entry.note.includes(' · ')))info.append(el('p','vs-note',entry.note));
+    if(entry.note&&entry.note!==d?.sourceNote)info.append(el('p','vs-note',entry.note));
     const tools=el('div','vs-row-tools');
     const order=iconButton('移动专业'+(index+1),'move',()=>move(g,'major',entry));
     order.disabled=!o.compatible||g.items.length===1;
@@ -329,7 +327,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     }
     const top=el('div','vs-row-head'),lead=el('div','vs-lead');
     const d=description(g),first=g.items[0]!,school=o.schoolById(first.schoolId);
-    const band=d?.item.band||'待核',badge=el('span','vs-band',band);badge.dataset.tier=band;lead.append(id,badge);
+    const band=tier(g),badge=el('span','vs-band',band);badge.dataset.tier=band;lead.append(id,badge);
     const info=el('div','vs-school'),title=el('h3'),nameText=el('span','',name(g));
     title.append(nameText);
     if(school&&first.schoolId){
@@ -430,6 +428,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     return area;
   }
   function draw(){
+    if(message.parentElement!==host)body.before(message);
     body.replaceChildren();
     if(state.mode==='表格模式')body.append(el('p','vs-hint','专业代码含辅助表资料。最低分和排名仅展示已核专业录取数据。暂无院校或专业录取概率，“—”表示待核。'));
     body.append(section(false));if(fixed||spares.length)body.append(section(true));
@@ -441,7 +440,11 @@ export function mount(host:HTMLElement,o:SheetOptions){
   delete state.message;delete state.focusKey;
   const targetRow=target?body.querySelector<HTMLElement>((target.reserve?'.vs-reserve':'.vs-main')+' .vs-row[data-index="'+target.position+'"]'):null;
   const control=targetRow?.querySelector<HTMLButtonElement>('.vs-expand');
-  if(control){targetRow!.prepend(message);control.focus({preventScroll:true});control.scrollIntoView({block:'center'})}
+  if(control){
+    const tail=control.closest('.vs-tail');
+    (tail||targetRow!).prepend(message);
+    control.focus({preventScroll:true});control.scrollIntoView({block:'center'});
+  }
   else{
     host.previousElementSibling?.scrollIntoView({block:'start'});
     const first=body.querySelector<HTMLElement>('.vs-row:not(.vs-empty) .vs-row-tools button');

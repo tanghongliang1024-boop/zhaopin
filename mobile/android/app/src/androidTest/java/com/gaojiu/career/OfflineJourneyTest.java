@@ -225,10 +225,47 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelectorAll('.vs-main th').length===13"
             + " && document.querySelectorAll('.vs-main tbody tr').length===6"
             + " && document.querySelector('.vs-main tbody')?.innerText.includes('078')");
+        verifySheetExport(screen);
         click(screen, ".vs-nav button:first-child");
         awaitPage(screen, "document.querySelector('[data-rec-search]')?.value==='武汉大学'"
             + " && document.querySelector('.rec-expand[data-group=\"213\"]')?.innerText==='志愿1·已选1'");
         checkpoint("verified grouped sheet, six slots, edit and save, details, grid and return");
+    }
+
+    // Intercept only the system chooser. The plugin, bridge and FileProvider
+    // write are real. Cancellation must never be presented as a saved CSV.
+    private void verifySheetExport(ActivityScenario<MainActivity> screen) throws Exception {
+        String export = ".vs-actions .vs-outline";
+        String feedback = "document.querySelector('.vs-feedback')?.innerText";
+        Intents.init();
+        try {
+            Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null));
+            click(screen, export);
+            awaitPage(screen, feedback + ".includes('已取消保存')");
+            Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
+        } finally {
+            Intents.release();
+        }
+        android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        java.io.File file = java.io.File.createTempFile("gaojiu-choices", ".csv", context.getCacheDir());
+        Intents.init();
+        try {
+            Intent selection = new Intent().setData(androidx.core.content.FileProvider.getUriForFile(context,
+                context.getPackageName() + ".fileprovider", file));
+            Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, selection));
+            click(screen, export);
+            awaitPage(screen, feedback + ".includes('志愿草表已保存')");
+            Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
+            String csv = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue("Saved CSV must include the verified choice and its position",
+                csv.contains("药学(中外合作办学)") && csv.contains("213") && csv.contains("志愿1"));
+            checkpoint("verified CSV cancellation, native save and contents of WHU 213");
+        } finally {
+            Intents.release();
+            file.delete();
+        }
     }
 
     @Test public void offlinePlansShowSourceSeatsCampusAndSeparateDirections() throws Exception {

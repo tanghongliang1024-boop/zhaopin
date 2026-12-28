@@ -1,5 +1,5 @@
 import {duplicate,type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
-import {changedPlan,editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
+import {editGroup,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
 
 type Item=ReturnType<typeof recommend>['items'][number];
@@ -7,7 +7,7 @@ export type MajorGroup={items:Item[];all?:Item[];reference?:string};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
-  score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;
+  score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
   asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item)=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
@@ -128,7 +128,7 @@ export function openMajorDialog(o:Options){
     const grouped=hunanGroup(profile,target.groupCode);
     limit=grouped?Math.max(0,6-others):200;
     readonly=active.reference||o.readonly;
-    if(!readonly&&(active.all||active.items).some(i=>related.some(e=>changedPlan(e,o.asEntry(i)))))
+    if(!readonly&&scope.some(e=>o.conflicts.has(unitKey(e))))
       readonly='招生计划已变更，原专业已保留，请先到志愿表核对。';
     if(!readonly&&(offered.size!==scope.length||scope.some(e=>!e.schoolId||!e.planId)))
       readonly='院校或计划未唯一对应，仅可查看，请核对原表。';

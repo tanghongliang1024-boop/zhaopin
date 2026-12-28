@@ -4,7 +4,12 @@ const root=path.resolve(process.env.SITE_ROOT||'.');
 // Synchronous VM coverage for every entry point, followed by actual browser navigation below.
 function checkLinks(folder){
   const vm=require('node:vm');
-  const root={addEventListener(){},classList:{add(){}},querySelector(){return null},querySelectorAll(){return []}};
+  const classes=new Set(['vs-plans']);
+  const classList={
+    add(...names){for(const name of names)classes.add(name)},
+    toggle(name,on=!classes.has(name)){if(on)classes.add(name);else classes.delete(name);return classes.has(name)}
+  };
+  const root={addEventListener(){},classList,querySelector(){return null},querySelectorAll(){return []}};
   const location={hash:''},profile={province:'湖南',year:'2026'},window={GaojiuChoices:{getItem:key=>key.includes('admissions-profile')?JSON.stringify(profile):null,describe:()=>''}};
   const context=vm.createContext({URL,URLSearchParams,window,location,document:{baseURI:'http://localhost/',addEventListener(){},getElementById:()=>root}});
   for(const f of ['admissions-data.js','admissions-facts.js','simulation.js', 'admissions.js'])vm.runInContext(require('node:fs').readFileSync(path.join(folder,f),'utf8'),context);
@@ -12,6 +17,7 @@ function checkLinks(folder){
   function readHref(item,key,title){
    location.hash='#admissions/'+key+'?id='+encodeURIComponent(item.id);
    window.GaojiuAdmissions.render();
+   assert.ok(classes.has('ad')&&!classes.has('vs-plans'),'school and major pages must leave planning styles');
    const m=[...root.innerHTML.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].filter(a=>a[2]===title);
    assert.equal(m.length,1);return m[0][1].replaceAll('&amp;','&')
   }

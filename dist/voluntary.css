@@ -212,3 +212,19 @@
   .vs-plans .rec-grouped .rec-metrics span{font-size:12px;flex-wrap:wrap;gap:2px 4px}
   .vs-plans .rec-grouped .rec-metrics strong{font-size:13px}
 }
+.vs-tail .vs-feedback:not(:empty){margin:0;font-size:13px}
+.vs-dialog footer{margin:0;padding:0;border:0;background:white}
+.ad .vs-dialog .vs-error:empty{display:none}
+@media(max-width:760px){
+  .vs-tail{flex-wrap:wrap}
+  .vs-tail .vs-feedback{flex-basis:100%}
+}
+@media(max-height:500px){
+  .vs-plans .vs-dialog[open]{display:flex;flex-direction:column;padding:8px 16px;max-height:calc(100dvh - 16px);overflow:hidden}
+  .vs-dialog .vs-dialog-body{min-height:0;max-height:100%;overflow:auto;margin:5px 0;gap:4px;padding:4px}
+  .vs-dialog .vs-dialog-body label{grid-template-columns:max-content 1fr;align-items:center}
+  .vs-dialog header,.vs-dialog footer,.vs-dialog .vs-error{flex-shrink:0}
+  .vs-dialog .vs-dialog-body input:not([type=checkbox]),.vs-dialog .vs-dialog-body select{min-height:36px;padding-block:5px}
+  .vs-dialog .vs-dialog-body .vs-hint,.vs-dialog .vs-error{margin:2px 0}
+  .vs-dialog footer{padding:6px 0 0}
+}

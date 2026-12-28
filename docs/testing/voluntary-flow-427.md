@@ -48,3 +48,100 @@
 - 12:23:02 red-android，node --test mobile/tests/release.test.mjs，28 不等于 29，1 失败 1 通过。12:23:19 android-version，改 4.1.27 版本及下载说明后 2 通过。Android 新增实际触摸独立表、修改、重置保存、三模式、返回。此时未运行设备。
 - 12:25:26 red-position，node tests/voluntary-actions.cjs，4 通过、2 失败 #187。指定备选10却提示志愿2；在旧表取消首组使次组顶替。统一按实际主备区和位置提示，保持其他组原位和旧交错的物理存储顺序。12:26:02 red-reference-entry，node tests/voluntary.cjs，三宽在原按钮全角括号失败。按用户截图统一原入口、合作名称、计划人数、院校代码、选科。原专业组简写上增加完整首选与再选说明。调整旧 UI 测试为对应新名称，验证按钮宽高、三宽可见、选中和返回状态。
 - 12:27:44–12:28:42 compile-v7、actions-v7 六个场景、journey-v7 三宽各 11 张原图全部通过，mirror-v7（node scripts/build/public-mirror.mjs --check）951 项通过。无范围内跳过。暂未做全量 CI、设备和合并后验证。
+
+## PR #188 首轮独立审查与纠正
+
+2026-12-28，UTC+8，执行者 Codex，首次提交 857b9881de485abd19cdfcd3e89570712808cef2，dist 树 a8ed3ac6853ff02c8ba1e08a003807a74e1fd9c6，12:29:35 推送，12:29:50 开[草稿 PR](https://github.com/tanghongliang1024-boop/zhaopin/pull/188)。未发布。以下增量版本见逐轮执行索引，原始运行按同名 log 和截图目录留存。
+
+- 12:30:01–12:30:36，android-assets-v7 经移动端同步、19 项 Node 测试通过，quick-candidate 静态类型、架构和 359 项招生单测通过。同步工具自动生成的两条本机依赖路径不进提交。首次记录脚本受 Set-Location 影响，已补录实际输出和时间，改用绝对记录路径。CI [API 35](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52224550917) 4/4 通过，含武大 213 保存、重开、6 个专业位、表内编辑、详细和表格模式以及返回。该版设备场景未覆盖草表文件保存。Daily job refresh 52224550810 成功，外部采集按触发条件跳过。
+- #189。[院校全目录](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52224550954) 与 [常规质量](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52224550966) 均在虚拟 DOM 缺 classList.toggle 处中断。12:32:44 red-mock-dom 复现。补齐测试替身并断言状态。mock-dom-green 12:32:54–12:33:27 覆盖 2952 校、2033 专业及真实浏览器。随后 recommend-candidate 两宽、dialog-candidate 三宽、regress-candidate 20 场景至 12:35:46 通过。CI 当轮仍按失败记录。
+- 独立黑盒 /root/flow427_qa，12:31–12:42，固定 857b988 的 Git 文件。对照最初的 22 项，旧版每宽 9 符合、13 不符，本版三宽各 22 项和追加 49 项符合。走志愿2 添加、重开 213、重选、换到 107、撤 1 留 2、补回 1、再保存、表内编辑原位保持。另做 63 项表格、156 项移动、81 项管理、12 个 CSV 共 36 行核对及方向筛选。短屏 boundary857b 8 种尺寸 142 符合、18 不符，保存反馈顶部遮挡和移动两按钮超界 #197。结论暂缓。首轮定位条件、被遮挡的 span、未展开的详细模式及两种宽 640 的证据名冲突均保留在 flow427-qa/README.md，排除重名图片后重测。
+- 独立资料 /root/source427，12:31–12:36，flow427-source/review-857b9881de.md，按官网原表、湖南考试院及辅助代号分别核查。三宽药学、法学和大数据的计划、费用、历史和未核隔离通过。2025 同号 107 并非本年普通组，不串入 680 分。另从数据行序对照发现 #185 按专业仍能重复加经济学类，及 #194 混合组摘要与卡片矛盾。第一版脚本在表格模式找展开按钮中止，改为核表格再核精简复现。数据行为暂缓。
+- 独立测试证据与整体代码 /root/review427，12:31:27–12:42，flow427-review/README.md，审查 f7ebf65..857b988，独立重建、7 项镜像和 108 个冻结文件通过，15 个反例与对照，见 verify-857.json。测试及代码均要求修改。9 项依次为 #190 与 #194 主备和未知分档、#191 按专业填指定位置、#192 切视图反馈、#193 同账号跨页、#178 个人笔记、#195 未编号项误删、#196 旧手填超限、#198 误报导出成功、#185 同名异 ID。首轮开发截图漏拍触发按钮，已补滚动、可见性和命中，查看 journey-r1/1280-00-trigger.png。
+
+## 反例与第二轮
+
+- 12:35:41 red-review。tests/voluntary-actions.cjs 9 失败、6 通过。混合及主备分档、分区续加、未清除填入位置、切模式后通知脱离页面、含分隔符的笔记、空闲页切表、按专业绕过失配保护均复现。12:36:48 red-196-limits 1 失败、29 通过，red-195-196 另加长沙理工两条未编号专业重置、已有 45 个含手填的主位再选或手填，共 12 失败、6 通过。12:39:02 red-review-short 四横屏复现，合计 16 失败、6 通过。
+- 12:39:48 unit-limits 30/30。统一按实际主备占位及组内容量约束，旧测试把 45 个有组号加未编号 1 项视为合法，与表中 46/45 冲突。增加 44 加 1 正例和 45 加 1 反例。未编号专业表内仅编辑本项。以整组可核事实统一风险，诊断不将备选计入主表。按专业保存共用位置检查和提交，消费指定空位后清理，已有组留原区。备注按来源全文判定，空闲标签页响应切换。页面重绘重新放回反馈，缩短横屏弹窗并保持操作可见。
+- 12:40:16 compile-r1 通过。actions-r1 21 通过、1 失败，#191 的期望按主备显示顺序，测试取了对象键插入顺序。改为按实际持久化 order 排序，仍逐项断言组号、区域和位置。journey-r1 三宽通过。12:41:18 red-android-result 22 通过，3 失败，使用真实 mobile/web/documents.js 和 Blob，只替代原生文件选择结果，待决即误报已导出。加入 API 35 系统选择器取消和成功两条分支，写入使用真实 FileProvider，未随本地模拟通过而判设备通过。
+- 12:45:09 red-conflict-names 缺新接口，30 通过、1 失败。12:45:28 red-old-id-only 保留原仅按编号核对的逻辑，仍 1 失败。red-185-shifted 22 通过、4 失败，旧药学 75 换号 74 可再次加入及前述 3 个导出场景。完整目录先核对组内仍有效的编号和名称，旧号不再有效且同名仍在时保护原行，两个仍有效同名方向不互相误锁。原生桥区分取消、写入成功与失败，网页仅提示发起操作，过期回调不覆盖新表。
+- 12:46:41 compile-r2，12:46:42 unit-r2，31/31 及类型通过。12:46:44–12:47:23 actions-r2 26/26，包括 480×320、568×320、640×360、740×360 顶底边命中及 3 种文件结果。journey-r2 三宽均通过，无跳过。
+
+- 12:47:43–12:48:35 dialog-r2 的 1280、375、320 三宽通过，含乱序加载两年专业历史、异常处理与 CSV。12:47:51–12:48:20 mirror-r2 核验 951 个镜像，quick-r2 架构、类型及招生单测 361/361，android-assets-r2 同步后移动端 Node 19/19。未跳过。Android 原生回调、完整质量工作流与第二次独立复核待执行，结果追加在 PR #188。
+
+## 逐轮执行索引
+
+2026-12-28 UTC+8，执行者 Codex。每行给出开始、结束、证据名、基线与已跟踪差异的 Git 对象摘要前缀、未跟踪文件清单摘要前缀、实际退出码和命令。未跟踪清单的每项为文件 Git 对象与相对路径，按 git ls-files 输出排序。完整差异标识、清单、命令和同名日志留在交付包 flow427/timeline 及相邻目录。0 表示该命令成功，非零包含测试或脚本自身的失败。证据名作为环境变量的末级目录。数据、预期、失败纠正和证明范围见上。
+
+|起止|证据|基线和差异|新文件|退出|命令|
+|---|---|---|---|---|---|
+|11:27:39–11:27:43|red-domain|`f7ebf65+e69de29bb2`|12a79e04c0|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|11:27:51–11:27:52|red-flat|`f7ebf65+e69de29bb2`|aa2d80ad88|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|11:28:45–11:28:51|red-journey|`f7ebf65+e69de29bb2`|4b86e101b2|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-journey';node tests/voluntary.cjs`|
+|11:29:35–11:29:36|domain-first|`f7ebf65+ca76f1de90`|e560903371|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:01:52–12:01:58|red-reference|`f7ebf65+ca76f1de90`|4b20dcc6b5|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-reference';node tests/voluntary.cjs`|
+|12:07:36–12:07:37|types-first|`f7ebf65+4d3318488c`|529be7f0d1|0|`node node_modules/typescript/bin/tsc --noEmit`|
+|12:08:07–12:08:08|red-manage|`f7ebf65+4d3318488c`|c3bdf47f57|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:08:17–12:08:18|red-management-legacy|`f7ebf65+4d3318488c`|09bc85546c|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:08:34–12:08:35|domain-actions|`f7ebf65+7adcb44387`|417686760c|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:08:40–12:08:42|domain-management-green|`f7ebf65+7adcb44387`|8a2ddfae3e|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:11:49–12:11:50|types-view|`f7ebf65+0d1dea89cf`|01ce7b0f7a|1|`node node_modules/typescript/bin/tsc --noEmit`|
+|12:14:05–12:14:07|built-first|`f7ebf65+8476c2a696`|f398966629|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:14:10–12:14:21|journey-v1|`f7ebf65+a3b69e1c1f`|2f330e4398|1|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-v1';node tests/voluntary.cjs`|
+|12:14:43–12:14:54|red-badge|`f7ebf65+a3b69e1c1f`|6b74c71da6|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-badge';node tests/voluntary.cjs`|
+|12:15:02–12:15:03|compile-journey-v2|`f7ebf65+a3b69e1c1f`|355bc9079c|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:15:04–12:15:25|journey-v2|`f7ebf65+a3b69e1c1f`|17a467b0de|1|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-v2';node tests/voluntary.cjs`|
+|12:16:08–12:16:09|red-changed-major|`f7ebf65+a3b69e1c1f`|fcbf1b066e|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:17:02–12:17:19|actions-red|`f7ebf65+a3b69e1c1f`|64a38dcc1f|1|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-red';node tests/voluntary-actions.cjs`|
+|12:17:45–12:17:51|domain-identity|`f7ebf65+453ebe7d52`|92f85908f5|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:18:03–12:18:06|domain-identity2|`f7ebf65+453ebe7d52`|8f19fb6c24|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:18:06–12:18:09|compile-v3|`f7ebf65+453ebe7d52`|8f19fb6c24|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:18:09–12:18:38|actions-v3|`f7ebf65+d177d1a8c1`|2a2e0d678c|1|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-v3';node tests/voluntary-actions.cjs`|
+|12:18:09–12:18:44|journey-v3|`f7ebf65+d177d1a8c1`|2a2e0d678c|0|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-v3';node tests/voluntary.cjs`|
+|12:18:23–12:19:32|old-regress|`f7ebf65+d177d1a8c1`|2a2e0d678c|1|`$env:DIALOG_EVIDENCE='../outputs/flow427/old-regress';node tests/major-dialog-regressions.cjs`|
+|12:18:23–12:18:47|old-dialog|`f7ebf65+d177d1a8c1`|2a2e0d678c|1|`$env:DIALOG_EVIDENCE='../outputs/flow427/old-dialog'; node tests/major-dialog.cjs`|
+|12:20:36–12:20:45|actions-v4|`f7ebf65+d177d1a8c1`|ab6fd8bff8|0|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-v4';node tests/voluntary-actions.cjs`|
+|12:21:17–12:21:34|dialog-return|`f7ebf65+e5c3a8010c`|ab6fd8bff8|1|`$env:DIALOG_EVIDENCE='../outputs/flow427/dialog-return'; node tests/major-dialog.cjs`|
+|12:21:54–12:21:55|compile-v5|`f7ebf65+4df24efc48`|575232dc70|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:21:56–12:22:23|dialog-v5|`f7ebf65+591415fa4b`|1f6e928cc9|1|`$env:DIALOG_EVIDENCE='../outputs/flow427/dialog-v5'; node tests/major-dialog.cjs`|
+|12:22:40–12:22:42|compile-v6|`f7ebf65+43eb62802c`|1f6e928cc9|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:22:42–12:23:35|dialog-v6|`f7ebf65+1f8456c837`|1f6e928cc9|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/dialog-v6'; node tests/major-dialog.cjs`|
+|12:23:02–12:23:03|red-android|`f7ebf65+e6fd402c9b`|1f6e928cc9|1|`node --test mobile/tests/release.test.mjs`|
+|12:23:19–12:23:20|android-version|`f7ebf65+01157cb385`|1f6e928cc9|0|`node --test mobile/tests/release.test.mjs`|
+|12:23:44–12:24:24|regress-v6|`f7ebf65+01157cb385`|1f6e928cc9|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/regress-v6';node tests/major-dialog-regressions.cjs`|
+|12:24:24–12:25:01|recommend-v6|`f7ebf65+01157cb385`|1f6e928cc9|0|`node tests/recommend.cjs`|
+|12:25:02–12:25:05|manual-v6|`f7ebf65+01157cb385`|7a51553fea|0|`node tests/mock-choice.cjs`|
+|12:25:05–12:25:31|cold-v6|`f7ebf65+01157cb385`|7a51553fea|0|`$env:SITE_ROOT='dist';$env:BROWSER_CHANNEL='chrome';node tests/e2e/ui/instant-home.cjs`|
+|12:25:26–12:25:39|red-position|`f7ebf65+01157cb385`|7a51553fea|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-position';node tests/voluntary-actions.cjs`|
+|12:26:02–12:26:06|red-reference-entry|`f7ebf65+01157cb385`|8c1358ab50|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-reference-entry';node tests/voluntary.cjs`|
+|12:27:44–12:27:45|compile-v7|`f7ebf65+d2bc435de0`|6721023751|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:27:45–12:27:58|actions-v7|`f7ebf65+3715e4975e`|3071c3a7ad|0|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-v7';node tests/voluntary-actions.cjs`|
+|12:27:59–12:28:19|journey-v7|`f7ebf65+3715e4975e`|3071c3a7ad|0|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-v7';node tests/voluntary.cjs`|
+|12:28:29–12:28:42|mirror-v7|`f7ebf65+3715e4975e`|3071c3a7ad|0|`node scripts/build/public-mirror.mjs --check`|
+|12:30:01–12:30:25|android-assets-v7|`857b988+e69de29bb2`|1dee17ac2b|0|`Set-Location -LiteralPath mobile; npm.cmd run sync:android; if(!$LASTEXITCODE){npm.cmd test}`|
+|12:30:25–12:30:36|quick-candidate|`857b988+d31c0334fd`|—|0|`node node_modules/typescript/bin/tsc --noEmit; if(!$LASTEXITCODE){node scripts/test/architecture.mjs}; if(!$LASTEXITCODE){node node_modules/vitest/vitest.mjs run tests/unit/admissions}`|
+|12:32:44–12:32:45|red-mock-dom|`857b988+e69de29bb2`|—|1|`$env:SITE_ROOT='dist';$env:BROWSER_CHANNEL='chrome';node tests/e2e/ui/major-schools.cjs`|
+|12:32:54–12:33:27|mock-dom-green|`857b988+2b5ac21268`|—|0|`$env:SITE_ROOT='dist';$env:BROWSER_CHANNEL='chrome';node tests/e2e/ui/major-schools.cjs`|
+|12:33:27–12:34:06|recommend-candidate|`857b988+2b5ac21268`|—|0|`node tests/recommend.cjs`|
+|12:34:07–12:35:03|dialog-candidate|`857b988+2b5ac21268`|—|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/dialog-candidate';node tests/major-dialog.cjs`|
+|12:35:04–12:35:46|regress-candidate|`857b988+6441388252`|—|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/regress-candidate';node tests/major-dialog-regressions.cjs`|
+|12:35:41–12:36:13|red-review|`857b988+f351fd8b5a`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-review';node tests/voluntary-actions.cjs`|
+|12:36:48–12:36:48|red-196-limits|`857b988+4f09d486f7`|—|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:36:49–12:37:24|red-195-196|`857b988+4f09d486f7`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-195-196';node tests/voluntary-actions.cjs`|
+|12:39:02–12:39:47|red-review-short|`857b988+bf7005b9cb`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-review-short';node tests/voluntary-actions.cjs`|
+|12:39:48–12:39:48|unit-limits|`857b988+6466624924`|—|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:40:16–12:40:17|compile-r1|`857b988+30bde9d436`|—|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:40:18–12:40:54|actions-r1|`857b988+3388d6ff57`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-r1';node tests/voluntary-actions.cjs`|
+|12:40:54–12:41:15|journey-r1|`857b988+3388d6ff57`|—|0|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-r1';node tests/voluntary.cjs`|
+|12:41:18–12:41:56|red-android-result|`857b988+1ced1c77b4`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-android-result';node tests/voluntary-actions.cjs`|
+|12:45:09–12:45:09|red-conflict-names|`857b988+5c0295c486`|—|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:45:10–12:45:48|red-185-shifted|`857b988+5c0295c486`|—|1|`$env:SHEET_EVIDENCE='../outputs/flow427/red-185-shifted';node tests/voluntary-actions.cjs`|
+|12:45:28–12:45:28|red-old-id-only|`857b988+6fbdba4e28`|—|1|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts`|
+|12:46:41–12:46:42|compile-r2|`857b988+73b4ea7fa4`|—|0|`node scripts/build-simulation.mjs; if(!$LASTEXITCODE){foreach($f in @('site-shell.js','index.html','admissions.js')){Copy-Item -LiteralPath $f -Destination ('dist/'+$f)};node node_modules/typescript/bin/tsc --noEmit}`|
+|12:46:42–12:46:43|unit-r2|`857b988+30fcd270ab`|—|0|`node node_modules/vitest/vitest.mjs run tests/unit/admissions/voluntary.test.ts tests/unit/admissions/major-selection.test.ts; if(!$LASTEXITCODE){node node_modules/typescript/bin/tsc --noEmit}`|
+|12:46:44–12:47:23|actions-r2|`857b988+30fcd270ab`|—|0|`$env:SHEET_EVIDENCE='../outputs/flow427/actions-r2';node tests/voluntary-actions.cjs`|
+|12:47:23–12:47:42|journey-r2|`857b988+30fcd270ab`|—|0|`$env:SHEET_EVIDENCE='../outputs/flow427/journey-r2';node tests/voluntary.cjs`|
+|12:47:43–12:48:35|dialog-r2|`857b988+30fcd270ab`|—|0|`$env:DIALOG_EVIDENCE='../outputs/flow427/dialog-r2';node tests/major-dialog.cjs`|
+|12:47:51–12:47:53|mirror-r2|`857b988+30fcd270ab`|—|0|`node scripts/build/public-mirror.mjs --check`|
+|12:47:53–12:48:03|quick-r2|`857b988+30fcd270ab`|—|0|`node node_modules/typescript/bin/tsc --noEmit; if(!$LASTEXITCODE){node scripts/test/architecture.mjs}; if(!$LASTEXITCODE){node node_modules/vitest/vitest.mjs run tests/unit/admissions}`|
+|12:48:03–12:48:20|android-assets-r2|`857b988+30fcd270ab`|—|0|`Set-Location -LiteralPath mobile; npm.cmd run sync:android; if(!$LASTEXITCODE){npm.cmd test}`|

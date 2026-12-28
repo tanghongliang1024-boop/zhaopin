@@ -301,7 +301,7 @@
       if(!sheet?.isConnected)return;
       disposeSheet?.();
       disposeSheet=GaojiuVoluntary.mount(sheet,{state,context,plan,list,plans:plans(),catalog,schoolById,majorById,
-        compatible:canAdd||!plan,ready,commit,exportPlan:()=>{if(!current())return stale;exportPlan();return ui.error?ui.notice:'';},
+        compatible:canAdd||!plan,ready,commit,exportPlan:notify=>{if(!current())return stale;exportPlan(notify);return ui.notice;},
         place:slot=>{if(!current())return stale;options.place=slot;location.hash='admissions/plans';return '';},
         manage:op=>{
           if(!current()||JSON.stringify(plansState())!==originalBook)return stale;
@@ -348,13 +348,7 @@
           };
         }
       },
-      commit,
-      add:entry=>{
-        if(!canAdd||!current()){
-          ui.notice=stale;ui.error=true;render();return;
-        }
-        appendChoice(entry);
-      }
+      commit
     };
     disposeRecommendations=GaojiuSimulation.mountRecommendations(host,mountOptions);
     function commit(next,active){
@@ -434,13 +428,8 @@
   function appendChoice(choice,form){
     if(!sameTarget()){ui.notice='目标方案已更新，请重新选择。';ui.error=true;render();return;}
       const plan=currentPlan(plansState()),list=entries(plan);
-      if(!choice.planId&&list.length>=200){ui.notice='单个意向方案最多整理 200 项，请建立另一个方案。';ui.error=true;updateStatus();return;}
-      if(choice.planId){
-        const error=GaojiuSimulation.planLimit(plan,[...list,choice],choice);
-        if(error){ui.notice=error;ui.error=true;updateStatus();return;}
-        const adjustment=list.find(e=>e.planId&&e.schoolId===choice.schoolId&&e.groupCode===choice.groupCode)?.adjustment;
-        if(adjustment)choice={...choice,adjustment};
-      }
+      const error=GaojiuSimulation.planLimit(plan,[...list,choice],choice);
+      if(error){ui.notice=error;ui.error=true;updateStatus();return;}
       if(GaojiuSimulation.duplicate(list,choice)){ui.notice='当前方案已包含相同院校、专业和专业组，请直接编辑现有条目。';ui.error=true;updateStatus();return;}
       changePlan(plan=>{plan.entries||={};const entryId=id();plan.entries[entryId]={id:entryId,...choice,order:list.length?Number(list[list.length-1].order)+1:0};ui.pickSchool='';ui.pickMajor='';},'意向已加入当前方案。',form);
   }
@@ -456,7 +445,8 @@
     const old=root.querySelector('.ad-status');if(old)old.outerHTML=status();
   }
   function id() {return typeof crypto.randomUUID==='function'?crypto.randomUUID():'plan-'+Date.now()+'-'+Math.random().toString(36).slice(2);}
-  function exportPlan() {
+  let exportSerial=0;
+  function exportPlan(notify) {
     if(!sameTarget()){ui.notice='当前方案已更新，请重新核对后导出。';ui.error=true;render();return;}
     const plan=currentPlan(plansState());if(!plan)return;
     const csvCell=value=>{let s=String(value??'');if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
@@ -464,8 +454,17 @@
     let i=0;
     for(const group of GaojiuSimulation.sheetGroups(entries(plan),!!GaojiuSimulation.sheetRules(plan)))group.items.forEach((entry,index)=>{const school=schoolById(entry.schoolId),major=majorById(entry.majorId);rows.push([plan.name,plan.province,plan.year,++i,school?.name||entry.schoolId,entry.planMajor||(major?majorTitle(major):'待确定'),entry.groupCode||'待核验',entry.note||'',entry.adjustment||'未选择',safeUrl(school?.admissionsUrl),'意向草稿；请在数据查询与官方发布中核对招生计划、位次及组内专业，院校专业组合待核验',(group.reserve?'备选':'志愿')+group.position,index+1]);});
     const blob=new Blob(['\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='高就-'+String(plan.name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,50)+'-'+plan.year+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    ui.notice='志愿草表已导出。';ui.error=false;updateStatus();
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='高就-'+String(plan.name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,50)+'-'+plan.year+'.csv';
+    const serial=++exportSerial;
+    const view=root.querySelector('.vs-nav'),owner=window.GaojiuChoices.status?.(keys.plans)?.owner;
+    a.addEventListener('gaojiu:download-result',event=>{
+      if(serial!==exportSerial||!view?.isConnected||owner!==window.GaojiuChoices.status?.(keys.plans)?.owner||plan.id!==ui.planId||!sameTarget())return;
+      ui.error=event.detail==='error';
+      ui.notice=ui.error?'志愿草表保存失败。':event.detail==='saved'?'志愿草表已保存。':'已取消保存。';
+      updateStatus();notify?.(ui.notice);
+    },{once:true});
+    ui.notice='已发起导出，请在设备上确认文件。';ui.error=false;updateStatus();
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   root.addEventListener('submit',event=>{
     const form=event.target;if(!(form instanceof HTMLFormElement))return;event.preventDefault();
@@ -511,6 +510,11 @@
       if(current.planId&&changedField(form,'groupCode')){ui.error=true;ui.notice='计划专业组由原表确定。';updateStatus();return;}
       if(changedField(form,'groupCode')&&GaojiuSimulation.duplicate(list,{...current,groupCode:clean(fd.get('groupCode'),40)})){
         ui.notice='修改后与已有志愿重复，请核对专业组代码。';ui.error=true;updateStatus();return;
+      }
+      if(changedField(form,'groupCode')){
+        const changed={...current,groupCode:clean(fd.get('groupCode'),40)};
+        const error=GaojiuSimulation.planLimit(currentPlan(plansState()),list.map(e=>e===current?changed:e),changed);
+        if(error){ui.notice=error;ui.error=true;updateStatus();return;}
       }
       changePlan(plan=>{const e=plan.entries?.[entryId];if(e){if(changedField(form,'groupCode'))e.groupCode=clean(fd.get('groupCode'),40);if(changedField(form,'note'))e.note=clean(fd.get('note'),600);}},'专业组代码与核验笔记已保存。',form);
     }
@@ -619,6 +623,7 @@
     }
     if(event.detail?.ownerChanged){displayedPlan='';displayedTarget='';recommendationState=null;ui.sheet=null;ui.notice='';ui.error=false;ui.pickSchool='';ui.pickMajor='';ui.planId='';ui.drafts.clear();}
     else if(ui.drafts.size){ui.notice='账号资料有更新，正在编辑的内容已保留。';ui.error=false;}
+    else if(!event.detail?.keys||event.detail.keys.includes(keys.plans))ui.planId=plansState().activeId||'';
     if(ui.planId && !plansState().plans?.[ui.planId]){ui.planId='';ui.drafts.clear();ui.notice='该方案已在其他设备删除。';ui.error=false;}
     if(!root.hidden&&(!event.detail?.keys||event.detail.keys.some(k=>Object.values(keys).includes(k))))render();
   });

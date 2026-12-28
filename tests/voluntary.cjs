@@ -41,6 +41,8 @@ async function run(browser,width,height){
    const control=page.locator('.rec-expand[data-group="'+code+'"]');
    const card=page.locator('.rec-card').filter({has:control});
    if(code==='213'){
+     await control.evaluate(b=>b.scrollIntoView({block:'center'}));
+     await visible(control,'首次可填专业入口');
      await shot('00-trigger');
      assert.equal(await control.innerText(),'可填专业(1)');
      assert.match(await card.locator('h3').innerText(),/武汉大学中外合作\s*\[213\s*组\]/);
@@ -66,6 +68,7 @@ async function run(browser,width,height){
   assert.equal(await btn(nav,'模拟填报').getAttribute('aria-pressed'),'true');
   const chosen=page.locator('.rec-expand[data-group="213"]');
   assert.equal(await chosen.innerText(),'志愿1·已选1');
+  await visible(chosen,'已选原位按钮');
   await chosen.click();await btn(dialog,'专业1').waitFor();
   const reset=btn(dialog,'重置志愿'),submit=btn(dialog,'保存志愿');
   assert.ok(await reset.isEnabled()&&await submit.isDisabled(),'重开后应允许重置且不可直接保存');

@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {sheetGroups,changeSheet,assignSlot,unitKey,sheetRules} from '../../../src/modules/admissions/domain/voluntary.ts';
-import {editGroup,planLimit,type SelectionEntry} from '../../../src/modules/admissions/domain/major-selection.ts';
+import {conflictedUnits,editGroup,planLimit,type SelectionEntry} from '../../../src/modules/admissions/domain/major-selection.ts';
 
 const hn={province:'湖南',year:'2026',batch:'本科批',examType:'普通类'};
 const row=(id:string,groupCode:string,schoolId='whu'):SelectionEntry=>({
@@ -178,4 +178,27 @@ describe('同组来源行序变化 #185',()=>{
      expect(editGroup(hn,[ref],[e],[e.planId],'服从').next).toEqual([ref,e]);
    }
  });
+});
+
+it('已占用的未编号手填与编号组共享 45 个位置，旧超额允许减项',()=>{
+  const rows=Array.from({length:44},(_,i)=>row(String(i),String(400+i)));
+  const manual={schoolId:'x',groupCode:'',majorId:'',note:'手填',id:'manual'};
+  const full=[...rows,manual];
+  expect(planLimit(hn,full,manual)).toBe('');
+  expect(planLimit(hn,[...full,a],a)).toMatch(/45/);
+  expect(planLimit(hn,[...full,{...manual,id:'other'}],manual)).toMatch(/45/);
+  expect(planLimit(hn,[...full,{...a,reserve:true}],a)).toBe('');
+  expect(editGroup(hn,[...full,a,b],[a],[],'').next).toEqual([...full,b]);
+  const six=Array.from({length:6},(_,i)=>row('same'+i,'107'));
+  expect(planLimit(hn,[...six,{...manual,groupCode:'107',schoolId:'whu'}],b)).toMatch(/6/);
+});
+
+it('换行号的同名计划待核，不妨碍两个已核同名方向或外校及别组',()=>{
+  const prior={...a,planId:'old-75',planMajor:'药学(中外合作办学)'};
+  const current={...prior,planId:'current-74'};
+  expect([...conflictedUnits([prior],[current])]).toEqual([unitKey(current)]);
+  expect([...conflictedUnits([prior],[prior,current])]).toEqual([]);
+  expect([...conflictedUnits([prior],[{...current,schoolId:'not-whu'}, {...current,groupCode:'210'}])]).toEqual([]);
+  expect([...conflictedUnits([prior],[{...current,planMajor:'药学'}])]).toEqual([]);
+  expect([...conflictedUnits([prior],[{...current,planId:'old-75',planMajor:'药学'}])]).toEqual([unitKey(current)]);
 });

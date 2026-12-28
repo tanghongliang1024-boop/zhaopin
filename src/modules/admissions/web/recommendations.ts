@@ -4,9 +4,9 @@ export * from '../domain/simulation';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
 import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type MajorGroup} from './major-dialog.ts';
-import {unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
+import {groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
 export {unitKey,sheetGroups,sheetRules,stepChoice} from '../domain/voluntary.ts';
-import {changedPlan,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
+import {changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {planLimit} from '../domain/major-selection.ts';
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
@@ -14,7 +14,7 @@ type Matched=ReturnType<typeof recommend>['items'][number];
 export type SheetCatalog={
   open:(entry:Entry,trigger:HTMLButtonElement)=>boolean;
   lookup:(entry:Entry)=>{item:Matched;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
-    warning:string;proof:()=>HTMLElement}|undefined;
+    warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:(plan:Fact,year:number)=>Promise<ReturnType<typeof majorYear>>;
 };
 type Options={
@@ -37,7 +37,6 @@ type Options={
   canAdd:boolean;
   createOnSave?:boolean;
   commit?:(next:Entry[],target:Entry)=>string;
-  add:(entry:Entry)=>void;
 };
 function uniqueIndex(items:Directory[]){
   const map=new Map<string,string>();
@@ -244,20 +243,28 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(placed&&o.place&&!selectedByKey.has(unitKey(entry)))Object.assign(entry,{reserve:o.place.reserve,sheetPosition:o.place.position});
       return entry;
     }
+    const byId=new Map<string,Item[]>();
+    if(canAdd)for(const item of items){
+      const id=item.plan.id;
+      if(id){if(!byId.has(id))byId.set(id,[]);byId.get(id)!.push(item)}
+    }
+    const conflicts=canAdd&&o.entries.some(e=>e.planId)?conflictedUnits(o.entries,items.map(asEntry)):new Set<string>();
     if(canAdd){
       let high=0,unknown=0;
       const checks:{label:string;band:string}[]=[];
-      for(const entry of o.entries){
-        const found=items.filter(item=>duplicate([entry],asEntry(item))&&!changedPlan(entry,asEntry(item)));
-        const match=entry.schoolId&&(entry.majorId||entry.planId)&&found.length===1 ? found[0] : undefined;
-        const label=[directory.get(entry.schoolId)?.name||'院校待核',entry.groupCode?entry.groupCode+' 组':'未列组号',entry.planMajor||catalog.get(entry.majorId)?.name||'专业待核'].join(' · ');
-        checks.push({label,band:match?.band||'待核'});
-        if(!match||match.band==='待核')unknown++;
-        else if(match.band==='高风险')high++;
+      for(const group of units){
+        if(group.reserve)continue;
+        const band=groupBand(group.items.map(entry=>match(entry)?.band||'待核'));
+        for(const entry of group.items){
+          const label=[directory.get(entry.schoolId)?.name||'院校待核',entry.groupCode?entry.groupCode+' 组':'未列组号',entry.planMajor||catalog.get(entry.majorId)?.name||'专业待核'].join(' · ');
+          checks.push({label,band});
+          if(band==='待核')unknown++;
+          else if(band==='高风险')high++;
+        }
       }
       const diagnose=()=>{
         const box=popup('防掉档诊断');
-        box.append(node('p','仅检查当前分差分档及计划匹配，不判断资格、调剂、退档或录取概率。'));
+        box.append(node('p','仅检查主表分差分档及计划匹配，不判断资格、调剂、退档或录取概率。备选区不参与诊断。'));
         if(!checks.length)box.append(node('p','志愿表为空，请先加入专业。'));
         else if(!checks.some(c=>c.band==='保'))box.append(node('strong','暂无保底 · 可在保底档核对专业和院校。'));
         const ul=node('ol');
@@ -403,12 +410,28 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const entry=asEntry(item);
         const linked=entry.schoolId&&entry.planId;
         const exists=linked&&duplicate(o.entries,entry);
-        const changed=exists&&o.entries.some(e=>changedPlan(e,entry));
+        const key=unitKey(entry),anchor=selectedByKey.get(key);
+        const changed=conflicts.has(key);
+        const adjustment=anchor?.items.find(e=>e.planId&&e.adjustment)?.adjustment;
+        if(adjustment)entry.adjustment=adjustment;
+        const placement=placed&&o.place&&!anchor?{...o.place,key}:undefined;
+        function prepare(){
+          const next=keepPositions(o.entries,[...o.entries,entry],fixed);
+          const error=planLimit(profile,next,entry);
+          return error?{error,next}:assignSlot(o.entries,next,fixed,placement);
+        }
         const add=button(!linked?'目录未唯一对应，请手动核对':changed?'计划已变更':exists?'已加入':'加入志愿表',()=>{
-          if(!signal.aborted)o.add(entry);
+          if(signal.aborted||!o.commit||changed||exists||!linked)return;
+          const result=prepare();
+          const error=result.error||o.commit(result.next,entry);
+          if(error){
+            part.querySelector('[role=alert]')?.remove();
+            const alert=node('p',error,'rec-warning');alert.setAttribute('role','alert');part.append(alert);
+            alert.scrollIntoView({block:'center'});
+          }
         });
-        const reason=linked&&!exists?planLimit(profile,[...o.entries,entry],entry):'';
-        add.disabled=!linked||!!exists||!!reason;
+        const reason=linked&&!exists&&!changed?prepare().error:'';
+        add.disabled=!linked||!!exists||changed||!!reason||!o.commit;
         if(reason)part.append(node('p',reason,'rec-warning'));
         part.append(add);
       }
@@ -460,7 +483,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
-      openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,
+      openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,
         rank:myRank,points,
         readonly:reference?'历史演练仅供浏览，不会写入当年志愿表。':!o.commit||(!canAdd&&!createOnSave)?'切换到同省同年的志愿表后可加入。':'',
         newPlan:createOnSave,commit:(next,selected)=>{
@@ -550,9 +573,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         toggle.setAttribute('aria-haspopup','dialog');
         toggle.setAttribute('aria-expanded','false');
         toggle.dataset.group=plan.groupCode||'';
-        if(!reference&&!n&&rows.some(i=>duplicate(o.entries,asEntry(i)))){
-          const changed=rows.some(i=>o.entries.some(e=>changedPlan(e,asEntry(i))));
-          el.append(node('span',changed?'计划已变更':'已加入','rec-picked'));
+        if(!reference){
+          if(rows.some(i=>conflicts.has(unitKey(asEntry(i)))))el.append(node('span','计划已变更','rec-picked'));
+          else if(!n&&rows.some(i=>duplicate(o.entries,asEntry(i))))el.append(node('span','已加入','rec-picked'));
         }
         el.append(toggle);
       }
@@ -615,11 +638,6 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }
     const byGroup=new Map<Item,Item[]>();
     for(const group of schoolCards(items))for(const item of group)byGroup.set(item,group);
-    const byId=new Map<string,Item[]>();
-    if(canAdd)for(const item of items){
-      const id=item.plan.id;
-      if(id){if(!byId.has(id))byId.set(id,[]);byId.get(id)!.push(item)}
-    }
     function match(entry:Entry){
       const hits=entry.planId&&byId.get(entry.planId);
       const found=hits&&hits.length===1?hits[0]:undefined;
@@ -630,7 +648,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const hit=match(entry);
       const group=hit&&byGroup.get(hit);
       if(!group)return false;
-      launch(group,items,trigger,true);
+      // A card may collect unrelated directions without a group number. A saved
+      // sheet row in that case owns exactly one plan, including on reset.
+      launch(hit.plan.groupCode?group:[hit],items,trigger,true);
       return true;
     }
     if(canAdd)o.bindEditor?.(open);
@@ -641,7 +661,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         if(!item)return;
         const extra=majorFacts(item.plan);
         return {item,extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
-          warning:extra.notice||admissionWarning(item.plan)||'',proof:()=>planProof(item)};
+          warning:extra.notice||admissionWarning(item.plan)||'',sourceNote:asEntry(item).note,proof:()=>planProof(item)};
       },async history(plan,y){
         const hist=await loadHistory(String(y));
         return majorYear(plan,y,hist.records,points,myRank,score);

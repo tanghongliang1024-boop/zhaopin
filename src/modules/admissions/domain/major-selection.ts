@@ -1,6 +1,6 @@
 import {duplicate,majorHistory,type Fact,type Candidate} from './simulation.ts';
 
-import {unitKey,sheetRules} from './voluntary.ts';
+import {sheetGroups,sheetRules,unitKey} from './voluntary.ts';
 
 export type Adjustment=''|'服从'|'不服从';
 export type SelectionEntry={
@@ -34,17 +34,45 @@ export function changedPlan(saved:SelectionEntry,offered:SelectionEntry){
     (!saved.planMajor?.trim()||saved.planMajor.trim()!==offered.planMajor?.trim());
 }
 
+export function conflictedUnits(stored:readonly SelectionEntry[],offered:readonly SelectionEntry[]){
+  // Check the full catalogue before filtering. Two live directions may share
+  // a name. A retired ID with a same-name replacement needs manual review.
+  const byGroup=new Map<string,SelectionEntry[]>();
+  const key=(e:SelectionEntry)=>JSON.stringify([e.schoolId,(e.groupCode||'').trim()]);
+  for(const row of stored){
+    if(!row.planId)continue;
+    const group=key(row);
+    if(!byGroup.has(group))byGroup.set(group,[]);
+    byGroup.get(group)!.push(row);
+  }
+  const conflicts=new Set<string>();
+  const current=new Map<string,Set<string>>();
+  const candidates:SelectionEntry[]=[];
+  for(const row of offered){
+    const group=key(row);
+    if(!row.planId||!byGroup.has(group))continue;
+    candidates.push(row);
+    if(!current.has(group))current.set(group,new Set());
+    current.get(group)!.add(row.planId);
+  }
+  for(const row of candidates){
+    const group=key(row);
+    const clash=byGroup.get(group)!.some(saved=>changedPlan(saved,row)||
+      (!current.get(group)!.has(saved.planId!)&&!!saved.planMajor?.trim()&&saved.planMajor.trim()===row.planMajor?.trim()));
+    if(clash)conflicts.add(unitKey(row));
+  }
+  return conflicts;
+}
+
 export function planLimit(profile:Profile,entries:readonly SelectionEntry[],target:SelectionEntry){
   const fixed=sheetRules(profile);
   const planned=fixed&&entries.every(e=>e.planId&&e.groupCode?.trim());
   if(!planned&&entries.length>200)return '单个意向方案最多整理 200 项，请建立另一个方案。';
-  if(hunanGroup(profile,target.groupCode)){
-    const numbered=entries.filter(e=>e.groupCode?.trim());
-    const main=new Set<string>(),reserve=new Set<string>();
-    for(const e of numbered)(e.reserve&&fixed?reserve:main).add(unitKey(e));
-    if(main.size>45)return '湖南本科批普通志愿最多 45 个院校专业组。';
-    if(reserve.size>10)return '模拟备选区最多放置 10 个院校专业组。';
-    if(numbered.filter(e=>sameGroup(e,target)&&!!(e.majorId||e.planId)).length>6)
+  if(fixed){
+    const groups=sheetGroups(entries,true);
+    if(groups.filter(g=>!g.reserve).length>fixed.primary)return '湖南本科批普通志愿最多 45 个院校专业组。';
+    if(groups.filter(g=>g.reserve).length>fixed.reserve)return '模拟备选区最多放置 10 个院校专业组。';
+    if(target.groupCode?.trim()&&entries.filter(e=>sameGroup(e,target)).length>fixed.perGroup)
       return '同一院校专业组最多选择 6 个专业，请先取消一项。';
   }
   return '';
@@ -62,7 +90,7 @@ export function groupDraft(stored:readonly SelectionEntry[],offered:readonly Sel
     if(e.planId&&visible.has(e.planId)&&!changedPlan(e,visible.get(e.planId)!)){
       initial.push(e.planId);
       positions.push(initial.length+others);
-    }else if(target.groupCode&&(e.planId||e.majorId))others++;
+    }else if(target.groupCode)others++;
   }
   return {initial,positions,others};
 }
