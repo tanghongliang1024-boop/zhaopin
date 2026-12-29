@@ -283,14 +283,19 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const box=doc.createElement('dialog');
       box.className='rec-popup';
       box.setAttribute('aria-label',title);
-      const close=button('关闭',()=>box.close());
-      const head=node('header');head.append(node('h3',title),close);
-      box.append(head);host.append(box);
-      box.addEventListener('close',()=>{
+      // The native close event is queued. Reposition the opener as soon as the list becomes interactive.
+      const finish=()=>{
+        if(!box.isConnected)return;
         box.remove();
         if(origin instanceof HTMLElement&&origin.matches('.rec-major button')&&
             (doc.activeElement===doc.body||doc.activeElement===origin))restoreResultFocus(origin);
-      },{once:true});
+      };
+      const dismiss=()=>{box.close();finish()};
+      const close=button('关闭',dismiss);
+      const head=node('header');head.append(node('h3',title),close);
+      box.append(head);host.append(box);
+      box.addEventListener('cancel',event=>{event.preventDefault();dismiss()});
+      box.addEventListener('close',finish,{once:true});
       box.showModal();
       return box;
     }
@@ -868,11 +873,15 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     let visible=new Map<Item,HTMLElement>();
     function restoreResultFocus(origin:HTMLElement){
       if(signal.aborted||!count.isConnected)return;
-      focusVisible(list.contains(origin)?origin:count);
+      const target=list.contains(origin)?origin:count;
+      focusVisible(target);
+      if(target===origin&&doc.activeElement===origin)followWhileLoading(origin,'focus');
     }
     function focusVisible(target:HTMLElement){
       target.focus({preventScroll:true});
-      if(doc.activeElement!==target)return;
+      if(doc.activeElement===target)reveal(target);
+    }
+    function reveal(target:HTMLElement){
       const r=target.getBoundingClientRect();
       if([r.top+3,r.bottom-3].some(y=>!target.contains(doc.elementFromPoint(r.left+r.width/2,y)))){
         target.scrollIntoView({block:'center',behavior:'instant'});
@@ -890,20 +899,19 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         heading.scrollIntoView({block:'center',behavior:'instant'});
       }
     });
-    // While the first receipt is on screen, older admission rows above it can still resize.
-    // A Tab into the receipt still needs protection. Respect other focus and scrolling until it returns.
-    function followReceipt(receipt:HTMLElement){
+    // Earlier-year rows may still resize above the receipt or a restored card control.
+    // Never refocus a control when the reader has already moved on.
+    let focusWatch:AbortController|undefined;
+    function followWhileLoading(target:HTMLElement,kind:'receipt'|'focus'){
+      const receipt=kind==='receipt';
+      if(!receipt)focusWatch?.abort();
       if(!list.querySelector('.rec-fetch'))return;
       const stop=new AbortController();
+      if(!receipt)focusWatch=stop;
       let following=true;
       const observer=new MutationObserver(()=>{
-        if(!list.contains(receipt)||notice!==receipt){stop.abort();return}
-        if(following){
-          const r=receipt.getBoundingClientRect(),x=r.left+r.width/2;
-          if([r.top+3,r.bottom-3].some(y=>!receipt.contains(doc.elementFromPoint(x,y)))){
-            receipt.scrollIntoView({block:'center',behavior:'instant'});
-          }
-        }
+        if(!list.contains(target)||(receipt?notice!==target:doc.activeElement!==target)){stop.abort();return}
+        if(following)reveal(target);
         if(!list.querySelector('.rec-fetch'))stop.abort();
       });
       const done=()=>stop.abort();
@@ -913,12 +921,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       },{once:true});
       signal.addEventListener('abort',done,{once:true});
       const options={capture:true,passive:true,signal:stop.signal};
-      const leave=()=>{following=false};
+      const leave=()=>{following=false;if(!receipt)stop.abort()};
       for(const event of ['pointerdown','wheel','touchmove'])doc.addEventListener(event,leave,options);
       doc.addEventListener('keydown',e=>{
         if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))leave();
       },options);
-      doc.addEventListener('focusin',()=>{following=receipt.contains(doc.activeElement)},options);
+      if(receipt)doc.addEventListener('focusin',()=>{following=target.contains(doc.activeElement)},options);
+      else target.addEventListener('blur',done,options);
       observer.observe(list,{childList:true,subtree:true});
     }
     function draw(reorder=false){
@@ -975,7 +984,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         if(focused&&active instanceof HTMLElement)active.focus({preventScroll:true});
         else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
         if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
-        if(firstRender)followReceipt(notice);
+        if(firstRender)followWhileLoading(notice,'receipt');
       }
       if(cards.length>limit)list.append(more);
       if(keep)restoreResultFocus(keep);

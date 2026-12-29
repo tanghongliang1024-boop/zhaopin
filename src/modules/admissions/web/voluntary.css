@@ -28,6 +28,13 @@
 .vs-plans .ad-recommend .rec-card>.rec-expand:enabled:hover{background:#e96307;color:white}
 .ad .vs-sheet{background:white;padding:16px 20px 32px;min-width:0;overflow-wrap:anywhere}
 .vs-sheet:empty{display:none}
+/* Reserve the sticky tabs and phone navigation when Tab or Shift+Tab scrolls a sheet control into view. */
+.vs-sheet :is(.vs-tools,.vs-summary,.vs-content) :is(button,a,summary,input){
+  scroll-margin-block:calc(var(--vs-nav) + 8px) var(--vs-control-end,8px)
+}
+@media(max-width:760px){
+  .vs-sheet{--vs-control-end:calc(72px + env(safe-area-inset-bottom))}
+}
 .vs-tools,.vs-actions,.vs-info,.vs-heading,.vs-row-tools,.vs-switcher,.vs-tip,.vs-labels,.vs-facts,.vs-major,.vs-empty{display:flex;align-items:center}
 .vs-tools{justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
 .vs-sheet .vs-switcher{border-radius:6px;border:1px solid #e5e5e5;background:#fafafa}

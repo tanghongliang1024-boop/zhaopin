@@ -188,5 +188,8 @@ async function run(browser,width,height){
 }
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
- try{for(const [w,h] of [[1280,820],[375,812],[320,640]])await run(browser,w,h)}finally{await browser.close()}
+ try{
+  for(const [w,h] of [[1280,820],[375,812],[320,640]])await run(browser,w,h);
+  await require('./voluntary-keyboard.cjs')(browser);
+ }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
