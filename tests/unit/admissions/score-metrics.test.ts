@@ -1,0 +1,80 @@
+import {describe,expect,it} from 'vitest';
+import {majorYear} from '../../../src/modules/admissions/domain/major-selection.ts';
+import {recommend,type Fact} from '../../../src/modules/admissions/domain/simulation.ts';
+
+const base={province:'湖南',category:'物理类',year:2026};
+const profile={province:'湖南',year:'2026',track:'新高考选科',subjects:['物理','化学','生物'],score:'600'};
+const plan:Fact={...base,type:'plan',level:'major',batch:'本科批（普通）',groupCode:'213',
+  schoolName:'武汉大学',schoolCode:'10486',majorName:'药学(中外合作办学)',admissionType:'中外合作办学',subjectRequirements:'物理+化学',planCount:2};
+const line:Fact={...base,type:'admission',level:'group',batch:'本科批',groupCode:'213',schoolCode:'4201',
+  schoolName:'武汉大学',groupName:'第213组(中外合作办学或国际项目)',round:'第一次投档',minScore:606};
+const point=(score:number,count:number,cumulative:number,year=2026,batch='普通高考'):Fact=>
+  ({...base,year,type:'rank',batch,score,count,cumulative});
+const mine=point(600,493,18876),six=point(606,472,16047),high=point(653,148,2661);
+const nothing={score:null,rank:null,gap:null,equivalent:null,delta:null};
+const admission={...plan,type:'admission',minScore:606};
+const major=(history:Fact[],current:Fact[]=[mine,six])=>majorYear(plan,2026,history,current,18876,600);
+const rec=(points:Fact[],rank?:string,record=line)=>recommend({...profile,...(rank?{rank}:{})},[plan,record,...points]).items[0]!;
+describe('组投档与专业录取分别计算五项，湖南省考试院 2026 物理类分段行 92/98',()=>{
+  it('213 组 606 对照 600，最低位次减我的位次，等效分减我的分数',()=>{
+    expect(rec([six,mine])).toMatchObject({lineRank:16047,rankDelta:-2829,
+      metrics:{year:2026,score:606,rank:16047,gap:-2829,equivalent:606,delta:6}});
+    expect(rec([six,mine],'18500').metrics).toMatchObject({gap:-2453,delta:6});
+    expect(rec([six,mine],'1').metrics).toMatchObject({rank:16047,gap:null,equivalent:606,delta:null});
+  });
+  it('同分同位、靠后和低分保留零及正负方向，有明确位次不用同分末位覆盖',()=>{
+    expect(rec([mine],undefined,{...line,minScore:600}).metrics).toMatchObject({gap:0,delta:0});
+    expect(rec([mine,point(598,450,19871)],undefined,{...line,minScore:598}).metrics).toMatchObject({gap:995,delta:-2});
+    expect(rec([six,mine],undefined,{...line,minRank:16000})).toMatchObject({lineRank:16000,metrics:{rank:16000,gap:-2876}});
+  });
+  it('缺线、区间、同分多行、反查重叠或来源冲突不能伪造位次和等效分',()=>{
+    expect(rec([mine],undefined,{...line,groupCode:'218'}).metrics).toMatchObject(nothing);
+    for(const rows of [[],[six,six],[{...six,isRange:true}],[{...six,category:'历史类'}],[{...six,year:2025}]]){
+      expect(rec([mine,...rows]).metrics).toMatchObject({...nothing,score:606});
+    }
+    expect(rec([mine,six,point(607,300,16100)]).metrics).toMatchObject({equivalent:null,delta:null});
+    expect(rec([mine,six],undefined,{...line,minRank:18876}).metrics).toMatchObject({...nothing,score:606});
+  });
+  it('新专业只显示当年计划；有真实同年专业录取时才补齐五项，不从组线推断',()=>{
+    expect(major([line,plan])).toEqual({year:2026,seats:2,...nothing});
+    expect(major([line,admission])).toEqual({year:2026,seats:2,score:606,rank:16047,gap:-2829,equivalent:606,delta:6});
+    expect(major([{...admission,minRank:16020}])).toMatchObject({rank:16020,gap:-2856,equivalent:606});
+    for(const patch of [{schoolCode:'4201'},{groupCode:'210'},{admissionType:'普通类'},{level:'group'},{category:'历史类'},{batch:'本科提前批'},{majorName:'药学'},{year:2024},{province:'湖北'},{minScore:800}]){
+      expect(major([{...admission,...patch}])).toEqual({year:2026,seats:2,...nothing});
+    }
+    expect(major([admission,admission])).toMatchObject(nothing);
+  });
+  it('往年有专业分无位次时，只取同省同科当年分段末位，换算按目标年位次区间',()=>{
+    const p={...plan,groupCode:'107',majorName:'法学',admissionType:'普通类'};
+    const old={...p,year:2025,groupCode:'06',planCount:5};
+    const raw={...old,type:'admission',minScore:647,planCount:8};
+    const last=point(647,133,2614,2025);
+    const read=(rows:Fact[],current=[high])=>majorYear(p,2025,[old,raw,...rows],current,18876,600);
+    expect(read([last])).toEqual({year:2025,seats:5,score:647,rank:2614,gap:-16262,equivalent:653,delta:53});
+    for(const rows of [[],[last,last],[{...last,year:2026}],[{...last,batch:'体育类'}],[{...last,isRange:true}],[{...last,category:'历史类'}],[{...last,province:'湖北'}]]){
+      expect(read(rows)).toMatchObject({...nothing,score:647});
+    }
+    expect(read([last],[high,{...high,cumulative:4000}])).toMatchObject({rank:2614,equivalent:null,delta:null});
+  });
+  it('武大 020101 名称变化以同一校方专业目录码的当年唯一计划支撑，不能匹配经济学类或其他专业',()=>{
+    const p={...plan,groupCode:'107',majorName:'经济学(数智经济与管理创新班)',majorCode:'020101',admissionType:'普通类'};
+    const old={...p,year:2024,majorName:'经济学(数智经济与管理本硕博试验班)'};
+    const raw={...old,type:'admission',majorCode:'',minScore:648,minRank:2511};
+    const read=(plans:Fact[])=>majorYear(p,2024,[raw,...plans],[point(654,123,2513)],18876,600);
+    expect(read([old])).toEqual({year:2024,seats:2,score:648,rank:2511,gap:-16365,equivalent:654,delta:54});
+    for(const rows of [[],[old,old],[{...old,majorCode:'0201'}],[{...old,schoolCode:'12345'}],[{...old,majorName:'经济学类'}]]){
+      expect(read(rows)).toMatchObject(nothing);
+    }
+  });
+  it('中南部属本科普通类按原表核对，2024 只用全国性加分列，专项和省属不串入',()=>{
+    const p={...plan,schoolName:'中南大学',schoolCode:'',majorName:'软件工程',batch:'本科批',groupCode:'107',admissionType:'普通类',planCount:28};
+    const old={...p,year:2024,groupCode:'',planCount:27,batch:'',admissionType:'本科普通类'};
+    const raw={...old,type:'admission',minScore:638};
+    const country=point(638,180,3912,2024,'普通高考（含全国性加分）'),local=point(638,179,3945,2024,'普通高考（含全国性和地方性加分）');
+    const read=(rows:Fact[],current=p)=>majorYear(current,2024,rows,[point(645,185,4009)],18876,600);
+    expect(read([old,raw,country,local])).toEqual({year:2024,seats:27,score:638,rank:3912,gap:-14964,equivalent:645,delta:45});
+    expect(read([old,raw,local])).toMatchObject({...nothing,score:638});
+    expect(read([old,{...raw,admissionType:'国家专项计划'},country])).toMatchObject(nothing);
+    expect(read([country,local,{...raw,schoolName:'某省属高校',admissionType:'普通类'}],{...p,schoolName:'某省属高校'})).toMatchObject({...nothing,score:638});
+  });
+});

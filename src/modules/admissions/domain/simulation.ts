@@ -1,3 +1,4 @@
+import {majorRecords,scoreYear,type ScoreYear} from './score-metrics.ts';
 import {hunanTrends} from './hn-trend.ts';
 import {grouped,rankMatch} from './rank.ts';
 export {grouped} from './rank.ts';
@@ -114,6 +115,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const myRank=conflict?null:rankInput??range?.[1]??null;
   const trends=hunanTrends(scoped,points,myRank,score!==null&&score>=0&&score<=750?score:null);
   const lines = scoped.filter(r=>r.type==='admission');
+  const comparisons=new Map<Fact,ScoreYear>();
   // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
   const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
     if(plan.groupLineId!==undefined)return checkedGroup(plan,lines);
@@ -132,11 +134,11 @@ export function recommend(p: Candidate, rows: Fact[]) {
       const trend=line?trends.matches.get(line)??null:null;
       const referenceDelta=delta!==null&&trend?.reference!=null?score!-trend.reference:delta;
       const band=referenceDelta===null?'待核':referenceDelta < -20?'高风险':referenceDelta<0?'冲':referenceDelta<10?'稳':'保';
-      const linePoints=line ? points.filter(point=>point.score===line.minScore) : [];
-      const lineRank=linePoints.length===1 ? linePoints[0]?.cumulative??null : null;
-      const rankDelta=lineRank!==null && myRank!==null?lineRank-myRank:null;
+      const metrics=(line&&comparisons.get(line))??scoreYear(plan,plan.year,line,points,points,myRank,score);
+      if(line)comparisons.set(line,metrics);
+      const {rank:lineRank,gap:rankDelta}=metrics;
       const kind=plan.admissionType==='中外合作办学'||plan.majorName!.includes('中外合作办学')||line?.groupName?.includes('中外合作')?'中外合作办学':'普通类';
-      return {plan,line,delta,band,lineRank,rankDelta,kind,trend,referenceDelta};
+      return {plan,line,delta,band,lineRank,rankDelta,kind,trend,referenceDelta,metrics};
     }).sort((a,b)=>Math.abs(a.referenceDelta??Infinity)-Math.abs(b.referenceDelta??Infinity));
   return {valid,category,score,range,conflict,row,items,specialTrend:trends.special};
 }
@@ -222,9 +224,6 @@ export function filingReferences(rows:Fact[],province:string,year:string,categor
     (r.schoolName.includes(q)||r.schoolCode?.includes(q)));
 }
 export function majorHistory(rows:Fact[],plan:Fact,year:number){
-  return rows.filter(r=>r.type==='admission' && r.level==='major' && r.province===plan.province &&
-    r.year===year && year<plan.year && r.category===plan.category && r.schoolName===plan.schoolName &&
-    r.majorName===plan.majorName && r.admissionType===plan.admissionType &&
-    (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode) &&
-    Number.isFinite(r.minScore) && r.minScore!>0 && r.minScore!<=750);
+  if(year>=plan.year)return [];
+  return majorRecords(rows,plan,year).filter(r=>r.type==='admission'&&Number.isInteger(r.minScore)&&r.minScore!>0&&r.minScore!<=750);
 }

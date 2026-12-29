@@ -477,3 +477,38 @@ html:has(dialog.md-picker[open]){overflow:hidden}
   .ad .ad-versions{margin-block:8px;overflow:visible}
   .ad .ad-compare-actions{margin-top:10px}
 }
+
+/* 模拟填报的年度数据。投档线弹窗、院校卡和专业卡的实际可用宽度不同。 */
+.ad-recommend .rec-basis,.ad-recommend .rec-no-score,.ad-recommend .rec-fetch{
+  color:#596a80;font-size:13px;line-height:1.6
+}
+.ad-recommend .rec-years{container-type:inline-size;min-width:0;width:100%}
+.ad-recommend .rec-year{
+  display:grid;grid-template-columns:1fr .94fr 1.16fr 1.45fr .95fr 1.12fr;
+  align-items:baseline;gap:3px 10px;color:#647188;font-size:13px;line-height:1.8;
+  font-variant-numeric:tabular-nums;text-align:left
+}
+.ad-recommend .rec-year>span{display:flex;align-items:baseline;gap:1px 6px;flex-wrap:wrap;min-width:0}
+.ad-recommend .rec-year b{color:#132b49;font-weight:550;white-space:nowrap}
+.ad-recommend .rec-year+.rec-year{margin-top:2px}
+.ad-recommend .rec-card>.rec-major>button{grid-row:auto}
+.ad-recommend .rec-card>.rec-major>.rec-years{grid-column:1/-1}
+.ad-recommend .rec-special-major{min-width:0;border-top:1px solid #e6eaf1;padding-top:10px}
+.ad-recommend .rec-popup .rec-major:not([hidden]){display:block;min-width:0;padding:10px}
+.ad-recommend .rec-popup .rec-years{margin:7px 0}
+.ad-recommend .rec-popup:has(.rec-year){width:min(930px,94vw)}
+.ad-recommend .rec-popup:has(.rec-year) ul{list-style:none;padding:0}
+.ad-recommend .rec-popup:has(.rec-year) section{container-type:inline-size}
+@container (max-width:835px){
+  .ad-recommend .rec-year{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px}
+  .ad-recommend .rec-year+.rec-year{border-top:1px solid #e8ecf2;margin-top:6px;padding-top:6px}
+}
+@container (max-width:480px){
+  .ad-recommend .rec-year{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;font-size:12px}
+  .ad-recommend .rec-year>span{justify-content:space-between;gap:0 4px}
+}
+@container (max-width:295px){
+  .ad-recommend .rec-year{gap:5px 10px}
+  .ad-recommend .rec-year>span{flex-direction:column;line-height:1.55}
+  .ad-recommend .rec-year b{font-size:13px}
+}

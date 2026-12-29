@@ -493,7 +493,7 @@
       restore,customize:mode==='custom'||profile.customize===true,createOnSave:!plan,place:sheet?undefined:options.place,
       sheet:sheet?showSheet:undefined,bindDiagnosis:show=>{diagnose=show;},filters:recommendationState.filters,profile,canAdd,entries:canAdd?entries(plan):[],schools:data().schools,majors:data().majors,
       ranks:year=>facts().recommendationData(profile.province,year,['rank']),
-      history:year=>facts().recommendationData(profile.province,year,['admission','plan']),
+      history:year=>facts().recommendationData(profile.province,year,['admission','plan','rank']),
       load:(year=profile.year)=>facts().recommendationData(profile.province,year),
       manage:()=>{
         if(canAdd&&entries(plan).length){reviewList();return;}

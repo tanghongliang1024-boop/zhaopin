@@ -1,3 +1,4 @@
+import {scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
@@ -262,13 +263,6 @@ export function mount(host:HTMLElement,o:SheetOptions){
   function number(n:number|null|undefined,unit:string){
     return n==null?'—':n+unit;
   }
-  function historyLine(year:number,seats:number|null|undefined,score:number|null,rank:number|null,equivalent:number|null,delta:number|null,gap:number|null){
-    const line=el('div','vs-year');
-    line.append(metric(String(year).slice(-2)+'年招生',number(seats,'人')),metric('最低分',number(score,'分')),
-      metric('最低位次',number(rank,'名')),metric('比我位次',gap==null?'—':gap===0?'同位次':(gap<0?'靠前':'靠后')+Math.abs(gap)+'名'),
-      metric('等效分',number(equivalent,'分')),metric('等效分差',delta==null?'—':delta===0?'同分':(delta>0?'高':'低')+Math.abs(delta)+'分'));
-    return line;
-  }
   function fillHistory(target:HTMLElement,d:Description,year:number,table:boolean){
     if(!catalog||year<2024)return;
     const run=()=>{
@@ -276,7 +270,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       catalog.history(d.item.plan,year).then(r=>{
         if(!alive||!target.isConnected)return;
         if(table)target.textContent=(r.score??'—')+' / '+(r.rank??'—');
-        else target.replaceChildren(historyLine(year,r.seats,r.score,r.rank,r.equivalent,r.delta,r.gap));
+        else target.replaceChildren(scoreRow(doc,r,'major','vs-year'));
       },()=>{
         if(alive&&target.isConnected)target.replaceChildren(button(year+' 年重试',run));
       });
@@ -306,9 +300,9 @@ export function mount(host:HTMLElement,o:SheetOptions){
       info.append(metrics);
       if(extra.auxiliary)info.append(el('small','vs-hint','专业代码据辅助表，正式填报请核对省考试院计划。'+(extra.durationRef?'学制仅供参考。':'')));
       if(state.mode==='详细模式'){
-        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · 同校同名同类专业，选科与组号可能变化'));
+        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · 选科与组号可能变化，未公布位次时参考同分末位'));
         const p=d.item.plan;
-        history.append(historyLine(p.year,p.planCount,null,null,null,null,null));
+        history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){
           const line=el('div','',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year,false);
         }
@@ -360,10 +354,9 @@ export function mount(host:HTMLElement,o:SheetOptions){
       if(state.mode==='详细模式'){
         const history=el('div','vs-history');
         history.append(el('small','vs-hint','专业组投档 · 已匹配计划合计，位次为组线同分末位'));
-        if(item.trend)for(const r of item.trend.rows)history.append(historyLine(r.year,r.seats,r.score,r.rank,r.equivalent,r.scoreDelta,r.rankDelta));
+        if(item.trend)for(const r of item.trend.rows)history.append(scoreRow(doc,trendYear(r),'group','vs-year'));
         else{
-          const score=item.line?.minScore??null;
-          history.append(historyLine(p.year,count,score,item.lineRank,score,score===null||!context.score?null:score-Number(context.score),item.rankDelta));
+          history.append(scoreRow(doc,{...item.metrics,seats:p.groupCode?count??null:null},'group','vs-year'));
           history.append(el('small','vs-hint','暂无已核实的跨年专业组对照'));
         }
         info.append(history);
@@ -409,6 +402,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
         for(const y of years){
           const cell=el('td','','—');
           if(d&&y<d.item.plan.year)fillHistory(cell,d,y,true);
+          else if(d&&y===d.item.plan.year&&d.current.score!==null)cell.textContent=d.current.score+' / '+(d.current.rank??'—');
           tr.append(cell);
         }
         rows.append(tr);

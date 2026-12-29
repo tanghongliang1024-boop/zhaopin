@@ -215,9 +215,15 @@ public class OfflineJourneyTest {
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
         String open = ".rec-expand[data-group=\"213\"]";
         String modal = "document.querySelector('dialog.md-picker[open]')";
+        String group = "document.querySelector('.rec-expand[data-group=\"213\"]')?.closest('.rec-card')";
+        awaitPage(screen, group + "?.querySelector('.score-year[data-level=group]')?.innerText.replace(/\\s/g,'')"
+            + "==='26年招生2人最低分606分最低位次16047名比我位次靠前2829名等效分606分等效分差高6分'");
+        checkpoint("WHU 213 group: 606, 16047, ahead 2829, 606, above 6");
         click(screen, open);
         awaitPage(screen, modal + "?.innerText.includes('药学(中外合作办学)') && " + modal
             + ".innerText.includes('078') && document.querySelector('.md-save').disabled");
+        awaitPage(screen, modal + "?.querySelector('.score-year[data-level=major]')?.innerText.replace(/\\s/g,'')"
+            + "==='26年招生2人最低分—最低位次—比我位次—等效分—等效分差—'");
         click(screen, ".md-add");
         awaitPage(screen, "document.querySelector('.md-add').innerText==='专业1'");
         back();
@@ -229,6 +235,12 @@ public class OfflineJourneyTest {
         click(screen, ".md-tab[data-group=\"107\"]");
         awaitPage(screen, "document.querySelectorAll('.md-add').length===4 && " + modal
             + ".innerText.includes('2614') && " + modal + ".scrollWidth<=" + modal + ".clientWidth");
+        awaitPage(screen, "(()=>{const law=[...document.querySelectorAll('.md-card')].find(c=>c.querySelector('.md-name')?.innerText.includes('法学'));"
+            + "if(!law)return false;const rows=[...law.querySelectorAll('.md-year')].map(r=>r.innerText.replace(/\\s/g,''));"
+            + "return rows.length===3&&rows[0]==='26年招生2人最低分—最低位次—比我位次—等效分—等效分差—'"
+            + "&&rows[1]==='25年招生5人最低分647分最低位次2614名比我位次靠前16262名等效分653分等效分差高53分'"
+            + "&&rows[2]==='24年招生5人最低分653分最低位次1958名比我位次靠前16918名等效分658分等效分差高58分'})()");
+        checkpoint("WHU majors: 213 pharmacy no cutoff, 107 law actual 647/2614 and 653/1958 to 653 and 658");
         click(screen, ".md-add");
         click(screen, ".md-reset");
         awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");

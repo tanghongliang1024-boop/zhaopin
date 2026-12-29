@@ -1,3 +1,4 @@
+import {scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
@@ -28,9 +29,6 @@ const iconPaths={
   plus:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v10M7 12h10',
   cross:'M5 5l14 14M5 19 19 5',right:'M9 5l7 7-7 7'
 };
-const currentYear=(plan:Fact)=>({
-  year:plan.year,seats:plan.planCount??null,score:null,rank:null,gap:null,equivalent:null,delta:null
-});
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
 }
@@ -247,7 +245,7 @@ export function openMajorDialog(o:Options){
     sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
   function years(item:Item){
-    const p=item.plan,rows=[currentYear(p) as ReturnType<typeof majorYear>];
+    const p=item.plan,rows=[majorYear(p,p.year,o.points,o.points,o.rank,o.score)];
     for(let y=p.year-1;y>=Math.max(2024,p.year-2);y--){
       const records=history.get(y);
       if(!records)continue;
@@ -255,20 +253,6 @@ export function openMajorDialog(o:Options){
       if(row.seats!==null||row.score!==null)rows.push(row);
     }
     return rows;
-  }
-  function yearLine(s:ReturnType<typeof majorYear>){
-    const row=el('div','md-year');
-    const difference=(d:number|null,high:string,low:string,unit:string)=>d===null?'—':(d>0?high:d<0?low:'相同')+(d===0?'':Math.abs(d)+unit);
-    const cells=[
-      [String(s.year).slice(-2)+'年招生',s.seats!==null?s.seats+'人':'—'],
-      ['最低分',s.score!==null?s.score+'分':'—'],['最低位次',s.rank?s.rank+'名':'—'],
-      ['比我位次',difference(s.gap,'靠后','靠前','名')],['等效分',s.equivalent!==null?s.equivalent+'分':'—'],
-      ['等效分差',difference(s.delta,'高','低','分')]
-    ] as const;
-    for(const [label,value] of cells){
-      const cell=el('span','',label);cell.append(el('b','',value));row.append(cell);
-    }
-    return row;
   }
   function makeCard(item:Item){
     const p=item.plan,entry=o.asEntry(item),extra=majorFacts(p);
@@ -341,7 +325,7 @@ export function openMajorDialog(o:Options){
     data.sort((a,b)=>Number(saved.has(b.item.plan.id!))-Number(saved.has(a.item.plan.id!))||a.key-b.key||a.code.localeCompare(b.code));
     const cards=data.map(({item,rows})=>{
       const card=rendered.get(item)||makeCard(item);
-      card.querySelector('.md-years')!.replaceChildren(...rows.map(yearLine));
+      card.querySelector('.md-years')!.replaceChildren(...rows.map(r=>scoreRow(doc,r,'major','md-year')));
       return card;
     });
     const focus=doc.activeElement;
@@ -360,7 +344,7 @@ export function openMajorDialog(o:Options){
       if(failed.size){
         status.append(el('span','',[...failed].join('、')+' 年查询失败。'),button('md-more','重试',loadYears));
       }else if(targets.some(y=>!history.has(y)))status.textContent='查询历年专业记录中…';
-      else status.textContent='同省同科类同名专业历史参考，批次、选科、校区可能变化。等效分按最低位次换算，缺失或有多条记录显示 —。';
+      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
     };
     failed.clear();showStatus();
     for(const year of targets)load(String(year)).then(packet=>{

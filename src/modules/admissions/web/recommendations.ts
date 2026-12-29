@@ -1,4 +1,7 @@
 import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import {scoreRow,trendYear} from './score-row.ts';
+import {csuHistory} from '../adapters/csu-history.ts';
+import {scoreYear,type ScoreYear} from '../domain/score-metrics.ts';
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
@@ -13,7 +16,7 @@ type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];versio
 type Matched=ReturnType<typeof recommend>['items'][number];
 export type SheetCatalog={
   open:(entry:Entry,trigger:HTMLButtonElement)=>boolean;
-  lookup:(entry:Entry)=>{item:Matched;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
+  lookup:(entry:Entry)=>{item:Matched;current:ScoreYear;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
     warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:(plan:Fact,year:number)=>Promise<ReturnType<typeof majorYear>>;
 };
@@ -73,11 +76,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function loadHistory(y:string){
       const pending=cached.get(y);
       if(pending)return pending;
-      const query=o.history!(y).catch(error=>{cached.delete(y);throw error});
+      const query=o.history!(y).then(data=>{
+        if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
+        const extra=csuHistory(profile.province,Number(y));
+        return {...data,records:[...data.records,...extra.records],sources:[...data.sources,...extra.sources]};
+      }).catch(error=>{cached.delete(y);throw error});
       cached.set(y,query);
       return query;
     }
     const {items,category,range,score,conflict}=result;
+    const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
+    const points=packet.records.filter(r=>r.type==='rank'||r.type==='admission'&&r.level==='major');
+    const currentMajor=(p:Fact)=>majorYear(p,p.year,points,points,myRank,score);
     const schools=uniqueIndex(o.schools);
     const majors=uniqueIndex(o.majors.filter(m=>m.levelLabel==='普通本科'));
     const sources=new Map(packet.sources.map(s=>[s.id,s]));
@@ -104,6 +114,38 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       host.append(node('p','按高考信息分数对照 2026 年历史资料，不沿用跨年位次。仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit'),
         button('返回高考信息年份',()=>load(o.profile.year)));
     }else if(o.manage)info.append(button(canAdd?'我的志愿表':'管理方案',o.manage));
+    function groupYears(current:ScoreYear,trend:Trend|null,seats:number|null){
+      const rows=node('div','','rec-years');
+      rows.setAttribute('aria-label','专业组投档');
+      const values=trend?trend.rows.map(trendYear):[{...current,seats}];
+      for(const value of values)rows.append(scoreRow(doc,value,'group','rec-year'));
+      if(current.score===null)rows.append(node('small','暂无唯一匹配的专业组投档线','rec-no-score'));
+      else if(current.rank===null)rows.append(node('small','暂无可核对的精确位次','rec-no-score'));
+      return rows;
+    }
+    function majorYears(p:Fact){
+      const rows=node('div','','rec-years');
+      rows.setAttribute('aria-label','专业录取');
+      rows.append(scoreRow(doc,currentMajor(p),'major','rec-year'));
+      if(!o.history)return rows;
+      for(let y=p.year-1;y>=Math.max(2024,p.year-2);y--){
+        const slot=node('div','','rec-fetch');
+        rows.append(slot);
+        const run=()=>{
+          slot.textContent=y+' 年查询中…';
+          loadHistory(String(y)).then(data=>{
+            if(signal.aborted||!slot.isConnected)return;
+            const r=majorYear(p,y,data.records,points,myRank,score);
+            if(r.seats!==null||r.score!==null)slot.replaceWith(scoreRow(doc,r,'major','rec-year'));
+            else slot.remove();
+          },()=>{
+            if(!signal.aborted&&slot.isConnected)slot.replaceChildren(button(y+' 年重试',run));
+          });
+        };
+        run();
+      }
+      return rows;
+    }
     function compareYears(trend:Trend){
       const block=doc.createElement('details');
       block.className='rec-trend';
@@ -123,7 +165,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         block.append(row);
       }
       block.append(node('p',trend.caution),
-        node('p','按湖南本科批物理类首投组线，在各年一分一段表取同分末位，再换算为 2026 年同位次分数。2024 年用全国性加分口径。位次差和分差均相对我的高考信息。'),
+        node('p','按湖南本科批物理类首投组线，在各年一分一段表取同分末位，再换算为 2026 年同位次分数。2024 年用'+(trend.line.schoolName==='长沙理工大学'?'全国性和地方性':'全国性')+'加分口径。位次差和分差均相对我的高考信息。'),
         node('p','计划人数据学校招生网，省组号按公开分组明细交叉核对。'));
       if(reference!==null)block.append(node('p',change<0?'今年缩招，演练取三年等效分最高值。':'演练取三年等效分中位数与当年组线中的较高值。'));
       return block;
@@ -177,8 +219,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           const slice=rows.slice(shown,shown+30);
           for(const row of slice){
             const li=node('li',[row.schoolName,row.schoolCode,row.groupName||row.groupCode,row.batch,row.round,row.minScore+' 分'].join(' · '));
-            li.append(evidence(row));
             const plans=specialPlans(packet.records,row);
+            const matches=items.filter(i=>i.line===row);
+            const trend=result.specialTrend?.line===row?result.specialTrend:matches[0]?.trend??null;
+            const offered=plans.length?plans:matches.map(i=>i.plan);
+            const seats=offered.length?offered.reduce((n,p)=>n+p.planCount!,0):null;
+            const current=matches[0]?.metrics??scoreYear(row,row.year,row,points,points,myRank,score);
+            li.append(groupYears(current,trend,seats),evidence(row));
             if(plans.length){
               const panel=node('div','','rec-major');
               panel.hidden=true;
@@ -191,7 +238,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
                   +(ranks.length===1?' · 组线同分末位 '+ranks[0]!.cumulative+' 名':'')));
                 if(result.specialTrend?.line===row)panel.append(compareYears(result.specialTrend));
                 for(const plan of plans){
-                  panel.append(node('p',[plan.majorName,plan.planCount+' 人',plan.subjectRequirements].join(' · ')),evidence(plan));
+                  const item=node('div','','rec-special-major');
+                  item.append(node('strong',[plan.majorName,plan.planCount+' 人',plan.subjectRequirements].join(' · ')),majorYears(plan),evidence(plan));
+                  panel.append(item);
                 }
               });
               toggle.setAttribute('aria-expanded','false');
@@ -222,7 +271,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       node('p','仅展示已收录且能核对选科的普通类及中外合作本科计划。合作项目须核对费用和外语要求，定制方案不自动纳入。组线同分末位取自同年一分一段表。职业关键词按专业目录标签筛选，不代表就业率。缺少唯一对应组线或可用分数时标为待核。数据版本 '+packet.version));
     if(comparable)details.append(node('p','有三年可比资料的 '+comparable+' 组按当年组线和三年等效分中位数中较高者演练。较上年缩招时取三年最高值。其余按当年组线演练。语种、体检等限制须另查招生章程。'));
     if(result.row)details.append(evidence(result.row));
-    host.append(details);
+    host.append(details,node('p','院校看专业组投档线，专业看录取分。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
     if(o.customize && !reference){
       const picks=node('section','','exam-picks');
       picks.append(node('h3','定制方案'),node('p','每档按演练线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
@@ -236,8 +285,6 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const fixed=!!sheetRules(profile),units=sheetGroups(o.entries,fixed);
     const selectedByKey=new Map(units.map(u=>[u.key,u]));
     const placed=o.place&&!reference;
-    const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
-    const points=packet.records.filter(r=>r.type==='rank');
     function asEntry(item:Item):Entry{
       const {plan}=item;
       const entry:Entry={schoolId:schools.get(plan.schoolName!)||'',majorId:majors.get(plan.majorName!)||'',
@@ -384,10 +431,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           loadHistory(String(target)).then(old=>{
             if(!box.open||signal.aborted)return;
             const matches=majorHistory(old.records,plan,target);
-            section.textContent=matches.length?'':target+' 年 · 暂无对应记录';
+            const metrics=majorYear(plan,target,old.records,points,myRank,score);
+            section.textContent=matches.length>1?target+' 年 · 多条记录，未合并':matches.length?'':target+' 年 · 暂无对应记录';
+            section.append(scoreRow(doc,metrics,'major','rec-year'));
             for(const row of matches){
               const source=old.sources.find(s=>s.id===row.sourceId);
-              section.append(node('strong',target+' 年 · 最低 '+row.minScore+' 分 · 位次 '+(row.minRank||'未提供')),
+              section.append(node('strong',target+' 年 · 最低 '+row.minScore+' 分 · '+(row.minRank?'位次 '+row.minRank:metrics.rank?'同分末位 '+metrics.rank:'位次未提供')),
                 node('p',[row.batch||'批次未提供',row.subjectRequirements,row.sourceLocator].filter(Boolean).join(' · ')));
               if(source && /^https?:\/\//.test(source.url)){
                 const link=doc.createElement('a');link.href=source.url;link.textContent=source.title;
@@ -402,6 +451,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const {plan,line}=item;
       const part=node('div','','rec-major');
       part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
+      part.append(majorYears(plan));
       const extra=majorFacts(plan);
       const requirement=extra.notice||admissionWarning(plan);
       if(extra.code||extra.fee||extra.duration)part.append(node('p','专业代码 '+(extra.code||'—')+
@@ -486,7 +536,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           if(!special.length)continue;
           groups.push({reference:'须另核专项资格和选科，仅供查询，不能加入普通志愿。',
             items:special.map(plan=>({plan,line,delta:null,band:'待核',kind:plan.admissionType!,referenceDelta:null,
-              trend:null,rankDelta:null,lineRank:null}))});
+              trend:null,rankDelta:null,lineRank:null,metrics:scoreYear(plan,plan.year,line,points,points,myRank,score)}))});
         }
       }
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
@@ -519,7 +569,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function card(rows:Item[],pool:Item[]){
 
       const first=rows[0]!;
-      const {plan,line,delta,lineRank}=first;
+      const {plan,line}=first;
       const info=school(first);
       const el=node('article','','rec-card');
       const badge=node('b',first.band);
@@ -549,10 +599,6 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         metric('院校代号',line?.schoolCode||'待核');
         metric('选科要求',requirements.length===1?requirements[0]!:'详见各专业');
       }
-      metric(year+' 组投档线',line?line.minScore+' 分':'待核');
-      metric('组线同分末位',lineRank?String(lineRank):'待核');
-      metric('我的分差',delta===null?'待核':(delta>0?'+':'')+Number(delta.toFixed(1))+' 分');
-      if(first.rankDelta!==null)metric('组线比我',first.rankDelta===0?'同位次':(first.rankDelta<0?'靠前 ':'靠后 ')+Math.abs(first.rankDelta)+' 名');
       const condition=admissionWarning(plan);
       const previewWarning=rows.length===1&&mode==='院校'&&condition?node('p',condition,'rec-warning'):null;
       if(previewWarning)el.append(previewWarning);
@@ -565,7 +611,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const d=first.referenceDelta;
         metric('演练分差',(d>0?'+':'')+Number(d.toFixed(1))+' 分');
       }
-      el.append(metrics);
+      if(metrics.childElementCount)el.append(metrics);
+      if(mode==='院校'){
+        // Multiple unnumbered offerings share a visual card, never a group quota.
+        const seats=plan.groupCode?(byGroup.get(first)||rows).reduce((n,i)=>n+i.plan.planCount!,0):null;
+        el.append(groupYears(first.metrics,first.trend,seats));
+      }else if(line){
+        el.append(node('p','专业组投档线 '+line.minScore+' 分 · 以下为专业录取','rec-basis'));
+      }
       if(first.trend)el.append(compareYears(first.trend));
       if(mode==='院校')el.append(node('p',[...new Set(rows.map(i=>i.plan.majorName))].slice(0,3).join('、')+(subjectCount(rows)>3?' 等':''),'rec-examples'));
       if(mode==='专业'){
@@ -691,7 +744,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const item=match(entry);
         if(!item)return;
         const extra=majorFacts(item.plan);
-        return {item,extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
+        return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
           warning:extra.notice||admissionWarning(item.plan)||'',sourceNote:asEntry(item).note,proof:()=>planProof(item)};
       },async history(plan,y){
         const hist=await loadHistory(String(y));

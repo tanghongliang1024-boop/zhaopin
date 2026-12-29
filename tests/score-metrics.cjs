@@ -1,0 +1,159 @@
+'use strict';
+// Independent UI expectations from the public filing, college and rank tables in score-metrics-430.md.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const evidence=process.env.METRICS_EVIDENCE,site=process.env.METRICS_SITE;
+if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
+const base=site||'http://metrics.test/';
+const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
+const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+const blank=['—','—','—','—','—'];
+const whu=['606分','16047名','靠前2829名','606分','高6分'];
+const law25=['647分','2614名','靠前16262名','653分','高53分'];
+const law24=['653分','1958名','靠前16918名','658分','高58分'];
+async function check(host,level,year,seats,values){
+ const row=host.locator('.score-year[data-level="'+level+'"][data-year="'+year+'"]');
+ await row.waitFor();
+ await row.evaluate(el=>el.scrollIntoView({block:'center'}));
+ const result=await row.evaluate(el=>{
+   const cells=[...el.children],boxes=cells.map(c=>c.getBoundingClientRect());
+   const texts=cells.map(c=>c.innerText.replace(/\s/g,''));
+   const visible=cells.every((cell,i)=>{
+     const b=boxes[i],value=cell.querySelector('b');
+     return b.width>0&&b.height>0&&b.x>=0&&b.right<=innerWidth+.5&&cell.scrollWidth<=cell.clientWidth+1&&value&&
+       getComputedStyle(cell).visibility==='visible'&&getComputedStyle(value).display!=='none'&&
+       !boxes.slice(i+1).some(o=>Math.min(o.bottom,b.bottom)-Math.max(o.top,b.top)>1&&Math.min(o.right,b.right)-Math.max(o.left,b.left)>1);
+   });
+   return {texts,visible,overflow:document.documentElement.scrollWidth-innerWidth};
+ });
+ const labels=[String(year).slice(2)+'年招生','最低分','最低位次','比我位次','等效分','等效分差'];
+ const expected=[seats,...values].map((v,i)=>labels[i]+v);
+ assert.deepEqual(result,{texts:expected,visible:true,overflow:0},level+' '+year+' '+JSON.stringify(result));
+}
+async function run(browser,width,height,patch={}){
+ const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
+ const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
+ page.setDefaultTimeout(site?50000:6000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('response',r=>{if(r.status()>=400)errors.push([new URL(r.url()).pathname,r.status()])});
+ await page.route('**/*',r=>{
+   const req=r.request(),u=new URL(req.url());
+   if(!u.href.startsWith(base)||!['GET','HEAD'].includes(req.method())){attempts.push(req.method()+' '+u.origin);return r.abort()}
+   if(site)return r.continue();
+   const file=path.join(width===1280?'.':'dist',u.pathname.slice(1)||'index.html');
+   return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
+ });
+ const shot=async label=>{
+   if(evidence){fs.mkdirSync(evidence,{recursive:true});await page.screenshot({path:path.join(evidence,width+'-'+p.year+'-'+p.rank+'-'+label+'.png')})}
+ };
+ await page.addInitScript(data=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(data)),p);
+ try{
+   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
+   if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
+   const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
+   const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+   if(p.province==='江西'){
+     await search('中国矿业大学');
+     const mining=cards.filter({hasText:/中国矿业大学\s*· 未列组号/});
+     await check(mining,'group',2026,'—',blank);
+     assert.match(await mining.innerText(),/暂无唯一匹配的专业组投档线/);
+     await mining.locator('.rec-expand').click();
+     const geo=page.locator('dialog[open] .md-card').filter({hasText:'地球物理学'}).first();
+     await check(geo,'major',2026,'2人',blank);
+     await shot('ungrouped');return;
+   }
+   await search('武汉大学');
+   const allMajors=async term=>{
+     await search(term);
+     const more=btn(page,'显示更多');
+     const initial=await cards.count();
+     const total=Number((await page.locator('.rec-total').innerText()).match(/(\d+) 条计划/)?.[1]);
+     assert.ok(Number.isSafeInteger(total)&&total>=initial&&initial>0);
+     if(term==='法学')assert.ok(total>initial,'法学案例必须跨页');
+     for(let n=initial;n<total;n+=12){
+       await more.click();
+       assert.equal(await cards.count(),Math.min(total,n+12));
+     }
+     assert.equal(await more.count(),0);
+     assert.equal(await cards.locator('.score-year[data-level="major"][data-year="2026"]').count(),total);
+   };
+   const card=cards.filter({hasText:'213 组]'});
+   await card.waitFor();
+   assert.match((await card.innerText()).replace(/\s/g,''),/最低分606分最低位次16047名比我位次/, '213 组缺少五项数据或顺序有误');
+   if(p.year!=='2026'){
+     await check(card,'group',2026,'2人',whu);
+     assert.equal(await btn(card,'可填专业(1)').count(),0);
+     assert.equal(await btn(card,'查看专业(1)').count(),1);
+     await shot('past');return;
+   }
+   if(p.rank==='18500'){
+     await check(card,'group',2026,'2人',['606分','16047名','靠前2453名','606分','高6分']);return;
+   }
+   if(p.score==='610'){
+     await check(card,'group',2026,'2人',['606分','16047名','靠后1692名','606分','低4分']);return;
+   }
+   if(p.score==='606'){
+     await check(card,'group',2026,'2人',['606分','16047名','同位次','606分','同分']);return;
+   }
+   await check(card,'group',2026,'2人',whu);await shot('group');
+   const n=await cards.count();assert.ok(n>1);
+   assert.equal(await cards.locator('.score-year[data-level="group"][data-year="2026"]').count(),n);
+   await btn(card,'可填专业(1)').click();
+   const dlg=page.getByRole('dialog',{name:'可填专业'});
+   await check(dlg.locator('.md-card').filter({hasText:'药学'}),'major',2026,'2人',blank);
+   await dlg.getByRole('tab',{name:/107/}).click();
+   const law=dlg.locator('.md-card').filter({hasText:'法学'});
+   await check(law,'major',2026,'2人',blank);
+   await check(law,'major',2025,'5人',law25);
+   await check(law,'major',2024,'5人',law24);await shot('law');
+   const econ=dlg.locator('.md-card').filter({hasText:'数智经济'});
+   await check(econ,'major',2024,'2人',['648分','2511名','靠前16365名','654分','高54分']);
+   const big=dlg.locator('.md-card').filter({hasText:'大数据管理'});
+   await check(big,'major',2025,'5人',['644分','3097名','靠前15779名','650分','高50分']);
+   await check(big,'major',2024,'5人',['646分','2730名','靠前16146名','652分','高52分']);
+   await btn(law,'历年录取').click();
+   const past=page.getByRole('dialog',{name:'历年录取'});
+   await check(past,'major',2025,'5人',law25);await check(past,'major',2024,'5人',law24);
+   await btn(past,'关闭').click();await btn(dlg,'关闭').click();
+   await search('华南理工大学');
+   await check(cards.filter({hasText:'216 组]'}),'group',2026,'5人',whu);
+   await btn(page,'投档线查询').click();
+   const lookup=page.getByRole('dialog',{name:'投档线查询'});
+   await lookup.getByLabel('院校名称或代号').fill('中南大学');
+   const special=lookup.locator('li').filter({hasText:'第319组'});
+   await check(special,'group',2026,'15人',['610分','14355名','靠前4521名','610分','高10分']);
+   await check(special,'group',2025,'17人',['605分','13804名','靠前5072名','611分','高11分']);
+   await check(special,'group',2024,'6人',['605分','12426名','靠前6450名','614分','高14分']);await shot('special');
+   await btn(special,'查看计划（5）').click();
+   const psych=special.locator('.rec-special-major').filter({hasText:'精神医学'});
+   await check(psych,'major',2026,'2人',blank);
+   await check(psych,'major',2025,'2人',['618分','9205名','靠前9671名','624分','高24分']);
+   await check(psych,'major',2024,'2人',['606分','12053名','靠前6823名','615分','高15分']);
+   assert.equal(await btn(special,'加入志愿表').count(),0);
+   await btn(lookup,'关闭').click();
+   await btn(page,'按专业').click();await allMajors('法学');
+   const major=cards.filter({hasText:'武汉大学'}).filter({hasText:'107 组]'});
+   await check(major,'major',2025,'5人',law25);
+   await check(major,'major',2024,'5人',law24);
+   await check(major,'major',2026,'2人',blank);await shot('major');
+   await allMajors('软件工程');
+   const software=cards.filter({hasText:'中南大学'}).filter({hasText:'107 组]'});
+   await check(software,'major',2025,'27人',['635分','4716名','靠前14160名','641分','高41分']);
+   await check(software,'major',2024,'27人',['638分','3912名','靠前14964名','645分','高45分']);
+   await shot('software');
+ }catch(e){await shot('failure');throw e}
+ finally{await ctx.close();assert.deepEqual(errors,[]);assert.deepEqual(attempts,[])}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+ const failed=[];
+ try{
+  for(const [width,height,patch] of [[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
+    [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}]]){
+    try{await run(browser,width,height,patch);console.log('PASS',base,width,patch)}
+    catch(e){failed.push(e);console.error('FAIL',base,width,patch,e)}
+  }
+  assert.equal(failed.length,0);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

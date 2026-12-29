@@ -228,7 +228,7 @@ const fs=require('node:fs');
    assert.equal(await civil.count(),1);
    await civil.locator('.rec-trend summary').click();
    assert.match(await civil.innerText(),/较上年减少 8 人.*523 分/s);
-   assert.match(await civil.innerText(),/2024.*212.*87 人.*510 分.*77261.*523 分/s);
+   assert.match(await civil.innerText(),/2024.*212.*87 人.*510 分.*77495.*523 分/s);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await preview.getByRole('button',{name:'重置',exact:true}).click();
    assert.equal(await compare.getAttribute('aria-pressed'),'false');
