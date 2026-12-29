@@ -4,7 +4,7 @@ import {releaseOnScrollIntent} from './scroll-intent.ts';
 // Preserve the physical control through that click. Never synthesize activation.
 export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(opening?:HTMLDetailsElement)=>void){
   const doc=list.ownerDocument;
-  let pressed:{id:number;target:HTMLElement;top:number}|undefined;
+  let pressed:{id:number;target:HTMLElement;top:number;delivered:boolean}|undefined;
   let origin:HTMLElement|null|undefined;
   function control(event:Event){
     const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,summary,a'):null;
@@ -36,7 +36,7 @@ export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(ope
     if(!event.isPrimary)return;
     origin=event.target instanceof Node&&list.contains(event.target)?control(event):undefined;
     if(!origin||event.button!==0||origin.matches(':disabled'))return;
-    pressed={id:event.pointerId,target:origin,top:origin.getBoundingClientRect().top};
+    pressed={id:event.pointerId,target:origin,top:origin.getBoundingClientRect().top,delivered:false};
     observer.observe(list.parentElement??list,{childList:true,subtree:true});
   },{capture:true,signal});
   doc.addEventListener('pointercancel',event=>{
@@ -51,6 +51,9 @@ export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(ope
     // Hit-testing is complete. Do not undo the button's own navigation if
     // its handler reuses the same pagination element at the end of a new page.
     observer.disconnect();
+    // Resolving cached years can run between two click listeners. Follow
+    // the new heading then, but keep any deferred ordering until bubbling.
+    if(pressed)pressed.delivered=true;
     if(event.detail&&origin!==undefined&&origin!==control(event)){
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -60,5 +63,5 @@ export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(ope
   for(const type of ['click','auxclick','contextmenu'])doc.addEventListener(type,finish,{signal});
   doc.defaultView?.addEventListener('blur',finish,{signal});
   signal.addEventListener('abort',finish,{once:true});
-  return ()=>!!pressed;
+  return ()=>!!pressed&&!pressed.delivered;
 }
