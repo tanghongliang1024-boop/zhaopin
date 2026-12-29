@@ -1,3 +1,4 @@
+import {releaseOnScrollIntent} from './scroll-intent.ts';
 import {professionalBand} from '../domain/band.ts';
 import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
@@ -331,6 +332,24 @@ export function openMajorDialog(o:Options){
     rendered.set(item,card);
     return card;
   }
+  // Historical rows can change both card height and the order of majors within one group.
+  // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
+  let restoring=false,followControl=false;
+  releaseOnScrollIntent(body,()=>{followControl=false});
+  function revealCurrent(){
+    const current=doc.activeElement;
+    if(!followControl||!(current instanceof HTMLElement)||!list.contains(current))return;
+    const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
+    if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
+    else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
+  }
+  function activateControl(){
+    if(restoring)return;
+    followControl=true;
+    revealCurrent();
+  }
+  list.addEventListener('focusin',activateControl);
+  list.addEventListener('click',activateControl);
   function populate(resetPosition=false){
     const y=body.scrollTop;
     const q=search.value.trim().toLowerCase();
@@ -352,9 +371,13 @@ export function openMajorDialog(o:Options){
     const focus=doc.activeElement;
     list.replaceChildren(...cards);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
-    if(focus instanceof HTMLElement&&list.contains(focus))focus.focus({preventScroll:true});
+    if(focus instanceof HTMLElement&&list.contains(focus)){
+      restoring=true;
+      try{focus.focus({preventScroll:true})}finally{restoring=false}
+    }
     body.scrollTop=resetPosition?0:y;
     update();
+    revealCurrent();
   }
   function loadYears(){
     const load=o.history;

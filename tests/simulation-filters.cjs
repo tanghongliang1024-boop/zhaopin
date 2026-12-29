@@ -12,10 +12,21 @@ const select=(p,name)=>role(p,'combobox',name);
 const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一入口 '+n);await b.click()};
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
-const continuedHistory=['HistoryNext','HistoryReturn','HistoryPrevious','HistoryCross','HistoryNextScroll',
+const activation=require('./simulation-activation.cjs');
+const continuedHistory=[...activation.scenarios,'HistoryNext','HistoryReturn','HistoryPrevious','HistoryCross','HistoryNextScroll',
  'HistoryToPicker','HistoryEarlyWheel','HistoryEarlyHome','HistoryEarlyDisplaced','HistoryEarlyReverse','HistoryEarlyPlain'];
+function screenHeight(width,test){
+ if(width===320&&test.startsWith('lateHistoryGroup'))return 568;
+ if(width===1280)return test==='searchBack'?820:850;
+ if(width===375)return activation.scenarios.includes(test.slice(4))?667:812;
+ if(width===568)return 320;
+ if(width===360)return 375;
+ if(['rankBack','searchBack','savedLate','savedTab','lateHistoryPickerShort'].includes(test))return 568;
+ return test==='lateHistoryLate'||continuedHistory.includes(test.slice(4))?360:640;
+}
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:(test==='lateHistoryLate'||continuedHistory.includes(test.slice(4)))?360:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const hasTouch=test==='lateHistorySourceTouch'||test==='lateHistoryGroupTap'||(test==='lateHistorySourceDisplaced'&&width===320)||width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test);
+ const ctx=await browser.newContext({hasTouch,viewport:{width,height:screenHeight(width,test)},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -87,6 +98,9 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
    }),'定位控件没有被固定导航遮住 '+which);
  };
  try{
+   if(which.startsWith('HistoryGroup')){
+     return await activation.group({which,page,field,cards,picker,shot,release,release24,held:()=>held>0&&held24>0});
+   }
    await mode('专业');
    await select(host,'排序').selectOption('优先去年同位次可录取');
    await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
@@ -119,6 +133,10 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
    }
    assert.ok(held>0,'2025 省录取分片确实被拦截');
    await shot('waiting');
+   if(activation.scenarios.includes(which)){
+     assert.ok(held24>0,'2024 省录取分片确实被拦截');
+     return await activation.exercise({which,page,host,cards,id,shot,picker,release,release24});
+   }
    const earlyDisplaced=which==='HistoryEarlyDisplaced';
    const atTop=async()=>assert.equal(await page.evaluate(()=>scrollY),0,'用户回到页首后异步排序不应强制滚回 '+which);
    if(early){
@@ -814,7 +832,16 @@ const cases={
  assert.ok(selected.length&&selected.every(s=>Object.hasOwn(cases,s)));
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  const failed=[];
- try{for(const w of [1280,375,320])for(const t of selected){try{await run(browser,w,t,cases[t])}catch(e){failed.push([w,t,e.message.slice(0,180)])}}}
+ const matrix=[1280,375,320].flatMap(w=>selected.map(t=>[w,t]));
+ for(const [width,name] of [[568,'lateHistoryPickerBoth'],[568,'lateHistoryPickerProof'],[360,'lateHistorySourceSpace']]){
+   if(selected.includes(name))matrix.push([width,name]);
+ }
+ try{
+   for(const [w,t] of matrix){
+     try{await run(browser,w,t,cases[t])}
+     catch(e){failed.push([w,t,e.message.slice(0,180)])}
+   }
+ }
  finally{await browser.close()}
  assert.deepEqual(failed,[]);
 })().catch(e=>{console.error(e);process.exitCode=1});

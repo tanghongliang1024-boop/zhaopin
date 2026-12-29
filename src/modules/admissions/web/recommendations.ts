@@ -1,3 +1,4 @@
+import {releaseOnScrollIntent} from './scroll-intent.ts';
 import type {scoreRank} from '../application/score-rank.ts';
 import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
 import {eolHistory} from '../adapters/eol-history.ts';
@@ -71,12 +72,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   let followed:HTMLElement|null=null,reattaching=false;
   let historyObserver:MutationObserver|undefined;
   const releasePosition=()=>{followed=null};
-  const options={capture:true,passive:true,signal};
-  for(const event of ['pointerdown','wheel','touchmove'])doc.addEventListener(event,releasePosition,options);
-  doc.addEventListener('keydown',event=>{
-    if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(event.key))releasePosition();
-  },options);
-  doc.addEventListener('focusin',()=>{if(!reattaching)releasePosition()},options);
+  releaseOnScrollIntent(doc,releasePosition,signal);
+  doc.addEventListener('focusin',()=>{if(!reattaching)releasePosition()},{capture:true,signal});
   function stopWatching(){
     historyObserver?.disconnect();
     historyObserver=undefined;
@@ -303,7 +300,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const finish=()=>{
         if(!box.isConnected)return;
         box.remove();
-        if(origin instanceof HTMLElement&&origin.matches('.rec-major button')&&
+        if(origin instanceof HTMLElement&&origin.matches('.rec-major button')&&!origin.closest('.md-picker')&&
             (doc.activeElement===doc.body||doc.activeElement===origin))restoreResultFocus(origin);
       };
       const dismiss=()=>{box.close();finish()};
@@ -921,6 +918,26 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(reattaching||!(target instanceof HTMLElement))return;
       followed=notice?.contains(target)?notice:target;
       if(target.matches(':focus-visible'))reveal(target);
+    });
+    // Space, Enter, mouse and touch all produce click, even on an already focused summary.
+    list.addEventListener('click',event=>{
+      const current=doc.activeElement;
+      if(current instanceof HTMLElement&&current.matches('summary')&&
+        event.target instanceof Node&&current.contains(event.target)){
+        followed=current;
+        reveal(current);
+      }
+    });
+    // A second native edge jump can use the old scroll offset before the reveal is painted.
+    // Handle only unmodified edge keys on disclosures, never in fields or other dialogs.
+    list.addEventListener('keydown',event=>{
+      if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+        !(event.target instanceof HTMLElement)||!event.target.matches('summary'))return;
+      if(event.key!=='Home'&&event.key!=='End')return;
+      const root=doc.scrollingElement;
+      if(!root)return;
+      event.preventDefault();
+      root.scrollTo({top:event.key==='Home'?0:root.scrollHeight,behavior:'instant'});
     });
     function watchHistory(){
       historyObserver?.disconnect();
