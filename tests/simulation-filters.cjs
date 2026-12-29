@@ -12,8 +12,10 @@ const select=(p,name)=>role(p,'combobox',name);
 const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一入口 '+n);await b.click()};
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
+const continuedHistory=['HistoryNext','HistoryReturn','HistoryPrevious','HistoryCross','HistoryNextScroll',
+ 'HistoryToPicker','HistoryEarlyWheel','HistoryEarlyHome','HistoryEarlyDisplaced','HistoryEarlyReverse','HistoryEarlyPlain'];
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:test==='lateHistoryLate'?360:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:(test==='lateHistoryLate'||continuedHistory.includes(test.slice(4)))?360:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -63,7 +65,8 @@ async function run(browser,width,test,fn){
 async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,total},which){
  await visit();
  const historyCase=which.includes('History');
- const secondYear=['HistoryLate','HistoryAway','HistoryScroll'].includes(which);
+ const continued=continuedHistory.includes(which),early=which.startsWith('HistoryEarly');
+ const secondYear=continued||['HistoryLate','HistoryAway','HistoryScroll'].includes(which);
  let release24,held24=0;
  const gate24=new Promise(resolve=>{release24=resolve});
  if(secondYear)await page.route('**/province-43-admission-2024-01.json*',async route=>{
@@ -110,11 +113,37 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
        await page.keyboard.press('Enter');await picker.waitFor();
      }
    }
-   if(historyCase){
+   if(which==='HistoryEarlyPlain')await btn(first,'历年录取').focus();
+   else if(historyCase){
      await click(first,'历年录取');await role(page,'dialog','历年录取').waitFor();
    }
    assert.ok(held>0,'2025 省录取分片确实被拦截');
    await shot('waiting');
+   const earlyDisplaced=which==='HistoryEarlyDisplaced';
+   const atTop=async()=>assert.equal(await page.evaluate(()=>scrollY),0,'用户回到页首后异步排序不应强制滚回 '+which);
+   if(early){
+     if(which==='HistoryEarlyPlain')assert.ok(await focused(btn(first,'历年录取')));
+     else{
+       await page.keyboard.press('Escape');
+       await role(page,'dialog','历年录取').waitFor({state:'detached'});
+       await verify(btn(first,'历年录取'));
+     }
+     if(earlyDisplaced){
+       await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+       assert.ok(await cards.nth(7).evaluate(el=>el.contains(document.activeElement)));
+       assert.equal(await cards.nth(7).getAttribute('data-plan'),'univ-4153010673-2026-18-37');
+     }
+     if(which==='HistoryEarlyWheel'){
+       await page.mouse.move(100,200);await page.mouse.wheel(0,-30000);
+     }else await page.keyboard.press('Home');
+     await page.waitForFunction(()=>scrollY===0);
+     assert.equal(await host.locator('.rf-rank-status[data-state="loading"]').count(),1);
+     if(which==='HistoryEarlyReverse'){
+       assert.ok(held24>0);release24();
+       await page.waitForFunction(()=>!Array.from(document.querySelectorAll('article.rec-card .rec-fetch')).some(n=>n.textContent.includes('2024')));
+       await atTop();
+     }
+   }
    release();
    await host.locator('.rf-rank-status[data-state="done"]').waitFor();
    const same=host.locator('.rec-card[data-plan="'+id+'"]');
@@ -129,7 +158,20 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
      await picker.waitFor({state:'detached'});
      assert.equal(await host.locator('.rec-saved').count(),0);
    }
-   if(historyCase){
+   const add=btn(same,'加入志愿表');
+   if(early){
+     await atTop();
+     if(which!=='HistoryEarlyReverse')assert.ok(held24>0&&await same.locator('.rec-fetch').filter({hasText:'2024'}).count());
+     if(earlyDisplaced)assert.equal(await host.locator('[data-plan="univ-4153010673-2026-18-37"]').count(),0);
+     if(which==='HistoryEarlyHome'){
+       await page.keyboard.press('Tab');
+       await verify(add);
+     }
+     release24();
+     await page.waitForFunction(()=>!document.querySelector('article.rec-card .rec-fetch'));
+     if(which==='HistoryEarlyHome')await verify(add);
+     else await atTop();
+   }else if(historyCase){
      const history=role(page,'dialog','历年录取');
      assert.ok(await history.evaluate(el=>el.contains(document.activeElement)));
      // Native dialog.close() drops the open attribute before delivering the queued close event.
@@ -147,13 +189,39 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
        });
        observer.observe(dialog,{attributes:true,attributeFilter:['open']});
      },{id,displaced});
-     if(which==='HistoryEscape')await page.keyboard.press('Escape');
+     if(which==='HistoryEscape'||continued)await page.keyboard.press('Escape');
      else await click(history,'关闭');
      await history.waitFor({state:'detached'});
      const immediate=await page.evaluate(()=>window.historyReturn);
      if(secondYear){
        const target=btn(same,'历年录取');
        assert.ok(held24>0&&await same.locator('.rec-fetch').filter({hasText:'2024'}).count(),'2024 记录仍未返回');
+       let current=target;
+       if(continued){
+         const prev=which==='HistoryPrevious';
+         await page.keyboard.press(prev?'Shift+Tab':'Tab');
+         if(prev){
+           await verify(same.locator('details summary'));
+           await page.keyboard.press('Shift+Tab');
+           current=btn(host.locator('article.rec-card[data-plan="hn26-near-guet-0-r10"]'),'加入志愿表');
+         }else{
+           await verify(add);
+           current=add;
+           if(which==='HistoryReturn'){await page.keyboard.press('Shift+Tab');current=target}
+           if(which==='HistoryCross'){
+             await page.keyboard.press('Tab');
+             await verify(host.locator('article.rec-card[data-plan="univ-4153010673-2026-18-38"] details summary'));
+             await page.keyboard.press('Shift+Tab');
+           }
+         }
+         await verify(current);
+         if(which==='HistoryNextScroll'){
+           await page.keyboard.press('Home');await page.waitForFunction(()=>scrollY===0);
+         }else if(which==='HistoryToPicker'){
+           await page.keyboard.press('Enter');await picker.waitFor();
+           await btn(picker,'专业1').waitFor();
+         }
+       }
        if(which==='HistoryAway')await field.focus();
        if(which==='HistoryScroll'){
          await page.keyboard.press('Home');
@@ -163,12 +231,18 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
        await page.waitForFunction(()=>!document.querySelector('article.rec-card .rec-fetch'));
        if(which==='HistoryAway')assert.ok(await focused(field),'不要从搜索框夺走焦点');
        else if(which==='HistoryScroll')assert.ok(await target.evaluate(el=>el.getBoundingClientRect().top>innerHeight),'尊重主动滚动');
-       else await verify(target);
+       else if(which==='HistoryNextScroll')await atTop();
+       else if(which==='HistoryToPicker'){
+         assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'不得从专业弹窗夺焦');
+         await page.keyboard.press('Escape');await click(role(page,'dialog','提示'),'取消');
+         await picker.waitFor({state:'detached'});await verify(add);
+       }else await verify(current);
      }
      assert.deepEqual(immediate,{focus:true,hits:[true,true,true]},'历年录取关闭时应立即定位原计划或列表计数 '+which);
    }
    await shot('done');
-   if(displaced)await verify(total);
+   if(continued)assert.equal(await host.locator('.rec-saved').count(),0,'只移动键盘或取消预选不得保存');
+   else if(displaced)await verify(total);
    else if(which==='Source'){
      await verify(same.locator('details[open] summary'));
    }else if(which==='Heading'){
@@ -290,7 +364,12 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
    if(!keyboard)return click(owner,name);
    await btn(owner,name).focus();await page.keyboard.press('Enter');
  };
- await visit();await mode('专业');await field.fill('法学');await activate(host,'显示更多');
+ await visit();await mode('专业');await field.fill('法学');
+ if(intent==='tabOrderLeave'){
+   await select(host,'排序').selectOption('优先去年同位次可录取');
+   await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+ }
+ await activate(host,'显示更多');
  const card=find('武汉大学','107').filter({hasText:'专业计划'});
  await activate(card,'加入志愿表');await picker.waitFor();
  // Delay only the two actual prior-year packets for the next render. The current plan and score are real assets.
@@ -325,6 +404,11 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
      }else await page.keyboard.press('Home');
    }
  }
+ if(intent==='tabOrderLeave'){
+   await page.keyboard.press('Home');
+   await page.waitForFunction(()=>scrollY===0);
+   assert.equal(await host.locator('.rf-rank-status[data-state="loading"]').count(),1);
+ }
  if(intent==='scroll'||intent==='tabAway'){
    if(intent==='scroll'){
      await page.mouse.move(100,200);
@@ -333,10 +417,14 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
    await page.waitForFunction(()=>document.querySelector('.rec-saved').getBoundingClientRect().top>innerHeight);
  }
  const order=[['2024','1958'],['2025','2614']];
- if(intent==='tab')order.reverse();
+ if(intent==='tab'||intent==='tabOrderLeave')order.reverse();
  for(const [year,line] of order){
    await page.evaluate(y=>window.showYear(y),year);
    await card.locator('.rec-major .rec-year').filter({hasText:line}).waitFor();
+   if(intent==='tabOrderLeave'){
+     if(year==='2025')await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+     assert.equal(await page.evaluate(()=>scrollY),0,'回执已离开，重排不应滚回去 '+year);
+   }
    if(intent==='tab'||intent==='tabReturn'){
      await savedHit(page,card,shot,'tab-'+year,false);
      assert.ok(await isFocused(receipt),'历史返回时保持回执焦点');
@@ -398,6 +486,7 @@ const cases={
  },
 
  savedTab:env=>savedHistory(env,'tab'),
+ savedTabOrderLeave:env=>savedHistory(env,'tabOrderLeave'),
  savedReturn:env=>savedHistory(env,'tabReturn'),
  savedLeave:env=>savedHistory(env,'tabAway'),
  savedLate:env=>savedHistory(env,'stay'),
@@ -435,7 +524,7 @@ const cases={
    }
    assert.deepEqual(blocked,[],'搜索后所有反向与正向焦点均可操作 '+JSON.stringify(blocked));
  },
- ...Object.fromEntries(['Heading','Source','Add','Dialog','History','HistoryEscape','HistoryLate','HistoryAway','HistoryScroll','DisplacedHistory','Displaced','Other','More','DisplacedDialog','Search']
+ ...Object.fromEntries(['Heading','Source','Add','Dialog','History',...continuedHistory,'HistoryEscape','HistoryLate','HistoryAway','HistoryScroll','DisplacedHistory','Displaced','Other','More','DisplacedDialog','Search']
    .map(which=>['late'+which,env=>delayedRanking(env,which)])),
  async restriction({host,field,visit,mode,open,accept,cards,shot}){
   await visit();await mode('专业');await select(host,'搜索范围').selectOption('院校');

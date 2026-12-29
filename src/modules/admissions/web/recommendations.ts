@@ -66,6 +66,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   const controller=new AbortController();
   const {signal}=controller;
   const doc=host.ownerDocument;
+  // A reader can leave a focused result by scrolling, without causing a blur.
+  // Preserve that choice through both an asynchronous sort and later history rows.
+  let followed:HTMLElement|null=null,reattaching=false;
+  let historyObserver:MutationObserver|undefined;
+  const releasePosition=()=>{followed=null};
+  const options={capture:true,passive:true,signal};
+  for(const event of ['pointerdown','wheel','touchmove'])doc.addEventListener(event,releasePosition,options);
+  doc.addEventListener('keydown',event=>{
+    if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(event.key))releasePosition();
+  },options);
+  doc.addEventListener('focusin',()=>{if(!reattaching)releasePosition()},options);
+  function stopWatching(){
+    historyObserver?.disconnect();
+    historyObserver=undefined;
+    releasePosition();
+  }
   function node(tag:string,label='',cls=''){
     const el=doc.createElement(tag);
     el.textContent=label;
@@ -875,7 +891,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(signal.aborted||!count.isConnected)return;
       const target=list.contains(origin)?origin:count;
       focusVisible(target);
-      if(target===origin&&doc.activeElement===origin)followWhileLoading(origin,'focus');
+      if(target===origin&&doc.activeElement===origin)followed=origin;
     }
     function focusVisible(target:HTMLElement){
       target.focus({preventScroll:true});
@@ -899,35 +915,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         heading.scrollIntoView({block:'center',behavior:'instant'});
       }
     });
-    // Earlier-year rows may still resize above the receipt or a restored card control.
-    // Never refocus a control when the reader has already moved on.
-    let focusWatch:AbortController|undefined;
-    function followWhileLoading(target:HTMLElement,kind:'receipt'|'focus'){
-      const receipt=kind==='receipt';
-      if(!receipt)focusWatch?.abort();
+    // Tab may cross cards after a dialog closes. Follow the new control, not the old opener.
+    list.addEventListener('focusin',event=>{
+      const target=event.target;
+      if(reattaching||!(target instanceof HTMLElement))return;
+      followed=notice?.contains(target)?notice:target;
+      if(target.matches(':focus-visible'))reveal(target);
+    });
+    function watchHistory(){
+      historyObserver?.disconnect();
       if(!list.querySelector('.rec-fetch'))return;
-      const stop=new AbortController();
-      if(!receipt)focusWatch=stop;
-      let following=true;
       const observer=new MutationObserver(()=>{
-        if(!list.contains(target)||(receipt?notice!==target:doc.activeElement!==target)){stop.abort();return}
-        if(following)reveal(target);
-        if(!list.querySelector('.rec-fetch'))stop.abort();
+        if(signal.aborted||!list.isConnected){observer.disconnect();return}
+        if(followed&&list.contains(followed)&&(followed===notice||followed===doc.activeElement))reveal(followed);
+        if(!list.querySelector('.rec-fetch'))observer.disconnect();
       });
-      const done=()=>stop.abort();
-      stop.signal.addEventListener('abort',()=>{
-        observer.disconnect();
-        signal.removeEventListener('abort',done);
-      },{once:true});
-      signal.addEventListener('abort',done,{once:true});
-      const options={capture:true,passive:true,signal:stop.signal};
-      const leave=()=>{following=false;if(!receipt)stop.abort()};
-      for(const event of ['pointerdown','wheel','touchmove'])doc.addEventListener(event,leave,options);
-      doc.addEventListener('keydown',e=>{
-        if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))leave();
-      },options);
-      if(receipt)doc.addEventListener('focusin',()=>{following=target.contains(doc.activeElement)},options);
-      else target.addEventListener('blur',done,options);
+      historyObserver=observer;
       observer.observe(list,{childList:true,subtree:true});
     }
     function draw(reorder=false){
@@ -958,10 +961,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       // Keep one notice for this result set, even if its card leaves the first page.
       const firstRender=!!filters.returnTo;
       const active=doc.activeElement;
-      const focused=!!active&&notice?.contains(active);
-      const previousBounds=notice?.getBoundingClientRect();
-      const wasVisible=!!previousBounds&&previousBounds.bottom>0&&previousBounds.top<doc.defaultView!.innerHeight;
-      const keep=reorder&&!focused&&active instanceof HTMLElement&&list.contains(active)?active:null;
+      const keep=reorder&&active instanceof HTMLElement&&list.contains(active)?active:null;
       const next=new Map<Item,HTMLElement>();
       for(const rows of cards.slice(0,limit)){
         const item=rows[0]!;
@@ -981,13 +981,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(notice){
         const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.anchor);
         if(row)row.append(notice);else list.prepend(notice);
-        if(focused&&active instanceof HTMLElement)active.focus({preventScroll:true});
-        else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
-        if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
-        if(firstRender)followWhileLoading(notice,'receipt');
+        if(firstRender){
+          row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
+          followed=notice;
+          notice.scrollIntoView({block:'center'});
+        }
       }
       if(cards.length>limit)list.append(more);
-      if(keep)restoreResultFocus(keep);
+      if(keep){
+        const target=list.contains(keep)?keep:count;
+        // Reattaching a node is not a new navigation action. Do not restart scroll tracking.
+        reattaching=true;
+        try{target.focus({preventScroll:true})}finally{reattaching=false}
+        if(followed===keep)followed=target;
+      }
+      if(reorder&&followed&&(followed===count||list.contains(followed)))reveal(followed);
+      watchHistory();
       if(!reference)o.persist?.();
     }
     const byGroup=new Map<Item,Item[]>();
@@ -1059,6 +1068,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }
   }
   function load(year=o.profile.year){
+    stopWatching();
     host.replaceChildren(node('p','正在核对分数与招生计划…'));
     o.load(year).then(packet=>show(packet,year),()=>{
       if(!signal.aborted)o.sheet?.(null);
@@ -1067,6 +1077,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   }
   function dispose(){
     if(signal.aborted)return;
+    stopWatching();
     controller.abort();
     for(const dialog of host.querySelectorAll('dialog')){
       if(dialog.open)dialog.close();
