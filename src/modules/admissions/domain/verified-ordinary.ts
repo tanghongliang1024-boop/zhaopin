@@ -331,10 +331,42 @@ const physics=new Map<string,readonly string[]>([
   ["univ-4150010650-2026-14-40", ["四川外国语大学", "江西", "物理类", "金融科技", "沙坪坝区", "普通本科", "本科", "62", "物理(1门科目考生必须选考方可报考)"]],
   ["univ-4150010650-2026-14-41", ["四川外国语大学", "江西", "物理类", "数字经济", "沙坪坝区", "普通本科", "本科", "63", "物理(1门科目考生必须选考方可报考)"]]
 ]);
+const portalPhysics=new Map<string,readonly string[]>([
+  ["invschool-66d71b57e2cdbfef-1", ["天津农学院", "应用化学", "天津农学院东校区", "K1", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-3", ["天津农学院", "园艺", "天津农学院东校区", "B2", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-4", ["天津农学院", "菌物科学与工程", "天津农学院东校区", "A5", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-6", ["天津农学院", "水产养殖学", "天津农学院东校区", "D1", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-7", ["天津农学院", "植物保护", "天津农学院东校区", "B3", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-8", ["天津农学院", "动物科学", "天津农学院东校区", "C1", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-9", ["天津农学院", "水生动物医学", "天津农学院东校区", "D4", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-10", ["天津农学院", "水族科学与技术", "天津农学院东校区", "D3", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-11", ["天津农学院", "食品科学与工程", "天津农学院东校区", "F1", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-66d71b57e2cdbfef-13", ["天津农学院", "生物制药", "天津农学院东校区", "K3", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-29", ["湖南第一师范学院", "金融科技", "", "", "物理(1门科目考生必须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-30", ["湖南第一师范学院", "应用统计学", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-35", ["湖南第一师范学院", "数据科学", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-36", ["湖南第一师范学院", "电气工程及其自动化", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-37", ["湖南第一师范学院", "网络空间安全", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-38", ["湖南第一师范学院", "电子信息工程", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-39", ["湖南第一师范学院", "通信工程", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-42", ["湖南第一师范学院", "数据科学与大数据技术", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-43", ["湖南第一师范学院", "智能制造工程", "", "", "物理,化学(2门科目考生均须选考方可报考)"]],
+  ["invschool-9c71155ee63b787f-45", ["湖南第一师范学院", "软件工程", "", "", "物理,化学(2门科目考生均须选考方可报考)"]]
+]);
 export function verifiedOrdinary(plan:Fact,subjects:readonly string[]){
   const id=plan.id;
-  if(!id||plan.year!==2026||plan.groupCode||plan.groupLineId||plan.educationLevel!=='普通本科'||
+  if(!id||plan.year!==2026||plan.groupCode||plan.groupLineId||
      plan.sourceId!==id.slice(0,id.lastIndexOf('-')))return false;
+  const portal=portalPhysics.get(id);
+  if(portal){
+    const [school,major,campus,code,raw]=portal;
+    return plan.educationLevel==='本科'&&plan.province==='湖南'&&plan.category==='物理类'&&
+      plan.batch==='本科批（普通）'&&plan.admissionType==='普通类 / 普通类 / 非定向'&&
+      plan.schoolName===school&&plan.majorName===major&&(plan.campus||'')===campus&&
+      (plan.universityMajorCode||'')===code&&plan.subjectRequirements===raw&&
+      subjects.includes('物理')&&(raw==='物理(1门科目考生必须选考方可报考)'||subjects.includes('化学'));
+  }
+  if(plan.educationLevel!=='普通本科')return false;
   const specific=physics.get(id);
   const row=specific||verified.get(id);
   if(!row)return false;
