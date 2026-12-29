@@ -9,28 +9,43 @@ const expected=['signedOutOfflineVisitorCannotOpenBusinessRoutes','coldLaunchAnd
 // Match observations to the actual AndroidJUnitRunner start and finish events.
 export function verifyLaunch(report){
   const finished=[];
-  let current='',method='',observation;
+  let current,observation;
+  // Fields may arrive in any order. The status code terminates the packet.
+  let method,launch;
   for(const line of report.split(/\r?\n/)){
-    if(line.startsWith('INSTRUMENTATION_STATUS: test='))method=line.slice(line.indexOf('=')+1);
+    if(line.startsWith('INSTRUMENTATION_STATUS: test=')){
+      assert.equal(method,undefined,'duplicate test field');
+      method=line.slice(line.indexOf('=')+1);
+    }
     if(line.startsWith('INSTRUMENTATION_STATUS: gaojiuLaunch=')){
-      assert.ok(current&&!observation,'one launch event required per method');
-      const match=/^INSTRUMENTATION_STATUS: gaojiuLaunch=accountReady=true windowFocus=true interactive=(true|false) keyguardLocked=(true|false)$/.exec(line);
-      assert.ok(match,'incomplete launch or window not ready: '+current);
-      observation={name:current,interactive:match[1]==='true',keyguardLocked:match[2]==='true'};
+      assert.equal(launch,undefined,'duplicate launch field');
+      launch=line;
     }
     if(!line.startsWith('INSTRUMENTATION_STATUS_CODE: '))continue;
     const status=line.slice('INSTRUMENTATION_STATUS_CODE: '.length);
-    if(status==='1'){
-      assert.ok(!current&&expected.includes(method),'unexpected test start');
-      current=method;
-    }else if(status==='0'){
-      assert.ok(observation&&current===method,'missing account and focus checks for '+method);
-      finished.push(observation);
-      current='';observation=undefined;
-    }else assert.equal(status,'2','instrumentation did not succeed');
-    method='';
+    if(status==='2'){
+      assert.ok(current&&(method===undefined||method===current),'progress outside its test');
+      if(launch!==undefined){
+        assert.ok(!observation,'one launch event required per method');
+        const match=/^INSTRUMENTATION_STATUS: gaojiuLaunch=accountReady=true windowFocus=true interactive=(true|false) keyguardLocked=(true|false)$/.exec(launch);
+        assert.ok(match,'incomplete launch or window not ready: '+current);
+        observation={name:current,interactive:match[1]==='true',keyguardLocked:match[2]==='true'};
+      }
+    }else{
+      assert.equal(launch,undefined,'launch must be a progress packet');
+      if(status==='1'){
+        assert.ok(!current&&expected.includes(method),'unexpected test start');
+        current=method;
+      }else{
+        assert.equal(status,'0','instrumentation did not succeed');
+        assert.ok(observation&&current===method,'missing account and focus checks for '+method);
+        finished.push(observation);
+        current=observation=undefined;
+      }
+    }
+    method=launch=undefined;
   }
-  assert.ok(!current&&!method);
+  assert.ok(!current&&method===undefined&&launch===undefined,'truncated instrumentation packet');
   assert.deepEqual(finished.map(row=>row.name).sort(),expected);
   return finished;
 }
