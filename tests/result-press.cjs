@@ -1,4 +1,5 @@
 'use strict';
+const reportFailure=require('./report-admissions-failure.cjs');
 // Keep the actual 2024/2025 shards. Only their order relative to a physical press is controlled.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -280,9 +281,7 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
    assert.deepEqual(errors,[]);
    console.log('PASS',key);
  }catch(e){
-   await shot('failed').catch(()=>{});
-   console.error('FAIL',key,e.message,errors);
-   process.exitCode=1;
+   await reportFailure(key,e,errors,()=>shot('failed'));
  }finally{
    release();
    if(dest)fs.writeFileSync(path.join(dest,key+'.json'),JSON.stringify({trace,errors,packets:[...packets]}));

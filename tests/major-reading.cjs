@@ -1,4 +1,5 @@
 'use strict';
+const reportFailure=require('./report-admissions-failure.cjs');
 // Timing is controlled by the withheld admission shard. Only the browser reads the app.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -150,7 +151,7 @@ async function probe(browser,[width,height],{group,name,reading,late,cell,expect
   assert.deepEqual(errors,[]);
   console.log('PASS',key,'选取',expected||action,'返回',late,'保存',name);
  }catch(e){
-  await capture('failure');console.error('FAIL',key,e.message.slice(0,320),errors);process.exitCode=1;
+  await reportFailure(key,e,errors,()=>capture('failure'));
  }finally{release();await ctx.close()}
 }
 (async()=>{

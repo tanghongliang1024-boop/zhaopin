@@ -1,4 +1,5 @@
 'use strict';
+const reportFailure=require('./report-admissions-failure.cjs');
 // Physical input against the local web build. The schedule and expected plan are fixed before the UI is opened.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const assert=require('node:assert/strict');
@@ -384,7 +385,7 @@ async function scenario(browser,options){
   }
   assert.deepEqual(errors,[]);
   console.log('PASS',key,major);
- }catch(e){await shot('failed');console.error('FAIL',key,e.message.slice(0,182),JSON.stringify(trace).slice(0,186));process.exitCode=1}
+ }catch(e){await reportFailure(key,e,trace,()=>shot('failed'))}
  finally{
   gates[2024].release();gates[2025].release();
   if(output){fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,key+'.json'),JSON.stringify({key,options,trace,errors}))}
