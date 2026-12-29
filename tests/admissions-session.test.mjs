@@ -9,7 +9,7 @@ import {startSystemServer} from '../scripts/test/system-server.mjs';
 import {tokenFor} from '../scripts/test/api-server.mjs';
 
 const proof=process.env.ADMISSIONS_SESSION_EVIDENCE;
-const events=[],problems=[];
+const events=[],problems=[],requests=[];
 const origin='http://127.0.0.1:8877';
 const key='gaojiu:admissions-profile:1',plans='gaojiu:admissions-plans:1';
 let browser;
@@ -30,6 +30,10 @@ async function fresh(w,identity,step){
  await ctx.route('**/*',route=>{
   const req=route.request(),url=new URL(req.url());
   if(url.origin!==origin){problems.push([step,'external',url.hostname]);return route.abort()}
+  if(req.method()==='POST'&&url.pathname==='/api/journey/v4'){
+   const msg=req.postDataJSON();
+   if(msg.op==='legacy.save'&&[key,plans].includes(msg.key))requests.push([step,msg.key]);
+  }
   return route.continue();
  });
  page.on('response',r=>{if(r.status()>=400)problems.push([step,r.status(),new URL(r.url()).pathname])});
@@ -85,13 +89,16 @@ async function exercise(w,identity,previous){
   const form=page.locator('#ad-profile-form');
   await form.locator('[name=province]').selectOption('湖南');
   await form.locator('[name=year]').selectOption('2026');
-  for(const name of ['物理','化学','生物'])await form.getByRole('checkbox',{name,exact:true}).check();
+  for(const name of ['物理','化学',identity===1?'生物':'地理'])await form.getByRole('checkbox',{name,exact:true}).check();
   await form.locator('[name=score]').fill('600');
   await form.locator('#ei-rank-source').filter({hasText:'18384–18876'}).waitFor();
   assert.equal(await form.locator('[name=rank]').inputValue(),'18876');
   await shot('autofill');
   profile=await write(key,()=>tap(button(form,'保存高考信息'),w));
   assert.deepEqual([profile.value.year,profile.value.score,profile.value.rank,String(profile.value.autoRankYear)],['2026','600','18876','2026']);
+  if(previous)assert.notDeepEqual(profile.value,previous.profile.value,'the two accounts must be distinguishable even at the same revision');
+  assert.deepEqual(profile.value.subjects,identity===1?['物理','化学','生物']:['物理','化学','地理']);
+  events.push([label,'subjects',profile.value.subjects]);
   const search=page.locator('[data-rec-search]');await search.fill('武汉大学 213');
   const card=page.locator('.rec-card').filter({has:page.locator('.rec-expand[data-group="213"]')});
   assert.match((await card.innerText()).replace(/\s/g,''),/最低分606分最低位次16047名比我位次靠前2829名等效分606分等效分差高6分/);
@@ -163,9 +170,10 @@ test('signed-in admissions survive refresh and a fresh browser without crossing 
   assert.equal(events.filter(e=>e[1]==='fresh verified').length,2);
   assert.equal(events.filter(e=>e[1]==='isolation verified').length,2);
   assert.equal(events.filter(e=>e[1]==='write').length,4);
+  assert.deepEqual(requests,[['393-1',key],['393-1',plans],['1280-2',key],['1280-2',plans]]);
   assert.deepEqual(problems,[]);
  }finally{
   try{await browser?.close()}finally{await service.stop()}
-  if(proof)fs.writeFileSync(path.join(proof,'steps.json'),JSON.stringify({events,problems}));
+  if(proof)fs.writeFileSync(path.join(proof,'steps.json'),JSON.stringify({events,requests,problems}));
  }
 });
