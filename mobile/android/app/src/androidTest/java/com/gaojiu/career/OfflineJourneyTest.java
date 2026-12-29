@@ -87,11 +87,72 @@ public class OfflineJourneyTest {
     private void touch(float[] xy) {
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
-            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
-            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-            try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
-            finally { event.recycle(); }
+            pointer(xy, start, action);
         }
+    }
+
+    private void pointer(float[] xy, long start, int action) {
+        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
+        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
+        finally { event.recycle(); }
+    }
+
+    // Gate delivery of the real 2025 packet, not its contents. Release on the trusted WebView
+    // pointerdown and do not lift the Android pointer until the new row has been rendered.
+    private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const api=GaojiuAdmissionsFacts,read=api.recommendationData;"
+            + "const t=window.lateMajor={};const hold=new Promise(resolve=>t.release=resolve);"
+            + "api.recommendationData=async(...args)=>{const value=await read(...args);"
+            + "if(args[0]==='湖南'&&Number(args[1])===2025&&args[2]?.includes('admission')){t.loaded=true;await hold}"
+            + "return value};t.restore=()=>{api.recommendationData=read};GaojiuAdmissions.render()})()", null));
+        awaitPage(screen, "window.lateMajor && document.querySelector('[data-rec-search]')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        click(screen, ".rec-expand[data-group=\"213\"]");
+        click(screen, ".md-tab[data-group=\"107\"]");
+        awaitPage(screen, "document.querySelectorAll('.md-card').length===4");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('.md-find input');q.value='法学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "lateMajor.loaded && document.querySelectorAll('.md-card').length===1"
+            + " && document.querySelector('.md-card strong')?.innerText==='法学'"
+            + " && document.querySelector('.md-year[data-year=\"2024\"]')?.innerText.includes('1958名')"
+            + " && !document.querySelector('.md-year[data-year=\"2025\"]')"
+            + " && document.querySelector('.md-add')?.getAttribute('aria-pressed')==='false'");
+        float[] point = centerOf(screen, ".md-add");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=lateMajor,b=document.querySelector('.md-add');t.button=b;"
+            + "b.addEventListener('pointerdown',e=>{t.touch=e.isTrusted&&e.pointerType==='touch';"
+            + "t.x=e.clientX;t.y=e.clientY;t.top=b.getBoundingClientRect().top;t.release()},{once:true});"
+            + "b.addEventListener('click',e=>t.clicked=e.isTrusted,{once:true});t.armed=true})()", null));
+        awaitPage(screen, "lateMajor.armed===true");
+        long down = SystemClock.uptimeMillis();
+        pointer(point, down, MotionEvent.ACTION_DOWN);
+        try {
+            awaitPage(screen, "lateMajor.touch && document.querySelector('.md-year[data-year=\"2025\"]')"
+                + "?.innerText.includes('2614名') && document.querySelector('.md-history')"
+                + "?.innerText.includes('无确切记录显示')");
+            checkpoint("WHU 107 law: 2024 rank 1958 then 2025 rank 2614 during a native touch");
+            awaitPage(screen, "lateMajor.button.contains(document.elementFromPoint(lateMajor.x,lateMajor.y))"
+                + " && Math.abs(lateMajor.button.getBoundingClientRect().top-lateMajor.top)<=1");
+        } finally {
+            pointer(point, down, MotionEvent.ACTION_UP);
+        }
+        awaitPage(screen, "lateMajor.clicked && document.querySelectorAll('.md-add[aria-pressed=true]').length===1"
+            + " && lateMajor.button.getAttribute('aria-pressed')==='true'"
+            + " && lateMajor.button.closest('.md-card').querySelector('strong').innerText==='法学'"
+            + " && !document.querySelector('.md-save').disabled");
+        checkpoint("WHU 107 law: native down and up retained the intended major after delayed history");
+        back();
+        click(screen, ".md-confirm .md-reset");
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open]') && !document.querySelector('.ad-entry')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{lateMajor.restore();delete window.lateMajor;const q=document.querySelector('[data-rec-search]');"
+            + "q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "!window.lateMajor && document.querySelector('[data-rec-search]')?.value===''");
     }
 
     private void back() {
@@ -273,6 +334,7 @@ public class OfflineJourneyTest {
             + "examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876'}));"
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, "document.querySelector('[data-rec-search]')");
+        exerciseLateMajorTap(screen);
         exerciseFilters(screen);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
