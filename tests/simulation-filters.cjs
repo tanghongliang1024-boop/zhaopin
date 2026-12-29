@@ -13,7 +13,7 @@ const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack','savedLate'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -243,9 +243,14 @@ async function savedHit(page,host,shot,label,open=true){
  await page.locator('.vs-summary').waitFor();
 }
 async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent){
- await visit();await mode('专业');await field.fill('法学');await click(host,'显示更多');
+ const keyboard=intent.startsWith('tab');
+ const activate=async(owner,name)=>{
+   if(!keyboard)return click(owner,name);
+   await btn(owner,name).focus();await page.keyboard.press('Enter');
+ };
+ await visit();await mode('专业');await field.fill('法学');await activate(host,'显示更多');
  const card=find('武汉大学','107').filter({hasText:'专业计划'});
- await click(card,'加入志愿表');await picker.waitFor();
+ await activate(card,'加入志愿表');await picker.waitFor();
  // Delay only the two actual prior-year packets for the next render. The current plan and score are real assets.
  await page.evaluate(()=>{
    const api=GaojiuAdmissionsFacts,read=api.recommendationData;
@@ -260,20 +265,40 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
      return data;
    };
  });
- await click(picker,'保存志愿');await picker.waitFor({state:'detached'});
+ await activate(picker,'保存志愿');await picker.waitFor({state:'detached'});
  await btn(card,'已加入').waitFor();
  await page.waitForFunction(()=>window.heldYears.length===2);
  await savedHit(page,card,shot,'held',false);
  if(intent==='focus'){await field.focus();await field.press('End')}
- if(intent==='scroll'){
-   await page.mouse.move(100,200);
-   await page.mouse.wheel(0,-1300);
+ const receipt=btn(card,'查看志愿表');
+ const isFocused=locator=>locator.evaluate(el=>document.activeElement===el);
+ if(keyboard){
+   await page.keyboard.press('Tab');
+   assert.ok(await isFocused(receipt),'保存后 Tab 直接定位到查看志愿表');
+   if(intent==='tabReturn'||intent==='tabAway'){
+     await page.keyboard.press('Shift+Tab');
+     assert.ok(await isFocused(btn(card,'历年录取')),'回到同一专业的历年录取');
+     if(intent==='tabReturn'){
+       await page.keyboard.press('Tab');assert.ok(await isFocused(receipt));
+     }else await page.keyboard.press('Home');
+   }
+ }
+ if(intent==='scroll'||intent==='tabAway'){
+   if(intent==='scroll'){
+     await page.mouse.move(100,200);
+     await page.mouse.wheel(0,-1300);
+   }
    await page.waitForFunction(()=>document.querySelector('.rec-saved').getBoundingClientRect().top>innerHeight);
  }
- for(const [year,line] of [['2024','1958'],['2025','2614']]){
+ const order=[['2024','1958'],['2025','2614']];
+ if(intent==='tab')order.reverse();
+ for(const [year,line] of order){
    await page.evaluate(y=>window.showYear(y),year);
    await card.locator('.rec-major .rec-year').filter({hasText:line}).waitFor();
-   if(intent==='stay')await savedHit(page,card,shot,'year-'+year,year==='2025');
+   if(intent==='tab'||intent==='tabReturn'){
+     await savedHit(page,card,shot,'tab-'+year,false);
+     assert.ok(await isFocused(receipt),'历史返回时保持回执焦点');
+   }else if(intent==='stay')await savedHit(page,card,shot,'year-'+year,year==='2025');
    else{
      const view=await field.evaluate(async el=>{
        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
@@ -285,9 +310,54 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
      assert.ok(view.away,'主动离开回执后历史加载不能拉回页面 '+JSON.stringify(view));
    }
  }
- if(intent==='stay')await has(page.locator('.vs-sheet'),/武汉大学.*107/);
+ if(intent==='tab'||intent==='tabReturn'){
+   await page.keyboard.press('Enter');
+   await page.waitForURL('**/#admissions/plans?view=sheet');
+ }
+ if(['stay','tab','tabReturn'].includes(intent))await has(page.locator('.vs-sheet'),/武汉大学.*107/);
 }
 const cases={
+ async savedTable({page,host,field,visit,mode,find,picker,shot}){
+  // Match the retained grid view in OfflineJourneyTest. Native CSV export runs only on Android.
+  await visit();await field.fill('武汉大学');
+  const group=find('武汉大学','213');
+  await group.locator('.rec-expand').click();await picker.waitFor();
+  await click(picker,'加入志愿表');await click(picker,'保存志愿');
+  await btn(group,'志愿1·已选1').waitFor();
+  const nav=page.locator('.vs-nav'),sheet=page.locator('.vs-sheet');
+  await click(nav,'志愿表(1)');await sheet.waitFor();
+  await role(sheet,'radio','表格模式').check();
+  await sheet.locator('.vs-main tbody').filter({hasText:'078'}).waitFor();
+  await click(nav,'模拟填报');await field.waitFor();
+  await click(host,'重置');await mode('专业');await field.fill('法学');
+  await click(host,'显示更多');
+  const law=find('武汉大学','107').filter({hasText:'专业计划'});
+  assert.equal(await law.getAttribute('data-plan'),'whu-whu-plan-18-2026-da39a3-15');
+  await click(law,'加入志愿表');await picker.waitFor();
+  const chosen=picker.locator('.md-card').filter({has:btn(page,'专业1')});
+  await has(chosen,/法学/);assert.equal(await chosen.locator('.md-add').getAttribute('aria-pressed'),'true');
+  await click(picker,'保存志愿');await picker.waitFor({state:'detached'});
+  await btn(law,'已加入').waitFor();
+  await law.locator('.rec-year').filter({hasText:'1958'}).waitFor();
+  await law.locator('.rec-year').filter({hasText:'2614'}).waitFor();
+  await savedHit(page,law,shot,'after-export');
+  await shot('return-mode');
+  const row=sheet.locator('.vs-main .vs-row[data-index="2"]');
+  assert.ok(await role(sheet,'radio','表格模式').isChecked(),'回到保存前使用的表格模式');
+  const detail=await sheet.locator('.vs-main tbody').evaluateAll(groups=>groups.map(g=>
+    [g.rows.length,...[0,1,2,4,5].map(i=>g.rows[0].cells[i].textContent)]));
+  assert.deepEqual(detail,[
+   [6,'01','4201','武汉大学中外合作 [213组]','078','药学(中外合作办学)'],
+   [6,'02','4201','武汉大学 [107组]','034','法学']
+  ]);
+  await role(sheet,'radio','精简模式').check();
+  await row.waitFor();assert.equal(await row.count(),1);
+  await has(row,/武汉大学 \[107组\]/);
+ },
+
+ savedTab:env=>savedHistory(env,'tab'),
+ savedReturn:env=>savedHistory(env,'tabReturn'),
+ savedLeave:env=>savedHistory(env,'tabAway'),
  savedLate:env=>savedHistory(env,'stay'),
  savedFocus:env=>savedHistory(env,'focus'),
  savedScroll:env=>savedHistory(env,'scroll'),

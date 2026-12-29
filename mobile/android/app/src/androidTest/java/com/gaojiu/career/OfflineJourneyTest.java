@@ -408,6 +408,20 @@ public class OfflineJourneyTest {
         awaitPage(screen, "(()=>{const e=document.querySelector('.rec-saved button'),r=e.getBoundingClientRect();"
             + "return [r.top+2,r.top+r.height/2,r.bottom-2].every(y=>e.contains(document.elementFromPoint(r.left+r.width/2,y)))})()");
         touch(centerOf(screen, ".rec-saved button", false));
+        // This same sheet was last viewed in grid mode during the export test. Check it
+        // before switching back to compact rows. Do not accept a missing group in either view.
+        awaitPage(screen, "location.hash==='#admissions/plans?view=sheet' && "
+            + "document.querySelector('.vs-switcher input:checked')?.value==='表格模式'");
+        awaitPage(screen, "(()=>{const groups=document.querySelectorAll('.vs-main tbody');"
+            + "if(groups.length!==2)return false;"
+            + "const check=(g,n,name,code,major)=>{const c=g.rows[0].cells;"
+            + "return g.rows.length===6 && c[0].textContent===n && c[1].textContent==='4201'"
+            + " && c[2].textContent===name && c[4].textContent===code && c[5].textContent===major};"
+            + "return check(groups[0],'01','武汉大学中外合作 [213组]','078','药学(中外合作办学)')"
+            + " && check(groups[1],'02','武汉大学 [107组]','034','法学')})()");
+        checkpoint("after direct touch, grid retained both groups and exact majors 213/078 and 107/034");
+        click(screen, ".vs-switcher label:first-child input");
+        awaitPage(screen, "document.querySelector('.vs-switcher input:checked')?.value==='精简模式'");
         awaitPage(screen, "location.hash==='#admissions/plans?view=sheet' && "
             + "document.querySelector('.vs-main .vs-row[data-index=\"2\"]')?.innerText.includes('武汉大学 [107组]')");
         checkpoint("law 107: receipt top, center, bottom directly hittable after both prior years; touch opened second group");

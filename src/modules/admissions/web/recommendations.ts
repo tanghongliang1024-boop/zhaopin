@@ -889,15 +889,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
     });
     // While the first receipt is on screen, older admission rows above it can still resize.
-    // Stop following the receipt as soon as the visitor navigates or the rows have settled.
+    // A Tab into the receipt still needs protection. Respect other focus and scrolling until it returns.
     function followReceipt(receipt:HTMLElement){
       if(!list.querySelector('.rec-fetch'))return;
       const stop=new AbortController();
+      let following=true;
       const observer=new MutationObserver(()=>{
         if(!list.contains(receipt)||notice!==receipt){stop.abort();return}
-        const r=receipt.getBoundingClientRect(),x=r.left+r.width/2;
-        if([r.top+3,r.bottom-3].some(y=>!receipt.contains(doc.elementFromPoint(x,y)))){
-          receipt.scrollIntoView({block:'center',behavior:'instant'});
+        if(following){
+          const r=receipt.getBoundingClientRect(),x=r.left+r.width/2;
+          if([r.top+3,r.bottom-3].some(y=>!receipt.contains(doc.elementFromPoint(x,y)))){
+            receipt.scrollIntoView({block:'center',behavior:'instant'});
+          }
         }
         if(!list.querySelector('.rec-fetch'))stop.abort();
       });
@@ -907,9 +910,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         signal.removeEventListener('abort',done);
       },{once:true});
       signal.addEventListener('abort',done,{once:true});
-      for(const event of ['pointerdown','wheel','touchmove','keydown','focusin']){
-        doc.addEventListener(event,done,{capture:true,passive:true,signal:stop.signal});
-      }
+      const options={capture:true,passive:true,signal:stop.signal};
+      const leave=()=>{following=false};
+      for(const event of ['pointerdown','wheel','touchmove'])doc.addEventListener(event,leave,options);
+      doc.addEventListener('keydown',e=>{
+        if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))leave();
+      },options);
+      doc.addEventListener('focusin',()=>{following=receipt.contains(doc.activeElement)},options);
       observer.observe(list,{childList:true,subtree:true});
     }
     function draw(reorder=false){
