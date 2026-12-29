@@ -210,6 +210,7 @@ export function openMajorDialog(o:Options){
     if(!readonly&&n>=limit)count.textContent+=' · 已达上限';
   }
   function clear(){
+    doc.removeEventListener('selectionchange',resumeOrder);
     signal.removeEventListener('abort',dispose);
     trigger.setAttribute('aria-expanded','false');
     if(box.open)box.close();box.remove();
@@ -356,7 +357,7 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
-  releaseOnScrollIntent(body,()=>{followControl=false});
+  releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined});
   function revealCurrent(){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
@@ -375,34 +376,79 @@ export function openMajorDialog(o:Options){
     restoring=true;
     try{target.focus({preventScroll:true})}finally{restoring=false}
   }
-  // Keep a press over its original control. A touch may not focus a button until release.
+  // A delayed rank may move the pressed button beyond either scroll limit. Update the
+  // scores immediately but keep the card order until the native click has been delivered.
   let pressing:{id:number;target:HTMLElement}|undefined;
-  box.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary)return;
-    const target=event.target instanceof Element?
-      event.target.closest<HTMLElement>('button,summary,a,.md-year span'):null;
-    pressing=target&&list.contains(target)?{id:event.pointerId,target}:undefined;
-  },true);
-  function endPress(event:PointerEvent){
-    if(pressing?.id===event.pointerId)pressing=undefined;
-  }
-  box.addEventListener('pointerup',endPress,true);
-  box.addEventListener('pointercancel',endPress,true);
-
+  let origin:HTMLElement|null|undefined,hover:HTMLElement|undefined,orderPending=false;
   function readingTarget(){
     if(pressing&&list.contains(pressing.target))return pressing.target;
     const selection=doc.getSelection();
-    if(!selection||selection.isCollapsed||!list.contains(selection.anchorNode)||!list.contains(selection.focusNode))return;
-    const node=selection.focusNode;
-    return node instanceof Element?node:node?.parentElement;
+    if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
+      const node=selection.focusNode;
+      return node instanceof Element?node:node?.parentElement;
+    }
+    if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
   }
-  // Once the user has scrolled away the selection may remain, but it must not pull the view back.
+  // A selection can remain after the user scrolls away. Never pull an off-screen mark back.
   function visibleTop(mark:Element){
     const r=mark.getBoundingClientRect(),frame=body.getBoundingClientRect();
     return r.bottom>frame.top&&r.top<frame.bottom?r.top:undefined;
   }
+  function resumeOrder(){
+    if(!orderPending||pressing||!box.open)return;
+    const mark=readingTarget();
+    if(mark&&visibleTop(mark)!==undefined)return;
+    populate();showStatus();
+  }
+  function stopHover(){
+    hover=undefined;
+    resumeOrder();
+  }
+  box.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse'||event.buttons)return;
+    const item=event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null;
+    hover=item&&list.contains(item)?item:undefined;
+    if(!hover)resumeOrder();
+  });
+  list.addEventListener('pointerleave',stopHover);
+  box.addEventListener('focusin',stopHover);
+  body.addEventListener('scroll',resumeOrder);
+  doc.addEventListener('selectionchange',resumeOrder);
+
+  function cardControl(event:Event){
+    const control=event.target instanceof Element?event.target.closest<HTMLElement>('button,summary,a'):null;
+    return control&&list.contains(control)?control:null;
+  }
+  box.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary)return;
+    hover=undefined;
+    origin=cardControl(event);
+    const target=origin??(event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null);
+    pressing=target&&list.contains(target)?{id:event.pointerId,target}:undefined;
+  },true);
+  function endPress(event:PointerEvent){
+    if(pressing?.id!==event.pointerId)return;
+    // Touch browsers hit-test the emulated click after pointerup. Do not sort in between.
+    if(event.type==='pointerup'&&origin&&!origin.matches(':disabled')&&
+        origin.contains(doc.elementFromPoint(event.clientX,event.clientY)))return;
+    pressing=undefined;
+    resumeOrder();
+  }
+  box.addEventListener('pointerup',endPress,true);
+  box.addEventListener('pointercancel',endPress,true);
+  function finishClick(){
+    origin=undefined;pressing=undefined;resumeOrder();
+  }
+  box.addEventListener('click',event=>{
+    // Never transfer a physical gesture to another major or its details, including a cancelled drag.
+    if(event.detail&&origin!==undefined&&origin!==cardControl(event)){
+      event.preventDefault();event.stopImmediatePropagation();finishClick();
+    }
+  },true);
+  box.addEventListener('click',finishClick);
+  box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
-    const y=body.scrollTop;
+    const y=body.scrollTop,wasPending=orderPending;
     const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
     const top=mark?visibleTop(mark):undefined;
     const target=mark??focus;
@@ -428,13 +474,16 @@ export function openMajorDialog(o:Options){
       arrange(years,elements,target);
       return card;
     });
-    arrange(list,cards,target);
+    orderPending=top!==undefined&&list.childElementCount===cards.length&&
+      cards.every(card=>card.parentNode===list)&&cards.some((card,i)=>list.children[i]!==card);
+    if(!orderPending)arrange(list,cards,target);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
     if(focus instanceof HTMLElement&&focus!==doc.activeElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
     if(mark&&top!==undefined&&list.contains(mark))body.scrollTop+=mark.getBoundingClientRect().top-top;
-    revealCurrent();
+    if(resetPosition&&wasPending)showStatus();
+    else revealCurrent();
   }
   const pending=new Set<number>();
   const message=el('span');
@@ -452,6 +501,7 @@ export function openMajorDialog(o:Options){
     }else{
       message.textContent=pending.size?'查询历年专业记录中…':
         majorHistoryScope+'历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
+      if(orderPending)message.textContent+=' 结束当前操作后更新排序。';
       if(doc.activeElement===retry)retainFocus(status);
       retry.remove();
     }

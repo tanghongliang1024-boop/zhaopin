@@ -1,0 +1,273 @@
+'use strict';
+// Physical input against the local web build. The schedule and expected plan are fixed before the UI is opened.
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
+const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',
+ subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
+const origin='http://late-order.test/',output=process.env.ORDER_EVIDENCE;
+const plans={
+ '107':{name:'经济学类',first:2,last:0},
+ '108':{name:'密码科学与技术(创新班)',first:0,last:5}
+};
+const btn=(host,name)=>host.getByRole('button',{name,exact:true});
+function held(){
+ let release;
+ const wait=new Promise(resolve=>{release=resolve});
+ return {wait,release,n:0};
+}
+async function scenario(browser,options){
+ const {width,height,group,action,scroll,early24,late}=options;
+ const key=[width,group,action,scroll??late].join('-');
+ const touch=action.startsWith('touch'),read=late!==undefined;
+ const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch&&width===1024,
+  serviceWorkers:'block',reducedMotion:'reduce'});
+ const page=await ctx.newPage(),errors=[],gates={2024:held(),2025:held()},trace=[];
+ const shot=async state=>{
+  if(!output)return;
+  fs.mkdirSync(output,{recursive:true});
+  await page.screenshot({path:path.join(output,key+'-'+state+'.png')});
+ };
+ page.setDefaultTimeout(7500);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async r=>{
+  const req=r.request(),url=new URL(req.url()),file=path.join('dist',url.pathname.slice(1)||'index.html');
+  if(!url.href.startsWith(origin)||req.method()!=='GET'||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+   errors.push(req.method()+' '+url.pathname);return r.abort();
+  }
+  const match=url.pathname.match(/\/province-43-admission-(202[45])-01\.json$/);
+  if(match){
+   const barrier=gates[match[1]];barrier.n++;await barrier.wait;
+  }
+  return r.fulfill({path:file});
+ });
+ await page.addInitScript(value=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(value)),profile);
+ try{
+  await page.goto(origin+'#admissions/plans');
+  await page.locator('[data-rec-search]').fill('武汉大学');
+  await page.locator('.rec-card .rec-expand[data-group="213"]').click();
+  const dialog=page.getByRole('dialog',{name:'可填专业'});
+  await dialog.getByRole('tab',{name:new RegExp(group)}).click();
+  const pane=dialog.locator('.md-body'),cards=dialog.locator('.md-card');
+  const plan=plans[group],major=read?'法学':plan.name;
+  const card=cards.filter({has:btn(page,major)});
+  const add=card.locator('.md-add');
+  const index=()=>card.evaluate(el=>Array.from(el.parentElement.children).indexOf(el));
+  const status=dialog.locator('.md-history');
+  const ready=()=>status.filter({hasText:'无确切记录显示'}).waitFor();
+  const year=n=>dialog.locator('.md-year[data-year="'+n+'"]').first();
+  const top=()=>pane.evaluate(el=>el.scrollTop);
+  const wheel=async delta=>{
+   const frame=await pane.boundingBox();assert.ok(frame);
+   const end=Math.max(0,await top()+delta);
+   await page.mouse.move(frame.x+frame.width*.61,frame.y+frame.height*.48);
+   await page.mouse.wheel(0,delta);
+   await page.waitForFunction(y=>Math.abs(document.querySelector('.md-body').scrollTop-y)<2,end);
+  };
+  const middle=async locator=>{
+   const b=await locator.boundingBox();assert.ok(b);
+   return {x:b.x+b.width/2,y:b.y+b.height/2};
+  };
+  const hit=(locator,pt)=>locator.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),pt);
+  await add.waitFor();
+  assert.equal(await card.count(),1);
+  const selectedText=()=>page.evaluate(()=>getSelection().toString().replace(/\s/g,''));
+  const clearMark=async()=>{
+   const info=dialog.locator('.md-meta').first();
+   await info.click();
+   assert.equal(await selectedText(),'','user has finished copying');
+  };
+  if(action.startsWith('copy')){
+   assert.equal(await index(),0);
+   if(action==='copyReady'){gates[2025].release();gates[2024].release();await ready();assert.equal(await index(),5)}
+   const value=card.locator('.md-year[data-year="2026"] span b').first();
+   await value.scrollIntoViewIfNeeded();
+   assert.equal((await value.innerText()).trim(),'2人');
+   const r=await value.boundingBox(),y=r.y+r.height/2;
+   await page.mouse.move(r.x+.2,y);await page.mouse.down();
+   await page.mouse.move(r.x+r.width*.60,y,{steps:7});
+   assert.ok(await selectedText(),'valid drag start');
+   const end=async()=>{await page.mouse.move(r.x+r.width-.1,y,{steps:7});await page.mouse.up()};
+   if(action!=='copyHeld')await end();
+   await shot('start');
+   if(action!=='copyReady'){
+    assert.ok(gates[2025].n>0);gates[2025].release();await year(2025).waitFor();
+    gates[2024].release();await ready();
+   }
+   if(action==='copyHeld')await end();
+   trace.push({copied:await selectedText(),r,now:await value.boundingBox()});
+   await shot('copied');
+   assert.equal(await selectedText(),'2人','correct value only');
+   assert.ok(await hit(value,{x:r.x+r.width/2,y}),'copy target remains visible');
+   if(action!=='copyReady'){
+    assert.equal(await index(),0);
+    assert.match(await status.innerText(),/结束当前操作后更新排序/);
+   }
+   await clearMark();
+   await page.waitForFunction(()=>!document.querySelector('.md-history').textContent.includes('结束当前操作后更新排序'));
+   assert.equal(await index(),5);
+   assert.ok(await btn(dialog,'保存志愿').isDisabled());
+  }else if(action.startsWith('touchOpen')||action==='mouseOpen'){
+   const kind=action.slice(action.indexOf('Open')+4)||'专业详情';
+   const target=kind==='专业详情'?btn(card,major):kind==='查看计划与来源'?card.locator('summary').first():btn(card,kind);
+   await target.scrollIntoViewIfNeeded();
+   const point=await middle(target);
+   assert.ok(await hit(target,point),'actual detail control');
+   const cdp=touch?await ctx.newCDPSession(page):null;
+   if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   else{await page.mouse.move(point.x,point.y);await page.mouse.down()}
+   assert.ok(gates[2025].n>0);gates[2025].release();await year(2025).waitFor();
+   gates[2024].release();await ready();
+   trace.push({point,now:await middle(target),order:await index()});
+   await shot('held');assert.ok(await hit(target,point));
+   if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   else await page.mouse.up();
+   await shot('opened');
+   if(kind==='查看计划与来源'){
+    assert.equal(await card.locator('.md-proof details[open]').count(),1);
+    assert.equal(await cards.locator('.md-proof details[open]').count(),1);
+   }else{
+    const view=page.getByRole('dialog',{name:kind,exact:true});
+    const first=page.locator('dialog[open] h4');
+    trace.push({opened:await first.allTextContents()});
+    await view.waitFor();
+    assert.equal(await view.locator('h4').first().innerText(),major);
+    await page.keyboard.press('Escape');await view.waitFor({state:'hidden'});
+   }
+   assert.equal(await index(),5);
+   assert.ok(await btn(dialog,'保存志愿').isDisabled());
+  }else if(read){
+   const first=late===2024?2025:2024;
+   gates[first].release();
+   const row=card.locator('.md-year[data-year="'+first+'"]'),value=row.locator('span b').nth(2);
+   await value.waitFor();
+   assert.equal((await value.innerText()).trim(),first===2025?'2614名':'1958名');
+   const box=await row.boundingBox(),frame=await pane.boundingBox();
+   await wheel(Math.ceil(box.y+box.height-(frame.y+frame.height)+38));
+   const point=await middle(value);
+   await page.mouse.move(point.x,point.y);
+   assert.ok(await hit(value,point));
+   assert.ok(await value.evaluate(e=>e.matches(':hover')&&getSelection().isCollapsed));
+   if(action==='home')await wheel(-4000);
+   if(action==='away')await page.mouse.move(2,2);
+   const search=dialog.getByRole('searchbox');
+   if(action==='search')await search.focus();
+   const old=await top();
+   assert.ok(gates[late].n>0);
+   await shot('held');gates[late].release();await ready();await shot('ready');
+   const current=await middle(value);
+   trace.push({point,current,old,now:await top()});
+   if(action==='hover'){
+    assert.ok(await hit(value,point),'same rank under pointer');
+    assert.ok(Math.abs(current.y-point.y)<=1,'hover position');
+   }else{
+    assert.equal(await top(),old,'do not return after leaving');
+    if(action==='search')assert.ok(await search.evaluate(el=>el===document.activeElement));
+   }
+  }else{
+   if(early24){gates[2024].release();await year(2024).waitFor()}
+   assert.ok(gates[2025].n>0);
+   if(!early24)assert.equal(await index(),plan.first);
+   else assert.equal(await index(),2);
+   if(scroll)await wheel(scroll);
+   const point=await middle(add),cdp=touch?await ctx.newCDPSession(page):null;
+   const send=type=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchStart'?[point]:[]});
+   assert.ok(await hit(add,point),'initial button reachable');
+   await shot('down');
+   if(touch)await send('touchStart');
+   else{await page.mouse.move(point.x,point.y);await page.mouse.down()}
+   const move=action==='touchMove',far=action==='wheelCancel';
+   if(move){
+    const next={x:point.x-3,y:point.y+4};
+    assert.ok(await hit(add,next));
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[next]});
+   }
+   if(far){
+    await page.mouse.wheel(0,480);
+    await page.waitForFunction(()=>Math.abs(document.querySelector('.md-body').scrollTop-480)<2);
+    assert.ok(!await hit(add,point));
+   }
+   gates[2025].release();await year(2025).waitFor();
+   if(action.endsWith('Both')){gates[2024].release();await ready()}
+   const stayed=await hit(add,point);
+   trace.push({point,stayed,beforeRelease:await index(),now:await middle(add)});
+   await shot('up');
+   const cancel=action.endsWith('Cancel');
+   if(touch)await send(cancel?'touchCancel':'touchEnd');
+   else{
+    if(cancel&&!far){
+     const dest=action!=='innerCancel'?{x:1,y:1}:width<500?await middle(dialog.locator('.md-meta')):{x:width/2,y:point.y};
+     assert.ok(!await hit(add,dest),'cancellation moves off the button');
+     if(action==='innerCancel')assert.ok(await hit(pane,dest)||await hit(dialog.locator('.md-meta'),dest));
+     await page.mouse.move(dest.x,dest.y);
+    }
+    await page.mouse.up();
+   }
+   gates[2024].release();await ready();
+   if(!cancel)await dialog.locator('.md-add[aria-pressed="true"]').first().waitFor();
+   const chosen=await cards.filter({has:page.locator('.md-add[aria-pressed="true"]')}).locator('strong').allTextContents();
+   if(cancel){
+    assert.deepEqual(chosen,[],'nothing added on cancellation');
+    assert.ok(await btn(dialog,'保存志愿').isDisabled());
+    if(await selectedText()){
+     trace.push({cancelMark:await selectedText()});
+     await clearMark();
+    }
+    await page.waitForFunction(()=>!document.querySelector('.md-history').textContent.includes('结束当前操作后更新排序'));
+   }
+   const reordered=await index();
+   trace.push({chosen,reordered});
+   await shot('selected');
+   assert.equal(await btn(dialog,'保存志愿').isEnabled(),!cancel);
+   if(!cancel){
+    await btn(dialog,'保存志愿').click();
+    await btn(page.locator('.rec-saved'),'查看志愿表').click();
+    await page.reload({waitUntil:'domcontentloaded'});
+    const sheet=page.locator('.vs-sheet');
+    await sheet.getByRole('radio',{name:'详细模式'}).check();
+    const expand=btn(sheet,'已填专业1');
+    if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+    const details=sheet.locator('.vs-major-info');
+    await details.first().waitFor();
+    trace.push({saved:await details.allInnerTexts()});
+    await shot('saved');
+    assert.equal(await details.count(),1);
+    assert.ok((await details.innerText()).includes(major),'wrong major saved '+JSON.stringify(chosen));
+   }
+   assert.deepEqual(chosen,cancel?[]:[major]);
+   assert.equal(reordered,plan.last,'apply the latest ranking after the gesture');
+   if(far){
+    assert.ok(!stayed,'old target must remain offscreen when deliberately scrolling away');
+    assert.ok(Math.abs(await top()-480)<2,'never jump to an old button');
+   }else assert.ok(stayed,'moving sort must not change the press target');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS',key,major);
+ }catch(e){await shot('failed');console.error('FAIL',key,e.message.slice(0,182),JSON.stringify(trace).slice(0,186));process.exitCode=1}
+ finally{
+  gates[2024].release();gates[2025].release();
+  if(output){fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,key+'.json'),JSON.stringify({key,options,trace,errors}))}
+  await ctx.close();
+ }
+}
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+ try{
+  const cases=[];
+  for(const [width,height] of [[1280,820],[375,812],[320,640]]){
+   for(const late of [2024,2025])for(const action of ['hover','home','away','search'])cases.push({width,height,group:'107',action,late});
+  }
+  for(const [width,height,group,scroll,early24] of [[1280,820,'107',130,false],[1280,820,'108',448,true],[1024,1366,'108',0,false],[375,812,'108',1002,true]]){
+   for(const action of ['press','touch','touchCancel','mouseCancel','innerCancel','touchBoth'])cases.push({width,height,group,action,scroll,early24});
+  }
+  for(const [width,height] of [[1280,820],[1024,1366],[375,812]]){
+   for(const action of ['copyHeld','copyDone','copyReady','wheelCancel','touchMove'])
+    cases.push({width,height,group:'108',scroll:0,early24:false,action});
+  }
+  for(const [width,height] of [[1280,820],[1024,1366],[375,812]]){
+   for(const action of ['touchOpen专业详情','touchOpen专业优势','touchOpen章程解析','touchOpen查看计划与来源','mouseOpen'])
+    cases.push({width,height,group:'108',scroll:0,early24:false,action});
+  }
+  assert.equal(cases.length,78);
+  for(const c of cases)await scenario(browser,c);
+ }finally{await browser.close()}
+})();

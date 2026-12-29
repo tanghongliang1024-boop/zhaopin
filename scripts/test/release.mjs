@@ -34,6 +34,7 @@ const steps=[
   ['tests/major-dialog.cjs'],
   ['tests/major-dialog-regressions.cjs'],
   ['tests/major-reading.cjs'],
+  ['tests/major-late-order.cjs'],
   ['tests/voluntary.cjs'],
   ['tests/voluntary-actions.cjs'],
   ['tests/voluntary-integrity.cjs'],
