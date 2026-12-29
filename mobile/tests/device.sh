@@ -11,17 +11,40 @@ test_apk="$RUNNER_TEMP/gaojiu-instrumentation.apk"
 sign_args=(--ks "$keystore" --ks-key-alias device-test --ks-pass pass:android)
 "$signer" sign "${sign_args[@]}" --out "$candidate" "$outputs/release/app-release-unsigned.apk"
 "$signer" sign "${sign_args[@]}" --out "$test_apk" "$outputs/androidTest/debug/app-debug-androidTest.apk"
+# Never change connectivity or test app state on an existing installation or a physical device.
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+packages=$(adb shell pm list packages com.gaojiu.career)
+if grep -Eq '^package:com\.gaojiu\.career(\.test)?[[:space:]]*$' <<< "$packages"; then
+    echo 'Use a clean disposable test emulator.' >&2
+    exit 1
+fi
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 adb install "$candidate"
 adb install "$test_apk"
-# The disposable CI AVD starts at 320 x 640. Also cover the non-scrolling viewport.
+# Use the same locally signed artifacts in two independent runs on the disposable CI emulator.
+# The preflight above excludes existing installations.
+run_offline_suite() {
+    local report="$1"
+    adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
+    grep -Fq 'OK (4 tests)' "$report"
+    grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
+}
+run_offline_suite "$RUNNER_TEMP/gaojiu-android-test.txt"
+
+# The 320-wide scrolling control and 375-wide single-card case exercise different bounds.
+# Only this ephemeral CI emulator may reset the synthetic test application between runs.
+if [[ "${GITHUB_ACTIONS:-}" != 'true' ]]; then
+    echo 'Only the original viewport was tested. 375px is reserved for CI.' >&2
+    exit 0
+fi
+grep -Fq '"width":320' "$RUNNER_TEMP/gaojiu-android-test.txt"
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+[[ "$(adb shell pm clear com.gaojiu.career | tr -d '\r')" == 'Success' ]]
 trap 'adb shell wm size reset' EXIT
 adb shell wm size 375x860
 adb shell wm size
-adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/gaojiu-android-test.txt"
-grep -Fq 'OK (4 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"
-grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$RUNNER_TEMP/gaojiu-android-test.txt"
+run_offline_suite "$RUNNER_TEMP/gaojiu-android-test-375.txt"
+grep -Fq '"width":375' "$RUNNER_TEMP/gaojiu-android-test-375.txt"
