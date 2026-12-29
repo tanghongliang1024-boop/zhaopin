@@ -29,7 +29,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await btn(page,'按专业').click()
  for(const {raw:r} of scenario){
-  await search(r.spname)
+  await search(r.sp_name)
   const row=cards.filter({hasText:r.name}).locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'})
   while(!await row.count()&&await btn(page,'显示更多').isVisible())await btn(page,'显示更多').click()
   await row.first().waitFor({timeout:site?50000:6000}).catch(async e=>{console.log(r.name,await cards.filter({hasText:r.name}).allInnerTexts());throw e})
@@ -41,6 +41,12 @@ async function run(browser,width,height,patch={},scenario='standard'){
  } finally {await ctx.close()}
 }
 ;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
-const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json'))
-for(const province of ['湖南','湖北'])for(const s of ['物理','历史'])await run(browser,375,812,{province,rank:'',subjects:[s,'化学','思想政治']},data.filter(x=>x.raw.id!=="gkspecialscore20241416107"&&x.raw.local_province_name===province&&x.raw.local_type_name===s+'类'))
+const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json')).filter(x=>x.raw.id!=='gkspecialscore20241416107').concat(JSON.parse(fs.readFileSync('tests/data/eol-155.json')).filter(x=>x.id!=='invschool-eab2e28847fa3bca-24'))
+for(const province of ['湖南','湖北','江西'])for(const s of ['物理','历史']){
+ const subset=data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类')
+ for(const elective of ['生物','思想政治']){
+  const group=subset.filter(x=>x.raw.sg_info.includes('思想政治')===(elective==='思想政治'))
+  if(group.length)await run(browser,375,812,{province,rank:'',subjects:[s,'化学',elective]},group)
+ }
+}
 }finally{await browser.close()}})()
