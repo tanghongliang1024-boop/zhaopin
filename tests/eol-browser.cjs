@@ -28,8 +28,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await btn(page,'按专业').click()
- for(const {raw:r} of scenario){
-  await search(r.sp_name)
+ for(const {raw:r,major} of scenario){
+  await search(major||r.sp_name)
   const row=cards.filter({hasText:r.name}).locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'})
   while(!await row.count()&&await btn(page,'显示更多').isVisible())await btn(page,'显示更多').click()
   await row.first().waitFor({timeout:site?50000:6000}).catch(async e=>{console.log(r.name,await cards.filter({hasText:r.name}).allInnerTexts());throw e})
@@ -42,6 +42,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
 }
 ;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
 const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json')).filter(x=>x.raw.id!=='gkspecialscore20241416107').concat(JSON.parse(fs.readFileSync('tests/data/eol-155.json')).filter(x=>x.id!=='invschool-eab2e28847fa3bca-24'))
+data.push(...JSON.parse(fs.readFileSync('tests/data/eol-230.json')).filter(x=>x.accepted))
 for(const province of ['湖南','湖北','江西'])for(const s of ['物理','历史']){
  const subset=data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类')
  for(const elective of ['生物','思想政治']){
