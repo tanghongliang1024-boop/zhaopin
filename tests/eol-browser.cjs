@@ -96,6 +96,22 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await require('./recommendation-controls.cjs').priority(page,'专业');
+ if(scenario==='jxnu'){
+  const sample=JSON.parse(fs.readFileSync('tests/data/jxnu-448.json')).filter(r=>r[1]===p.province&&r[2]===p.subjects[0]+'类');
+  assert.ok(sample.length);
+  await search('江西师范大学');
+  for(const [id,,,major,count] of sample){
+   await search(major);
+   const plan=page.locator('article.rec-card[data-plan="'+id+'"]');
+   for(let n=0;n<20&&!await plan.count()&&await btn(page,'显示更多').count();n++)await btn(page,'显示更多').click();
+   assert.equal(await plan.count(),1,id);
+   const text=(await plan.innerText()).replace(/\s/g,'');
+   assert.ok(text.includes(major)&&text.includes('专业计划'+count+'人'),id+text);
+   console.log('PLAN',id);
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(attempts,[]);
+  return;
+ }
  if(scenario==='renamed'){
   await renamedHistory(page,width,search);
   assert.deepEqual(errors,[]);assert.deepEqual(attempts,[]);
@@ -143,6 +159,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
  } finally {await ctx.close()}
 }
 ;(async()=>{const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});try{
+for(const province of ['湖南','湖北','江西'])for(const first of ['历史','物理'])
+ await run(browser,375,812,{province,rank:'',subjects:[first,'化学','生物']},'jxnu');
 const failed=[];
 for(const [w,h] of [[320,640],[375,812],[1280,820]]){
  try{await run(browser,w,h,{},'renamed')}catch(error){failed.push([w,error.message]);console.error('FAIL',w,error.message)}

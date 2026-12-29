@@ -1,3 +1,4 @@
+import {jxnuOrdinary} from './jxnu-ordinary.ts';
 import {practiceBand} from './band.ts';
 import {majorRecords,scoreYear,type ScoreYear} from './score-metrics.ts';
 import {hunanTrends} from './hn-trend.ts';
@@ -101,6 +102,7 @@ function eligible(plan:Fact,lines:Fact[],subjects:string[]){
       return subjects.includes('物理')&&subjects.includes('化学');
     return matches(raw,subjects);
   }
+  if(type==='普通'&&jxnuOrdinary(plan))return true;
   const usual=['普通类','中外合作办学'].includes(type);
   if(usual&&matches(raw,subjects))return true;
   const ordinaryBatch = (plan.province==='湖北' && plan.batch==='本科普通批')

@@ -394,11 +394,25 @@ export function openMajorDialog(o:Options){
     const r=mark.getBoundingClientRect(),frame=body.getBoundingClientRect();
     return r.bottom>frame.top&&r.top<frame.bottom?r.top:undefined;
   }
+  // A short filtered list cannot scroll far enough to counter a newly inserted year.
+  // Give this panel just enough travel while the person is reading or holding a control.
+  const extraSpace=el('div');
+  extraSpace.setAttribute('aria-hidden','true');
+  function holdPosition(mark:Element,top:number){
+    const y=Math.round(body.scrollTop+mark.getBoundingClientRect().top-top);
+    if(y>body.scrollHeight-body.clientHeight){
+      if(!extraSpace.isConnected)body.append(extraSpace);
+      const start=extraSpace.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
+      extraSpace.style.height=Math.ceil(y+body.clientHeight-start)+'px';
+    }
+    body.scrollTop=y;
+  }
   function resumeOrder(){
-    if(!orderPending||pressing||!box.open)return;
+    if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
     const mark=readingTarget();
     if(mark&&visibleTop(mark)!==undefined)return;
-    populate();showStatus();
+    extraSpace.remove();
+    if(orderPending){populate();showStatus()}
   }
   function stopHover(){
     hover=undefined;
@@ -446,8 +460,11 @@ export function openMajorDialog(o:Options){
     }
   },true);
   box.addEventListener('click',finishClick);
+  // A middle press ends with auxclick, without a subsequent primary click.
+  box.addEventListener('auxclick',finishClick);
   box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
+    if(resetPosition)extraSpace.remove();
     const y=body.scrollTop,wasPending=orderPending;
     const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
     const top=mark?visibleTop(mark):undefined;
@@ -481,7 +498,7 @@ export function openMajorDialog(o:Options){
     if(focus instanceof HTMLElement&&focus!==doc.activeElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
-    if(mark&&top!==undefined&&list.contains(mark))body.scrollTop+=mark.getBoundingClientRect().top-top;
+    if(mark&&top!==undefined&&list.contains(mark))holdPosition(mark,top);
     if(resetPosition&&wasPending)showStatus();
     else revealCurrent();
   }
