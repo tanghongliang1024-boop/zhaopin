@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {majorYear} from '../../../src/modules/admissions/domain/score-metrics';
-import type {Fact} from '../../../src/modules/admissions/domain/simulation';
+import {recommend,type Fact} from '../../../src/modules/admissions/domain/simulation';
 import {collegeObservations} from '../../../src/modules/admissions/adapters/college-observations';
 
 const p:Fact={type:'plan',level:'major',year:2026,province:'湖南',category:'物理类',schoolName:'中国地质大学（北京）',
@@ -13,7 +13,8 @@ it('地大北京校方物理2仅属校内标签，不冒充湖南省组号，绝
   const rows=raw.records(2026);
   expect(rows).toHaveLength(1);
   expect(rows[0]?.groupCode).toBeUndefined();
-  expect(rows[0]?.sourceLocator).toMatch(/2026.*中外合作办学.*第 2 条.*数字经济.*020109H/);
+  expect(rows[0]?.sourceLocator).toMatch(/2026.*中外合作办学.*第 2 条.*数字经济/);
+  expect(rows[0]?.sourceLocator).not.toMatch(/校方代码|020109H/);
   expect(raw.sources.find(v=>v.id===rows[0]?.sourceId)?.url).toBe('https://zhsh.cugb.edu.cn/zsw/lnfs.html');
   expect(majorYear(p,2026,rows,ranks,18876,600)).toEqual({year:2026,seats:5,score:561,rank:43122,gap:24246,equivalent:561,delta:-39});
   expect(raw.records(2025)).toEqual([]);
@@ -38,4 +39,121 @@ it('长理 208 专业校方给出 25681，位于省属 575 分段，保留校方
   const data=collegeObservations([a]);
   const old:Fact[]=JSON.parse(readFileSync('dist/admissions-db/province-43-rank-2024-01.json','utf8')).records;
   expect(majorYear(a,2024,[...data.records(2024),...old],ranks,18876,600)).toMatchObject({score:575,rank:25681,gap:6805,equivalent:587,delta:-13});
+});
+
+it('只采用公开专业表明列的最低值，不把平均分、平均分排名、位次区间当作专业精确位次',()=>{
+  const a:Fact={type:'plan',level:'major',year:2026,category:'物理类',province:'江西',schoolName:'中国矿业大学',
+    majorName:'地球物理学',admissionType:'普通类',batch:'本科',majorCode:'070801',campus:'中国矿业大学',schoolCode:'10290',
+    id:'pubroot-cumt-cumt-2026-江西-25',sourceId:'pubroot-cumt',planCount:2};
+  expect(collegeObservations([a]).records(2026)).toEqual([]);
+});
+it('山东师大汉语言 2026 招生网只列最低分，不把未标明的排名写成校方提供',()=>{
+  const b:Fact={type:'plan',level:'major',year:2026,category:'历史类',province:'湖南',schoolName:'山东师范大学',
+    majorName:'汉语言',admissionType:'普通类',batch:'本科批（普通）',id:'univ-4137010445-2026-18-37',
+    sourceId:'univ-4137010445-2026-18',planCount:1};
+  const orig=(JSON.parse(readFileSync('dist/admissions-db/province-43-plan-2026-01.json','utf8')).records as Fact[]);
+  const row=orig.find(r=>r.id===b.id)!;
+  expect(row).toMatchObject(b);
+  const current=collegeObservations([row]).records(2026);
+  expect(current).toHaveLength(1);
+  expect(current[0]?.minScore).toBe(545);
+  expect(current[0]?.minRank).toBeUndefined();
+  expect(majorYear(row,2026,current,ranks,2139,600)).toMatchObject({rank:11109,equivalent:545,delta:-55});
+});
+
+function archiveRows(code:36|42|43,kind:'plan'|'rank'|'admission',year:number){
+  const dir='dist/admissions-db/';
+  return readdirSync(dir).filter(s=>s.startsWith('province-'+code+'-'+kind+'-'+year+'-'))
+    .flatMap(s=>JSON.parse(readFileSync(dir+s,'utf8')).records as Fact[]);
+}
+const hn=archiveRows(43,'plan',2026),jx=archiveRows(36,'plan',2026);
+it('江西三校的 56 条分专业最低分和位次来自校方列，不用最高分、平均分或批次线',()=>{
+  const data=collegeObservations(jx);
+  for(const [schoolName,n,id,majorName,minScore,minRank] of [
+    ['中国传媒大学',22,'univ-4111010033-2026-14-3','广告学（计算广告双学士学位实验班）',607,12377],
+    ['吉林建筑大学',30,'univ-4122010191-2026-14-1','土木工程',463,127379],
+    ['海南热带海洋学院',4,'univ-4146011100-2026-14-28','旅游管理(中外合作办学)',445,145711]
+  ] as const){
+    const list=data.records(2026).filter(r=>r.schoolName===schoolName);
+    expect(list).toHaveLength(n);
+    expect(list.find(r=>r.referencePlanId===id)).toMatchObject({majorName,minScore,minRank,province:'江西',category:'物理类'});
+  }
+});
+it('广西大学计算机 109 组的专业最低分为 610，组线为 599，历年分数按湖南当年适用分段换算',()=>{
+  const x=hn.find(r=>r.id==='invschool-ad1776bca89fc2ad-1')!;
+  expect(x).toMatchObject({schoolName:'广西大学',majorName:'计算机科学与技术',groupCode:'109'});
+  const data=collegeObservations([x]);
+  for(const [year,score,rank,gap,equivalent,delta] of [
+    [2026,610,14355,-4521,610,10],[2025,599,16296,-2580,605,5],[2024,601,13821,-5055,611,11]
+  ] as const){
+    expect(majorYear(x,year,[...data.records(year),...archiveRows(43,'rank',year)],ranks,18876,600))
+      .toMatchObject({score,rank,gap,equivalent,delta});
+  }
+});
+it('湘潭大学数学类 2024 湖南分段含地方性加分，590 分对应 18383 名',()=>{
+  const x=hn.find(r=>r.id==='xtu-plan-2026-page-41-43-10')!;
+  const data=collegeObservations([x]);
+  expect(majorYear(x,2024,[...data.records(2024),...archiveRows(43,'rank',2024)],ranks,18876,600))
+    .toMatchObject({score:590,rank:18383,gap:-493,equivalent:601,delta:1});
+});
+it('北师大两校区识别 PDF 末列，赣理国际经济与贸易与珠海社科试验班分开，公费和优师不并入',()=>{
+  const b=jx.find(r=>r.id==='bnu-beijing-2026-36-36-13')!;
+  const z=jx.find(r=>r.id==='bnu-zhuhai-2026-36-r5')!;
+  expect([b.campus,z.campus]).toEqual(['北京校区','珠海校区']);
+  const data=collegeObservations([b,z]);
+  const current=archiveRows(36,'rank',2026);
+  for(const [year,score,rank,gap,equivalent,delta] of [[2024,623,4677,-10345,635,35],[2025,613,5438,-9584,632,32]] as const){
+    const records=[...data.records(year),...archiveRows(36,'rank',year)];
+    expect(majorYear(b,year,records,current,15022,600)).toMatchObject({score,rank,gap,equivalent,delta});
+    expect(majorYear(z,year,records,current,15022,600).score).toBe(year===2024?null:612);
+  }
+  expect(collegeObservations([{...z,campus:'北京校区'}]).records(2025)).toEqual([]);
+});
+
+it('烟台交流计划只接同方向专业，普通类同名不借用，武汉理工历史中外按招生项目核',()=>{
+  const h=archiveRows(42,'plan',2026);
+  const whut=recommend({province:'湖南',year:'2026',track:'新高考选科',subjects:['物理','化学','生物'],score:'600'},
+    [...hn,...ranks,...archiveRows(43,'admission',2026)]).items.find(v=>v.plan.id==='pubuni-whut-3384');
+  expect(whut?.plan.batch).toBe('本科批');
+  const data=collegeObservations([...hn.filter(v=>v.id!==whut!.plan.id),whut!.plan,...h]);
+  const known=(id:string,yr:number)=>data.records(yr).find(v=>v.referencePlanId===id);
+  expect(known('invschool-b23d37ef6479d4f3-5',2025)).toMatchObject({minScore:556,minRank:12119});
+  expect(known('invschool-b23d37ef6479d4f3-5',2025)?.sourceLocator).toContain('中外高水平大学学生交流计划');
+  expect(known('invschool-fe931ff8c7a56b7a-1',2025)).toMatchObject({minScore:512,minRank:76221});
+  expect(known('invschool-fe931ff8c7a56b7a-1',2026)).toBeUndefined();
+  expect(known('invschool-1c681ea88b97ed75-3',2024)).toMatchObject({minScore:528,minRank:14934});
+  expect(known('pubuni-whut-3384',2024)).toMatchObject({minScore:583,minRank:21515});
+});
+
+it('跨年同名只作参考，专业计划校区或目录码变动随分数标出，不沿用另一校区的人数',()=>{
+  const plans=['物理','历史'].flatMap(subject=>recommend({province:'湖南',year:'2026',track:'新高考选科',
+    subjects:[subject,'化学','生物'],score:'600'},[...hn,...ranks,...archiveRows(43,'admission',2026)]).items.map(v=>v.plan));
+  const data=collegeObservations(plans);
+  for(const [id,year,warning] of [
+    ['univ-4146010589-2026-18-55',2025,/海甸校区.*儋州校区/],
+    ['univ-4121010158-2026-18-5',2025,/黑石礁校区.*大黑石校区/],
+    ['univ-4137011065-2026-18-43',2024,/浮山校区.*金家岭校区/],
+    ['pubuni-ncu-plan-4167c2717fba5cdee3-40',2025,/101011.*140007/],
+    ['pubuni-ncu-plan-4167c2717fba5cdee3-40',2024,/101011.*140007/]
+  ] as const){
+    const plan=plans.find(r=>r.id===id)!;
+    const rows=[...archiveRows(43,'plan',year),...archiveRows(43,'rank',year),...data.records(year)];
+    const historic=majorYear(plan,year,rows,ranks,18876,600);
+    expect(historic.score,id).toBeGreaterThan(0);
+    expect(historic.comparisonNote).toMatch(warning);
+    expect(historic.seats).toBeNull();
+    expect(majorYear(plan,2026,data.records(2026),ranks,18876,600).comparisonNote).toBeUndefined();
+  }
+});
+it('专业方向是匹配条件。同一计划 ID 和同名不能串接试验班与普通班，历史人数也按方向区分',()=>{
+  const regular=hn.find(r=>r.id==='invschool-7eb980c3700ede71-11')!;
+  const special=hn.find(r=>r.id==='invschool-7eb980c3700ede71-41')!;
+  expect(regular.text).toBeFalsy();
+  expect(special.text).toBe('招考方向 试验班');
+  const broken=collegeObservations([{...regular,text:special.text!},{...special,text:''}]);
+  expect(broken.records(2026)).toEqual([]);
+  const data=collegeObservations([regular,special]);
+  const rows=[...archiveRows(43,'plan',2025),...data.records(2025)];
+  expect(majorYear(regular,2025,rows,ranks,18876,600)).toMatchObject({seats:4,score:604});
+  expect(majorYear(special,2025,rows,ranks,18876,600)).toMatchObject({seats:2,score:607});
 });

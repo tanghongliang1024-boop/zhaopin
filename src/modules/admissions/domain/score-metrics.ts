@@ -3,18 +3,33 @@ import {rankMatch} from './rank.ts';
 
 export type ScoreYear={
   year:number; seats:number|null; score:number|null; rank:number|null;
-  gap:number|null; equivalent:number|null; delta:number|null;
+  gap:number|null; equivalent:number|null; delta:number|null; rankConflict?:boolean; comparisonNote?:string;
 };
 const positive=(n:number|undefined)=>Number.isSafeInteger(n)&&n!>0?n!:null;
 
-// Hunan published two different 2024 tables. Only use the national column for
-// the institutions whose filing basis we have checked. Never pool the columns.
+// In 2024 only Hunan-administered institutions counted the local bonus.
+// The school names and supervising authorities below are checked against
+// the Ministry of Education catalogue in admissions-data.js. Leave unknown
+// institutions unresolved rather than combining the two distributions.
+const hunanLocal=new Set(['湘南学院','湘潭大学','长沙理工大学']);
+const hunanNational=new Set([
+  '上海外国语大学','东北林业大学','中南大学','中国传媒大学','中国农业大学','中国地质大学（北京）','中国海洋大学','中国矿业大学',
+  '中国药科大学','中山大学','云南大学','兰州大学','内蒙古大学','北京交通大学','北京信息科技大学','北京农学院',
+  '北京师范大学','北京物资学院','北京理工大学','北京科技大学','北京语言大学','华南理工大学','南京农业大学','南昌大学',
+  '吉林建筑大学','哈尔滨工程大学','哈尔滨师范大学','唐山学院','四川外国语大学','大连海事大学','大连海洋大学','天津农学院',
+  '天津师范大学','太原理工大学','宁夏大学','安庆师范大学','山东农业大学','山东师范大学','山东理工大学','山东第一医科大学',
+  '山西中医药大学','山西大学','广西大学','广西民族大学','忻州师范学院','桂林电子科技大学','武汉大学','武汉理工大学',
+  '江西师范大学','沈阳农业大学','河北农业大学','浙江理工大学','海南大学','海南热带海洋学院','深圳大学','烟台大学',
+  '聊城大学','西北农林科技大学','西昌学院','贵州师范大学','郑州大学','青岛农业大学','青岛大学','首都师范大学',
+  '鲁东大学','黑龙江科技大学',
+]);
 function pointsFor(plan:Fact,year:number,records:readonly Fact[]){
   const scoped=records.filter(r=>r.type==='rank'&&r.year===year&&r.province===plan.province&&r.category===plan.category);
   const dual=plan.province==='湖南'&&year===2024;
   if(!dual)return rankMatch(scoped,null,null).points;
-  const batch=plan.schoolName==='长沙理工大学'?'普通高考（含全国性和地方性加分）':
-    ['武汉大学','中南大学','宁夏大学','中国海洋大学','青岛农业大学','贵州师范大学','北京理工大学'].includes(plan.schoolName||'')?'普通高考（含全国性加分）':'';
+  const school=plan.schoolName||'';
+  const batch=hunanLocal.has(school)?'普通高考（含全国性和地方性加分）':
+    hunanNational.has(school)?'普通高考（含全国性加分）':'';
   return batch?rankMatch(scoped.filter(r=>r.batch===batch).map(r=>({...r,batch:'普通高考'})),null,null).points:[];
 }
 
@@ -35,7 +50,7 @@ export function scoreYear(plan:Fact,year:number,record:Fact|undefined,source:rea
   // A university may supply the precise rank even where the province did
   // not publish a single-score row. Any available evidence must agree.
   const matching=origin.filter(covers);
-  if(equal.length>1||matching.length>1||matching[0]!==equal[0])return result;
+  if(equal.length>1||matching.length>1||matching[0]!==equal[0])return {...result,rankConflict:true};
   result.rank=rank;
   if(myRank!==null&&positive(myRank))result.gap=rank-myRank;
   const points=source===current&&year===plan.year?origin:pointsFor(plan,plan.year,current);
@@ -70,12 +85,39 @@ function sameBatch(plan:Fact,row:Fact){
     regular.includes(plan.batch)&&regular.includes(row.batch);
 }
 
+export function planDirection(p:Fact){
+  return p.text?.match(/招考方向[：:\s]*([^；。;\n]+)/)?.[1]?.trim()||'';
+}
+
+// A named observation may be useful across years even when the plan changed.
+// In that case show the observed score with a qualification, never a seat count
+// borrowed from a different campus or degree programme.
+function changeOfPlan(plan:Fact,year:number,history:Fact[]){
+  const prior=history.filter(r=>r.type==='plan'&&r.level==='major'&&r.year===year&&
+    r.schoolName===plan.schoolName&&r.province===plan.province&&r.category===plan.category&&
+    r.majorName===plan.majorName&&sameType(plan,r)&&planDirection(r)===planDirection(plan)&&
+    (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode));
+  if(prior.length!==1)return;
+  const old=prior[0]!;
+  const changes:string[]=[];
+  if(old.campus&&plan.campus&&old.campus!==plan.campus){
+    const before=old.text?.includes('一年级在海甸校区，二、三、四年级在儋州校区')?
+      '一年级在海甸校区，二至四年级在儋州校区':old.campus;
+    changes.push('校区标注为 '+year+' 年'+before+'，'+plan.year+' 年'+plan.campus);
+  }
+  const degree=/^\d{6}[A-Z]*$/;
+  if(old.majorCode&&plan.majorCode&&degree.test(old.majorCode)&&degree.test(plan.majorCode)&&old.majorCode!==plan.majorCode)
+    changes.push('专业代码为 '+year+' 年 '+old.majorCode+'，'+plan.year+' 年 '+plan.majorCode);
+  return changes.length?'同名专业参考。'+changes.join('。')+'。':undefined;
+}
+
 export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
   if(year>plan.year||!plan.schoolName||!plan.majorName)return [];
   const rows=records.filter(r=>(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
     (!r.referencePlanId||r.referencePlanId===plan.id)&&r.province===plan.province&&
     r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
     (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode)&&sameBatch(plan,r)&&
+    (r.type!=='plan'||planDirection(plan)===planDirection(r))&&
     (!r.campus||!plan.campus||r.campus===plan.campus)&&
     (year<plan.year||(
       (!r.groupCode||!plan.groupCode||r.groupCode===plan.groupCode)&&
@@ -110,6 +152,9 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
   const rows=majorRecords(history,plan,year);
   const scores=rows.filter(r=>r.type==='admission');
   const plans=rows.filter(r=>r.type==='plan');
-  const seats=year===plan.year?plan.planCount:plans.length===1?plans[0]!.planCount:undefined;
-  return scoreYear(plan,year,scores.length===1?scores[0]:undefined,year===plan.year?current:history,current,myRank,myScore,seats);
+  const observation=scores.length===1?scores[0]:undefined;
+  const note=year<plan.year&&observation?.referencePlanId?changeOfPlan(plan,year,history):undefined;
+  const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
+  const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
+  return note?{...result,comparisonNote:note}:result;
 }

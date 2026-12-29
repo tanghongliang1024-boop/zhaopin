@@ -14,7 +14,8 @@ const points=rows('rank');
 // 2026-06-25 t20260625_5964816. The upper tail has intentionally missing scores.
 describe('湖北 2026 一分一段与普通本科平行投档组线',()=>{
   it('十张原图可追溯，累计人数衔接，未列分数不插值',()=>{
-    expect(hb.counts.rank).toBe(1079);
+    expect(hb.counts.rank).toBe(3454);
+    expect(points).toHaveLength(1079);
     const sources=new Set(points.map(r=>r.sourceId));
     expect(sources.size).toBe(10);
     for(const id of sources){

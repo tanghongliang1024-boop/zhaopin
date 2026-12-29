@@ -1,0 +1,38 @@
+import {it,expect} from 'vitest';
+import {readFileSync,readdirSync} from 'node:fs';
+import {referenceGroups,extraFiling} from '../../../src/modules/admissions/adapters/hn-history-groups';
+import type {Fact} from '../../../src/modules/admissions/domain/simulation';
+
+const read=(type:string):Fact[]=>readdirSync('dist/admissions-db').filter(s=>s.startsWith('province-43-'+type+'-2026-'))
+  .flatMap(s=>JSON.parse(readFileSync('dist/admissions-db/'+s,'utf8')).records as Fact[]);
+const plans=read('plan'),lines=read('admission');
+const tv=plans.find(p=>p.id==='univ-4137010445-2026-18-40')!;
+const han=plans.find(p=>p.id==='univ-4137010445-2026-18-37')!;
+const first=lines.find(g=>g.id==='hn-2026-undergraduate-first-r850')!;
+it('湖南历史专业按辅助表关联，不生成省级可写专业组或推算整组名额',()=>{
+  const all=referenceGroups(plans,lines);
+  expect(all.size).toBe(136);
+  expect(new Set([...all.values()].map(v=>v.line.id)).size).toBe(52);
+  expect([...all.keys()].reduce((sum,p)=>sum+p.planCount!,0)).toBe(838);
+  expect(all.get(han)?.line).toBe(first);
+  expect(all.get(tv)?.line).toMatchObject({schoolCode:'3719',groupCode:'Y02',minScore:519});
+  expect(all.get(tv)?.line.sourceLocator).toContain('F36');
+  expect(all.get(tv)?.locator).toContain('Y02');
+  expect(tv.groupCode).toBeFalsy();expect(han.groupCode).toBeFalsy();
+});
+it('同组重复、错年度、改名换校或原表分数不符即停用对照，不能把艺术表误作普通组',()=>{
+  expect(referenceGroups([han],[first]).get(han)?.line.minScore).toBe(536);
+  for(const rows of [[],[first,first],[{...first,minScore:519}],[{...first,groupCode:'Y02'}],
+    [{...first,year:2025}],[{...first,round:'第一次征集'}],[{...first,schoolCode:'3718'}],
+    [first,{...first,id:'duplicate'}]])expect(referenceGroups([han],rows).size).toBe(0);
+  expect(referenceGroups([han,han],[first]).size).toBe(0);
+  for(const patch of [{province:'江西'},{year:2025},{category:'物理类'},{majorName:'汉语言文学'},
+    {groupCode:'102'},{planCount:9},{subjectRequirements:'物理+化学'},{admissionType:'中外合作办学'},{schoolName:'山东大学'}])
+    expect(referenceGroups([{...han,...patch}],[first]).size).toBe(0);
+});
+it('征集投档按名称、院校号、组号、科类和首投原分核对，不能只按 509 分复用',()=>{
+  const row=lines.find(r=>r.groupCode==='105'&&r.schoolName==='山东理工大学'&&r.minScore===517)!;
+  expect(extraFiling(row)).toEqual({score:509,row:447});
+  for(const patch of [{year:2024},{province:'湖北'},{schoolCode:'4201'},{groupCode:'106'},{category:'历史类'},{minScore:509}])
+    expect(extraFiling({...row,...patch})).toBeUndefined();
+});

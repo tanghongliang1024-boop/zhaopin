@@ -26,5 +26,20 @@ export function scoreRow(doc:Document,s:ScoreYear,level:'group'|'major',style:'r
     number.textContent=value;
     cell.append(label+(style==='vs-year'?' ':''),number);row.append(cell);
   }
+  if(s.comparisonNote){
+    const note=doc.createElement('small');
+    note.className='rec-comparison';
+    note.textContent=s.comparisonNote;
+    note.style.gridColumn='1 / -1';
+    note.style.whiteSpace='normal';
+    row.append(note);
+  }
+  if(s.rankConflict){
+    const note=doc.createElement('small');
+    note.className='rec-warning';
+    note.textContent=s.year+' 年位次与适用的分段口径不符，暂停换算。';
+    note.style.gridColumn='1 / -1';
+    row.append(note);
+  }
   return row;
 }

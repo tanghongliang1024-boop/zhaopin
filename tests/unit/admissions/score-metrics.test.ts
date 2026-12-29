@@ -134,3 +134,11 @@ it('非湖南省属的中国海洋大学 2024 年在湘 587 分用全国性加�
   expect(majorYear(p,2024,[old,nation,local],[mine],18876,600)).toMatchObject({score:587,rank:19611,gap:735});
   expect(majorYear(p,2024,[old,local],[mine],18876,600)).toMatchObject({...nothing,score:587});
 });
+
+it('2024 桂电 591 分的校方位次落在地方列却超出全国列，保留原分并提示口径冲突',()=>{
+  const g={...plan,schoolName:'桂林电子科技大学',majorName:'计算机科学与技术',admissionType:'普通类'};
+  const origin=[point(591,428,17826,2024,'普通高考（含全国性加分）'),point(591,431,17928,2024,'普通高考（含全国性和地方性加分）')];
+  const read=(minRank:number)=>majorYear(g,2024,[{...g,year:2024,type:'admission',minScore:591,minRank},...origin],[point(602,456,17914)],18876,600);
+  expect(read(17928)).toMatchObject({...nothing,score:591,rankConflict:true});
+  expect(read(17826)).toMatchObject({score:591,rank:17826,equivalent:602,delta:2});
+});

@@ -216,7 +216,7 @@ export function openMajorDialog(o:Options){
   function showSchool(analysis:boolean){
     const item=first(),p=plan(),school=o.school(item);
     const sub=popup(analysis?'院校分析':'院校详情');
-    sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':'未列组号')));
+    sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':item.line?.groupCode?'参考 '+item.line.groupCode+' 组':'未列组号')));
     if(!analysis){
       sub.append(el('p','',[school?.province,school?.city,school?.ownership,school?.supervisor].filter(Boolean).join(' / ')),
         el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType,p.subjectRequirements].filter(Boolean).join(' · ')),
@@ -348,7 +348,7 @@ export function openMajorDialog(o:Options){
       if(failed.size){
         status.append(el('span','',[...failed].join('、')+' 年查询失败。'),button('md-more','重试',loadYears));
       }else if(targets.some(y=>!history.has(y)))status.textContent='查询历年专业记录中…';
-      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
+      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
     };
     failed.clear();showStatus();
     for(const year of targets)load(String(year)).then(packet=>{
@@ -379,7 +379,7 @@ export function openMajorDialog(o:Options){
     if(readonly)hint.push(readonly);
     else if(others)hint.push('本组另有 '+others+' 个已选专业未在本列表显示，保存将保留这些专业。'+
       (hunanGroup(profile,p.groupCode||'')?'专业服从适用于整组计划。':''));
-    if(!p.groupCode)hint.push('未列组号，以下各专业单独核对招生条件。');
+    if(!p.groupCode)hint.push(item.line?.groupCode?'辅助表参考 '+item.line.groupCode+' 组，请逐专业核对。':'未列组号，以下各专业单独核对招生条件。');
     if(sort.value==='录取概率'&&!active.reference)hint.push('暂无专业录取概率，按往年最低位次参考排序。');
     notice.textContent=hint.join(' ');
     body.setAttribute('aria-label',(p.groupCode||'未列组号')+' 专业');
@@ -400,7 +400,8 @@ export function openMajorDialog(o:Options){
     tab.setAttribute('role','tab');tab.dataset.group=code;
     const badge=el('span','',group.reference?'专项':item.band);
     badge.dataset.tier=group.reference?'专项':item.band;
-    const tabTitle=item.plan.groupCode?'['+code+']':'未列 · '+(item.plan.admissionType||item.kind);
+    const tabTitle=item.plan.groupCode?'['+code+']':item.line?.groupCode?
+      '参考 '+item.line.groupCode:'未列 · '+(item.plan.admissionType||item.kind);
     tab.append(el('span','',tabTitle),badge);
     tab.onkeydown=e=>{
       const i=({ArrowRight:(index+1)%groups.length,ArrowLeft:(index+groups.length-1)%groups.length,Home:0,End:groups.length-1} as Record<string,number>)[e.key];
