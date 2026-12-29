@@ -23,6 +23,7 @@ const steps=[
   ['tests/exam-grade.cjs'],
   ['tests/score-rank.cjs'],
   ['tests/rank-entry.cjs'],
+  ['--test','tests/admissions-session.test.mjs'],
   ['--test','tests/recommend.test.mjs'],
   ['tests/score-metrics.cjs'],
   ['--test','tests/eol-686.test.mjs','tests/eol-155.test.mjs','tests/eol-230.test.mjs'],
