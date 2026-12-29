@@ -97,9 +97,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await require('./recommendation-controls.cjs').priority(page,'专业');
  if(scenario==='jxnu'){
-  const sample=JSON.parse(fs.readFileSync('tests/data/jxnu-448.json')).filter(r=>r[1]===p.province&&r[2]===p.subjects[0]+'类');
+  const sample=JSON.parse(fs.readFileSync('tests/data/jxnu-448.json')).concat(JSON.parse(fs.readFileSync('tests/data/jxnu-physics.json')),JSON.parse(fs.readFileSync('tests/data/hnfnu-ordinary.json'))).filter(r=>r[1]===p.province&&r[2]===p.subjects[0]+'类');
   assert.ok(sample.length);
-  await search('江西师范大学');
   for(const [id,,,major,count] of sample){
    await search(major);
    const plan=page.locator('article.rec-card[data-plan="'+id+'"]');
