@@ -104,7 +104,7 @@ function eligible(plan:Fact,lines:Fact[],subjects:string[]){
       return subjects.includes('物理')&&subjects.includes('化学');
     return matches(raw,subjects);
   }
-  if(verifiedOrdinary(plan)||hnfnuOrdinary(plan)||type==='普通'&&jxnuOrdinary(plan,subjects))return true;
+  if(verifiedOrdinary(plan,subjects)||hnfnuOrdinary(plan)||type==='普通'&&jxnuOrdinary(plan,subjects))return true;
   const usual=['普通类','中外合作办学'].includes(type);
   if(usual&&matches(raw,subjects))return true;
   const ordinaryBatch = (plan.province==='湖北' && plan.batch==='本科普通批')
