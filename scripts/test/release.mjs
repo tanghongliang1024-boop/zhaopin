@@ -27,6 +27,7 @@ const steps=[
   ['--test','tests/eol-686.test.mjs','tests/eol-155.test.mjs'],
   ['tests/eol-browser.cjs'],
   ['tests/simulation-filters.cjs'],
+  ['tests/simulation-viewport.cjs'],
   ['tests/exam-changes.cjs'],
   ['tests/admissions-conflict.cjs'],
   ['tests/recommend.cjs'],

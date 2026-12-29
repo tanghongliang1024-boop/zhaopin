@@ -125,7 +125,7 @@ export function recommendationToolbar(root:HTMLElement,filters:Filters,rows:read
     const m=filters.mode||'院校',s=scopeOf(filters);
     mode.value=m;scope.value=s;
     if(input.value!==queryOf(filters))input.value=queryOf(filters);
-    input.placeholder=s+'名称或代码';input.setAttribute('aria-label','输入'+s+'名称筛选');
+    input.placeholder='名称或代码';input.setAttribute('aria-label','输入'+s+'名称筛选');
     sort.value=filters.sort||'';
     for(const opt of Array.from(sort.options)){
       const v=opt.value;
