@@ -184,9 +184,89 @@ async function sourceAtBoundary({page,touch,keyboard,sourceId,timing,release24,r
  }
 }
 
-async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboard=false}){
- const key=[width,keyboard?'space':touch?'touch':'mouse',prior?'rank':'default',action,timing].join('-');
- const ctx=await browser.newContext({viewport:{width,height:width===320?592:812},hasTouch:touch,
+// The summary alone may stay focused while the fixed footer covers all source links.
+async function readingLinks({page,card,inside,timing,fast,touch,release24,release25,trace,shot,ready}){
+ const picker=page.locator('.md-picker[open]');
+ const selected=picker.locator('.md-card').filter({has:page.locator('.md-add[aria-pressed=true]')});
+ const target=inside?selected:card;
+ const activate=async el=>touch?el.tap():el.click();
+ if(inside)await activate(button(card,'加入志愿表'));
+ const summary=target.locator('summary').filter({hasText:'查看计划与来源'});
+ const frames=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+ const state=async label=>{
+   await frames();
+   const s=await summary.evaluate((el,label)=>{
+     const details=el.parentElement,link=details.querySelector('a[href]'),body=el.closest('.md-body');
+     const hit=(e,r,f)=>e.contains(document.elementFromPoint(r.left+r.width*f,r.top+r.height/2));
+     const rects=[...link.getClientRects()];
+     const hits=rects.map(r=>[.12,.35,.5,.75,.9].map(f=>hit(link,r,f)));
+     const box=body?.getBoundingClientRect(),b=el.getBoundingClientRect();
+     return {label,open:details.open,focus:document.activeElement===el,header:hit(el,b,.5),
+       first:link.innerText,source:details.innerText.includes('whu-plan-18-2026-da39a3.json / list[14]'),
+       hits,top:b.top,rows:rects.map(r=>[r.top,r.bottom]),scroll:body?body.scrollTop:scrollY,
+       bounds:box?[box.top,box.bottom]:[0,innerHeight]};
+   },label);
+   trace.push(s);return s;
+ };
+ const readable=s=>{
+   assert.ok(s.open&&s.focus&&s.header&&s.source,JSON.stringify(s));
+   assert.match(s.first,/武汉大学本科招生网/);
+   assert.ok(s.hits[0]?.every(Boolean),'the first source line must remain clickable, '+JSON.stringify(s));
+ };
+ await activate(summary);
+ const initial=await state('before');
+ assert.ok(initial.open&&initial.header&&initial.focus&&initial.source);
+ if(timing==='closed')await activate(summary);
+ let moved;
+ if(timing==='away'){
+   const box=await summary.boundingBox();
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+   await page.mouse.wheel(0,inside?1800:-12000);
+   await page.waitForFunction(inside=>{
+     const b=document.querySelector('.md-picker .md-body');
+     return inside?b.scrollTop>=b.scrollHeight-b.clientHeight-1:scrollY===0;
+   },inside);
+   moved=await state('away');
+   assert.ok(!moved.header&&moved.open&&Math.abs(moved.scroll-initial.scroll)>100);
+ }
+ const changes=[];
+ for(const year of [fast,fast===2024?2025:2024]){
+   if(year===2024)release24();else release25();
+   const score=target.locator('.score-year[data-level=major][data-year="'+year+'"]');
+   await score.waitFor({state:'attached'});
+   const values=(await score.locator(':scope > span > b').allTextContents()).map(x=>x.replace(/\s/g,''));
+   assert.deepEqual(values,year===2024?['5人','653分','1958名','靠前16918名','658分','高58分']:
+     ['5人','647分','2614名','靠前16262名','653分','高53分']);
+   changes.push(await state('loaded'+year));
+   await shot('loaded'+year);
+ }
+ await ready();
+ if(timing==='read'){
+   for(const s of [initial,...changes])readable(s);
+   // Use native input at the previously exposed link. Suppress the outbound navigation only.
+   const point=await summary.evaluate(el=>{
+     const link=el.parentElement.querySelector('a[href]'),r=link.getClientRects()[0];
+     window.sourceActivation=[];
+     link.addEventListener('click',e=>{e.preventDefault();window.sourceActivation.push([e.isTrusted,link.href])});
+     return [r.left+r.width/2,r.top+r.height/2];
+   });
+   if(touch)await page.touchscreen.tap(...point);else await page.mouse.click(...point);
+   const clicks=await page.evaluate(()=>window.sourceActivation);
+   trace.push({label:'activation',clicks});
+   assert.deepEqual(clicks,[[true,'https://zsdata.whu.edu.cn/public/wzgl/']]);
+ }else if(timing==='away'){
+   assert.ok(changes.every(s=>s.open&&s.scroll===moved.scroll),'no scroll correction after readers deliberately move away');
+   if(!inside)assert.ok(changes.every(s=>s.scroll===0));
+ }else assert.ok(changes.every(s=>!s.open),'keep deliberately collapsed sources closed');
+ if(timing!=='closed')await activate(summary);
+ assert.equal(await target.locator('details[open]').count(),0);
+ if(!inside)await activate(button(card,'加入志愿表'));
+ await verifySheet(page);
+}
+
+async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboard=false,fast,height}){
+ const key=[height?width+'x'+height:width,keyboard?'space':touch?'touch':'mouse',prior?'rank':'default',action,timing].join('-');
+ const ctx=await browser.newContext({viewport:{width,height:height??(width===320?592:812)},hasTouch:touch,
    isMobile:touch,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],trace=[],packets=new Set();
  page.on('pageerror',e=>errors.push(e.message));
@@ -236,6 +316,13 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
    assert.equal(await more.innerText(),'显示更多');
    assert.equal(await count.count(),6);
    if(action!=='more'){await more.click();await card.waitFor();assert.equal(await count.count(),12)}
+   if(fast){
+     await expectHeading(count,6);
+     assert.equal(await count.nth(8).getAttribute('data-plan'),law);
+     await readingLinks({page,card,inside:action.startsWith('inside'),timing,fast,touch,release24,release25,trace,shot,ready});
+     assert.deepEqual([...packets].sort(),['2024','2025']);
+     assert.deepEqual(errors,[]);await shot('result');console.log('PASS',key);return;
+   }
    if(timing==='early'){release();await ready()}
    const target=action==='more'?more:action==='source'?card.locator('summary').filter({hasText:'查看计划与来源'}):button(card,'加入志愿表');
    assert.equal(await target.count(),1);
@@ -366,8 +453,17 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
    }
  }
  assert.equal(keys.length,28);
- const run=process.argv[2]==='--source'?proof:process.argv[2]==='--keyboard'?keys:cases.concat(proof,keys);
- assert.equal(run.length,process.argv[2]==='--source'?32:process.argv[2]==='--keyboard'?28:128);
+ const links=[];
+ for(const [width,height] of [[320,640],[320,568],[360,740],[375,812],[1280,820]]){
+   for(const location of ['inside','outside'])for(const fast of [2024,2025]){
+     const paths=height===640?['read','away','closed']:['read'];
+     for(const timing of paths)links.push({width,height,fast,timing,touch:width<1000,prior:true,action:location+fast});
+   }
+ }
+ assert.equal(links.length,28);
+ const run=process.argv[2]==='--source'?proof:process.argv[2]==='--keyboard'?keys:
+   process.argv[2]==='--links'?links:cases.concat(proof,keys,links);
+ assert.equal(run.length,process.argv[2]==='--source'?32:['--keyboard','--links'].includes(process.argv[2])?28:156);
  const browser=await chromium.launch({channel:'chrome'});
  try{for(const opts of run)await scenario(browser,opts)}
  finally{await browser.close()}

@@ -1,5 +1,6 @@
 import type {HistoryQueries} from './history-queries.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {revealSource} from './source-visibility.ts';
 import {professionalBand} from '../domain/band.ts';
 import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
@@ -364,6 +365,7 @@ export function openMajorDialog(o:Options){
     const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
     if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
     else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
+    revealSource(current,body);
   }
   function activateControl(){
     if(restoring)return;
@@ -372,6 +374,9 @@ export function openMajorDialog(o:Options){
   }
   body.addEventListener('focusin',activateControl);
   body.addEventListener('click',activateControl);
+  list.addEventListener('toggle',event=>{
+    if(event.target instanceof HTMLDetailsElement&&event.target.open&&event.target.contains(doc.activeElement))revealCurrent();
+  },true);
   function retainFocus(target:HTMLElement){
     restoring=true;
     try{target.focus({preventScroll:true})}finally{restoring=false}

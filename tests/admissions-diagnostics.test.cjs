@@ -19,7 +19,7 @@ require('playwright').chromium.launch=async()=>({
 });
 require(process.argv[1]);
 `;
-for(const [runner,key,total] of [['major-reading','READING',53],['major-late-order','ORDER',146],['result-press','RESULT',128]]){
+for(const [runner,key,total] of [['major-reading','READING',53],['major-late-order','ORDER',146],['result-press','RESULT',156]]){
  test(runner+' keeps the original error, reports a failed screenshot and continues',()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gaojiu-probe-'));
   try{

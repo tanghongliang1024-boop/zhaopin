@@ -1,6 +1,7 @@
 import {historyQueries,type HistoryQueries} from './history-queries.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {revealSource} from './source-visibility.ts';
 import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
 import {bnuHistory} from '../adapters/bnu-history.ts';
@@ -924,7 +925,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if([r.top+3,r.bottom-3].some(y=>!target.contains(doc.elementFromPoint(r.left+r.width/2,y)))){
         target.scrollIntoView({block:'center',behavior:'instant'});
       }
+      revealSource(target);
     }
+    list.addEventListener('toggle',event=>{
+      if(event.target instanceof HTMLDetailsElement&&event.target.open&&followed&&event.target.contains(followed)){
+        revealSource(followed);
+      }
+    },true);
     const more=button('显示更多',()=>{
       const start=limit;
       limit+=12;
