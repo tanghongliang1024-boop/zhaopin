@@ -2,6 +2,7 @@ import {historyQueries,type HistoryQueries} from './history-queries.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
 import type {scoreRank} from '../application/score-rank.ts';
+import {bnuHistory} from '../adapters/bnu-history.ts';
 import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
 import {eolHistory} from '../adapters/eol-history.ts';
 import {resolveSchool} from '../adapters/school-filters.ts';
@@ -105,11 +106,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const history=historyQueries<Packet>(y=>
       o.history!(String(y)).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
-        const hr=hrbeuHistory(result.items.map(item=>item.plan),Number(y));
+        const plans=result.items.map(item=>item.plan);
+        const hr=hrbeuHistory(plans,Number(y));
+        const bnu=bnuHistory(plans,Number(y));
         const eol=eolHistory(profile.province,Number(y));
         const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...college.records(Number(y))],
-          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...college.sources]};
+        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...bnu.records,...college.records(Number(y))],
+          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...bnu.sources,...college.sources]};
       }),signal);
     const {category,range,score,conflict}=result;
     const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
