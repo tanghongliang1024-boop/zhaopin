@@ -318,6 +318,28 @@ public class OfflineJourneyTest {
         awaitPage(screen, referenceRank + " && GaojiuAdmissions.getProfile().rank===''");
         checkpoint("estimated rank: 2029 cohort uses Hunan 2026 physics 600 -> 18876 before and after save");
         checkpoint("native grade picker: selected, saved and reopened grade 1, exam year 2029");
+        // A real tap on a filled estimate must let the user replace it without first clearing.
+        String rank = "document.querySelector('#ad-profile-form [name=rank]')";
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.nativeRanks=[];" + rank + ".addEventListener('input',e=>nativeRanks.push([e.isTrusted,e.target.value]))", null));
+        click(screen, "#ad-profile-form [name=rank]");
+        awaitPage(screen, rank + "===document.activeElement && nativeRanks.length===0");
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_4);
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_5);
+        awaitPage(screen, "nativeRanks.length>=2");
+        CompletableFuture<String> values = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "nativeRanks", values::complete));
+        org.junit.Assert.assertEquals("[[true,\"4\"],[true,\"45\"]]", values.get(5, TimeUnit.SECONDS));
+        awaitPage(screen, rank + ".value==='45' && " + rank + ".dataset.manual==='yes'");
+        androidx.test.espresso.Espresso.closeSoftKeyboard();
+        click(screen, "#ad-profile-form .ei-save");
+        awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().rank==='45'"
+            + " && GaojiuAdmissions.getProfile().manualRank===true");
+        click(screen, ".ad-profile a");
+        awaitPage(screen, rank + "?.value==='45' && " + rank + ".dataset.manual==='yes'"
+            + " && /2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)");
+        checkpoint("manual rank: real tap and native typing replaced 18876 with 45 through save and reopen");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));
         awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");

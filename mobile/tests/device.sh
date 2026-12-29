@@ -30,6 +30,7 @@ run_offline_suite() {
     local report="$1"
     adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
     grep -Fq 'OK (4 tests)' "$report"
+    grep -Fq 'manual rank: real tap and native typing replaced 18876 with 45 through save and reopen' "$report"
     grep -Fq 'show more: real tap revealed WHU 107 law after delayed records' "$report"
     grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
 }
