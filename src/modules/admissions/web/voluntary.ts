@@ -130,7 +130,14 @@ export function mount(host:HTMLElement,o:SheetOptions){
   const majorTitle=(e:Entry)=>e.planMajor||o.majorById(e.majorId)?.name||'专业待确定';
   const tier=(g:Unit)=>groupBand(g.items.map(e=>details.get(e)?.item.band||'待核'));
   const description=(g:Unit)=>g.items.map(e=>details.get(e)).find((x):x is Description=>!!x);
-  const name=(g:Unit)=>(description(g)?.name||mainTitle(g.items[0]!))+(g.items[0]!.groupCode?' ['+g.items[0]!.groupCode+'组]':'');
+  const name=(g:Unit)=>{
+    const data=description(g),entry=g.items[0]!;
+    const label=data?.name||mainTitle(entry);
+    if(entry.groupCode)return label+' ['+entry.groupCode+'组]';
+    const code=!data?.item.plan.groupCode&&data?.item.line?.groupCode;
+    if(!code)return label;
+    return label+' [参考 '+code+' 组] · 辅助表'+(code==='Y02'?' · 不组织专业考试':'');
+  };
   const years=[0,1,2].map(i=>Number(context.year)-i);
   const message=el('div','vs-feedback');message.setAttribute('role','status');
   const body=el('div','vs-content');
@@ -344,7 +351,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       const count=p.groupCode?d.full.reduce((n,i)=>n+i.plan.planCount!,0):p.planCount;
       const subjects=new Set(d.full.map(m=>m.plan.subjectRequirements));
       const metrics=el('div','vs-facts');
-      metrics.append(metric(String(p.year).slice(-2)+'年招生',number(count,'人')),metric('院校代码',item.line?.schoolCode||'—'),
+      metrics.append(metric(p.groupCode?String(p.year).slice(-2)+'年招生':'专业计划',number(count,'人')),metric('院校代码',item.line?.schoolCode||'—'),
         metric('选科要求',p.groupCode&&subjects.size>1?'详见各专业':d.subject));
       if(subjects.size===1){
         const req=metrics.lastElementChild as HTMLElement;
@@ -353,7 +360,9 @@ export function mount(host:HTMLElement,o:SheetOptions){
       info.append(metrics);
       if(state.mode==='详细模式'){
         const history=el('div','vs-history');
-        history.append(el('small','vs-hint','专业组投档 · 已匹配计划合计，位次为组线同分末位'));
+        const basis=p.groupCode?'已匹配计划合计，位次为组线同分末位':
+          item.line?.groupCode?'辅助组号仅供对照，位次为组线同分末位，不计整组名额':'暂无唯一匹配的专业组投档线';
+        history.append(el('small','vs-hint','专业组投档 · '+basis));
         if(item.trend)for(const r of item.trend.rows)history.append(scoreRow(doc,trendYear(r),'group','vs-year'));
         else{
           history.append(scoreRow(doc,{...item.metrics,seats:p.groupCode?count??null:null},'group','vs-year'));

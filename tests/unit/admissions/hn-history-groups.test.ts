@@ -10,7 +10,7 @@ const tv=plans.find(p=>p.id==='univ-4137010445-2026-18-40')!;
 const han=plans.find(p=>p.id==='univ-4137010445-2026-18-37')!;
 const first=lines.find(g=>g.id==='hn-2026-undergraduate-first-r850')!;
 it('湖南历史专业按辅助表关联，不生成省级可写专业组或推算整组名额',()=>{
-  const all=referenceGroups(plans,lines);
+  const all=referenceGroups(plans.filter(p=>p.category==='历史类'),lines);
   expect(all.size).toBe(136);
   expect(new Set([...all.values()].map(v=>v.line.id)).size).toBe(52);
   expect([...all.keys()].reduce((sum,p)=>sum+p.planCount!,0)).toBe(838);
@@ -27,7 +27,8 @@ it('同组重复、错年度、改名换校或原表分数不符即停用对照�
     [first,{...first,id:'duplicate'}]])expect(referenceGroups([han],rows).size).toBe(0);
   expect(referenceGroups([han,han],[first]).size).toBe(0);
   for(const patch of [{province:'江西'},{year:2025},{category:'物理类'},{majorName:'汉语言文学'},
-    {groupCode:'102'},{planCount:9},{subjectRequirements:'物理+化学'},{admissionType:'中外合作办学'},{schoolName:'山东大学'}])
+    {groupCode:'102'},{batch:'本科提前批'},{sourceId:'alternate'},{schoolCode:'1234'},
+    {majorCode:'0004'},{campus:'其他校区'},{planCount:9},{subjectRequirements:'物理+化学'},{admissionType:'中外合作办学'},{schoolName:'山东大学'}])
     expect(referenceGroups([{...han,...patch}],[first]).size).toBe(0);
 });
 it('征集投档按名称、院校号、组号、科类和首投原分核对，不能只按 509 分复用',()=>{
@@ -35,4 +36,26 @@ it('征集投档按名称、院校号、组号、科类和首投原分核对，�
   expect(extraFiling(row)).toEqual({score:509,row:447});
   for(const patch of [{year:2024},{province:'湖北'},{schoolCode:'4201'},{groupCode:'106'},{category:'历史类'},{minScore:509}])
     expect(extraFiling({...row,...patch})).toBeUndefined();
+});
+
+it('物政与物生地计划另据辅助表交叉验证，不可用科类相反、计划变化或首投分为空的组',()=>{
+  const selected=plans.filter(p=>p.category==='物理类');
+  const results=referenceGroups(selected,lines);
+  expect(results.size).toBe(3);
+  for(const [id,code,score,major,at] of [
+    ['univ-4111010032-2026-18-8','111',572,'国际政治',2056],
+    ['univ-4111010032-2026-18-19','111',572,'外交学',2056],
+    ['univ-4122010191-2026-18-33','110',447,'风景园林',3008],
+  ] as const){
+    const p=selected.find(v=>v.id===id)!;
+    expect(p.majorName).toBe(major);
+    expect(p.groupCode).toBeFalsy();
+    const line=results.get(p)?.line;
+    expect(line).toMatchObject({category:'物理类',id:'hn-2026-undergraduate-first-r'+at,groupCode:code,minScore:score});
+    for(const patch of [{category:'历史类'},{planCount:53},{sourceId:'other'},{majorCode:'0004'},
+      {schoolCode:'1234'},{campus:'校外'},{batch:'本科提前批'},{groupCode:'206'}])
+      expect(referenceGroups([{...p,...patch}],lines).size).toBe(0);
+    expect(referenceGroups([p],[{...line!,category:'历史类'}]).size).toBe(0);
+    expect(referenceGroups([p],[{...line!,minScore:0}]).size).toBe(0);
+  }
 });

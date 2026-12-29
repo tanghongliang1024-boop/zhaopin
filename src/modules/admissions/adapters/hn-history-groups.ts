@@ -2,7 +2,19 @@ import type {Fact} from '../domain/simulation.ts';
 import archive from './hn-history-groups.json' with {type:'json'};
 
 type Link=[id:string,school:string,major:string,count:number,kind:string,requirements:string,schoolCode:string,
-  group:string,minimum:number,sheetRow:number,url:string,tableRow:number,applicationCode:string,caption:string];
+  group:string,minimum:number,sheetRow:number,url:string,tableRow:number,applicationCode:string,caption:string,
+  source:string,batch:string,catalogueCode:string,planMajorCode:string,campus:string];
+const physical:Link[]=[
+  ['univ-4111010032-2026-18-8','北京语言大学','国际政治',1,'普通类','思想政治(1门科目考生必须选考方可报考)',
+    '1125','111',572,2056,'http://www.555edu.com/school-1418-1-140/1280824.html',16,'024','国际政治',
+    'univ-4111010032-2026-18','本科批（普通）','','4A','校本部'],
+  ['univ-4111010032-2026-18-19','北京语言大学','外交学',1,'普通类','思想政治(1门科目考生必须选考方可报考)',
+    '1125','111',572,2056,'http://www.555edu.com/school-1418-1-140/1280824.html',17,'025','外交学',
+    'univ-4111010032-2026-18','本科批（普通）','','4W','校本部'],
+  ['univ-4122010191-2026-18-33','吉林建筑大学','风景园林',2,'普通类','生物,地理(2门科目考生均须选考方可报考)',
+    '2221','110',447,3008,'http://www.555edu.com/school-1898-1-140/1281106.html',35,'040','风景园林',
+    'univ-4122010191-2026-18','本科批（普通）','','35','吉林建筑大学净月校区']
+];
 type Reference={line:Fact;url:string;locator:string};
 export const artsSource={id:'hn-2026-arts-history-first',title:'湖南省首投表（不组织专业考试的艺术类专业）',
   url:'https://jyt.hunan.gov.cn/jyt/sjyt/hnsjyksy/web/ksyzkzx/202607/t20260719_34029633.html'};
@@ -11,16 +23,19 @@ export const artsSource={id:'hn-2026-arts-history-first',title:'湖南省首投�
 // writable group keys, candidate eligibility, choices, quotas or risk bands.
 export function referenceGroups(plans:readonly Fact[],records:readonly Fact[]){
   const index=new Map<string,Fact|null>(),result=new Map<Fact,Reference>();
-  const sector=(r:Fact)=>r.year===2026&&r.province==='湖南'&&r.category==='历史类';
+  const sector=(r:Fact)=>r.year===2026&&r.province==='湖南'&&['物理类','历史类'].includes(r.category);
   for(const p of plans)if(p.id&&sector(p)&&p.type==='plan'&&p.level==='major')
     index.set(p.id,index.has(p.id)?null:p);
   if(!index.size)return result;
   const lines=records.filter(r=>sector(r)&&r.type==='admission'&&r.level==='group'&&r.batch==='本科批'&&r.round==='第一次投档');
-  for(const [id,school,major,count,kind,requirements,schoolCode,code,minimum,sheetRow,url,row,majorCode,caption] of archive as Link[]){
+  for(const link of [...archive as Link[],...physical]){
+    const [id,school,major,count,kind,requirements,schoolCode,code,minimum,sheetRow,url,row,majorCode,caption,source,batch,catalogueCode,planMajorCode,campus]=link;
     const p=index.get(id);
     if(!p||p.groupCode||p.schoolName!==school||p.majorName!==major||p.planCount!==count||
        p.admissionType!==kind||p.subjectRequirements!==requirements)continue;
-    const matched=lines.filter(r=>r.schoolName===school&&r.groupCode===code);
+    if(p.category!==(physical.includes(link)?'物理类':'历史类')||p.sourceId!==source||p.batch!==batch||
+       (p.schoolCode||'')!==catalogueCode||(p.majorCode||'')!==planMajorCode||(p.campus||'')!==campus)continue;
+    const matched=lines.filter(r=>r.category===p.category&&r.schoolName===school&&r.groupCode===code);
     let line=matched[0];
     if(code==='Y02'&&schoolCode==='3719'&&school==='山东师范大学'&&major==='广播电视编导'&&!matched.length){
       line={id:'hn-arts-2026-r36',sourceId:artsSource.id,sourceLocator:'2026071903.xlsx 投档线 F36',

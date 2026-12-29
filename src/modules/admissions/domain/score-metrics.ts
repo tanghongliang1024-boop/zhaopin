@@ -89,6 +89,10 @@ export function planDirection(p:Fact){
   return p.text?.match(/招考方向[：:\s]*([^；。;\n]+)/)?.[1]?.trim()||'';
 }
 
+export function teachingSite(p:Fact){
+  return p.text?.match(/(?:就读校区|办学地点)[：:\s]*([^；。;\n]*?校区)/)?.[1]?.trim()||'';
+}
+
 // A named observation may be useful across years even when the plan changed.
 // In that case show the observed score with a qualification, never a seat count
 // borrowed from a different campus or degree programme.
@@ -100,10 +104,13 @@ function changeOfPlan(plan:Fact,year:number,history:Fact[]){
   if(prior.length!==1)return;
   const old=prior[0]!;
   const changes:string[]=[];
-  if(old.campus&&plan.campus&&old.campus!==plan.campus){
-    const before=old.text?.includes('一年级在海甸校区，二、三、四年级在儋州校区')?
-      '一年级在海甸校区，二至四年级在儋州校区':old.campus;
-    changes.push('校区标注为 '+year+' 年'+before+'，'+plan.year+' 年'+plan.campus);
+  const site=(p:Fact)=>{
+    const schedule=p.text?.split(/[；。\n]/).find(part=>/年级在|学年在/.test(part)&&/校区|科教园/.test(part));
+    return schedule||teachingSite(p)||p.campus;
+  };
+  const before=site(old),now=site(plan);
+  if(before&&now&&before!==now){
+    changes.push('校区标注为 '+year+' 年'+before+'，'+plan.year+' 年'+now);
   }
   const degree=/^\d{6}[A-Z]*$/;
   if(old.majorCode&&plan.majorCode&&degree.test(old.majorCode)&&degree.test(plan.majorCode)&&old.majorCode!==plan.majorCode)

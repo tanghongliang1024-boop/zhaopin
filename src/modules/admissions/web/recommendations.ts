@@ -485,7 +485,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             for(const row of matches){
               const source=old.sources.find(s=>s.id===row.sourceId);
               section.append(node('strong',target+' 年 · 最低 '+row.minScore+' 分 · '+(metrics.rankConflict?'位次口径待核':row.minRank?'位次 '+row.minRank:metrics.rank?'同分末位 '+metrics.rank:'位次未提供')),
-                node('p',[row.batch||'批次未提供',row.subjectRequirements,row.sourceLocator].filter(Boolean).join(' · ')));
+                node('p',[row.batch||(!row.sourceLocator?'批次未提供':''),row.subjectRequirements,row.sourceLocator].filter(Boolean).join(' · ')));
               if(source && /^https?:\/\//.test(source.url)){
                 const link=doc.createElement('a');link.href=source.url;link.textContent=source.title;
                 link.rel='noopener noreferrer';link.target='_blank';section.append(link);
