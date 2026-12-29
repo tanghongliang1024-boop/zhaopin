@@ -703,10 +703,15 @@ const cases={
    return cards.evaluateAll(es=>es.map(e=>e.dataset.plan).sort());
   };
   const found=await plans(),broad=['scut-hn-26-023','scut-hn-26-024','scut-hn-26-047'];
-  assert.equal(found.length,47);for(const id of broad)assert.ok(found.includes(id));
+  // 2026 湖南物理普通计划，绥化学院 3 人、哈理工 2 人、黑龙江科技大学 3 人。
+  const added=['univ-4123010236-2026-18-8','univ-4123010214-2026-18-10','univ-4123010219-2026-18-20'];
+  assert.equal(found.length,50);
+  assert.equal(new Set(found).size,50);
+  for(const id of [...broad,...added])assert.ok(found.includes(id),id);
+  assert.ok(!found.includes('univ-4123010214-2026-18-26'),'不混入哈理工 S5 双学士项目');
   const p=await open('就业');await role(p,'tab','职业库').click();await p.getByRole('searchbox').fill('软件');
   await tick(p,'软件开发');await role(p,'tab','行业方向').click();await tick(p,'软件和信息技术服务业');await shot('occupations');await accept(p);
-  await has(total,/44 条计划/);assert.deepEqual(await plans(),found.filter(id=>!broad.includes(id)));
+  await has(total,/47 条计划/);assert.deepEqual(await plans(),found.filter(id=>!broad.includes(id)));
   await q('临床医学');assert.equal(await cards.count(),0);
   const panel=await open('就业');await click(panel,'清空已选');await accept(panel);assert.ok(await cards.count());
  },
