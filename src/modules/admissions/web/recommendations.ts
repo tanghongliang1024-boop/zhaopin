@@ -809,8 +809,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }
     let pendingRank=false;
     resultInput=new AbortController();
-    const pressing=trackResultPress(list,resultInput.signal,()=>{
-      if(pendingRank)draw(true);
+    const pressing=trackResultPress(list,resultInput.signal,opening=>{
+      if(pendingRank)draw(true,opening);
     });
     const prior='优先去年同位次可录取';
     let historyRows:Fact[]|undefined,historyState:'idle'|'loading'|'error'|'ready'='idle';
@@ -975,7 +975,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       historyObserver=observer;
       observer.observe(list,{childList:true,subtree:true});
     }
-    function draw(reorder=false){
+    function draw(reorder=false,opening?:HTMLDetailsElement){
       pendingRank=false;
       Object.assign(filters,{mode,band,limit});
       if(!reorder)refreshToolbar();
@@ -1000,13 +1000,25 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       counting.textContent=mode==='专业'?'按专业计划分档，缺少本年专业分标为待核。':'各档按院校名称去重，同一院校可能有不同组别。';
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
+      const page=cards.slice(0,limit);
+      // Don't detach a disclosure between its first click and the native toggle.
+      // If it is leaving this page, let the reader close it before committing the new order.
+      if(opening&&!page.some(rows=>visible.get(rows[0]!)?.contains(opening))){
+        const note=node('small','收起来源后按上年位次更新排序。','rec-no-score');
+        opening.querySelector('summary')?.after(note);
+        status.textContent=note.textContent;
+        opening.addEventListener('toggle',()=>{
+          if(!opening.open&&list.contains(opening)&&list.isConnected&&!signal.aborted)draw(true);
+        });
+        return;
+      }
       // Ranking can finish after the acknowledgement is already on screen.
       // Keep one notice for this result set, even if its card leaves the first page.
       const firstRender=!!filters.returnTo;
       const active=doc.activeElement;
       const keep=reorder&&active instanceof HTMLElement&&list.contains(active)?active:null;
       const next=new Map<Item,HTMLElement>();
-      for(const rows of cards.slice(0,limit)){
+      for(const rows of page){
         const item=rows[0]!;
         const existing=reorder?visible.get(item):undefined;
         if(existing)existing.querySelector(':scope > .rec-meta')!.after(priorLine(item));
