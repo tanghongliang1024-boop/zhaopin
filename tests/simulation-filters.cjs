@@ -13,7 +13,7 @@ const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:test==='lateHistoryLate'?360:['rankBack','searchBack','savedLate','savedTab'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -62,6 +62,13 @@ async function run(browser,width,test,fn){
 // Hold a real shard until focus has moved. Synthetic visitors only, no production writes.
 async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,total},which){
  await visit();
+ const historyCase=which.includes('History');
+ const secondYear=['HistoryLate','HistoryAway','HistoryScroll'].includes(which);
+ let release24,held24=0;
+ const gate24=new Promise(resolve=>{release24=resolve});
+ if(secondYear)await page.route('**/province-43-admission-2024-01.json*',async route=>{
+   held24++;await gate24;await route.fallback();
+ });
  let release,held=0;
  const gate=new Promise(resolve=>{release=resolve});
  await page.route('**/province-43-admission-2025-01.json*',async route=>{
@@ -103,7 +110,7 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
        await page.keyboard.press('Enter');await picker.waitFor();
      }
    }
-   if(which==='History'){
+   if(historyCase){
      await click(first,'历年录取');await role(page,'dialog','历年录取').waitFor();
    }
    assert.ok(held>0,'2025 省录取分片确实被拦截');
@@ -122,10 +129,43 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
      await picker.waitFor({state:'detached'});
      assert.equal(await host.locator('.rec-saved').count(),0);
    }
-   if(which==='History'){
+   if(historyCase){
      const history=role(page,'dialog','历年录取');
      assert.ok(await history.evaluate(el=>el.contains(document.activeElement)));
-     await click(history,'关闭');await history.waitFor({state:'detached'});
+     // Native dialog.close() drops the open attribute before delivering the queued close event.
+     // Check the first microtask with the list interactive, then check it again after late responses.
+     await history.evaluate((dialog,{id,displaced})=>{
+       const observer=new MutationObserver(()=>{
+         if(dialog.open)return;
+         observer.disconnect();
+         const orig=document.querySelector('article.rec-card[data-plan="'+id+'"]');
+         const target=displaced?document.querySelector('.ad-recommend .rec-total'):
+           Array.from(orig.querySelectorAll('.rec-major button')).find(b=>b.innerText==='历年录取');
+         const b=target.getBoundingClientRect(),x=b.left+b.width/2;
+         window.historyReturn={focus:document.activeElement===target,
+           hits:[b.top+3,b.top+b.height/2,b.bottom-3].map(y=>target.contains(document.elementFromPoint(x,y)))};
+       });
+       observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+     },{id,displaced});
+     if(which==='HistoryEscape')await page.keyboard.press('Escape');
+     else await click(history,'关闭');
+     await history.waitFor({state:'detached'});
+     const immediate=await page.evaluate(()=>window.historyReturn);
+     if(secondYear){
+       const target=btn(same,'历年录取');
+       assert.ok(held24>0&&await same.locator('.rec-fetch').filter({hasText:'2024'}).count(),'2024 记录仍未返回');
+       if(which==='HistoryAway')await field.focus();
+       if(which==='HistoryScroll'){
+         await page.keyboard.press('Home');
+         await page.waitForFunction(()=>scrollY===0);
+       }
+       release24();
+       await page.waitForFunction(()=>!document.querySelector('article.rec-card .rec-fetch'));
+       if(which==='HistoryAway')assert.ok(await focused(field),'不要从搜索框夺走焦点');
+       else if(which==='HistoryScroll')assert.ok(await target.evaluate(el=>el.getBoundingClientRect().top>innerHeight),'尊重主动滚动');
+       else await verify(target);
+     }
+     assert.deepEqual(immediate,{focus:true,hits:[true,true,true]},'历年录取关闭时应立即定位原计划或列表计数 '+which);
    }
    await shot('done');
    if(displaced)await verify(total);
@@ -136,11 +176,13 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
      await page.keyboard.press('Tab');
      assert.ok(await same.evaluate(el=>el.contains(document.activeElement)),'下一项还在该专业');
    }else if(which==='More')await verify(more);
-   else if(which==='History')await verify(btn(same,'历年录取'));
+   else if(which==='HistoryAway')assert.ok(await focused(field));
+   else if(which==='HistoryScroll')assert.equal(await page.evaluate(()=>scrollY),0);
+   else if(historyCase)await verify(btn(same,'历年录取'));
    else if(which==='Other')assert.ok(await focused(host.locator('[data-band="稳"]')));
    else if(which==='Search')assert.ok(await focused(field));
    else await verify(same.locator('.rf-add'));
- }finally{release()}
+ }finally{release24();release()}
 }
 function keyboardChecks(page){
    const blocked=[];
@@ -393,7 +435,7 @@ const cases={
    }
    assert.deepEqual(blocked,[],'搜索后所有反向与正向焦点均可操作 '+JSON.stringify(blocked));
  },
- ...Object.fromEntries(['Heading','Source','Add','Dialog','History','Displaced','Other','More','DisplacedDialog','Search']
+ ...Object.fromEntries(['Heading','Source','Add','Dialog','History','HistoryEscape','HistoryLate','HistoryAway','HistoryScroll','DisplacedHistory','Displaced','Other','More','DisplacedDialog','Search']
    .map(which=>['late'+which,env=>delayedRanking(env,which)])),
  async restriction({host,field,visit,mode,open,accept,cards,shot}){
   await visit();await mode('专业');await select(host,'搜索范围').selectOption('院校');
