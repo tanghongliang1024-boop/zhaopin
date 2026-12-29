@@ -61,10 +61,14 @@
   function showSavedRank(p){
     const labels=root.querySelectorAll('[data-score-rank]');
     if(!labels.length||!facts())return;
-    GaojiuExamYears.scoreRank(p,facts(),Date.now()).then(result=>{
+    return GaojiuExamYears.scoreRank(p,facts(),Date.now()).then(result=>{
       const text=result?.range?result.year+' 年参考位次 '+result.range[1]+' 名':'暂无精确位次';
       for(const label of labels)if(label.isConnected)label.textContent=text;
-    }).catch(()=>{for(const label of labels)if(label.isConnected)label.textContent='参考位次暂不可用';});
+      return result;
+    }).catch(()=>{
+      for(const label of labels)if(label.isConnected)label.textContent='参考位次暂不可用';
+      return 'unavailable';
+    });
   }
   function profileCard(compact=false) {
     const p=getProfile(), parts=[p.province?'生源省份 '+p.province:'尚未设置生源省份',p.year?p.year+' 年高考':''];
@@ -410,10 +414,10 @@
   let recommendationState,disposeSheet;
   const sheetView=()=>routeInfo().query.get('view')==='sheet';
   function reviewList(){location.hash='admissions/plans?view=sheet';}
-  function recommendations(){
+  function recommendations(profile,scoreReference){
     const host=root.querySelector('.ad-recommend');
     const tabs=root.querySelector('.vs-nav');if(!tabs)return;
-    const profile=getProfile(),plan=currentPlan(plansState());
+    const plan=currentPlan(plansState());
     const owner=window.GaojiuChoices.status?.(keys.plans)?.owner;
     const emptySnapshot=plan?null:JSON.stringify(plansState());
     const canAdd=!!plan&&GaojiuSimulation.sheetMatches(profile,plan);
@@ -496,6 +500,7 @@
     }
     if(!host||!ready||!facts()?.recommendationData||sheet&&(!canAdd||!list.length)){if(sheet)showSheet(null);return;}
     const mountOptions={
+      scoreReference,
       resume,suspend:draft=>{
         if(location.hash!==hash&&window.GaojiuChoices.status?.(keys.plans)?.owner===owner)
           ui.interrupted={token,owner,hash,target,book:originalBook,draft,filters:{...options.filters},place:options.place};
@@ -609,7 +614,8 @@
     try{root.innerHTML=nav(route.path)+(planning&&sheetView()?'':summary)+body;}
     finally{ui.replacing=false;}
     restoreDrafts();
-    showSavedRank(getProfile());
+    const savedProfile=getProfile();
+    const scoreReference=showSavedRank(savedProfile);
     if(planning)displayRemovedNotes();
     const profile=root.querySelector('#ad-profile-form');
     if(profile){
@@ -631,7 +637,7 @@
       profileConflict(profile);
     }
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);
-    if(route.path==='admissions/plans')recommendations();
+    if(planning)recommendations(savedProfile,scoreReference);
     mountConflicts();
     if(route.path==='admissions/data')facts()?.mount(root,getProfile());
     else facts()?.mountSummary(root,getProfile());

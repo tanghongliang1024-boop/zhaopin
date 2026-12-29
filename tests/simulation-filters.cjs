@@ -13,7 +13,7 @@ const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({hasTouch:width!==1280&&['choose','savedLate','savedOrder'].includes(test),viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack','savedLate'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -221,7 +221,76 @@ async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
      }
    }finally{release();again()}
 }
+// Do not call locator.click() before measuring the receipt. It can scroll a covered button into view.
+async function savedHit(page,host,shot,label,open=true){
+ const action=btn(host,'查看志愿表');
+ await action.waitFor();
+ const actual=await action.evaluate(async el=>{
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+   const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+   const at=level=>el.contains(document.elementFromPoint(x,level));
+   const box=el.closest('.rec-saved').getBoundingClientRect();
+   return {x,y,top:r.top,bottom:r.bottom,screen:innerHeight,
+     full:box.top>=0&&box.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,
+     hit:[at(r.top+2),at(y),at(r.bottom-2)]};
+ });
+ await shot('ready-'+label);
+ assert.ok(actual.full&&actual.hit.every(Boolean),'保存回执按钮上中下沿无需预滚即可点击 '+JSON.stringify(actual));
+ if(!open)return;
+ if(await page.evaluate(()=>navigator.maxTouchPoints>0))await page.touchscreen.tap(actual.x,actual.y);
+ else await page.mouse.click(actual.x,actual.y);
+ await page.waitForURL('**/#admissions/plans?view=sheet');
+ await page.locator('.vs-summary').waitFor();
+}
+async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent){
+ await visit();await mode('专业');await field.fill('法学');await click(host,'显示更多');
+ const card=find('武汉大学','107').filter({hasText:'专业计划'});
+ await click(card,'加入志愿表');await picker.waitFor();
+ // Delay only the two actual prior-year packets for the next render. The current plan and score are real assets.
+ await page.evaluate(()=>{
+   const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+   const held=new Map();window.heldYears=[];
+   window.showYear=year=>held.get(year)();
+   api.recommendationData=async(...args)=>{
+     const [province,year,types]=args;
+     const data=await read(...args);
+     if(province==='湖南'&&['2024','2025'].includes(year)&&types?.includes('admission')&&!held.has(year)){
+       await new Promise(resolve=>{held.set(year,resolve);window.heldYears.push(year)});
+     }
+     return data;
+   };
+ });
+ await click(picker,'保存志愿');await picker.waitFor({state:'detached'});
+ await btn(card,'已加入').waitFor();
+ await page.waitForFunction(()=>window.heldYears.length===2);
+ await savedHit(page,card,shot,'held',false);
+ if(intent==='focus'){await field.focus();await field.press('End')}
+ if(intent==='scroll'){
+   await page.mouse.move(100,200);
+   await page.mouse.wheel(0,-1300);
+   await page.waitForFunction(()=>document.querySelector('.rec-saved').getBoundingClientRect().top>innerHeight);
+ }
+ for(const [year,line] of [['2024','1958'],['2025','2614']]){
+   await page.evaluate(y=>window.showYear(y),year);
+   await card.locator('.rec-major .rec-year').filter({hasText:line}).waitFor();
+   if(intent==='stay')await savedHit(page,card,shot,'year-'+year,year==='2025');
+   else{
+     const view=await field.evaluate(async el=>{
+       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+       const r=el.getBoundingClientRect();
+       return {focus:el===document.activeElement,inView:r.top>=0&&r.bottom<=innerHeight,
+         away:document.querySelector('.rec-saved').getBoundingClientRect().top>innerHeight};
+     });
+     if(intent==='focus')assert.ok(view.focus&&view.inView,'移动到搜索后保持焦点 '+JSON.stringify(view));
+     assert.ok(view.away,'主动离开回执后历史加载不能拉回页面 '+JSON.stringify(view));
+   }
+ }
+ if(intent==='stay')await has(page.locator('.vs-sheet'),/武汉大学.*107/);
+}
 const cases={
+ savedLate:env=>savedHistory(env,'stay'),
+ savedFocus:env=>savedHistory(env,'focus'),
+ savedScroll:env=>savedHistory(env,'scroll'),
  rankRetry:env=>retryPriority(env,false),
  rankRetryAway:env=>retryPriority(env,true),
  rankBack:env=>retryPriority(env,'band'),
@@ -317,7 +386,7 @@ const cases={
   await click(cards,'加入志愿表');await picker.waitFor();await click(picker,'保存志愿');
   await picker.waitFor({state:'detached'});await loaded.waitFor();
   assert.equal(await host.locator('.rec-saved').count(),1,'历史缓存返回不得抹掉反馈');
-  await has(cards,/已加入/);await shot('after-ranking');await click(host,'查看志愿表');
+  await has(cards,/已加入/);await shot('after-ranking');await savedHit(page,host,shot,'after-ranking');
   await page.locator('.vs-summary').waitFor();await has(page.locator('.vs-sheet'),/武汉大学.*213/);
  },
  async pinpoint({picker,q,find,visit,shot}){
@@ -451,7 +520,8 @@ const cases={
    await click(card,'加入志愿表');await picker.waitFor();await click(picker,'保存志愿');await ready();await btn(card,'已加入').waitFor();
    assert.equal(await field.inputValue(),query);
    assert.deepEqual((await entries()).map(e=>e.planMajor),['法学','大数据管理与应用'].slice(0,i+1));
-   await click(card,'查看志愿表');await page.locator('.vs-summary').waitFor();await shot('sheet-'+i);
+   await card.locator('.rec-major .rec-fetch').first().waitFor({state:'detached'});
+   await savedHit(page,card,shot,'natural-'+i);await shot('sheet-'+i);
    await has(page.locator('.vs-sheet'),/武汉大学/);await page.goBack();await ready();assert.equal(await field.inputValue(),query);
   }
   await page.reload({waitUntil:'domcontentloaded'});await ready();assert.equal(await field.inputValue(),'大数据管理与应用');assert.equal((await entries()).length,2);

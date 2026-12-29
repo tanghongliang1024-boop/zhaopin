@@ -1,3 +1,4 @@
+import type {scoreRank} from '../application/score-rank.ts';
 import {eolHistory} from '../adapters/eol-history.ts';
 import {resolveSchool} from '../adapters/school-filters.ts';
 import {relatedCareersByName} from '../../career-atlas-v4/related-careers.ts';
@@ -31,6 +32,7 @@ export type SheetCatalog={
 };
 type Interrupted={scope:string[];selection:PendingSelection;fromList:boolean;version:string};
 type Options={
+  scoreReference?:Promise<Awaited<ReturnType<typeof scoreRank>>|'unavailable'>;
   resume?:Interrupted;
   suspend?:(draft:Interrupted)=>void;
   sheet?:(catalog:SheetCatalog|null)=>void;
@@ -148,7 +150,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const catalog=new Map(o.majors.map(m=>[m.id,m]));
     const info=node('div','','rec-score');
     const scoreText=node('strong',score!==null?score+' 分':'分数待核');
-    const interval=node('span',range?'同分位次 '+range.join('–'):'暂无精确同分位次');
+    const interval=node('span',range?'同分位次 '+range.join('–'):year+' 年暂无精确同分位次');
+    // Share the header lookup. A reference from another year is display-only.
+    if(!reference&&!range&&score!==null&&o.scoreReference){
+      interval.textContent='正在查询参考位次…';
+      o.scoreReference.then(result=>{
+        if(signal.aborted||!host.contains(interval))return;
+        if(result==='unavailable'){interval.textContent='参考位次暂不可用';return}
+        if(!result||result.category!==category){interval.textContent='暂无精确参考位次';return}
+        interval.textContent=result.range?result.year+' 年参考同分位次 '+result.range.join('–'):
+          result.year+' 年暂无精确同分位次';
+      });
+    }
     info.append(scoreText,interval);
     if(conflict)info.append(node('span','填写位次无法与同年分数表核对，暂停分档'));
     host.replaceChildren(heading,info);
@@ -875,6 +888,30 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         heading.scrollIntoView({block:'center',behavior:'instant'});
       }
     });
+    // While the first receipt is on screen, older admission rows above it can still resize.
+    // Stop following the receipt as soon as the visitor navigates or the rows have settled.
+    function followReceipt(receipt:HTMLElement){
+      if(!list.querySelector('.rec-fetch'))return;
+      const stop=new AbortController();
+      const observer=new MutationObserver(()=>{
+        if(!list.contains(receipt)||notice!==receipt){stop.abort();return}
+        const r=receipt.getBoundingClientRect(),x=r.left+r.width/2;
+        if([r.top+3,r.bottom-3].some(y=>!receipt.contains(doc.elementFromPoint(x,y)))){
+          receipt.scrollIntoView({block:'center',behavior:'instant'});
+        }
+        if(!list.querySelector('.rec-fetch'))stop.abort();
+      });
+      const done=()=>stop.abort();
+      stop.signal.addEventListener('abort',()=>{
+        observer.disconnect();
+        signal.removeEventListener('abort',done);
+      },{once:true});
+      signal.addEventListener('abort',done,{once:true});
+      for(const event of ['pointerdown','wheel','touchmove','keydown','focusin']){
+        doc.addEventListener(event,done,{capture:true,passive:true,signal:stop.signal});
+      }
+      observer.observe(list,{childList:true,subtree:true});
+    }
     function draw(reorder=false){
       Object.assign(filters,{mode,band,limit});
       if(!reorder)refreshToolbar();
@@ -929,6 +966,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         if(focused&&active instanceof HTMLElement)active.focus({preventScroll:true});
         else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
         if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
+        if(firstRender)followReceipt(notice);
       }
       if(cards.length>limit)list.append(more);
       if(keep)restoreResultFocus(keep);

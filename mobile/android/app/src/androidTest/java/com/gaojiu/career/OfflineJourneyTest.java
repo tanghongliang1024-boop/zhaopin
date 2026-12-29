@@ -60,12 +60,16 @@ public class OfflineJourneyTest {
     }
 
     private float[] centerOf(ActivityScenario<MainActivity> screen, String selector) throws Exception {
+        return centerOf(screen, selector, true);
+    }
+
+    private float[] centerOf(ActivityScenario<MainActivity> screen, String selector, boolean scroll) throws Exception {
         String visible = "Array.from(document.querySelectorAll('" + selector + "')).find(e => e.getClientRects().length)";
         awaitPage(screen, visible);
         CompletableFuture<float[]> point = new CompletableFuture<>();
         screen.onActivity(activity -> {
             WebView web = activity.getBridge().getWebView();
-            String center = "(() => {const e=" + visible + "; e.scrollIntoView({block:'center'});"
+            String center = "(() => {const e=" + visible + ";" + (scroll ? "e.scrollIntoView({block:'center'});" : "")
                 + "const r=e.getBoundingClientRect();return [(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerWidth]})()";
             web.evaluateJavascript(center, value -> {
                 try {
@@ -194,6 +198,10 @@ public class OfflineJourneyTest {
         click(screen, "#ad-profile-form .ei-save");
         awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().year==='2029'"
             + " && document.querySelector('.ad-profile')?.innerText.includes('2029 年高考')");
+        awaitPage(screen, "document.querySelector('.ad-profile')?.innerText.includes('2026 年参考位次 18876 名')"
+            + " && document.querySelector('.ad-recommend .rec-score')?.innerText.includes('2026 年参考同分位次 18384–18876')"
+            + " && !document.querySelector('.rec-card') && GaojiuAdmissions.getProfile().rank===''");
+        checkpoint("2029 plan preview: shared 2026 reference interval 18384-18876, stored rank still empty");
         click(screen, ".ad-profile a");
         awaitPage(screen, field + "?.selectedOptions[0]?.label==='高一2029年高考' && " + field + ".value==='2029'");
         awaitPage(screen, referenceRank + " && GaojiuAdmissions.getProfile().rank===''");
@@ -374,6 +382,35 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('[data-rec-search]')?.value==='武汉大学'"
             + " && document.querySelector('.rec-expand[data-group=\"213\"]')?.innerText==='志愿1·已选1'");
         checkpoint("verified grouped sheet, six slots, edit and save, details, grid and return");
+        exerciseSavedReceipt(screen);
+    }
+
+    private void exerciseSavedReceipt(ActivityScenario<MainActivity> screen) throws Exception {
+        click(screen, ".rf-main .rf-clear");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const m=document.querySelector('[aria-label=\"推荐模式\"]');m.value='专业';"
+            + "m.dispatchEvent(new Event('change',{bubbles:true}));"
+            + "const f=document.querySelector('[data-rec-search]');f.value='法学';"
+            + "f.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        String law = ".rec-card[data-plan=\"whu-whu-plan-18-2026-da39a3-15\"]";
+        awaitPage(screen, "document.querySelector('[aria-label=\"搜索范围\"]')?.value==='专业'"
+            + " && document.querySelector('.rec-results > button')?.innerText==='显示更多'");
+        click(screen, ".rec-results > button");
+        awaitPage(screen, "document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
+        click(screen, law + " .rf-add");
+        awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
+            + "?.closest('.md-card')?.innerText.includes('法学')");
+        click(screen, ".md-save");
+        awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "');"
+            + "return card?.querySelector('.rec-saved button')?.innerText==='查看志愿表'"
+            + " && card.innerText.includes('2614') && card.innerText.includes('1958') && !card.querySelector('.rec-fetch')})()");
+        // A locator that scrolls before pressing would hide a collision with the bottom navigation.
+        awaitPage(screen, "(()=>{const e=document.querySelector('.rec-saved button'),r=e.getBoundingClientRect();"
+            + "return [r.top+2,r.top+r.height/2,r.bottom-2].every(y=>e.contains(document.elementFromPoint(r.left+r.width/2,y)))})()");
+        touch(centerOf(screen, ".rec-saved button", false));
+        awaitPage(screen, "location.hash==='#admissions/plans?view=sheet' && "
+            + "document.querySelector('.vs-main .vs-row[data-index=\"2\"]')?.innerText.includes('武汉大学 [107组]')");
+        checkpoint("law 107: receipt top, center, bottom directly hittable after both prior years; touch opened second group");
     }
 
     // Intercept only the system chooser. The plugin, bridge and FileProvider
