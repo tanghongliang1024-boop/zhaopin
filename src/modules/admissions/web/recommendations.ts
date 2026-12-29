@@ -1,4 +1,5 @@
-import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
+import {schoolLines} from '../adapters/school-lines.ts';
 import {scoreRow,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
@@ -152,6 +153,56 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(current.score===null)rows.append(node('small','暂无唯一匹配的专业组投档线','rec-no-score'));
       else if(current.rank===null)rows.append(node('small','暂无可核对的精确位次','rec-no-score'));
       return rows;
+    }
+    function schoolHistory(rows:Item[]){
+      const plans=rows.map(i=>i.plan);
+      const labels=new Map<string,ReturnType<typeof schoolLines>>();
+      for(const line of schoolLines(plans)){
+        const list=labels.get(line.label)??[];
+        list.push(line);labels.set(line.label,list);
+      }
+      const block=node('div','','rec-school-history');
+      const plan=plans[0]!;
+      for(const [label,list] of labels){
+        const part=node('section','','rec-school-line rec-years');
+        const heading=node('div','','rec-school-title');
+        const subject=label.startsWith('校方分组')?list[0]?.sourceLocator?.split(' · ').at(-1):'';
+        heading.append(node('strong',label+(subject?' · '+subject:'')));
+        part.append(heading);
+        for(const line of list){
+          const link=doc.createElement('a');
+          link.href=line.url;link.target='_blank';link.rel='noopener noreferrer';
+          link.textContent=line.year+' 原表 ↗';link.title=line.sourceLocator||label;
+          link.setAttribute('aria-label',link.title+' · 访问校方原表');
+          heading.append(link);
+          const render=(records:Fact[])=>scoreRow(doc,scoreYear(plan,line.year,line,records,points,myRank,score),'school','rec-year');
+          if(line.year===plan.year){part.append(render(points));continue}
+          if(!o.history)continue;
+          const slot=node('div','','rec-fetch');
+          part.append(slot);
+          const run=()=>{
+            slot.textContent=line.year+' 年查询中…';
+            loadHistory(String(line.year)).then(data=>{
+              if(!signal.aborted&&slot.isConnected)slot.replaceWith(render(data.records));
+            },()=>{
+              if(!signal.aborted&&slot.isConnected)slot.replaceChildren(button(line.year+' 年重试',run));
+            });
+          };
+          run();
+        }
+        block.append(part);
+      }
+      if(labels.size)block.append(node('small','以上按校方招生类别统计，不代替省专业组投档线或各专业录取分。','rec-no-score'));
+      const currentKnown=[...labels.values()].some(lines=>lines.some(r=>r.year===plan.year));
+      if(!currentKnown){
+        const examples=plans.filter(p=>currentMajor(p).score!==null).slice(0,2);
+        for(const p of examples){
+          const sample=node('section','','rec-major-sample rec-years');
+          sample.append(node('strong','专业录取 · '+p.majorName),scoreRow(doc,currentMajor(p),'major','rec-year'));
+          block.append(sample);
+        }
+      }
+      return block;
     }
     function majorYears(p:Fact){
       const rows=node('div','','rec-years');
@@ -668,7 +719,24 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='院校'){
         // Multiple unnumbered offerings share a visual card, never a group quota.
         const seats=plan.groupCode?(byGroup.get(first)||rows).reduce((n,i)=>n+i.plan.planCount!,0):null;
-        el.append(groupYears(first.metrics,first.trend,seats));
+        const group=groupYears(first.metrics,first.trend,seats);
+        if(first.metrics.score===null){
+          const original=firstWithoutScore(plan,packet.records);
+          const status=group.querySelector('.rec-no-score');
+          if(original&&status){
+            status.textContent='首投表未列分数，暂无可核对的专业组投档线。';
+            group.append(evidence(original));
+          }
+          const references=schoolHistory(rows);
+          if(references.childElementCount&&!plan.groupCode){
+            const unavailable=node('details','','rec-unavailable');
+            unavailable.append(node('summary','暂无唯一匹配的专业组投档线 · 查看缺项'),group);
+            el.append(references,unavailable);
+          }else{
+            el.append(group);
+            if(references.childElementCount)el.append(references);
+          }
+        }else el.append(group);
       }else if(line){
         el.append(node('p','专业组投档线 '+line.minScore+' 分 · 以下为专业录取','rec-basis'));
       }

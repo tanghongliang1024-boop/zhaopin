@@ -49,7 +49,7 @@ function matches(requirement: string, subjects: string[]) {
     .split(/[+,]/).map(name => name === '政治' ? '思想政治' : name);
   return names.every(name => subjects.includes(name));
 }
-function groupLine(plan: Fact, rows: Fact[]) {
+function matchingGroup(plan:Fact,rows:Fact[]){
   if (!plan.groupCode) return;
   const found = rows.filter(row => {
     if (row.schoolName !== plan.schoolName || row.level !== 'group') return false;
@@ -64,6 +64,16 @@ function groupLine(plan: Fact, rows: Fact[]) {
     const joint=plan.admissionType?.includes('中外')||plan.majorName?.includes('中外合作办学');
     if(only.groupName!=='第'+plan.groupCode+'组'+(joint?'(中外合作办学或国际项目)':''))return;
   }
+  return only;
+}
+export function firstWithoutScore(plan:Fact,rows:Fact[]){
+  if(!plan.groupCode||plan.province!=='湖南')return;
+  const original=matchingGroup(plan,rows.filter(r=>r.province===plan.province&&r.year===plan.year&&
+    r.type==='admission'&&r.category===plan.category));
+  return original&&original.minScore==null?original:undefined;
+}
+function groupLine(plan: Fact, rows: Fact[]) {
+  const only=matchingGroup(plan,rows);
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
 }
 // 本轮补证记录只允许声明的湖南首投原行参与。学校原表可能没有批次，

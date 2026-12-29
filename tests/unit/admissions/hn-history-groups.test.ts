@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import {readFileSync,readdirSync} from 'node:fs';
 import {referenceGroups,extraFiling} from '../../../src/modules/admissions/adapters/hn-history-groups';
-import type {Fact} from '../../../src/modules/admissions/domain/simulation';
+import {firstWithoutScore,type Fact} from '../../../src/modules/admissions/domain/simulation';
 
 const read=(type:string):Fact[]=>readdirSync('dist/admissions-db').filter(s=>s.startsWith('province-43-'+type+'-2026-'))
   .flatMap(s=>JSON.parse(readFileSync('dist/admissions-db/'+s,'utf8')).records as Fact[]);
@@ -58,4 +58,15 @@ it('物政与物生地计划另据辅助表交叉验证，不可用科类相反�
     expect(referenceGroups([p],[{...line!,category:'历史类'}]).size).toBe(0);
     expect(referenceGroups([p],[{...line!,minScore:0}]).size).toBe(0);
   }
+});
+
+it('首投确有该组但没给分与缺少组号分开，错批次、重号、异科类与缺省不能冒充空格',()=>{
+  const plan=plans.find(r=>r.id==='univ-4122010191-2026-18-40')!;
+  const original=lines.find(r=>r.id==='hn-2026-undergraduate-first-r3011')!;
+  expect(firstWithoutScore(plan,lines)).toBe(original);
+  expect(firstWithoutScore(plan,[])).toBeUndefined();
+  expect(firstWithoutScore(plan,[original,original])).toBeUndefined();
+  for(const patch of [{province:'江西'},{year:2024},{category:'历史类'},{minScore:381},{minScore:0},
+    {type:'plan'},{schoolName:'吉林大学'},{groupCode:'208'},{round:'第一次征集'},{batch:'专科批'},{groupName:'第209组(国家专项)'}])
+    expect(firstWithoutScore(plan,[{...original,...patch}])).toBeUndefined();
 });

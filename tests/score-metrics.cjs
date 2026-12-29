@@ -53,9 +53,68 @@ async function run(browser,width,height,patch={},scenario='standard'){
    if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+   if(scenario==='school-lines'){
+     const jx=p.province==='江西',his=p.subjects[0]==='历史';
+     await search('长沙理工大学');
+     const ordinary=cards.filter({hasText:/长沙理工大学\s*· 未列组号/});
+     const source=label=>ordinary.locator('.rec-school-line').filter({hasText:label});
+     if(his){
+       await check(source('历史类'),'school',2026,'—',jx?['572分','6142名','靠后4042名','572分','低28分']:
+         ['577分','7246名','靠后3971名','577分','低23分']);
+     }else{
+       const chemistry=source('物理+化学');
+       await check(chemistry,'school',2026,'—',jx?['568分','31230名','靠后16208名','568分','低32分']:
+         ['584分','33955名','靠后10347名','584分','低16分']);
+       await check(chemistry,'school',2025,'—',jx?['567分','23925名','靠后8903名','580分','低20分']:
+         ['564分','34198名','靠后10590名','583分','低17分']);
+       await check(source('物理+不限'),'school',2026,'—',jx?['557分','38462名','靠后23440名','557分','低43分']:
+         ['574分','41187名','靠后17579名','574分','低26分']);
+       assert.match(await chemistry.innerText(),/校方投档线/);
+       assert.ok(await chemistry.locator('a[href$="2674.htm"]').count());
+       assert.equal(await cards.filter({hasText:'中外合作办学'}).locator('.rec-school-line').filter({hasText:'校方投档线'}).count(),0);
+     }
+     await shot('filing');
+     if(!his&&jx){
+       await search('北京物资学院');
+       const bwu=cards.locator('.rec-school-line').filter({hasText:'校方录取'});
+       await check(bwu,'school',2026,'—',['529分','60572名','靠后45550名','529分','低71分']);
+       await check(bwu,'school',2025,'—',['522分','59715名','靠后44693名','529分','低71分']);
+       assert.match(await bwu.innerText(),/普通类/);
+       await shot('overview');
+       await search('中国矿业大学');
+       assert.equal(await cards.locator('.rec-school-line').count(),0);
+       assert.equal(await cards.locator('.rec-major-sample').count(),0);
+     }
+     return;
+   }
+   if(scenario==='school-source'){
+     await search('中国地质大学（北京）');
+     const rows=cards.locator('.rec-school-line');
+     assert.equal(await rows.count(),2);
+     await check(rows.filter({hasText:'物理2'}),'school',2026,'—',['561分','43122名','靠后24246名','561分','低39分']);
+     await check(rows.filter({hasText:'物理3'}),'school',2026,'—',['562分','42398名','靠后23522名','562分','低38分']);
+     assert.match(await rows.first().innerText(),/校方分组/);
+     assert.doesNotMatch(await cards.first().innerText(),/第20[56]组|参考 20[56] 组/);
+     await shot('cugb');return;
+   }
+   if(scenario==='blank-first'){
+     await search('吉林建筑大学');
+     const group=cards.filter({hasText:'[209 组]'});
+     await group.waitFor();
+     assert.match(await group.innerText(),/首投表未列分数/);
+     const sample=group.locator('.rec-major-sample');
+     assert.match(await sample.innerText(),/专业录取.*建筑环境与能源应用工程/);
+     await check(sample,'major',2026,'8人',['381分','237353名','靠后218477名','381分','低219分']);
+     await check(group,'group',2026,'8人',blank);
+     assert.doesNotMatch(await group.innerText(),/最低分\s*0\s*分/);
+     await shot('first');return;
+   }
    if(scenario==='cugb'){
      await search('中国地质大学（北京）');
      const school=cards.filter({hasText:'未列组号'});
+     const summary=school.locator('details.rec-unavailable summary');
+     assert.match(await summary.innerText(),/暂无唯一匹配/);
+     await summary.click();
      await check(school,'group',2026,'—',blank);
      await school.locator('.rec-expand').click();
      const modal=page.locator('dialog.md-picker[open]');
@@ -353,7 +412,11 @@ async function run(browser,width,height,patch={},scenario='standard'){
   for(const [width,height,patch,scenario] of [
     [375,812,{subjects:['历史','化学','生物'],rank:''},'hn-history'],
     [1280,820,{subjects:['历史','思想政治','地理'],rank:''},'hn-history'],
-    [375,812,{subjects:['历史','思想政治','地理'],rank:''},'sheet-ref'],[320,640,{},'campus'],[375,812,{},'batch-label'],
+    [375,812,{subjects:['历史','思想政治','地理'],rank:''},'sheet-ref'],[320,640,{},'campus'],
+    [320,690,{province:'江西',rank:''},'school-lines'],[1280,800,{province:'湖北',rank:''},'school-lines'],
+    [375,812,{province:'江西',rank:'',subjects:['历史','化学','生物']},'school-lines'],
+    [375,812,{province:'湖北',rank:'',subjects:['历史','化学','生物']},'school-lines'],
+    [375,812,{},'school-source'],[375,812,{},'blank-first'],[375,812,{},'batch-label'],
     [375,812,{subjects:['物理','化学','思想政治']},'hn-physics'],[1280,800,{subjects:['物理','生物','地理']},'hn-physics'],[375,812,{},'direction'],[320,640,{},'conflict'],[375,812,{},'rounds'],[375,812,{},'cugb'],[1280,820,{},'qau'],[320,640,{},'qau'],[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
     [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}],
     [375,812,{province:'湖北',rank:''}],[1280,820,{province:'湖北',subjects:['历史','化学','生物'],rank:''}]]){

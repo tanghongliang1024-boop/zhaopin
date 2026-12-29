@@ -6,7 +6,7 @@ export function trendYear(r:Trend['rows'][number]):ScoreYear{
     delta:r.scoreDelta===null?null:Number(r.scoreDelta.toFixed(1))};
 }
 
-export function scoreRow(doc:Document,s:ScoreYear,level:'group'|'major',style:'rec-year'|'md-year'|'vs-year'){
+export function scoreRow(doc:Document,s:ScoreYear,level:'group'|'major'|'school',style:'rec-year'|'md-year'|'vs-year'){
   const row=doc.createElement('div');
   row.className='score-year '+style;
   row.dataset.year=String(s.year);
