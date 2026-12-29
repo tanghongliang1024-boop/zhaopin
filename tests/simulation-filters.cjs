@@ -170,8 +170,12 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
        await atTop();
      }
    }
+   const closeSource=which==='Displaced'?await activation.pendingSource({
+     page,host,cards,shot,activate:()=>page.keyboard.press('Enter')
+   }):null;
    release();
    await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+   if(closeSource)await closeSource();
    const same=host.locator('.rec-card[data-plan="'+id+'"]');
    if(displaced)assert.equal(await same.count(),0,'重排后原专业已经离开加载范围');
    else {
