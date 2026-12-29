@@ -24,7 +24,7 @@ const steps=[
   ['tests/score-rank.cjs'],
   ['--test','tests/recommend.test.mjs'],
   ['tests/score-metrics.cjs'],
-  ['--test','tests/eol-686.test.mjs'],
+  ['--test','tests/eol-686.test.mjs','tests/eol-155.test.mjs'],
   ['tests/eol-browser.cjs'],
   ['tests/simulation-filters.cjs'],
   ['tests/exam-changes.cjs'],
