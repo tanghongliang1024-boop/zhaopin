@@ -37,6 +37,7 @@ const steps=[
   ['--test','tests/admissions-diagnostics.test.cjs'],
   ['tests/major-reading.cjs'],
   ['tests/major-late-order.cjs'],
+  ['tests/dialog-space.cjs'],
   ['tests/result-press.cjs'],
   ['tests/voluntary.cjs'],
   ['tests/voluntary-actions.cjs'],
