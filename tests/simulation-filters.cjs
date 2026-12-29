@@ -12,10 +12,14 @@ const select=(p,name)=>role(p,'combobox',name);
 const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一入口 '+n);await b.click()};
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
+const retries=require('./simulation-retry.cjs');
 const activation=require('./simulation-activation.cjs');
 const continuedHistory=[...activation.scenarios,'HistoryNext','HistoryReturn','HistoryPrevious','HistoryCross','HistoryNextScroll',
  'HistoryToPicker','HistoryEarlyWheel','HistoryEarlyHome','HistoryEarlyDisplaced','HistoryEarlyReverse','HistoryEarlyPlain'];
 function screenHeight(width,test){
+ if(test.startsWith('retryHistory')&&width!==1280){
+   return width===375?667:/Card|Space|Away|Rank|School|Sheet|Table/.test(test)?568:360;
+ }
  if(width===320&&test.startsWith('lateHistoryGroup'))return 568;
  if(width===1280)return test==='searchBack'?820:850;
  if(width===375)return activation.scenarios.includes(test.slice(4))?667:812;
@@ -465,6 +469,7 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
  if(['stay','tab','tabReturn'].includes(intent))await has(page.locator('.vs-sheet'),/武汉大学.*107/);
 }
 const cases={
+ ...retries,
  async savedTable({page,host,field,visit,mode,find,picker,shot}){
   // Match the retained grid view in OfflineJourneyTest. Native CSV export runs only on Android.
   await visit();await field.fill('武汉大学');
@@ -510,6 +515,32 @@ const cases={
  savedLate:env=>savedHistory(env,'stay'),
  savedFocus:env=>savedHistory(env,'focus'),
  savedScroll:env=>savedHistory(env,'scroll'),
+ // Observe a row for a school outside the requested set. Its fields may be indexed once,
+ // but a new scan for every candidate would make the sort depend on the full province file per plan.
+ async historyIndex({page,host,visit,mode,cards,total,shot}){
+   await visit();
+   await page.evaluate(()=>{
+     const api=GaojiuAdmissionsFacts,load=api.recommendationData;
+     window.lookupProbe={calls:0,reads:0};
+     api.recommendationData=async(...args)=>{
+       const result=await load(...args);
+       if(args[1]!=='2025')return result;
+       window.lookupProbe.calls++;
+       const marker={year:2025,province:'湖南',category:'物理类',level:'major',
+         schoolName:'隔离测试校',majorName:'仅计数',get type(){window.lookupProbe.reads++;return 'admission'}};
+       return {...result,records:[...result.records,marker]};
+     };
+   });
+   await mode('专业');
+   await select(host,'排序').selectOption('优先去年同位次可录取');
+   await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+   assert.ok(Number((await total.innerText()).match(/(\d+) 条计划/)[1])>100,'实际大列表');
+   await has(cards.first(),/上年位次.*本人位次达到上年参考线/);
+   const scan=await page.evaluate(()=>window.lookupProbe);
+   assert.equal(scan.calls,1,'同一版本同年一次请求');
+   assert.ok(scan.reads>0&&scan.reads<10,'同一分片的无关行不应随专业数反复扫描 '+JSON.stringify(scan));
+   await shot('ranked');
+ },
  rankRetry:env=>retryPriority(env,false),
  rankRetryAway:env=>retryPriority(env,true),
  rankBack:env=>retryPriority(env,'band'),

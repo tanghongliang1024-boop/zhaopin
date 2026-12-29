@@ -159,9 +159,28 @@ export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
 }
 
 export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],myRank:number|null,myScore:number|null){
+  return readMajorYear(plan,year,history,history,current,myRank,myScore);
+}
+
+// Use one index per packet. Keep every candidate for the same school (including
+// duplicates and renamed majors); all eligibility and conflict checks still run.
+export function indexMajorYears(history:Fact[],current:Fact[],myRank:number|null,myScore:number|null){
+  const schools=new Map<string,Fact[]>(),ranks:Fact[]=[];
+  for(const row of history){
+    if(row.type==='rank'){ranks.push(row);continue}
+    if(!row.schoolName||row.level!=='major'||(row.type!=='plan'&&row.type!=='admission'))continue;
+    const records=schools.get(row.schoolName);
+    if(records)records.push(row);else schools.set(row.schoolName,[row]);
+  }
+  const currentRanks=current===history?ranks:current.filter(r=>r.type==='rank');
+  return (plan:Fact,year:number)=>readMajorYear(plan,year,schools.get(plan.schoolName||'')??[],
+    ranks,currentRanks,myRank,myScore);
+}
+
+function readMajorYear(plan:Fact,year:number,history:Fact[],ranks:Fact[],current:Fact[],myRank:number|null,myScore:number|null){
   const link=whuReference(history,plan,year);
   if(link){
-    const result=scoreYear(plan,year,{...link.s,minRank:link.rank},history,current,myRank,myScore,link.p.planCount);
+    const result=scoreYear(plan,year,{...link.s,minRank:link.rank},ranks,current,myRank,myScore,link.p.planCount);
     if(link.p.admissionType!==plan.admissionType)
       return {...result,scopeChanged:true,comparisonNote:link.note+'两年招生类型不同，不参与上年同位次排序。'};
     return {...result,comparisonNote:link.note};
@@ -176,7 +195,7 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
     year+' 年校方原名为“'+previous+'”，所含专业或培养方案可能变化。':'';
   const note=[category,historic&&changeOfPlan(plan,year,history)].filter(Boolean).join(' ');
   const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
-  const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
+  const result=scoreYear(plan,year,observation,year===plan.year?current:ranks,current,myRank,myScore,seats);
   const comparisonNote=[observation?.historyNote,observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
   return comparisonNote?{...result,comparisonNote,...(note?{scopeChanged:true}:{})}:result;
 }

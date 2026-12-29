@@ -1,3 +1,4 @@
+import {historyControl,historyFocus} from './history-control.ts';
 import {majorHistoryScope,fillScoreCell,scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
@@ -257,19 +258,17 @@ export function mount(host:HTMLElement,o:SheetOptions){
   function number(n:number|null|undefined,unit:string){
     return n==null?'—':n+unit;
   }
+  const transfer=historyFocus(body);
   function fillHistory(target:HTMLElement,d:Description,year:number,table:boolean){
     if(!catalog||year<2024)return;
-    const run=()=>{
-      target.textContent='查询中…';
-      catalog.history(d.item.plan,year).then(r=>{
-        if(!alive||!target.isConnected)return;
-        if(table)fillScoreCell(doc,target,r);
-        else target.replaceChildren(scoreRow(doc,r,'major','vs-year'));
-      },()=>{
-        if(alive&&target.isConnected)target.replaceChildren(button(year+' 年重试',run));
-      });
-    };
-    run();
+    historyControl(catalog.history,year,target,data=>{
+      if(!alive)return null;
+      const r=catalog.reading(d.item.plan,year,data.records);
+      if(table){fillScoreCell(doc,target,r);return target}
+      const line=scoreRow(doc,r,'major','vs-year');
+      target.replaceChildren(line);
+      return line;
+    },transfer);
   }
   function fee(d:Description){
     if(!d.extra.fee)return '—';

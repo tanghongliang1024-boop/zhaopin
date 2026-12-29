@@ -10,7 +10,7 @@ on:
 jobs:
   release-checks:
     runs-on: windows-latest
-    # The browser suite now includes 231 simulation scenarios. Keep per-case timeouts unchanged.
+    # The browser suite now includes over 230 simulation scenarios. Keep per-case timeouts unchanged.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

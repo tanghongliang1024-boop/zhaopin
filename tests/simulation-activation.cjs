@@ -225,4 +225,4 @@ async function group({which,page,field,cards,picker,shot,release,release24,held}
  await visible(launch,'返回原院校组');
  assert.equal(await page.locator('.rec-saved').count(),0);
 }
-module.exports={scenarios,exercise,group};
+module.exports={scenarios,exercise,group,visible,tabTo};
