@@ -721,7 +721,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       if(referenceCode)el.append(node('p',(referenceCode==='Y02'?'艺术专业（不组织专业考试） · ':'')+
         '按辅助表对照省首投线，校方未列省组号。仅供参考，不参与组线分档。','rec-basis'));
-      if(!deferredSource&&filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
+      if(!deferredSources&&filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
@@ -809,7 +809,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return el;
     }
     let pendingRank=false;
-    let deferredSource:HTMLDetailsElement|undefined;
+    let deferredSources:Set<HTMLDetailsElement>|undefined;
     resultInput=new AbortController();
     const pressing=trackResultPress(list,resultInput.signal,opening=>{
       if(pendingRank)draw(true,opening);
@@ -1000,6 +1000,35 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       historyObserver=observer;
       observer.observe(list,{childList:true,subtree:true});
     }
+    // A click reaches the document just before a summary's native toggle. Other
+    // sources may already be open when the ranking response finally arrives.
+    function stillReading(page:Item[][],opening?:HTMLDetailsElement){
+      const staying=new Set(page.map(rows=>rows[0]!));
+      const waiting=new Set<HTMLDetailsElement>();
+      for(const [item,el] of visible){
+        if(staying.has(item))continue;
+        if(opening&&el.contains(opening))waiting.add(opening);
+        for(const source of el.querySelectorAll<HTMLDetailsElement>('details[open]'))waiting.add(source);
+      }
+      if(!waiting.size)return false;
+      deferredSources=waiting;
+      const message='收起来源后按上年位次更新排序。';
+      status.textContent=message;
+      for(const source of waiting){
+        const note=node('small',message,'rec-no-score');
+        source.querySelector('summary')?.after(note);
+        function resume(){
+          if(source.open)return;
+          source.removeEventListener('toggle',resume);
+          note.remove();
+          waiting.delete(source);
+          // A new search or explicit filter supersedes the previous readers.
+          if(!waiting.size&&deferredSources===waiting&&list.contains(source)&&list.isConnected&&!signal.aborted)draw(true);
+        }
+        source.addEventListener('toggle',resume);
+      }
+      return true;
+    }
     function draw(reorder=false,opening?:HTMLDetailsElement){
       pendingRank=false;
       Object.assign(filters,{mode,band,limit});
@@ -1026,23 +1055,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
       const page=cards.slice(0,limit);
-      // Don't detach a disclosure between its first click and the native toggle.
-      // If it is leaving this page, let the reader close it before committing the new order.
-      if(opening&&!page.some(rows=>visible.get(rows[0]!)?.contains(opening))){
-        const note=node('small','收起来源后按上年位次更新排序。','rec-no-score');
-        opening.querySelector('summary')?.after(note);
-        status.textContent=note.textContent;
-        deferredSource=opening;
-        function resume(){
-          if(!opening||opening.open)return;
-          opening.removeEventListener('toggle',resume);
-          note.remove();
-          if(deferredSource===opening&&list.contains(opening)&&list.isConnected&&!signal.aborted)draw(true);
-        }
-        opening.addEventListener('toggle',resume);
-        return;
-      }
-      deferredSource=undefined;
+      if(reorder&&stillReading(page,opening))return;
+      deferredSources=undefined;
       paging={cards,pool};
       // Ranking can finish after the acknowledgement is already on screen.
       // Keep one notice for this result set, even if its card leaves the first page.
