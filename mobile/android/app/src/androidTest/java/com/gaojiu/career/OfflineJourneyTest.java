@@ -277,8 +277,13 @@ public class OfflineJourneyTest {
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, field + "?.value==='2027' && Array.from(" + field + ".options,o=>o.label+'='+o.value).join('|')"
             + "==='高三2027年高考=2027|高二2028年高考=2028|高一2029年高考=2029|往届2026年高考=2026'");
+        awaitPage(screen, "(()=>{const e=" + field + ",r=e.getBoundingClientRect();"
+            + "return e===document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)})()");
+        checkpoint("grade selector ready, DOM contains the four complete cohort labels");
         click(screen, "#ad-profile-form select[name=year]");
+        // The native select window can appear a frame later than the WebView tap.
         androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("高一2029年高考"))
+            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
             .perform(androidx.test.espresso.action.ViewActions.click());
         awaitPage(screen, field + ".value==='2029' && document.querySelector('.exam-batch').innerText.includes('2029 年')");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
