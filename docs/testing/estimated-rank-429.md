@@ -84,3 +84,11 @@
 |10:43:40–10:43:53|changes-04|dfe54128+00c7db26|`$env:EXAM_EVIDENCE='../outputs/rank429/changes-04';node tests/exam-changes.cjs`|0|
 |10:43:46–10:43:59|mobile-03|dfe54128+00c7db26|`Set-Location -LiteralPath mobile; npm.cmd run sync:android; if(!$LASTEXITCODE){npm.cmd test}`|0|
 |10:43:53–10:44:17|recommend-02|180b57a8+00c7db26|`node tests/recommend.cjs`|0|
+
+## 首次送审与发布检查
+
+2026-12-29 10:45（UTC+8），PR [#242](https://github.com/tanghongliang1024-boop/zhaopin/pull/242) 首个提交 `7cefab077f159aae9a51177529d5479ee0f8debc`，发布树 `a50bdcb31d20119a314744096d8696c7f813f610`。独立验收人 rank429_dataqa 在干净提交重新验证四表 2,297 个条目及全部 12,016 次输入，又用 6 组 33 个检查验证数字年份旧数据、空位次、手填、正式成绩、新年与换表。独立测试与整体审查人 rank429_review 已复跑 8 个查询、3 个年级、15 个冲突场景，另重建三份包、核对 8 个镜像文件、4 份官网表和 25 个首页流程。终审证据附 PR。
+
+10:47–10:51，[学校检查](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536939)、[常规发布](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536820)、[完整发布](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435567701) 均在旧缓存标记断言失败，后续步骤未执行。[Android API 35](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536835) 原生选 2029 届，WebView 注入合成选科和分数，确认 2026 年同分区间和 18876 在保存前后正确，表内实际位次为空。设备流程通过不替代签名安装包升级检查。
+
+[问题 #243](https://github.com/tanghongliang1024-boop/zhaopin/issues/243) 10:50:00 Codex 执行 `node node_modules/vitest/vitest.mjs run tests/unit/site-tables.test.ts`，首轮 8 通过、1 失败。旧读表脚本标记 hn425-1 已更新到 429，测试仍期待旧标记。仅更新该精确期望，保持 HTML 还原等值和错误输入的断言。差异 f722d5f6，10:50:01–02 同命令 9/9。10:50:06–48 `npm.cmd run test:unit` 完整 120 文件、3,677 项通过。运行生成的本机性能计时留在本地，无产品行为变更。本次修正不改变任何网页或 APK 源码，仍在新提交重跑 CI。
