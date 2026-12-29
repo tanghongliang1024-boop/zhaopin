@@ -13,7 +13,7 @@ const click=async(p,n)=>{const b=btn(p,n);assert.equal(await b.count(),1,'唯一
 const tick=async(p,n)=>{const c=role(p,'checkbox',n);assert.equal(await c.count(),1,'唯一条件 '+n);await c.check();assert.ok(await c.isChecked())};
 const has=async(l,re)=>assert.match(await l.innerText(),re);
 async function run(browser,width,test,fn){
- const ctx=await browser.newContext({viewport:{width,height:width===1280?850:width===375?812:640},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({viewport:{width,height:width===1280?(test==='searchBack'?820:850):width===375?812:['rankBack','searchBack'].includes(test)?568:640},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -142,7 +142,21 @@ async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,tota
    else await verify(same.locator('.rf-add'));
  }finally{release()}
 }
+function keyboardChecks(page){
+   const blocked=[];
+   const checkKey=async direction=>{
+     const state=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+       const el=document.activeElement,r=el.getBoundingClientRect();
+       const hit=[r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+       resolve({id:el.dataset.band||el.getAttribute('aria-label')||el.className||el.tagName,
+         top:Math.round(r.top),bottom:Math.round(r.bottom),ok:r.height>8&&r.width>0&&hit});
+     })));
+     if(!state.ok)blocked.push([direction,state.id,state.top,state.bottom]);
+   };
+   return {blocked,checkKey};
+}
 async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
+   const {blocked,checkKey}=keyboardChecks(page);
    await visit();
    let release,again,tries=0;
    const retryGate=new Promise(resolve=>{again=resolve});
@@ -169,7 +183,16 @@ async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
      await shot('error');
      await retry.focus();await page.keyboard.press('Enter');
      await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
-     if(leave)await field.focus();
+     const stable=host.locator('[data-band="稳"]');
+     if(leave==='band'){
+       for(let i=0;i<24;i++){
+         await page.keyboard.press('Shift+Tab');
+         await checkKey('back');
+         if(await stable.evaluate(e=>e===document.activeElement))break;
+       }
+       assert.ok(await stable.evaluate(e=>e===document.activeElement),'反向 Tab 回到稳妥');
+       await shot('back');
+     }else if(leave)await field.focus();
      again();
      await host.locator('.rf-rank-status[data-state="done"]').waitFor();
      await has(cards.first(),/上年位次/);
@@ -177,7 +200,16 @@ async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
      assert.equal(await retry.count(),0);
      assert.equal(await host.getByRole('button',{name:'2025 年重试'}).count(),0);
      await shot('recovered');
-     if(leave)assert.ok(await field.evaluate(el=>el===document.activeElement),'等待重试期间进入搜索框，恢复后不夺焦点');
+     if(leave==='band'){
+       assert.ok(await stable.evaluate(el=>el===document.activeElement),'资料返回时仍可继续用稳妥按钮');
+       await checkKey('settled');
+       for(let i=0;i<26;i++){
+         await page.keyboard.press('Tab');await checkKey('forward');
+         if(await cards.first().evaluate(el=>el.contains(document.activeElement)))break;
+       }
+       assert.ok(await cards.first().evaluate(el=>el.contains(document.activeElement)),'正向 Tab 可进入第一条计划');
+       assert.deepEqual(blocked,[],'连续键盘焦点不可被固定导航遮挡 '+JSON.stringify(blocked));
+     }else if(leave)assert.ok(await field.evaluate(el=>el===document.activeElement),'等待重试期间进入搜索框，恢复后不夺焦点');
      else{
        assert.ok(await status.evaluate(e=>e===document.activeElement),'键盘重试后焦点应留在排序结果提示');
        assert.ok(await status.evaluate(el=>{
@@ -192,6 +224,36 @@ async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
 const cases={
  rankRetry:env=>retryPriority(env,false),
  rankRetryAway:env=>retryPriority(env,true),
+ rankBack:env=>retryPriority(env,'band'),
+ async searchBack({page,visit,host,field,cards,shot,total}){
+   const {blocked,checkKey}=keyboardChecks(page);
+   await visit();
+   for(const [value,n] of [['武汉大学 213',1],['检索无对应院校',0]]){
+     await field.fill(value);await field.press('Enter');
+     assert.ok(await total.evaluate(el=>el===document.activeElement));
+     assert.equal(await cards.count(),n);
+     const visited=new Set();
+     for(let i=0;i<24;i++){
+       await page.keyboard.press('Shift+Tab');
+       await checkKey('search-back-'+n);
+       const step=await host.evaluate(root=>{
+         const el=document.activeElement,list=[...root.querySelectorAll('.rf-main :is(button,input,select)')];
+         return {index:list.indexOf(el),band:el.dataset.band};
+       });
+       if(step.index>=0)visited.add(step.index);
+       if(!i)await shot('reset-'+n);
+       if(step.band==='冲')break;
+     }
+     assert.equal(visited.size,11,'11 个搜索及筛选控件均按 Shift+Tab 经过');
+     assert.ok(await host.locator('[data-band="冲"]').evaluate(el=>el===document.activeElement));
+     for(let i=0;i<18;i++){
+       await page.keyboard.press('Tab');await checkKey('search-forward-'+n);
+       if(await host.locator('.rf-clear').evaluate(el=>el===document.activeElement))break;
+     }
+     assert.ok(await host.locator('.rf-clear').evaluate(el=>el===document.activeElement));
+   }
+   assert.deepEqual(blocked,[],'搜索后所有反向与正向焦点均可操作 '+JSON.stringify(blocked));
+ },
  ...Object.fromEntries(['Heading','Source','Add','Dialog','History','Displaced','Other','More','DisplacedDialog','Search']
    .map(which=>['late'+which,env=>delayedRanking(env,which)])),
  async restriction({host,field,visit,mode,open,accept,cards,shot}){

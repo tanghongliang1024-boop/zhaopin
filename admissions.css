@@ -660,6 +660,9 @@ html:has(.rf-panel[open]){overflow:hidden}
 .ad.vs-preview .rec-policy p{margin:5px 0}
 .ad.vs-preview .rec-policy summary:focus-visible{outline:2px solid #035bb7;outline-offset:1px;border-radius:2px}
 .ad.vs-preview .ad-recommend .rec-bands{margin:3px 0 10px}
+.ad.vs-preview .ad-recommend :where(button,summary,select,input,a):not(dialog *){
+  scroll-margin-block:calc(var(--vs-nav) + 8px) 76px
+}
 .ad.vs-preview .ad-recommend .rec-bands button[data-band]{min-height:40px;padding:5px 14px}
 .ad.vs-preview .rec-summary-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
 .ad.vs-preview .rec-summary-line .rec-total{font-size:13px;margin:0;line-height:1.45;scroll-margin-top:calc(max(var(--vs-nav),44px) + 10px)}
