@@ -825,6 +825,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           status.append('上年资料暂不可用，保留原顺序。',button('重新读取',()=>{
             history.retry(last);
             focusVisible(status);
+            if(doc.activeElement===status)followed=status;
           }));
           return;
         }
@@ -840,14 +841,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             historyState='ready';historyRows=data.records;
             if(active()){
               draw(true);
-              if(doc.activeElement===status)focusVisible(status);
+              if(followed===status&&doc.activeElement===status)reveal(status);
             }
           },
           error(){
             historyState='error';
             if(active()){
               priority();
-              if(doc.activeElement===status)focusVisible(status);
+              if(followed===status&&doc.activeElement===status)reveal(status);
             }
           }
         });

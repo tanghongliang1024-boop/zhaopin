@@ -17,6 +17,10 @@ const activation=require('./simulation-activation.cjs');
 const continuedHistory=[...activation.scenarios,'HistoryNext','HistoryReturn','HistoryPrevious','HistoryCross','HistoryNextScroll',
  'HistoryToPicker','HistoryEarlyWheel','HistoryEarlyHome','HistoryEarlyDisplaced','HistoryEarlyReverse','HistoryEarlyPlain'];
 function screenHeight(width,test){
+ if(/^rank(Home|Wheel|Ctrl|Still)/.test(test)){
+   if(width===320)return test==='rankCtrlFailure'?568:360;
+   if(width===375)return 667;
+ }
  if(test.startsWith('retryHistory')&&width!==1280){
    return width===375?667:/Card|Space|Away|Rank|School|Sheet|Table/.test(test)?568:360;
  }
@@ -864,7 +868,7 @@ const cases={
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  const failed=[];
  const matrix=[1280,375,320].flatMap(w=>selected.map(t=>[w,t]));
- for(const [width,name] of [[568,'lateHistoryPickerBoth'],[568,'lateHistoryPickerProof'],[360,'lateHistorySourceSpace']]){
+ for(const [width,name] of [[568,'rankWheelSuccess'],[568,'lateHistoryPickerBoth'],[568,'lateHistoryPickerProof'],[360,'lateHistorySourceSpace']]){
    if(selected.includes(name))matrix.push([width,name]);
  }
  try{

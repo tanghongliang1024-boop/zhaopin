@@ -39,7 +39,7 @@ export function historyControl<T>(
 
 // Observe only the active retry or its replacement. A sibling result might arrive later and
 // push that row below the visible part of the table or the history dialog.
-export function historyFocus(surface:HTMLElement){
+export function historyFocus(surface:HTMLElement,page?:{target:Document;signal:AbortSignal}){
   const doc=surface.ownerDocument;
   let followed:HTMLElement|undefined;
   const observer=new MutationObserver(reveal);
@@ -61,7 +61,9 @@ export function historyFocus(surface:HTMLElement){
     if(current instanceof HTMLElement&&current.matches('.history-retry'))follow(current);
     else stop();
   }
-  releaseOnScrollIntent(surface,stop);
+  // The sheet scrolls with the entire page, including its navigation. Popup scrolling is local.
+  releaseOnScrollIntent(page?.target??surface,stop,page?.signal);
+  page?.signal.addEventListener('abort',stop,{once:true});
   surface.addEventListener('focusin',activate);
   surface.addEventListener('click',activate);
   return (from:HTMLButtonElement,to:HTMLElement)=>{

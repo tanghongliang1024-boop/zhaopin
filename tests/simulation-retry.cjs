@@ -207,14 +207,14 @@ async function nested(env){
    assert.equal(attempts(2024),1);assert.equal(attempts(2025),3);await ready(host,card);
  });
 }
-async function sheetRetry({page,host,visit,mode,picker,shot},table){
+async function sheetRetry({page,host,visit,mode,picker,shot},table,action){
  await visit();await mode('专业');await btn(host,'显示更多').click();
  const card=host.locator('article.rec-card[data-plan="univ-4153010673-2026-18-36"]');
  await btn(card,'加入志愿表').click();await btn(picker,'专业1').waitFor();
  await btn(picker,'保存志愿').click();await btn(page.locator('.rec-saved'),'查看志愿表').click();
  const sheet=page.locator('.vs-sheet'),simple=sheet.getByRole('radio',{name:'精简模式'});
  await simple.waitFor();
- const network=await intercept(page,'43',[2025]);
+ const network=await intercept(page,'43',action?[2024,2025]:[2025]);
  try{
    await page.reload({waitUntil:'domcontentloaded'});await simple.waitFor();
    await sheet.getByRole('radio',{name:table?'表格模式':'详细模式'}).check();
@@ -223,7 +223,39 @@ async function sheetRetry({page,host,visit,mode,picker,shot},table){
      if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
    }
    const major=sheet.locator(table?'tbody tr':'.vs-major').filter({hasText:'生物育种科学'});
-   await major.waitFor();network.settle(2025,false);
+   await major.waitFor();
+   if(action){
+     const byYear=y=>table?major.locator('td').filter({hasText:yearRank(y).slice(0,-1)}):row(major,y);
+     network.settle(2024,false);const retry=btn(major,'2024 年重试');
+     await retry.waitFor();await tabTo(page,retry);await visible(retry,'另一个年份仍在等待');
+     const {width}=page.viewportSize();
+     await network.activate(2024,2);
+     const pending=btn(major,'2024 年查询中…');await visible(pending,'等待区域');
+     if(action!=='stay'){
+       if(width!==1280)assert.ok(await page.evaluate(()=>scrollY>0),'从下方专业行主动回顶');
+       if(action==='wheel'){
+         const x=Math.floor(width/2);
+         assert.ok(await page.evaluate(px=>!document.elementFromPoint(px,10)?.closest('.vs-content'),x),'滚轮在表格区域以外');
+         await page.mouse.move(x,10);await page.mouse.wheel(0,-5000);
+       }else await page.keyboard.press('Home');
+       await page.waitForFunction(()=>scrollY===0);
+     }
+     await shot('intent');
+     network.settle(2025,true);await byYear(2025).waitFor();
+     if(action==='stay')await visible(pending,'另一年份到达后');
+     else assert.equal(await page.evaluate(()=>scrollY),0,'另一年份到达时不得滚回专业行');
+     network.settle(2024,true,2);await byYear(2024).waitFor();
+     if(action==='stay')await visible(byYear(2024),'回到重试年度');
+     else{
+       assert.equal(await page.evaluate(()=>scrollY),0,'本年度恢复时不得滚回专业行');
+       assert.ok(await isFocused(byYear(2024)),'专业行仍可继续键盘操作');
+     }
+     assert.match((await byYear(2024).innerText()).replace(/\s/g,''),/593.*16589.*靠前2287名.*604分.*高4分/);
+     assert.match((await byYear(2025).innerText()).replace(/\s/g,''),/588.*20982.*靠后2106名.*595分.*低5分/);
+     assert.equal(network.attempts(2025),1);assert.equal(network.attempts(2024),2);
+     await shot('two-years');return;
+   }
+   network.settle(2025,false);
    const retry=btn(major,'2025 年重试');
    await retry.waitFor();await retry.focus();await visible(retry,'志愿表年份重试');
    await network.activate(2025,2);network.settle(2025,false,2);await retry.waitFor();
@@ -306,7 +338,54 @@ async function missing({page,host,mode,visit,q,shot}){
    assert.equal(network.attempts(2025),2);await shot('missing');
  }finally{network.finish()}
 }
+async function priorityIntent({page,host,cards,visit,mode,shot},action,pass){
+ await visit();
+ const network=await intercept(page,'43',[2025]);
+ const order=host.getByRole('combobox',{name:'排序',exact:true});
+ const status=host.locator('.rf-rank-status'),retry=btn(status,'重新读取');
+ try{
+   await mode('专业');await order.focus();await order.selectOption('优先去年同位次可录取');
+   const initial=await cards.evaluateAll(es=>es.map(e=>e.dataset.plan));
+   assert.equal(initial.length,6);
+   network.settle(2025,false);await retry.waitFor();
+   await tabTo(page,retry);await visible(retry,'键盘到达排序重试入口');
+   await network.activate(2025,2);
+   await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
+   await visible(status,'读取上年专业位次');
+   if(action==='wheel'){
+     const {width,height}=page.viewportSize();
+     await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,-5000);
+   }else if(action!=='stay')await page.keyboard.press(action);
+   if(action!=='stay')await page.waitForFunction(()=>scrollY===0);
+   await shot('waiting');
+   network.settle(2025,pass,2);
+   await host.locator('.rf-rank-status[data-state="'+(pass?'done':'error')+'"]').waitFor();
+   if(pass){
+     await page.waitForFunction(()=>!document.querySelector('article.rec-card .rec-fetch'));
+     assert.match(await cards.first().innerText(),/上年位次/);assert.equal(await retry.count(),0);
+   }else{
+     assert.deepEqual(await cards.evaluateAll(es=>es.map(e=>e.dataset.plan)),initial);
+     assert.equal(await retry.count(),1);
+   }
+   assert.equal(network.attempts(2025),2);assert.ok(await isFocused(status),'未移到其他控件');
+   if(action==='stay')await visible(status,'继续阅读排序提示');
+   else assert.equal(await page.evaluate(()=>scrollY),0,'主动滚回页首后排序提示不能把页面拉回');
+   await shot('settled');
+   if(!pass){
+     await page.keyboard.press('Tab');await visible(retry,'连续失败仍能用键盘重试');
+     await network.activate(2025,3,'Space');network.settle(2025,true,3);
+     await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+     await visible(status,'用户再次激活后跟随最新操作');
+     assert.equal(network.attempts(2025),3);
+   }
+ }finally{network.finish()}
+}
 module.exports={
+ rankHomeSuccess:env=>priorityIntent(env,'Home',true),
+ rankHomeFailure:env=>priorityIntent(env,'Home',false),
+ rankWheelSuccess:env=>priorityIntent(env,'wheel',true),
+ rankCtrlFailure:env=>priorityIntent(env,'Control+Home',false),
+ rankStillFailure:env=>priorityIntent(env,'stay',false),
  retryHistoryPendingHome:env=>pickerRetry(env,2025,'waiting-home'),
  retryHistoryDelayedDetail:delayedDetail,
  retryHistoryDisplaced:env=>retryRemoved(env,'displaced'),
@@ -314,6 +393,12 @@ module.exports={
  retryHistoryCardMissing:missing,
  retryHistoryCardSort:env=>retryRemoved(env,'sort'),
  retryHistoryDetail:nested,
+ retryHistorySheetWheel:env=>sheetRetry(env,false,'wheel'),
+ retryHistoryTableWheel:env=>sheetRetry(env,true,'wheel'),
+ retryHistorySheetHome:env=>sheetRetry(env,false,'home'),
+ retryHistoryTableHome:env=>sheetRetry(env,true,'home'),
+ retryHistorySheetStay:env=>sheetRetry(env,false,'stay'),
+ retryHistoryTableStay:env=>sheetRetry(env,true,'stay'),
  retryHistorySheet:env=>sheetRetry(env,false),
  retryHistoryTable:env=>sheetRetry(env,true),
  retryHistoryPicker:env=>pickerRetry(env,2025,'stay'),

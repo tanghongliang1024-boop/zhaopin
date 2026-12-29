@@ -258,7 +258,8 @@ export function mount(host:HTMLElement,o:SheetOptions){
   function number(n:number|null|undefined,unit:string){
     return n==null?'—':n+unit;
   }
-  const transfer=historyFocus(body);
+  const lifetime=new AbortController();
+  const transfer=historyFocus(body,{target:doc,signal:lifetime.signal});
   function fillHistory(target:HTMLElement,d:Description,year:number,table:boolean){
     if(!catalog||year<2024)return;
     historyControl(catalog.history,year,target,data=>{
@@ -446,7 +447,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     if(first&&doc.defaultView!.innerHeight<500)first.scrollIntoView({block:'center'});
   }
   function dispose(){
-    alive=false;
+    alive=false;lifetime.abort();
     doc.defaultView?.removeEventListener('hashchange',dispose);
     for(const box of host.querySelectorAll('dialog')){if(box.open)box.close();box.remove()}
   }
