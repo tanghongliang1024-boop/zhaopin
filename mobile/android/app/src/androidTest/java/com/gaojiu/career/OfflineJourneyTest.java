@@ -98,6 +98,20 @@ public class OfflineJourneyTest {
         finally { event.recycle(); }
     }
 
+    private String tapSnapshot(ActivityScenario<MainActivity> screen) throws Exception {
+        CompletableFuture<String> text = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=window.lateMajor,b=t?.button,r=b?.getBoundingClientRect();"
+            + "return {events:t?.events,armed:t?.armed,loaded:t?.loaded,touch:t?.touch,clicked:t?.clicked,"
+            + "x:t?.x,y:t?.y,pressedTop:t?.top,now:r?.top,connected:b?.isConnected,"
+            + "hit:b?.contains(document.elementFromPoint(t.x||0,t.y||0)),state:b?.getAttribute('aria-pressed'),"
+            + "picker:!!document.querySelector('.md-picker[open]'),width:innerWidth,height:innerHeight,"
+            + "years:[...document.querySelectorAll('.md-year')].map(e=>e.dataset.year),"
+            + "law2025:document.querySelector('.md-year[data-year=\"2025\"]')?.innerText.includes('2614名'),"
+            + "status:document.querySelector('.md-history')?.innerText.slice(-22)}})()", text::complete));
+        return text.get(5, TimeUnit.SECONDS);
+    }
+
     // Gate delivery of the real 2025 packet, not its contents. Release on the trusted WebView
     // pointerdown and do not lift the Android pointer until the new row has been rendered.
     private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
@@ -125,21 +139,32 @@ public class OfflineJourneyTest {
         float[] point = centerOf(screen, ".md-add");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const t=lateMajor,b=document.querySelector('.md-add');t.button=b;"
+            + "t.events=[];for(const type of ['touchstart','pointerdown','pointerup','pointercancel','click'])"
+            + "window.addEventListener(type,e=>t.events.push([type,e.target.tagName,e.target.closest('button')?.className,"
+            + "e.pointerType,e.isTrusted,Math.round(e.clientX),Math.round(e.clientY)]),{capture:true,once:true});"
             + "b.addEventListener('pointerdown',e=>{t.touch=e.isTrusted&&e.pointerType==='touch';"
             + "t.x=e.clientX;t.y=e.clientY;t.top=b.getBoundingClientRect().top;t.release()},{once:true});"
             + "b.addEventListener('click',e=>t.clicked=e.isTrusted,{once:true});t.armed=true})()", null));
-        awaitPage(screen, "lateMajor.armed===true");
+        awaitPage(screen, "lateMajor.armed===true && (()=>{const b=lateMajor.button,r=b.getBoundingClientRect();"
+            + "return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        checkpoint("target " + point[0] + "," + point[1] + " " + tapSnapshot(screen));
         long down = SystemClock.uptimeMillis();
         pointer(point, down, MotionEvent.ACTION_DOWN);
         try {
-            awaitPage(screen, "lateMajor.touch && document.querySelector('.md-year[data-year=\"2025\"]')"
+            awaitPage(screen, "lateMajor.touch===true");
+            checkpoint("trusted native press received " + tapSnapshot(screen));
+            awaitPage(screen, "document.querySelector('.md-year[data-year=\"2025\"]')"
                 + "?.innerText.includes('2614名') && document.querySelector('.md-history')"
                 + "?.innerText.includes('无确切记录显示')");
             checkpoint("WHU 107 law: 2024 rank 1958 then 2025 rank 2614 during a native touch");
-            awaitPage(screen, "lateMajor.button.contains(document.elementFromPoint(lateMajor.x,lateMajor.y))"
-                + " && Math.abs(lateMajor.button.getBoundingClientRect().top-lateMajor.top)<=1");
+            String held = tapSnapshot(screen);
+            checkpoint("before release " + held);
+            org.json.JSONObject state = new org.json.JSONObject(held);
+            assertTrue("press left the law button " + held, state.getBoolean("hit")
+                && Math.abs(state.getDouble("now") - state.getDouble("pressedTop")) <= 1);
         } finally {
             pointer(point, down, MotionEvent.ACTION_UP);
+            checkpoint("after release " + tapSnapshot(screen));
         }
         awaitPage(screen, "lateMajor.clicked && document.querySelectorAll('.md-add[aria-pressed=true]').length===1"
             + " && lateMajor.button.getAttribute('aria-pressed')==='true'"
