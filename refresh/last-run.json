@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
-  "runId": "314ea58fbb594dff8e4fd395e851b651",
-  "startedAt": "2026-12-29T08:37:47.918734+08:00",
-  "finishedAt": "2026-12-29T08:39:25.885745+08:00",
+  "runId": "0307fb2ba98b4a7998c9e3f1923f413b",
+  "startedAt": "2026-12-29T08:48:40.066991+08:00",
+  "finishedAt": "2026-12-29T08:50:17.909418+08:00",
   "status": "failed",
   "staticDirectory": "dist",
   "requests": 29,
   "beforeVersion": "618a70b0e6c926d8",
-  "afterVersion": "91a0d46270377cf5",
+  "afterVersion": "73e85a075eed7ebb",
   "snapshotSaved": true,
   "stateSaved": true,
   "changes": {
-    "added": 366,
+    "added": 365,
     "updated": 8,
     "closed": 6,
     "reopened": 0
   },
   "cumulative": {
-    "new": 437,
+    "new": 436,
     "changedExisting": 2692
   },
   "errors": [
