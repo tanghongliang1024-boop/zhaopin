@@ -453,3 +453,12 @@ test('兰大第十二和十四条对应外语及体检，专业独有限制不�
    assert.equal(x.notice.includes('英语基础薄弱'),x.majorName==='生物制药(中外合作办学)');
  }
 });
+
+test('湖北普通非定向按政治必选过滤并排除专项',()=>{
+const query=(subjects,rows)=>sim.recommend({province:'湖北',year:'2026',track:'新高考选科',subjects,score:'600'},rows).items.map(i=>i.plan.id)
+const row={id:'a',province:'湖北',year:2026,type:'plan',category:'历史类',schoolName:'测试',majorName:'政治学',batch:'本科普通批',level:'major',planCount:1,subjectRequirements:'思想政治必选',admissionType:'普通类 / 非定向'}
+const yes=['历史','思想政治','地理']
+assert.deepEqual(query(yes,[row]),['a'])
+assert.deepEqual(query(['历史','化学','地理'],[row]),[])
+assert.deepEqual(query(yes,[{...row,admissionType:'国家专项'}]),[])
+});

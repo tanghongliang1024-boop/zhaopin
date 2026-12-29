@@ -102,6 +102,14 @@ function eligible(plan:Fact,lines:Fact[],subjects:string[]){
   }
   const usual=['普通类','中外合作办学'].includes(type);
   if(usual&&matches(raw,subjects))return true;
+  const ordinaryBatch = (plan.province==='湖北' && plan.batch==='本科普通批')
+    || (plan.province==='江西' && plan.batch==='本科');
+  const ordinaryAlias = ['普通类 / 非定向','普通类 / 普通类 / 非定向','本科普通批','普通本科批'].includes(type);
+  if(plan.year===2026 && (type==='普通类'||(ordinaryBatch && ordinaryAlias))
+    && !/专项|公费|定向|预科|民族班|中外合作|国际项目/.test(plan.majorName||'')){
+    if(/^思想政治必选$/.test(raw))return subjects.includes('思想政治');
+    if(ordinaryBatch && ordinaryAlias && matches(raw,subjects))return true;
+  }
   if(plan.province!=='湖南'||plan.year!==2026||plan.category!=='物理类'||
     !plan.groupSource||!/^\d{3}$/.test(plan.groupCode||''))return false;
   const ordinary=['普通类 / 非定向','普通类 / 普通类 / 非定向','本科普通批','普通本科批','普通录取','普本本科批','本科批'];

@@ -1,0 +1,46 @@
+'use strict';
+// Independent UI expectations from the public filing, college and rank tables in score-metrics-430.md.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const evidence=process.env.METRICS_EVIDENCE,site=process.env.METRICS_SITE;
+if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
+const base=site||'http://metrics.test/';
+const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
+const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+async function run(browser,width,height,patch={},scenario='standard'){
+ const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
+ const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
+ page.setDefaultTimeout(site?50000:6000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('response',r=>{if(r.status()>=400)errors.push([new URL(r.url()).pathname,r.status()])});
+ await page.route('**/*',r=>{
+   const req=r.request(),u=new URL(req.url());
+   if(!u.href.startsWith(base)||!['GET','HEAD'].includes(req.method())){attempts.push(req.method()+' '+u.origin);return r.abort()}
+   if(site)return r.continue();
+   const file=path.join(width===1280?'.':'dist',u.pathname.slice(1)||'index.html');
+   return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
+ });
+ await page.addInitScript(data=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(data)),p);
+ try{
+   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
+   if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
+   const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
+   const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+ await btn(page,'按专业').click()
+ for(const {raw:r} of scenario){
+  await search(r.spname)
+  const row=cards.filter({hasText:r.name}).locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'})
+  while(!await row.count()&&await btn(page,'显示更多').isVisible())await btn(page,'显示更多').click()
+  await row.first().waitFor({timeout:site?50000:6000}).catch(async e=>{console.log(r.name,await cards.filter({hasText:r.name}).allInnerTexts());throw e})
+  const lines=await row.allInnerTexts()
+  assert(lines.some(l=>l.replace(/\s/g,'').includes(r.min+'分最低位次'+r.min_section+'名')),r.id+JSON.stringify(lines))
+  console.log('PASS',r.id)
+ }
+ assert.deepEqual(errors,[])
+ } finally {await ctx.close()}
+}
+;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
+const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json'))
+for(const province of ['湖南','湖北'])for(const s of ['物理','历史'])await run(browser,375,812,{province,rank:'',subjects:[s,'化学','思想政治']},data.filter(x=>x.raw.id!=="gkspecialscore20241416107"&&x.raw.local_province_name===province&&x.raw.local_type_name===s+'类'))
+}finally{await browser.close()}})()
