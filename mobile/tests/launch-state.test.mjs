@@ -58,3 +58,15 @@ for(const [reason,text] of [
   ['empty named method at launch',log().replace(row,method+'\r\n'+row)],
   ['test in wrong progress packet',log().replace(row,other+'\r\n'+progress+'\r\n'+row)]
 ])test('reject '+reason,()=>{assert.notEqual(text,log());assert.throws(()=>verifyLaunch(text));});
+
+for(const adjacent of ['gaojiuAsset=/index.html','gaojiuCheckpoint=grade selector ready']){
+  const packet='INSTRUMENTATION_STATUS: '+adjacent;
+  test('separate '+adjacent+' cannot provide a missing delimiter',()=>{
+    const valid=log().replace(row,row+'\r\n'+progress+'\r\n'+packet);
+    assert.equal(verifyLaunch(valid).length,4);
+    assert.throws(()=>verifyLaunch(valid.replace(progress+'\r\n','')));
+  });
+  test('separate '+adjacent+' before launch requires own delimiter',()=>{
+    assert.throws(()=>verifyLaunch(log().replace(row,packet+'\r\n'+row)));
+  });
+}
