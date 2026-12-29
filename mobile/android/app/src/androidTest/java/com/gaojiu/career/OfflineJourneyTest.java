@@ -29,9 +29,21 @@ public class OfflineJourneyTest {
                 public void run() {
                     web.evaluateJavascript("Boolean(" + expression + ")", value -> {
                         // A rendered WebView can still be behind a system window on a cold start.
-                        if ("true".equals(value) && web.hasWindowFocus()) result.complete(true);
-                        else if (SystemClock.uptimeMillis() >= deadline) result.complete(false);
-                        else web.postOnAnimation(this);
+                        boolean ready = "true".equals(value);
+                        boolean focused = web.hasWindowFocus();
+                        if (ready && focused || SystemClock.uptimeMillis() >= deadline) {
+                            if ("window.GaojiuAccount".equals(expression)) {
+                                // Capture the same frame as the gate, before installing any account fixture.
+                                android.os.Bundle state = new android.os.Bundle();
+                                state.putString("gaojiuLaunch", "accountReady=" + ready + " windowFocus=" + focused
+                                    + " interactive=" + activity.getSystemService(android.os.PowerManager.class).isInteractive()
+                                    + " keyguardLocked=" + activity.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked());
+                                InstrumentationRegistry.getInstrumentation().sendStatus(2, state);
+                            }
+                            result.complete(ready && focused);
+                        } else {
+                            web.postOnAnimation(this);
+                        }
                     });
                 }
             };
