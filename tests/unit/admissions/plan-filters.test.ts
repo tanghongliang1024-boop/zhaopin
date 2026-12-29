@@ -60,6 +60,10 @@ describe('#297 分档和排序',()=>{
   expect(professionalBand(600,{score:null})).toBe('待核');expect(professionalBand(null,{score:603})).toBe('待核');
   expect(professionalBand(600,{score:602,rankConflict:true})).toBe('待核');
  });
+ it.each([-1,751,Infinity,NaN])('预估分 %s 不在有效范围时不分档',s=>{
+   expect(professionalBand(s,{score:600})).toBe('待核');
+   expect(professionalBand(600,{score:s})).toBe('待核');
+ });
  it('去年同位次参考优先包含同位，未知靠后，升降序未知均在末尾',()=>{
    expect([21300,18876,18875,null].map(r=>rankPriority(18876,r))).toEqual([0,0,1,null]);expect(rankPriority(null,120)).toBeNull();
    for(const asc of [true,false])expect([null,2,null,1].sort((a,b)=>orderMissingLast(a,b,asc))).toEqual(asc?[1,2,null,null]:[2,1,null,null]);

@@ -27,20 +27,26 @@ async function run(browser,width,height,patch={},scenario='standard'){
    if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
- await btn(page,'按专业').click()
- for(const {raw:r} of scenario){
+ await require('./recommendation-controls.cjs').priority(page,'专业');
+ assert.ok(scenario.length,'按生源地和科类的非空样本');
+ for(const {raw:r,id} of scenario){
   await search(r.spname)
-  const row=cards.filter({hasText:r.name}).locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'})
-  while(!await row.count()&&await btn(page,'显示更多').isVisible())await btn(page,'显示更多').click()
+  const plan=page.locator('article.rec-card[data-plan="'+id+'"]').filter({hasText:r.name});
+  for(let n=0;n<30&&!await plan.count()&&await btn(page,'显示更多').count();n++)await btn(page,'显示更多').click();
+  assert.equal(await plan.count(),1,id+' 目标计划唯一');
+  const row=plan.locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'});
   await row.first().waitFor({timeout:site?50000:6000}).catch(async e=>{console.log(r.name,await cards.filter({hasText:r.name}).allInnerTexts());throw e})
+  assert.equal(await row.count(),1,'一个专业年份只列一次 '+id);
   const lines=await row.allInnerTexts()
   assert(lines.some(l=>l.replace(/\s/g,'').includes(r.min+'分最低位次'+r.min_section+'名')),r.id+JSON.stringify(lines))
   console.log('PASS',r.id)
  }
- assert.deepEqual(errors,[])
+ assert.deepEqual(attempts,[]);assert.deepEqual(errors,[])
  } finally {await ctx.close()}
 }
-;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
-const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json'))
+;(async()=>{const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});try{
+const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json'));
+assert.equal(new Set(data.map(x=>x.raw.id)).size,48);
+assert.equal(data.length,48);
 for(const province of ['湖南','湖北'])for(const s of ['物理','历史'])await run(browser,375,812,{province,rank:'',subjects:[s,'化学','思想政治']},data.filter(x=>x.raw.id!=="gkspecialscore20241416107"&&x.raw.local_province_name===province&&x.raw.local_type_name===s+'类'))
 }finally{await browser.close()}})()

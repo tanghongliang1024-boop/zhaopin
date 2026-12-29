@@ -3,7 +3,7 @@ import {rankMatch} from './rank.ts';
 
 export type ScoreYear={
   year:number; seats:number|null; score:number|null; rank:number|null;
-  gap:number|null; equivalent:number|null; delta:number|null; rankConflict?:boolean; comparisonNote?:string;
+  gap:number|null; equivalent:number|null; delta:number|null; rankConflict?:boolean; comparisonNote?:string; scopeChanged?:boolean;
 };
 const positive=(n:number|undefined)=>Number.isSafeInteger(n)&&n!>0?n!:null;
 
@@ -168,5 +168,5 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
   const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
   const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
   const comparisonNote=[observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
-  return comparisonNote?{...result,comparisonNote}:result;
+  return comparisonNote?{...result,comparisonNote,...(note?{scopeChanged:true}:{})}:result;
 }

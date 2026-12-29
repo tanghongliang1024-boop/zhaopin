@@ -58,6 +58,36 @@ async function run(browser,width,test,fn){
  finally{await ctx.close()}
 }
 const cases={
+ async pinpoint({picker,q,find,visit,shot}){
+  await visit();const open=async(input,g)=>{
+    await q(input);await find('武汉大学',g).locator('.rec-expand').click();await picker.waitFor();
+    return picker.locator('.md-tab').evaluateAll(list=>list.map(x=>x.dataset.group));
+  };
+  assert.deepEqual(await open('武汉大学 107','107'),['107']);await shot('targeted');await click(picker,'关闭');
+  assert.deepEqual(await open('4201 第213组','213'),['213']);await click(picker,'关闭');
+  const tabs=await open('武汉大学','107');
+  assert.ok(tabs.includes('213')&&tabs.includes('107')&&tabs.includes('317')&&tabs.includes('318'),tabs.join(' '));await shot('all');
+ },
+ async previous({host,mode,q,visit,cards,shot}){
+  await visit();await mode('专业');const order=select(host,'排序');
+  await order.selectOption('优先去年同位次可录取');await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+  for(const [name,id,rank,higher] of [['人工智能','cnu-2026-3d49500391-43-10',15860,false],['建筑学','invschool-4a3bbb627fc4f03c-20',110693,true]]){
+    await q(name);const row=host.locator('.rec-card[data-plan="'+id+'"]');
+    for(let k=0;k<16&&!await row.count()&&await btn(host,'显示更多').count();k++)await click(host,'显示更多');
+    assert.equal(await row.count(),1);await row.locator('.score-year[data-year="2025"]').filter({hasText:'掌上高考'}).waitFor();
+    await has(row,new RegExp('上年位次 '+rank+' 名 · 本人位次'+(higher?'达到':'低于')+'上年参考线'));
+    const ranks=(await cards.allInnerTexts()).map(t=>t.includes('本人位次达到')?0:t.includes('本人位次低于')?1:2);
+    assert.deepEqual(ranks,[...ranks].sort());await row.scrollIntoViewIfNeeded();await shot('verified-'+rank);
+  }
+  await q('化学类');const changed=host.locator('article[data-plan="univ-4114010108-2026-18-11"]');
+  for(let k=0;k<16&&!await changed.count()&&await btn(host,'显示更多').count();k++)await click(host,'显示更多');
+  await changed.locator('.score-year[data-year="2025"]').filter({hasText:'东山校区'}).waitFor();
+  await has(changed,/上年位次待核/);
+  await mode('院校');
+  assert.match(await order.locator('option[value="招生人数从高到低"]').innerText(),/整组/);
+  await mode('专业');
+  assert.match(await order.locator('option[value="招生人数从高到低"]').innerText(),/专业/);
+ },
  async scope({page,visit,q,host,mode,field,total,cards,shot,ready}){
   await visit();await q('武汉大学 213');assert.equal(await cards.count(),1);
   await mode('专业');assert.equal(await field.inputValue(),'武汉大学 213','切换结果展示保留生效中的院校约束');

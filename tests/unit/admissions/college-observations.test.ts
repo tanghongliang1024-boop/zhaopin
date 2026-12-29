@@ -202,7 +202,7 @@ it('山西大学两年都写太原校区仍须核对备注中的实际就读校�
   const source=collegeObservations([item]);
   const previous=[...archiveRows(43,'plan',2025),...source.records(2025)];
   expect(majorYear(item,2025,previous,ranks,18876,600)).toMatchObject({
-    score:546,rank:47840,seats:null,comparisonNote:expect.stringMatching(/坞城校区.*东山校区/)});
+    score:546,rank:47840,seats:null,scopeChanged:true,comparisonNote:expect.stringMatching(/坞城校区.*东山校区/)});
   const before=[...archiveRows(43,'plan',2024),...source.records(2024)];
   const old=majorYear(item,2024,before,ranks,18876,600);
   expect(old.score).toBeGreaterThan(0);

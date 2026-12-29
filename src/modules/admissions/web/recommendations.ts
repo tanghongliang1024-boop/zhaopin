@@ -598,7 +598,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       // Show separately sourced special programmes as read-only. They never
       // participate in the ordinary recommendations or their writable count.
       if(mode==='院校'&&!filters.compare&&!Object.keys(filters.criteria||{}).length&&scopeOf(filters)==='院校'){
-        for(const line of references.filter(r=>r.schoolName===p.schoolName)){
+        for(const line of references.filter(r=>r.schoolName===p.schoolName&&matchesSearch(r,'院校',queryOf(filters)))){
           const special=specialPlans(packet.records,line);
           if(!special.length)continue;
           groups.push({reference:'须另核专项资格和选科，仅供查询，不能加入普通志愿。',
@@ -750,10 +750,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='院校')return item.trend?.rows.find(row=>row.year===last)?.rank??null;
       if(!historyRows)return null;
       const row=reading(item.plan,last,historyRows);
-      return row.comparisonNote||row.rankConflict?null:row.rank;
+      return row.scopeChanged||row.rankConflict?null:row.rank;
     }
     function priority(){
       status.replaceChildren();status.dataset.state='';
+      if(filters.sort?.startsWith('招生人数')){
+        status.textContent=mode==='院校'?'按整组招生人数排序，未列组号的院校按匹配计划合计。':'按单个专业的计划人数排序。';
+      }
       if(filters.sort!==prior)return;
       if(!myRank){status.textContent='暂无可核对的本人位次，保留原顺序。';return}
       if(mode==='专业'&&!historyRows){

@@ -173,6 +173,39 @@ async function reachable(b){
       assert.ok(cards.length>=2);
       for(const text of cards)assert.match(text,/选科要求.+(物理|不限|不提科目要求)/);
     },{province:'江西'});
+    await check(browser,'431-priority-retry',async({page,picture})=>{
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+        api.recommendationData=(p,y,...rest)=>{
+          if(y!=='2025')return read(p,y,...rest);
+          if(!window.historyRetry)return Promise.reject(new Error('fixture: offline'));
+          return new Promise((resolve,reject)=>{window.releasePrior=()=>read(p,y,...rest).then(resolve,reject)});
+        };
+      });
+      await page.locator('[data-rec-search]').fill('武汉大学 107');
+      const order=page.getByRole('combobox',{name:'排序',exact:true});
+      await order.selectOption('优先去年同位次可录取');
+      await page.getByRole('combobox',{name:'推荐模式'}).selectOption('专业');
+      const status=page.locator('.rf-rank-status');
+      await status.locator('button').waitFor();assert.equal(await status.getAttribute('data-state'),'error');
+      assert.equal(await page.locator('.rec-card').count(),4);
+      await page.evaluate(()=>{window.historyRetry=true});
+      await status.getByRole('button',{name:'重新读取'}).click();
+      await page.waitForFunction(()=>typeof window.releasePrior==='function');
+      assert.equal(await status.getAttribute('data-state'),'loading');
+      await order.selectOption('招生人数从高到低');
+      await page.locator('[data-rec-search]').fill('武汉大学 213');
+      await page.evaluate(()=>window.releasePrior());
+      const cards=page.locator('.rec-card');
+      assert.equal(await cards.count(),1);assert.match(await cards.innerText(),/药学/);
+      assert.equal(await order.inputValue(),'招生人数从高到低');
+      assert.doesNotMatch(await status.innerText(),/上年/);
+      await order.selectOption('优先去年同位次可录取');
+      assert.equal(await status.getAttribute('data-state'),'done');
+      await page.locator('[data-rec-search]').fill('武汉大学 107');
+      assert.match(await cards.filter({hasText:'法学'}).innerText(),/上年位次 2614 名/);
+      await picture('recovered');
+    });
     await check(browser,'history-retry',async({page,dlg,open})=>{
       await page.evaluate(()=>{
         const api=GaojiuAdmissionsFacts,read=api.recommendationData;

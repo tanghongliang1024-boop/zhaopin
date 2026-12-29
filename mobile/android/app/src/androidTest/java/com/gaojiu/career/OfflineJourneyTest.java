@@ -204,6 +204,45 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");
     }
 
+    private void exerciseFilters(ActivityScenario<MainActivity> screen) throws Exception {
+        final String school = ".rf-main button[aria-label=\"院校\"]";
+        final String wuhan = ".rf-panel[open] input[aria-label=\"武汉市\"]";
+        final String panel = "document.querySelector('dialog.rf-panel[open]')";
+        click(screen, school);
+        click(screen, wuhan);
+        awaitPage(screen, panel + "?.querySelector('.rf-n')?.textContent==='已选 1'");
+        back();
+        awaitPage(screen, "!" + panel + " && !document.querySelector('.rf-remove') && location.hash==='#admissions/plans'");
+        click(screen, school);
+        click(screen, wuhan);
+        click(screen, ".rf-panel[open] [role=tab]:last-child");
+        click(screen, ".rf-panel[open] input[aria-label=\"985\"]");
+        awaitPage(screen, panel + "?.querySelector('.rf-n')?.textContent==='已选 2'");
+        click(screen, ".rf-panel[open] .rf-primary");
+        awaitPage(screen, "!" + panel + " && document.querySelectorAll('.rf-remove').length===2");
+        // Native touches for buttons, DOM input/change for text and the platform drop-down.
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='4201 213';q.dispatchEvent(new Event('input',{bubbles:true}));"
+            + "const m=document.querySelector('[aria-label=\"推荐模式\"]');m.value='专业';m.dispatchEvent(new Event('change',{bubbles:true}))})()", null));
+        awaitPage(screen, "document.querySelectorAll('.rec-card').length===1"
+            + " && document.querySelector('.rec-card')?.innerText.includes('药学(中外合作办学)')"
+            + " && document.querySelector('.rec-card')?.innerText.includes('专业待核')"
+            + " && document.querySelector('[data-rec-search]')?.value==='4201 213'"
+            + " && document.querySelector('[aria-label=\"搜索范围\"]')?.value==='院校'");
+        click(screen, ".rec-card .rf-add");
+        awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')?.innerText==='专业1'"
+            + " && !document.querySelector('.md-save').disabled && document.querySelectorAll('.ad-entry').length===0");
+        back();
+        click(screen, "dialog.md-confirm[open] .md-reset");
+        awaitPage(screen, "!document.querySelector('dialog[open]') && document.querySelectorAll('.ad-entry').length===0");
+        click(screen, ".rf-main .rf-clear");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const m=document.querySelector('[aria-label=\"推荐模式\"]');m.value='院校';m.dispatchEvent(new Event('change',{bubbles:true}))})()", null));
+        awaitPage(screen, "!document.querySelector('.rf-remove') && document.querySelector('.rec-expand')"
+            + " && document.querySelector('[data-rec-search]')?.value===''");
+        checkpoint("filters: Back cancels, Wuhan + 985, school 4201 group 213 in major mode, preselect and discard before saving");
+    }
+
     private void exerciseMajorDialog(ActivityScenario<MainActivity> screen) throws Exception {
         // Isolated account and local data. Drive the actual release WebView with touch and Back.
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -211,6 +250,7 @@ public class OfflineJourneyTest {
             + "examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876'}));"
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, "document.querySelector('[data-rec-search]')");
+        exerciseFilters(screen);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
         String open = ".rec-expand[data-group=\"213\"]";

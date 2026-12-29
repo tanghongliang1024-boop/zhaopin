@@ -124,7 +124,8 @@ export function recommendationToolbar(root:HTMLElement,filters:Filters,rows:read
     for(const opt of Array.from(sort.options)){
       const v=opt.value;
       if(!v)continue;
-      opt.text=v==='位次最接近'?(m==='专业'?'专业':'组线')+v:m==='专业'?v.replace('组线','专业分'):v;
+      if(v.startsWith('招生人数'))opt.text=(m==='专业'?'专业':'整组')+v;
+      else opt.text=v==='位次最接近'?(m==='专业'?'专业':'组线')+v:m==='专业'?v.replace('组线','专业分'):v;
     }
     sort.title=sort.selectedOptions[0]?.text||'排序';
     sort.classList.toggle('rf-on',!!sort.value);
