@@ -14,7 +14,7 @@ function pointsFor(plan:Fact,year:number,records:readonly Fact[]){
   const dual=plan.province==='湖南'&&year===2024;
   if(!dual)return rankMatch(scoped,null,null).points;
   const batch=plan.schoolName==='长沙理工大学'?'普通高考（含全国性和地方性加分）':
-    ['武汉大学','中南大学','宁夏大学'].includes(plan.schoolName||'')?'普通高考（含全国性加分）':'';
+    ['武汉大学','中南大学','宁夏大学','中国海洋大学','青岛农业大学','贵州师范大学','北京理工大学'].includes(plan.schoolName||'')?'普通高考（含全国性加分）':'';
   return batch?rankMatch(scoped.filter(r=>r.batch===batch).map(r=>({...r,batch:'普通高考'})),null,null).points:[];
 }
 
@@ -73,7 +73,8 @@ function sameBatch(plan:Fact,row:Fact){
 export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
   if(year>plan.year||!plan.schoolName||!plan.majorName)return [];
   const rows=records.filter(r=>(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
-    r.province===plan.province&&r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
+    (!r.referencePlanId||r.referencePlanId===plan.id)&&r.province===plan.province&&
+    r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
     (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode)&&sameBatch(plan,r)&&
     (!r.campus||!plan.campus||r.campus===plan.campus)&&
     (year<plan.year||(

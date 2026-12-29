@@ -12,7 +12,8 @@ type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];versio
 type Options={
   resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
-  score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
+  reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
+  score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
   asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item,scope:readonly SelectionEntry[])=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
@@ -245,11 +246,11 @@ export function openMajorDialog(o:Options){
     sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
   function years(item:Item){
-    const p=item.plan,rows=[majorYear(p,p.year,o.points,o.points,o.rank,o.score)];
+    const p=item.plan,rows=[o.reading(p,p.year)];
     for(let y=p.year-1;y>=Math.max(2024,p.year-2);y--){
       const records=history.get(y);
       if(!records)continue;
-      const row=majorYear(p,y,records,o.points,o.rank,o.score);
+      const row=o.reading(p,y,records);
       if(row.seats!==null||row.score!==null)rows.push(row);
     }
     return rows;
@@ -295,7 +296,10 @@ export function openMajorDialog(o:Options){
     const source=el('div','md-proof');source.append(proof);
     const lead=el('div','md-lead');lead.append(band,el('small','',active.reference?'待核':'组线'));
     if(item.delta!==null)lead.append(el('b','',difference(item.delta)));
-    main.append(actions,summary,lines,source);
+    main.append(actions,summary,lines);
+    const note=o.roundNote(item);
+    if(note)main.append(el('p','rec-warning',note));
+    main.append(source);
     card.append(lead,main);
     const isManual=manual.has(entry.planId!);
     if(!readonly||isManual){

@@ -117,3 +117,20 @@ describe('独立复审发现的冲突不得继续换算或由预设趋势覆盖'
     expect(read(53650)).toMatchObject({metrics:{score:548,rank:53650},trend:null});
   });
 });
+
+it('核对过的补充专业成绩只读绑定原计划，不能串给同名其他方向、无主键计划或失效重编计划',()=>{
+  const tied={...admission,referencePlanId:'one'};
+  const read=(p:Fact)=>majorYear(p,2026,[tied],[six],18876,600);
+  expect(read({...plan,id:'one'})).toMatchObject({score:606,rank:16047});
+  expect(read({...plan,id:'two'})).toMatchObject(nothing);
+  expect(read(plan)).toMatchObject(nothing);
+});
+
+it('非湖南省属的中国海洋大学 2024 年在湘 587 分用全国性加分表，不混取另一列',()=>{
+  const p={...plan,schoolName:'中国海洋大学'};
+  const old={...p,type:'admission',year:2024,minScore:587};
+  const nation=point(587,438,19611,2024,'普通高考（含全国性加分）');
+  const local=point(587,433,19712,2024,'普通高考（含全国性和地方性加分）');
+  expect(majorYear(p,2024,[old,nation,local],[mine],18876,600)).toMatchObject({score:587,rank:19611,gap:735});
+  expect(majorYear(p,2024,[old,local],[mine],18876,600)).toMatchObject({...nothing,score:587});
+});

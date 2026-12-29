@@ -31,7 +31,7 @@ async function check(host,level,year,seats,values){
  const expected=[seats,...values].map((v,i)=>labels[i]+v);
  assert.deepEqual(result,{texts:expected,visible:true,overflow:0},level+' '+year+' '+JSON.stringify(result));
 }
-async function run(browser,width,height,patch={}){
+async function run(browser,width,height,patch={},scenario='standard'){
  const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
  page.setDefaultTimeout(site?50000:6000);
@@ -45,7 +45,7 @@ async function run(browser,width,height,patch={}){
    return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
  });
  const shot=async label=>{
-   if(evidence){fs.mkdirSync(evidence,{recursive:true});await page.screenshot({path:path.join(evidence,width+'-'+p.year+'-'+p.rank+'-'+label+'.png')})}
+   if(evidence){fs.mkdirSync(evidence,{recursive:true});await page.screenshot({path:path.join(evidence,width+'-'+p.year+'-'+p.rank+'-'+(scenario==='standard'?'':scenario+'-')+label+'.png')})}
  };
  await page.addInitScript(data=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(data)),p);
  try{
@@ -53,6 +53,54 @@ async function run(browser,width,height,patch={}){
    if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+   if(scenario==='cugb'){
+     await search('中国地质大学（北京）');
+     const school=cards.filter({hasText:'未列组号'});
+     await check(school,'group',2026,'—',blank);
+     await school.locator('.rec-expand').click();
+     const modal=page.locator('dialog.md-picker[open]');
+     const digital=modal.locator('.md-card').filter({hasText:'数字经济'});
+     await check(digital,'major',2026,'5人',['561分','43122名','靠后24246名','561分','低39分']);
+     const data=modal.locator('.md-card').filter({hasText:'大数据管理与应用'});
+     await check(data,'major',2026,'6人',['562分','42398名','靠后23522名','562分','低38分']);
+     await digital.locator('.md-name').click();
+     const detail=page.getByRole('dialog',{name:'专业详情'});
+     await detail.getByRole('link',{name:/专业录取/}).waitFor();
+     assert.equal(await detail.getByRole('link',{name:/专业录取/}).getAttribute('href'),'https://zhsh.cugb.edu.cn/zsw/lnfs.html');
+     assert.match(await detail.innerText(),/2026.*中外合作办学.*第.*2.*条/s);await shot('proof');return;
+   }
+   if(scenario==='rounds'){
+     await search('山东理工大学');
+     const group=cards.filter({hasText:'[105 组]'});
+     assert.match((await group.innerText()).replace(/\s/g,''),/最低分517分/);
+     await group.locator('.rec-expand').click();
+     const civil=page.locator('dialog.md-picker[open] .md-card').filter({hasText:'土木工程（建筑工程方向）'});
+     await check(civil,'major',2026,'2人',['509分','93013名','靠后74137名','509分','低91分']);
+     assert.match(await civil.innerText(),/校方.*专业.*低于.*首投.*517.*分/);
+     await shot('rounds');return;
+   }
+   if(scenario==='qau'){
+     const values=['472分','138685名','靠后119809名','472分','低128分'];
+     await search('青岛农业大学');
+     const school=cards.filter({hasText:'[101 组]'});
+     await check(school,'group',2026,'30人',['468分','143760名','靠后124884名','468分','低132分']);
+     await school.locator('.rec-expand').click();
+     const dlg=page.getByRole('dialog',{name:'可填专业'});
+     const plant=dlg.locator('.md-card').filter({hasText:'园艺（含创新实验班）'});
+     await check(plant,'major',2026,'2人',values);await shot('picker');
+     await btn(plant,'加入志愿表').click();await btn(dlg,'保存志愿').click();
+     await dlg.waitFor({state:'detached'});
+     await btn(page.locator('.vs-nav'),'志愿表(1)').click();
+     const sheet=page.locator('.vs-sheet');
+     const readSheet=async()=>{
+       await sheet.getByRole('radio',{name:'详细模式'}).check();
+       const row=sheet.locator('.vs-main .vs-row[data-index="1"]');
+       const x=btn(row,'已填专业1');
+       if(await x.getAttribute('aria-expanded')!=='true')await x.click();
+       await check(row.locator('.vs-major').filter({hasText:'园艺（含创新实验班）'}),'major',2026,'2人',values);
+     };
+     await readSheet();await page.reload();await readSheet();await shot('saved');return;
+   }
    if(p.province==='湖北'){
      await search('武汉大学');
      const hist=p.subjects[0]==='历史';
@@ -60,7 +108,18 @@ async function run(browser,width,height,patch={}){
      await check(group,'group',2026,hist?'373人':'4人',hist?
        ['628分','849名','靠前2426名','628分','高28分']:
        ['618分','14518名','靠前9090名','618分','高18分']);
-     await shot(hist?'hubei-history':'hubei-physics');return;
+     await shot(hist?'hubei-history':'hubei-physics');
+     if(!hist){
+       await btn(page,'投档线查询').click();
+       const lookup=page.getByRole('dialog',{name:'投档线查询'});
+       await lookup.getByLabel('院校名称或代号').fill('北京科技大学');
+       const special=lookup.locator('li').filter({hasText:'北京科技大学第10组'});
+       await check(special,'group',2026,'—',['606分','20256名','靠前3352名','606分','高6分']);
+       assert.match(await special.innerText(),/国家专项计划/);
+       assert.doesNotMatch(await lookup.locator('li').filter({hasText:'北京科技大学第08组'}).innerText(),/国家专项计划/);
+       await shot('hubei-special');
+     }
+     return;
    }
    if(p.province==='江西'){
      await search('中国矿业大学');
@@ -69,7 +128,7 @@ async function run(browser,width,height,patch={}){
      assert.match(await mining.innerText(),/暂无唯一匹配的专业组投档线/);
      await mining.locator('.rec-expand').click();
      const geo=page.locator('dialog[open] .md-card').filter({hasText:'地球物理学'}).first();
-     await check(geo,'major',2026,'2人',blank);
+     await check(geo,'major',2026,'2人',['605分','12748名','靠前2274名','605分','高5分']);
      await shot('ungrouped');return;
    }
    await search('武汉大学');
@@ -158,10 +217,10 @@ async function run(browser,width,height,patch={}){
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  const failed=[];
  try{
-  for(const [width,height,patch] of [[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
+  for(const [width,height,patch,scenario] of [[375,812,{},'rounds'],[375,812,{},'cugb'],[1280,820,{},'qau'],[320,640,{},'qau'],[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
     [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}],
     [375,812,{province:'湖北',rank:''}],[1280,820,{province:'湖北',subjects:['历史','化学','生物'],rank:''}]]){
-    try{await run(browser,width,height,patch);console.log('PASS',base,width,patch)}
+    try{await run(browser,width,height,patch,scenario);console.log('PASS',base,width,patch,scenario||'standard')}
     catch(e){failed.push(e);console.error('FAIL',base,width,patch,e)}
   }
   assert.equal(failed.length,0);

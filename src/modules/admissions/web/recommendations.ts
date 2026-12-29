@@ -1,5 +1,6 @@
 import {sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {scoreRow,trendYear} from './score-row.ts';
+import {collegeObservations} from '../adapters/college-observations.ts';
 import {csuHistory} from '../adapters/csu-history.ts';
 import {scoreYear,type ScoreYear} from '../domain/score-metrics.ts';
 import type {Trend} from '../domain/hn-trend.ts';
@@ -72,6 +73,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const result=recommend(profile,packet.records);
     const canAdd=o.canAdd&&!reference;
     const createOnSave=!!o.createOnSave&&!reference;
+    const college=collegeObservations(result.items.map(item=>item.plan));
     const cached=new Map<string,Promise<Packet>>();
     function loadHistory(y:string){
       const pending=cached.get(y);
@@ -79,18 +81,36 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const query=o.history!(y).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
         const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records],sources:[...data.sources,...extra.sources]};
+        return {...data,records:[...data.records,...extra.records,...college.records(Number(y))],
+          sources:[...data.sources,...extra.sources,...college.sources]};
       }).catch(error=>{cached.delete(y);throw error});
       cached.set(y,query);
       return query;
     }
     const {items,category,range,score,conflict}=result;
     const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
-    const points=packet.records.filter(r=>r.type==='rank'||r.type==='admission'&&r.level==='major');
-    const currentMajor=(p:Fact)=>majorYear(p,p.year,points,points,myRank,score);
+    const published=college.records(Number(year));
+    const byPlan=new Map(published.map(r=>[r.referencePlanId,r]));
+    const points=packet.records.filter(r=>r.type==='rank'||r.type==='admission'&&r.level==='major').concat(published);
+    // Scope the lookup to this particular candidate and matching data packet.
+    // Pagination, sorting and group navigation must not rescan prior years.
+    const readings=new WeakMap<Fact,Map<number,ScoreYear>>();
+    function reading(p:Fact,y:number,rows:Fact[]=points){
+      const years=readings.get(p)??new Map<number,ScoreYear>();
+      const value=years.get(y);
+      if(value)return value;
+      const result=majorYear(p,y,rows,points,myRank,score);
+      years.set(y,result);readings.set(p,years);return result;
+    }
+    const currentMajor=(p:Fact)=>reading(p,p.year);
+    function roundNote(item:Matched){
+      const minimum=currentMajor(item.plan).score;
+      return item.line?.minScore&&minimum!==null&&minimum<item.line.minScore?
+        '校方公布的专业最低分低于本组首投线 '+item.line.minScore+' 分。录取表未注明轮次，请分开参考。':'';
+    }
     const schools=uniqueIndex(o.schools);
     const majors=uniqueIndex(o.majors.filter(m=>m.levelLabel==='普通本科'));
-    const sources=new Map(packet.sources.map(s=>[s.id,s]));
+    const sources=new Map([...packet.sources,...college.sources].map(s=>[s.id,s]));
     function evidence(f:Fact){
       const source=sources.get(f.sourceId||'');
       const block=node('p',f.sourceLocator||'原表位置待核');
@@ -135,7 +155,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           slot.textContent=y+' 年查询中…';
           loadHistory(String(y)).then(data=>{
             if(signal.aborted||!slot.isConnected)return;
-            const r=majorYear(p,y,data.records,points,myRank,score);
+            const r=reading(p,y,data.records);
             if(r.seats!==null||r.score!==null)slot.replaceWith(scoreRow(doc,r,'major','rec-year'));
             else slot.remove();
           },()=>{
@@ -219,6 +239,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           const slice=rows.slice(shown,shown+30);
           for(const row of slice){
             const li=node('li',[row.schoolName,row.schoolCode,row.groupName||row.groupCode,row.batch,row.round,row.minScore+' 分'].join(' · '));
+            if(row.province==='湖北'&&row.text?.trim())li.append(node('p',row.text,'rec-basis'));
             const plans=specialPlans(packet.records,row);
             const matches=items.filter(i=>i.line===row);
             const trend=result.specialTrend?.line===row?result.specialTrend:matches[0]?.trend??null;
@@ -409,6 +430,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       if(plan.groupSource)proof.append(node('p',plan.groupSource));
       if(line)proof.append(evidence(line));
+      const admission=byPlan.get(plan.id);
+      if(admission&&currentMajor(plan).score!==null){
+        proof.append(evidence(admission),node('p',admission.minRank?'最低位次取校方公布值。':'校方未列最低位次，有精确分段时显示同分末位。'));
+      }
       const extra=majorFacts(plan);
       for(const s of extra.sources){
         const row=node('p'),a=doc.createElement('a');
@@ -431,7 +456,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           loadHistory(String(target)).then(old=>{
             if(!box.open||signal.aborted)return;
             const matches=majorHistory(old.records,plan,target);
-            const metrics=majorYear(plan,target,old.records,points,myRank,score);
+            const metrics=reading(plan,target,old.records);
             section.textContent=matches.length>1?target+' 年 · 多条记录，未合并':matches.length?'':target+' 年 · 暂无对应记录';
             section.append(scoreRow(doc,metrics,'major','rec-year'));
             for(const row of matches){
@@ -452,6 +477,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const part=node('div','','rec-major');
       part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
       part.append(majorYears(plan));
+      const note=roundNote(item);if(note)part.append(node('p',note,'rec-warning'));
       const extra=majorFacts(plan);
       const requirement=extra.notice||admissionWarning(plan);
       if(extra.code||extra.fee||extra.duration)part.append(node('p','专业代码 '+(extra.code||'—')+
@@ -543,7 +569,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const entry=asEntry(target);
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,
         suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
-        rank:myRank,points,
+        reading,roundNote,
         readonly:readOnlyReason,
         newPlan:createOnSave,commit:(next,selected,scope)=>{
           const active=asEntry(selected);
@@ -745,10 +771,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         if(!item)return;
         const extra=majorFacts(item.plan);
         return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
-          warning:extra.notice||admissionWarning(item.plan)||'',sourceNote:asEntry(item).note,proof:()=>planProof(item)};
+          warning:[extra.notice||admissionWarning(item.plan),roundNote(item)].filter(Boolean).join(' '),sourceNote:asEntry(item).note,proof:()=>planProof(item)};
       },async history(plan,y){
         const hist=await loadHistory(String(y));
-        return majorYear(plan,y,hist.records,points,myRank,score);
+        return reading(plan,y,hist.records);
       }});
       restoreInterrupted();
       return;
