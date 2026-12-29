@@ -1,0 +1,225 @@
+'use strict';
+// No account or live writes. Source rows and independent expected values in estimated-rank-429.md.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const site=process.env.RANK_SITE;
+if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
+const base=site||'http://rank.test/',evidence=process.env.RANK_EVIDENCE;
+async function run(browser,width,height,mode){
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+  const page=await context.newPage(),errors=[],trace=[],loads=[];
+  const root=width===1280?'.':'dist';
+  const shot=async name=>{
+    if(!evidence)return;
+    fs.mkdirSync(evidence,{recursive:true});
+    await page.screenshot({path:path.join(evidence,width+'-'+mode+'-'+name+'.png')});
+  };
+  page.setDefaultTimeout(site?45000:8000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{if(r.status()>=400)errors.push([new URL(r.url()).pathname,r.status()])});
+  await page.route('**/*',r=>{
+    const req=r.request(),u=new URL(req.url());
+    if(!req.url().startsWith(base)||req.method()!=='GET'){
+      errors.push([u.origin,req.method()]);return r.abort();
+    }
+    if(u.pathname.includes('-rank-'))loads.push(path.basename(u.pathname));
+    if(site)return r.continue();
+    const file=path.join(root,u.pathname.slice(1)||'index.html');
+    if(mode==='rollover'&&u.pathname.endsWith('/admissions-db/manifest.json')){
+      const manifest=JSON.parse(fs.readFileSync(file));
+      manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
+      return r.fulfill({json:manifest});
+    }
+    if(mode==='rollover'&&u.pathname.endsWith('/synthetic-rank-2027.json')){
+      return r.fulfill({json:{records:[{type:'rank',year:2027,province:'湖南',category:'物理类',batch:'普通高考',score:600,count:100,cumulative:17200}]}});
+    }
+    if(!fs.existsSync(file)||!fs.statSync(file).isFile()){errors.push([u.pathname,'missing']);return r.abort()}
+    return r.fulfill({path:file});
+  });
+  const form=page.getByRole('dialog',{name:'请填写您的高考信息'});
+  const field=name=>form.locator('[name='+name+']');
+  const score=form.getByRole('spinbutton',{name:'预估分数'}),rank=form.getByRole('spinbutton',{name:'对应位次'});
+  const hint=form.locator('.exam-range');
+  const subject=s=>form.locator('input[name=subjects][value="'+s+'"]').click();
+  const verify=async(value,pattern,note)=>{
+    await hint.filter({hasText:pattern}).waitFor();
+    const actual=await rank.inputValue(),txt=await hint.innerText();
+    trace.push([note,await field('year').inputValue(),await field('score').inputValue(),actual,txt]);
+    assert.equal(actual,value,note);
+    assert.match(txt,pattern,note);
+    if(value){
+      await rank.scrollIntoViewIfNeeded();
+      assert.ok(await rank.evaluate(el=>{
+        const r=el.getBoundingClientRect(),dialog=el.closest('dialog');
+        const ctx=document.createElement('canvas').getContext('2d'),style=getComputedStyle(el);
+        ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+        return r.left>=0&&r.right<=innerWidth&&el===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+          &&ctx.measureText(el.value).width<=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+          &&dialog.scrollWidth<=dialog.clientWidth;
+      }),'对应位次必须完整可见、可点击且弹窗无横向溢出');
+    }
+  };
+  const target=/2026 年.*18384.*18876/;
+  const modeTo=async value=>{
+    await form.locator('summary').click();
+    await field('scoreMode').selectOption(value);
+    const label=value==='official'?'高考分数':'预估分数';
+    assert.equal(await field('score').getAttribute('aria-label'),label,'成绩状态与分数名称一致');
+    assert.equal(await field('score').evaluate(el=>el.closest('.ei-row').querySelector('span').textContent),label);
+    await form.locator('summary').click();
+  };
+  const profile=()=>page.evaluate(()=>GaojiuAdmissions.getProfile());
+  const save=async()=>{
+    await form.getByRole('button',{name:'保存高考信息',exact:true}).click();
+    await form.waitFor({state:'hidden'});await page.locator('#ad-create-plan').waitFor();
+  };
+  const reopen=async()=>{
+    await page.getByRole('link',{name:'修改高考信息',exact:true}).click();
+    await form.waitFor();
+  };
+  try{
+    await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
+    await page.goto(base+'#admissions/profile',{waitUntil:'domcontentloaded'});
+    await form.waitFor();
+    await field('province').selectOption('湖南');
+    await score.fill('600');
+    assert.equal(await rank.inputValue(),'','未选首选科目');
+    await subject('物理');
+    await verify('18876',target,'先输入分数再选首选科目');
+    for(const s of ['化学','生物'])await subject(s);
+    await verify('18876',target,'完整科目');
+    await shot('physics');
+    if(mode==='integrity'){
+      await field('year').selectOption('2026');
+      await verify('18876',target,'同年估分');
+      await save();
+      assert.equal((await profile()).rank,'18876');
+      await reopen();await verify('18876',target,'重开同年估分');
+      await score.fill('600.5');
+      await verify('',/精确位次|整数/,'改为无位次的小数');
+      await save();
+      assert.equal((await profile()).rank,'','同年自动值不能在无匹配后被保留为手填');
+      await page.locator('.ad-profile').filter({hasText:'暂无精确位次'}).waitFor();
+    }else if(mode==='cold'){
+      await save();
+      await page.locator('.ad-profile').filter({hasText:'2026 年参考位次 18876'}).waitFor();
+      await page.goto(base+'#admissions');
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.locator('.ad-profile').filter({hasText:'2026 年参考位次 18876'}).waitFor();
+      assert.equal((await profile()).year,'2027');
+      await page.getByRole('link',{name:'修改高考信息',exact:true}).click();
+      await verify('18876',target,'志愿首页冷启动修改信息');
+    }else if(mode==='empty'){
+      const card=page.locator('.ad-profile');
+      assert.doesNotMatch(await card.innerText(),/位次待查|位次待填/,'未保存资料不能在背景显示查询状态');
+      await field('province').selectOption('广东');
+      assert.match(await hint.innerText(),/未收录|暂无.*位次/,'不受支持的科类不应提示重复选科');
+      assert.equal(await rank.inputValue(),'');
+    }else if(mode==='rollover'){
+      await field('year').selectOption('2026');
+      await verify('18876',target,'未来表不能提前生效');
+      await save();
+      assert.equal((await profile()).rank,'18876');
+      await page.clock.setFixedTime(new Date('2027-09-01T02:00:00Z'));
+      await page.reload();
+      await reopen();
+      await verify('17200',/2027 年.*17101.*17200/,'下一届表生效后，自动值不能被上次保存的同年值挡住');
+      await modeTo('official');
+      await verify('18876',target,'往届正式成绩仍使用本人当年');
+    }else if(mode==='interleave'){
+      const hold=async()=>{
+        await page.evaluate(()=>{
+          const api=GaojiuAdmissionsFacts,original=api.recommendationData;
+          window.rankBlocked=new Promise(entered=>{
+            api.recommendationData=async(...args)=>{
+              api.recommendationData=original;
+              const response=await original(...args);
+              await new Promise(resolve=>{window.releaseRank=resolve;entered()});
+              return response;
+            };
+          });
+        });
+      };
+      const submitScore=async value=>{await score.fill(value);await page.evaluate(()=>window.rankBlocked)};
+      const release=()=>page.evaluate(()=>window.releaseRank());
+      await hold();await submitScore('599');await score.fill('601');
+      await verify('18383',/2026 年.*18383/,'新输入先返回');
+      await release();
+      await verify('18383',/2026 年.*18383/,'前一分数迟到');
+      await hold();await submitScore('600');await rank.fill('18400');await release();
+      await verify('18400',target,'等待中手填');
+      await page.evaluate(()=>GaojiuAdmissions.render());
+      await verify('18400',target,'重绘保留手填');
+      await save();
+      assert.equal((await profile()).rank,'18400');
+      await reopen();
+      await verify('18400',target,'手填保存再编辑');
+      await hold();await submitScore('601');await save();await release();
+      assert.equal((await profile()).rank,'');
+      await reopen();
+      await verify('18383',/2026 年.*18383/,'输入后立即保存再编辑');
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,original=api.recommendationData;
+        api.recommendationData=async()=>{api.recommendationData=original;throw new Error('offline')};
+      });
+      await score.fill('600');
+      await verify('',/查询失败/,'数据暂时不可用');
+      await score.fill('599');
+      await verify('19372',/2026 年.*19372/,'再次输入恢复');
+    }else{
+      await score.fill('601');
+      await verify('18383',/2026 年.*18383/,'分数变化');
+      await score.fill('600');
+      await verify('18876',target,'重新输入');
+      await subject('历史');
+      await verify('2139',/2026 年.*2065.*2139/,'湖南历史');
+      await shot('history');
+      await field('province').selectOption('江西');
+      await verify('2100',/2026 年.*2010.*2100/,'江西历史');
+      await subject('物理');
+      await verify('15022',/2026 年.*14630.*15022/,'江西物理');
+      await score.fill('698');
+      await verify('',/精确位次/,'合并分数段不能伪造精确值');
+      await field('province').selectOption('湖北');await score.fill('600');
+      await verify('',/未收录|暂无.*位次/,'缺表不跨省');
+      await field('province').selectOption('湖南');
+      await verify('18876',target,'返回湖南');
+      await modeTo('official');
+      await verify('',/未收录|暂无.*位次/,'正式成绩不能继承参考位次');
+      await modeTo('estimate');
+      await verify('18876',target,'恢复估分');
+      await score.clear();
+      assert.equal(await rank.inputValue(),'');
+      assert.doesNotMatch(await hint.innerText(),/18876/);
+      await score.fill('600.5');await verify('',/精确位次|整数/,'小数不向下取整');
+      await score.fill('600');await verify('18876',target,'再次输入');
+      await page.evaluate(()=>GaojiuAdmissions.render());
+      await verify('18876',target,'重绘后仍是跨年参考');
+      await save();
+      await page.locator('.ad-profile').filter({hasText:/2026 年参考位次 18876/}).waitFor();
+      const stored=await profile();
+      assert.deepEqual([stored.year,stored.score,stored.rank],['2027','600','']);
+      await shot('summary');
+      await reopen();
+      await verify('18876',target,'保存后再编辑');
+      assert.ok(loads.includes('province-43-rank-2026-01.json')&&loads.includes('province-36-rank-2026-01.json'));
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS',site||root,width,height,mode,trace.length,'次位次核对',loads.join(','));
+  }catch(e){
+    console.error('FAIL',width,mode,e.message,trace.slice(-1));await shot('failure');throw e;
+  }finally{
+    if(evidence)fs.writeFileSync(path.join(evidence,width+'-'+mode+'.json'),JSON.stringify({base,width,height,mode,trace,loads,errors},null,2));
+    await context.close();
+  }
+}
+(async()=>{
+  const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup']];
+  if(!site)cases.push([375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  const failed=[];
+  try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}
+  finally{await browser.close()}
+  if(failed.length)throw new AggregateError(failed,'对应位次 '+failed.length+' 个场景未通过');
+})().catch(err=>{console.error(err);process.exitCode=1});

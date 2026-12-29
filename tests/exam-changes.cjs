@@ -118,6 +118,10 @@ async function run(browser,name,i){
       assert.equal(await field(a,'rank').inputValue(),'18383');
     }
     const draft=()=>form(a).evaluate(f=>['year','province','score','rank'].map(k=>f.elements[k].value));
+    if(['initial','other-rank','both-years'].includes(name)){
+      await form(a).locator('.exam-range').filter({hasText:/2026 年.*18876/}).waitFor();
+      assert.equal(await field(a,'rank').inputValue(),'18876','等位次回填完成再比较两页草稿');
+    }
     const previous=await draft();
     if(name==='before-event'){
       // Same owner, no storage notification yet. Recheck immediately before the write.
@@ -159,7 +163,16 @@ async function run(browser,name,i){
     await a.evaluate(()=>GaojiuAdmissions.render());
     assert.deepEqual(await draft(),previous,'重绘时不能使用新资料填补旧稿');
     await form(a).getByRole('button',{name:'放弃草稿并载入最新信息'}).click();
-    assert.deepEqual(await draft(),[remote.year,remote.province,remote.score,remote.rank]);
+    // The remote record keeps the selected exam year and any manually entered rank.
+    // A cross-year estimate is recomputed for display only, even after a real storage event.
+    let shown=remote.rank;
+    if(['change-year','initial','both-years','before-event'].includes(name)){
+      assert.equal(remote.rank,'','其他页面写入的记录不带跨年参考位次');
+      shown=name==='initial'?'43928':'18876';
+      await form(a).locator('.exam-range').filter({hasText:new RegExp('2026 年.*'+shown)}).waitFor();
+    }
+    if(name==='other-rank')assert.equal(shown,'17835');
+    assert.deepEqual(await draft(),[remote.year,remote.province,remote.score,shown]);
     assert.deepEqual(await state(a),remote);
     assert.ok(await save(a).isEnabled());
     await snap(a,'reloaded');

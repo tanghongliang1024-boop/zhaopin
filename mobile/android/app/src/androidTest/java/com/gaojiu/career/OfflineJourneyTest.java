@@ -188,11 +188,16 @@ public class OfflineJourneyTest {
             + "for(const s of f.elements.subjects)if(['物理','化学','生物'].includes(s.value))s.click();"
             + "f.elements.score.value='600'; f.elements.score.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
         awaitPage(screen, "document.querySelectorAll('#ad-profile-form [name=subjects]:checked').length===3");
+        String referenceRank = "document.querySelector('#ad-profile-form [name=rank]')?.value==='18876' && "
+            + "/2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)";
+        awaitPage(screen, referenceRank);
         click(screen, "#ad-profile-form .ei-save");
         awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().year==='2029'"
             + " && document.querySelector('.ad-profile')?.innerText.includes('2029 年高考')");
         click(screen, ".ad-profile a");
         awaitPage(screen, field + "?.selectedOptions[0]?.label==='高一2029年高考' && " + field + ".value==='2029'");
+        awaitPage(screen, referenceRank + " && GaojiuAdmissions.getProfile().rank===''");
+        checkpoint("estimated rank: 2029 cohort uses Hunan 2026 physics 600 -> 18876 before and after save");
         checkpoint("native grade picker: selected, saved and reopened grade 1, exam year 2029");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));

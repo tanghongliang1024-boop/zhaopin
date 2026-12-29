@@ -21,6 +21,7 @@ const steps=[
   ['node_modules/@playwright/test/cli.js','test','--config','tests/e2e/v2-ui.config.ts'],
   ['node_modules/@playwright/test/cli.js','test','--config','playwright.auth.config.ts'],
   ['tests/exam-grade.cjs'],
+  ['tests/score-rank.cjs'],
   ['tests/exam-changes.cjs'],
   ['tests/admissions-conflict.cjs'],
   ['tests/recommend.cjs'],

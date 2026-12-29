@@ -372,6 +372,10 @@
     });
     load();
   }
+  async function rankFiles(province){
+    const manifest=await getManifest();
+    return manifest.provinces.find(entry=>entry.province===province)?.files?.filter(file=>file.type==='rank')||[];
+  }
   async function recommendationData(province,year,typesToLoad=['plan','admission','rank']){
     const manifest=await getManifest();
     const entry=manifest.provinces.find(e=>e.province===province);
@@ -379,5 +383,5 @@
       loadProvince(entry,manifest,{type,year:String(year)})));
     return {records:groups.flat(),version:manifest.version,sources:manifest.sources};
   }
-  window.GaojiuAdmissionsFacts={recommendationData,shell,mount,summaryShell,mountSummary,linkFor};
+  window.GaojiuAdmissionsFacts={rankFiles,recommendationData,shell,mount,summaryShell,mountSummary,linkFor};
 })();
