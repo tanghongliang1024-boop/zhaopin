@@ -1,4 +1,5 @@
 'use strict';
+const ui431=require('./recommendation-controls.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base='http://vs-actions.test/',proof=process.env.SHEET_EVIDENCE;
@@ -100,7 +101,7 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
      const picker=dialog('查看专业');await picker.waitFor();await shot('locked');
      assert.match(await picker.innerText(),/计划.*变更/);
      assert.equal(await btn(picker,'加入志愿表').count(),0);assert.ok(await btn(picker,'保存志愿').isDisabled());
-     await btn(picker,'关闭').click();await btn(page,'按专业').click();await field.fill('药学(中外合作办学)');
+     await btn(picker,'关闭').click();await ui431.priority(page,'专业');await field.fill('药学(中外合作办学)');
      const card=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'213 组'});
      assert.ok(await btn(card,'计划已变更').isDisabled());assert.deepEqual(await book(),before);
    });
@@ -167,7 +168,7 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
    });
    await check(browser,'185-reuse-major',{e1:{...law,planId:'whu-whu-plan-18-2026-da39a3-17',planMajor:'经济学类'}},async({page,home,book,shot})=>{
      const before=await book();
-     await home();await btn(page,'按专业').click();await page.locator('[data-rec-search]').fill('经济学类');
+     await home();await ui431.priority(page,'专业');await page.locator('[data-rec-search]').fill('经济学类');
      const card=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'107 组'});
      await card.waitFor();await shot('protected');
      assert.equal(await btn(card,'加入志愿表').count(),0);
@@ -270,11 +271,12 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
    }
    await check(browser,'191-major',{e1:law},async({page,row,book,nav,shot})=>{
      await btn(row(10,true),'添加').click();
-     await btn(page,'按专业').click();const field=page.locator('[data-rec-search]');
+     await ui431.priority(page,'专业');const field=page.locator('[data-rec-search]');
      async function add(query,school,code){
        await field.fill(query);
        const card=page.locator('.rec-card').filter({hasText:school}).filter({hasText:code+' 组'});
-       await btn(card,'加入志愿表').click();await btn(card,'已加入').waitFor();
+       const before=await book();await btn(card,'加入志愿表').click();assert.deepEqual(await book(),before);
+     await ui431.savePick(page,1);await btn(card,'已加入').waitFor();
      }
      await add('药学(中外合作办学)','武汉大学','213');await shot('after-first');
      assert.equal(await page.locator('.vs-place').count(),0);
@@ -285,10 +287,11 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
      assert.match(await row(2).innerText(),/216/);
    });
    await check(browser,'191-existing',{e1:{...law,reserve:true,sheetPosition:7}},async({page,book,home,nav,row})=>{
-     await home();await btn(page,'按专业').click();
+     await home();await ui431.priority(page,'专业');
      await page.locator('[data-rec-search]').fill('大数据管理与应用');
      const card=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'107 组'});
-     await btn(card,'加入志愿表').click();await btn(card,'已加入').waitFor();
+     const before=await book();await btn(card,'加入志愿表').click();assert.deepEqual(await book(),before);
+     await ui431.savePick(page,2);await btn(card,'已加入').waitFor();
      const list=Object.values((await book()).plans.a.entries).filter(Boolean);
      assert.deepEqual(list.map(e=>[e.groupCode,e.reserve,e.sheetPosition]),[['107',true,7],['107',true,7]]);
      await btn(nav,'志愿表').click();await btn(row(7,true),'已填专业2').waitFor();

@@ -419,20 +419,12 @@
         for(const control of host.querySelectorAll('input,button,select'))control.disabled=true;
       }
     }
-    const target=JSON.stringify([displayedTarget,profile]);
+    const target=JSON.stringify([owner,displayedTarget,profile]);
     if(recommendationState?.target!==target)recommendationState={target,filters:{}};
     const mode=routeInfo().query.get('view'),sheet=root.querySelector('.vs-sheet');
     const list=entries(plan),state=ui.sheet||={mode:'精简模式',expanded:new Set()};
     const restore=recommendationState.inSheet&&!sheet&&!recommendationState.place;
     recommendationState.inSheet=!!sheet;
-    if(sheet&&plan){
-      const scope=JSON.stringify([owner,displayedTarget]);
-      const saved=history.state?.voluntary;
-      if(!Object.keys(recommendationState.filters).length&&saved?.scope===scope){
-        recommendationState.filters=GaojiuVoluntary.restoreFilters(saved.filters);
-      }
-      history.replaceState({...history.state,voluntary:{scope,filters:recommendationState.filters}},'');
-    }
     const options=recommendationState,profileOK=validProfile(profile)&&!profileIssue(profile);
     const ready=profileOK&&GaojiuSimulation.ordinaryPreview(profile)&&GaojiuSimulation.grouped(profile.province,profile.track);
     let diagnose;
@@ -457,6 +449,20 @@
         options.filters=previous.filters;options.place=previous.place;
       }
     }
+    // The scope binds this entry to a profile snapshot, owner and sheet without
+    // copying the score, rank, or selection draft into browser history.
+    const filterScope=GaojiuVoluntary.filterScope(target);
+    function rememberFilters(){
+      if(!filterScope||options!==recommendationState||!tabs.isConnected||location.hash!==hash)return;
+      const filters=GaojiuVoluntary.restoreFilters(options.filters);
+      try{history.replaceState({...history.state,voluntary:{scope:filterScope,filters}},'');}
+      catch{/* Browsers may deny or rate-limit history updates. Keep the in-page state. */}
+    }
+    const saved=history.state?.voluntary;
+    if(saved?.scope===filterScope&&!Object.keys(options.filters).length){
+      Object.assign(options.filters,GaojiuVoluntary.restoreFilters(saved.filters));
+    }
+    rememberFilters();
     const context=canAdd||!plan?profile:GaojiuSimulation.sheetScope(plan);
     GaojiuVoluntary.tabs(tabs,{mode,context,list,place:options.place,
       cancel:()=>{delete options.place;render();},
@@ -494,6 +500,7 @@
       sheet:sheet?showSheet:undefined,bindDiagnosis:show=>{diagnose=show;},filters:recommendationState.filters,profile,canAdd,entries:canAdd?entries(plan):[],schools:data().schools,majors:data().majors,
       ranks:year=>facts().recommendationData(profile.province,year,['rank']),
       history:year=>facts().recommendationData(profile.province,year,['admission','plan','rank']),
+      persist:rememberFilters,
       load:(year=profile.year)=>facts().recommendationData(profile.province,year),
       manage:()=>{
         if(canAdd&&entries(plan).length){reviewList();return;}
@@ -546,7 +553,7 @@
         ui.planId=dest.id;delete options.place;
         if(sheet){state.focusKey=active?GaojiuSimulation.unitKey(active):'';state.message='志愿已保存';}
         const identity=JSON.stringify([dest.id,dest.province,dest.year,dest.createdAt]);
-        recommendationState.target=JSON.stringify([identity,profile]);
+        recommendationState.target=JSON.stringify([owner,identity,profile]);
         render();
         return '';
     }

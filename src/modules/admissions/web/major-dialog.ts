@@ -1,3 +1,4 @@
+import {professionalBand} from '../domain/band.ts';
 import {scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
@@ -10,7 +11,7 @@ export type PendingSelection={
 };
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
-  resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
+  preselect:boolean;resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
   score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
@@ -264,11 +265,16 @@ export function openMajorDialog(o:Options){
   function makeCard(item:Item){
     const p=item.plan,entry=o.asEntry(item),extra=majorFacts(p);
     const card=el('section','rec-major md-card'),main=el('div','md-main'),top=el('div','md-line');
-    const band=el('span','md-band',active.reference?'专项':item.band);
+    const band=el('span','md-band',active.reference?'专项':'组线 '+item.band);
     band.dataset.tier=active.reference?'专项':item.band;
     const name=button('md-name','',()=>showMajor(item,'专业详情'));
     name.append(el('strong','',p.majorName),glyph('right'));
     top.append(name);
+    if(!active.reference){
+      const level=professionalBand(o.score,o.reading(p,p.year));
+      const tag=el('span','md-tag md-major-tier',level==='待核'?'专业待核':'专业 '+level);
+      tag.dataset.tier=level;top.append(tag);
+    }
     const limits=extra.notice||o.warning(p);
     const tags=[item.kind==='中外合作办学'?'中外合作':'',...['色盲','色弱'].filter(tag=>limits?.includes(tag))].filter(Boolean);
     for(const text of tags)top.append(el('span','md-tag',text));
@@ -443,6 +449,8 @@ export function openMajorDialog(o:Options){
     adjust.value=o.resume.adjustment;search.value=o.resume.search;sort.value=o.resume.sort;
     notice.textContent='已恢复本页未保存的选择，请核对后保存。 '+notice.textContent;
     populate(true);
+  }else if(o.preselect&&!readonly&&scope.length===1&&limit>0&&scope[0]?.planId&&!initial.length){
+    slots=toggleSlot(slots,scope[0].planId,limit);touched=true;update();
   }
   loadYears();
 }

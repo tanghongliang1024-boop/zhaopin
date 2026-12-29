@@ -77,20 +77,7 @@ type TabsOptions={
   diagnose:()=>void|null;review:()=>void;
 };
 
-// Only serializable search parameters are restored for the current history entry.
-export function restoreFilters(value:unknown){
-  const filters:Record<string,unknown>={};
-  if(!value||typeof value!=='object')return filters;
-  const entries=value as Record<string,unknown>;
-  for(const k of ['query','city','major','kind','mode','band','region','discipline','owner','sort','job','anchor']){
-    const field=entries[k];
-    if(typeof field==='string')filters[k]=field;
-  }
-  for(const k of ['compare','excludeCoop'])if(typeof entries[k]==='boolean')filters[k]=entries[k];
-  const limit=entries.limit;
-  if(typeof limit==='number'&&Number.isSafeInteger(limit)&&limit>=6)filters.limit=limit;
-  return filters;
-}
+export {restoreFilters,filterScope} from './recommendation-state.ts';
 
 export function tabs(host:HTMLElement,o:TabsOptions){
   const {el,button,modal}=controls(host.ownerDocument);
