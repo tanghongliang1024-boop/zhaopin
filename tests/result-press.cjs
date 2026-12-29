@@ -40,7 +40,7 @@ async function expectHeading(cards,index){
 }
 
 // On the initial list these plans are adjacent. Priority moves 36 to #4 and
-// 37 out of the first 18. An already finished interaction keeps the old contract.
+// 37 out of the first 18. An open source stays readable until the user closes it.
 async function tabTo(page,target){
  // Use actual browser keyboard navigation for the final focus move.
  await target.focus();
@@ -164,12 +164,22 @@ async function sourceAtBoundary({page,touch,keyboard,sourceId,timing,release24,r
      assert.equal(await page.locator('.rec-results details[open]').count(),0);
      return;
    }
-   if(timing!=='opened'){
-     if(keyboard)await page.keyboard.press('Space');
-     else if(touch)await summary.tap();else await summary.click();
-     assert.deepEqual((await snap('closed')).clicks,[true,true]);
+   if(timing==='opened'){
+     await deliver();
+     const pending=await snap('reading');
+     assert.ok(pending.connected&&pending.state,'a late rank cannot evict a source after the completed click');
+     assert.deepEqual(pending.clicks,[true]);
+     assert.match(pending.text,/收起来源后按上年位次更新排序/);
+     assert.ok(await details.locator('p').first().evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       return r.height>0&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+     }),'the source paragraph remains readable while ranking is deferred');
+     await shot('reading');
    }
-   if(completed)await deliver();
+   if(keyboard)await page.keyboard.press('Space');
+   else if(touch)await summary.tap();else await summary.click();
+   assert.deepEqual((await snap('closed')).clicks,[true,true]);
+   if(timing==='closed')await deliver();
  }
  if(sourceId===37)await target.waitFor({state:'detached'});
  await order();

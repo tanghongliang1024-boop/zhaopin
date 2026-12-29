@@ -10,7 +10,7 @@ const selector='.rec-results > article.rec-card';
 const button=(root,name)=>root.getByRole('button',{name,exact:true});
 
 async function scenario(browser,width,mode,deep,late){
- const label=width+'-'+mode+(deep?'-all':late?'-late':'');
+ const label=width+'-'+mode+(deep?'-all':late==='both'?'-both':late?'-late':'');
  const touch=width<500;
  const ctx=await browser.newContext({viewport:{width,height:840},isMobile:touch,hasTouch:touch,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),trace=[],errors=[];
@@ -48,13 +48,28 @@ async function scenario(browser,width,mode,deep,late){
      await act(more);
      assert.equal(await first.getAttribute('data-plan'),rank37);
      const summary=first.locator('summary').filter({hasText:'查看计划与来源'});
-     await summary.focus();
-     await page.keyboard.down('Space');
-     assert.ok(await summary.evaluate(el=>el===document.activeElement&&el.matches(':active')));
+     const other=cards.nth(9),message='收起来源后按上年位次更新排序。';
+     if(late==='both'){
+       assert.equal(await other.getAttribute('data-plan'),'univ-4153010673-2026-18-39');
+       await act(other.locator('summary').filter({hasText:'查看计划与来源'}));
+       await act(summary);
+       assert.equal(await cards.locator('details[open]').count(),2);
+     }else{
+       await summary.focus();
+       await page.keyboard.down('Space');
+       assert.ok(await summary.evaluate(el=>el===document.activeElement&&el.matches(':active')));
+     }
      release();
      await page.locator('.rf-rank-status[data-state=done]').waitFor();
-     await page.keyboard.up('Space');
-     await first.locator('details[open]').filter({hasText:'收起来源后按上年位次更新排序'}).waitFor();
+     if(late==='both'){
+       assert.equal(await cards.locator('details[open]').count(),2,'both pending sources preserved');
+       assert.equal(await cards.getByText(message,{exact:true}).count(),2);
+       await act(other.locator('details[open] summary'));
+       await other.getByText(message,{exact:true}).waitFor({state:'detached'});
+       assert.equal(await cards.locator('details[open]').count(),1);
+       assert.equal(await first.getAttribute('data-plan'),rank37);
+     }else await page.keyboard.up('Space');
+     await first.locator('details[open]').filter({hasText:message}).waitFor();
    }
    if(mode==='专业'&&!late){
      await act(first.locator('summary').filter({hasText:'查看计划与来源'}));
@@ -187,7 +202,7 @@ async function scenario(browser,width,mode,deep,late){
  const browser=await chromium.launch({channel:'chrome'});
  if(dest)fs.mkdirSync(dest,{recursive:true});
  const deep=process.argv.includes('--deep');
- const cases=deep?[[1280,'专业']]:[[1280,'专业'],[375,'院校'],[375,'专业'],[1280,'院校'],[1280,'专业',true],[375,'专业',true]];
+ const cases=deep?[[1280,'专业']]:[[1280,'专业'],[375,'院校'],[375,'专业'],[1280,'院校'],[1280,'专业',true],[375,'专业',true],[1280,'专业','both'],[375,'专业','both']];
  try{
    for(const [w,mode,late=false] of cases){
      try{await scenario(browser,w,mode,deep,late)}
