@@ -132,7 +132,7 @@
     if(!result?.range)return;
     const note=rank.dataset.autoYear
       ?(scoreMode.value==='official'?'可手动输入实际位次。':'按同分末位估算。')
-      :(rank.value?'已手动填写位次。':'位次已清空。');
+      :!rank.value?'位次已清空。':rank.dataset.manual?'已手动填写位次。':'已保存位次。';
     output.textContent=result.year+' 年'+result.category+'同分位次 '+result.range.join('–')+' 名，'+note;
   }
   function subjectHint(form) {
@@ -608,6 +608,9 @@
       dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
       profile.querySelector('[data-exam-close]').onclick=close;
       if(!source.value.province && !ui.drafts.has(formKey(profile)))profile.elements.province.value='';
+      if(!ui.drafts.has(formKey(profile)) && source.value.manualRank===true && profile.elements.rank.value){
+        profile.elements.rank.dataset.manual='yes';
+      }
       subjectHint(profile);
       dialog.showModal();
       profileConflict(profile);
@@ -695,7 +698,11 @@
       // may become empty again after editing. Persist the current field in both cases.
       p.rank=autoYear && autoYear!==String(p.year)?'':submitted.rank;
       delete p.autoRankYear;
-      if(autoYear && p.rank && p.scoreMode==='estimate' && !art)p.autoRankYear=autoYear;
+      delete p.manualRank;
+      if(p.rank && !art){
+        if(autoYear && p.scoreMode==='estimate')p.autoRankYear=autoYear;
+        else if(form.elements.rank.dataset.manual)p.manualRank=true;
+      }
       if(!GaojiuSimulation.subjectMode(p.province,p.track))p.subjects=[];
       p.customize=event.submitter?.name==='custom' && GaojiuSimulation.ordinaryPreview(p);
       if(p.examType==='艺术类'){

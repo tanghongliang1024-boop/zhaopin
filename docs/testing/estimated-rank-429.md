@@ -98,3 +98,9 @@
 2026-12-29 10:54 UTC+8，独立审查人 rank429_review 针对 `430f0007ec8c` 复跑 51 个浏览器场景、22 个相关单测，并独立核对原表与代码。另构造 2029 届江西历史 599 分，自动 2203 名，用户填入 2188 或清空，页面仍提示按末位估算。测试只核对区间，未核对来源，整体暂缓。审查证据保留在 outputs/rank429-review/review-430f.md、430f/manual.png、430f/races.log，登记 [#244](https://github.com/tanghongliang1024-boop/zhaopin/issues/244)。
 
 11:01:39–51 Codex 在相同浏览器环境执行 `node tests/score-rank.cjs`（e60e38e1），9 场景中 7 通过，手填即时及等待中改值 2 失败。修正为依据当前控件状态重绘来源，保留区间。增加手填相同值、手动清空重绘、重开、跨请求、更改分数恢复自动对照。11:02:33–11:03:14 复跑差异 c6c15615，9/9、`node tests/exam-grade.cjs` 3/3、`node tests/exam-changes.cjs` 15/15、`node tests/recommend.cjs` 2/2、`node scripts/build/public-mirror.mjs --check` 952 文件、mobile 下 `npm.cmd run sync:android` 及 `npm.cmd test` 19/19；后两项浏览器回归运行时差异 299b545a 含 Capacitor 本地生成的依赖路径，已还原。无跳过。独立测试和整体审查须按新提交复审，旧 CI 不用作新提交发布资格。
+
+## 正式成绩及历史存档复审
+
+2026-12-29 11:04–11:08 UTC+8，rank429_review、rank429_dataqa 在 `9796b734124e` 复审 #244。原手填反例已修正，另发现重开正式成绩或 4.1.28 自动保存的估分位次时，因来源缺省被误判手动。两人分别用湖南物理 600 与江西历史 599 复现，并用旧提交的实际表单保存后升级重开。保留 outputs/rank429-review/review-9796.md 和 outputs/rank429-dataqa/audit-9796b734124e.md，另登记 [#246](https://github.com/tanghongliang1024-boop/zhaopin/issues/246)，再次暂缓。
+
+Codex 于 11:08:31–46 执行 `node tests/score-rank.cjs`，419bb80a 的正式与旧档两个反例失败，其余 9 场景通过。只对实际手填操作保留 manualRank，未标记的非空值显示“已保存位次”，保留原数值。11:09:05–46 的 e52d574a 和带本机临时同步路径的 f19775de，以上年级、跨页、推荐、镜像和 Android 同步检查均通过，位次套件 10 通过，1 个后续改分动作尝试在正式成绩中定位“预估分数”超时。校正为分别按“高考分数”“预估分数”的可访问名称精确定位，97e36fde 于 11:09:43–11:10:01 复测 11/11。上述命令和首次失败保留在 outputs/rank429/timeline、red-246、green-246、green-246b 日志。无跳过。

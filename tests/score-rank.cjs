@@ -90,7 +90,43 @@ async function run(browser,width,height,mode){
     for(const s of ['化学','生物'])await subject(s);
     await verify('18876',target,'完整科目');
     await shot('physics');
-    if(mode==='manual'){
+    if(mode==='official'||mode==='legacy'){
+      await field('year').selectOption('2026');
+      await verify('18876',target,'同年估分自动回填');
+      if(mode==='official'){
+        await modeTo('official');
+        await verify('18876',target,'正式成绩自动回填');
+        await save();await page.reload();await reopen();
+      }else{
+        // 4.1.28 stored plain scores with no way to tell automatic and typed ranks apart.
+        await page.evaluate(()=>{
+          const legacy={province:'湖南',year:'2026',score:'600',rank:'18876',subjects:['物理','化学','生物'],
+            examType:'普通类',batch:'本科批',track:'新高考选科',scoreMode:'estimate'};
+          GaojiuChoices.setItem('gaojiu:admissions-profile:1',JSON.stringify(legacy));
+        });
+        await page.reload();
+      }
+      await verify('18876',target,'正式成绩或无标记旧数据重新打开');
+      assert.doesNotMatch(await hint.innerText(),/已手动填写/,'无明确手填记录的位次不能称用户手填');
+      if(mode==='legacy'){
+        assert.match(await hint.innerText(),/已保存位次/);
+        await save();await reopen();
+        await verify('18876',target,'旧数据原样保存');
+        assert.match(await hint.innerText(),/已保存位次/);
+      }
+      await rank.clear();await rank.fill('18876');
+      await save();await page.reload();await reopen();
+      await verify('18876',target,'与自动值完全相同的手填也应保留来源');
+      assert.match(await hint.innerText(),/已手动填写/);
+      await form.getByRole('spinbutton',{name:mode==='official'?'高考分数':'预估分数',exact:true}).fill('601');
+      await verify('18383',/2026 年.*18383/,'编辑分数后恢复自动值');
+      await page.evaluate(()=>GaojiuAdmissions.render());
+      await verify('18383',/2026 年.*18383/,'自动状态重绘');
+      assert.doesNotMatch(await hint.innerText(),/已手动填写/);
+      await save();await reopen();
+      await verify('18383',/2026 年.*18383/,'换分后重新保存');
+      assert.doesNotMatch(await hint.innerText(),/已手动填写/);
+    }else if(mode==='manual'){
       await field('year').selectOption('2029');
       await field('province').selectOption('江西');
       await subject('历史');await score.fill('599');
@@ -243,8 +279,8 @@ async function run(browser,width,height,mode){
   }
 }
 (async()=>{
-  const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual']];
-  if(!site)cases.push([375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
+  const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual'],[320,640,'official']];
+  if(!site)cases.push([1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
   try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}
