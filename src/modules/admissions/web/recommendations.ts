@@ -1,3 +1,4 @@
+import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
 import {eolHistory} from '../adapters/eol-history.ts';
 import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {schoolLines} from '../adapters/school-lines.ts';
@@ -83,10 +84,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(pending)return pending;
       const query=o.history!(y).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
+        const hr=hrbeuHistory(result.items.map(item=>item.plan),Number(y));
         const eol=eolHistory(profile.province,Number(y));
         const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records,...eol.records,...college.records(Number(y))],
-          sources:[...data.sources,...extra.sources,...eol.sources,...college.sources]};
+        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...college.records(Number(y))],
+          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...college.sources]};
       }).catch(error=>{cached.delete(y);throw error});
       cached.set(y,query);
       return query;
