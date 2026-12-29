@@ -175,6 +175,10 @@ it('北理工 2024 可见筛选只给省份、科类与年份',()=>{
 it('浙理工同分时按专业名定位，不能假定原表行序稳定',()=>{
   const zstu=collegeObservations(jx).records(2026).filter(r=>r.schoolName==='浙江理工大学');
   expect(zstu.length).toBeGreaterThan(1);
+  expect(zstu.filter(r=>r.minScore===585).map(r=>r.sourceLocator)).toEqual(expect.arrayContaining([
+    expect.stringContaining('工业设计'),expect.stringContaining('生物科学类（生物技术、生物制药）')]));
+  for(const row of zstu)expect(row.sourceLocator?.replaceAll('（','(').replaceAll('）',')'))
+    .toContain(row.majorName!.replaceAll('（','(').replaceAll('）',')'));
   for(const row of zstu){
     expect(row.sourceLocator).not.toMatch(/第 *\d+ *条/);
     expect(row.sourceLocator).toContain('首轮最低分');
@@ -236,4 +240,27 @@ it('宁夏大学校区说明保留中卫校区第一学年与银川校区后三�
   expect(prior.score).toBeGreaterThan(0);
   expect(prior.comparisonNote).toContain('第一学年在中卫校区就读，后三个学年在银川校区就读');
   expect(prior.seats).toBeNull();
+});
+
+it('华工、兰大只按相同大类与班型参考旧年数据，不能赋给所含单专业或其他方向',()=>{
+  const data=collegeObservations(hn);
+  const past=(id:string,y:number)=>{
+    const plan=hn.find(r=>r.id===id)!;
+    return majorYear(plan,y,[...archiveRows(43,'plan',y),...archiveRows(43,'rank',y),...data.records(y)],ranks,18876,600);
+  };
+  expect(past('scut-hn-26-047',2025)).toMatchObject({score:639,rank:3975,gap:-14901,equivalent:645,delta:45,seats:null,
+    comparisonNote:expect.stringMatching(/专业类参考.*计算机类.*所含专业/)});
+  expect(past('scut-hn-26-047',2024)).toMatchObject({score:645,rank:2862,gap:-16014,equivalent:651,delta:51,seats:null});
+  expect(past('scut-hn-26-035',2025)).toMatchObject({score:635,comparisonNote:expect.stringContaining('理工交叉创新班')});
+  expect(past('scut-hn-26-040',2025)).toMatchObject({score:647,comparisonNote:expect.stringContaining('卓越人才班')});
+  expect(past('scut-hn-26-034',2025)).toMatchObject({score:633,comparisonNote:expect.stringContaining('双学位班')});
+  expect(past('hn26-near-lz-r43',2025)).toMatchObject({score:608,rank:12636,gap:-6240,equivalent:614,delta:14,seats:null,
+    comparisonNote:expect.stringContaining('含基地班')});
+  for(const id of ['hn26-near-lz-r3','scut-hn-26-033']){
+    expect(hn.find(r=>r.id===id)).toBeDefined();
+    expect(past(id,2025).score).toBeNull();
+  }
+  const group=hn.find(r=>r.id==='scut-hn-26-047')!;
+  expect(collegeObservations([{...group,majorName:'计算机科学与技术'}]).records(2025)).toEqual([]);
+  expect(data.records(2026).find(r=>r.referencePlanId===group.id)).toBeUndefined();
 });

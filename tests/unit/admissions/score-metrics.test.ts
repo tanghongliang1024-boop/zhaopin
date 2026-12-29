@@ -1,3 +1,4 @@
+import {shortSubject,subjectDescription} from '../../../src/modules/admissions/web/major-dialog';
 import {describe,expect,it} from 'vitest';
 import {majorYear} from '../../../src/modules/admissions/domain/major-selection.ts';
 import {recommend,type Fact} from '../../../src/modules/admissions/domain/simulation.ts';
@@ -141,4 +142,22 @@ it('2024 桂电 591 分的校方位次落在地方列却超出全国列，保留
   const read=(minRank:number)=>majorYear(g,2024,[{...g,year:2024,type:'admission',minScore:591,minRank},...origin],[point(602,456,17914)],18876,600);
   expect(read(17928)).toMatchObject({...nothing,score:591,rankConflict:true});
   expect(read(17826)).toMatchObject({score:591,rank:17826,equivalent:602,delta:2});
+});
+
+describe('投档卡片和专业弹窗按首选、再选显示选科条件',()=>{
+  for(const [category,subjectRequirements,short,long] of [
+    ['物理类','物理,化学(2门科目考生均须选考方可报考)','化','首选物理，再选化学'],
+    ['物理类','物理,化学(2门科目均须选考方可报考)','化','首选物理，再选化学'],
+    ['物理类','物理,化学,生物(3门科目考生均须选考方可报考)','化且生','首选物理，再选化学且生物'],
+    ['历史类','思想政治,历史(2门科目考生均须选考方可报考)','政','首选历史，再选思想政治'],
+    ['物理类','物理(1门科目考生必须选考方可报考)','不限','首选物理，再选不限'],
+    ['物理类','生物,地理(2门科目考生均须选考方可报考)','生且地','首选物理，再选生物且地理'],
+    ['物理类','物理+化学+生物','化且生','首选物理，再选化学且生物'],
+    ['物理类','物理+化学或生物','化或生','首选物理，再选化学或生物'],
+    ['物理类','选考条件待核','选考条件待核','首选物理，再选选考条件待核']
+  ] as const)it(subjectRequirements,()=>{
+    const row={...plan,category,subjectRequirements};
+    expect(shortSubject(row)).toBe(short);
+    expect(subjectDescription(row)).toBe(long);
+  });
 });

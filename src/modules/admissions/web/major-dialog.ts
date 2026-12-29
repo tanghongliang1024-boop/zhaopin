@@ -33,18 +33,24 @@ const iconPaths={
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
 }
+function remainingSubjects(p:Fact){
+  const first=p.category.slice(0,2),raw=p.subjectRequirements||'待核';
+  if(!['物理','历史'].includes(first))return raw;
+  if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(raw))return '不限';
+  if(first==='物理'&&['首选物理，再选化学','物化必选','物理,化学必选'].includes(raw))return '化学';
+  const value=raw.replace(/[(](?:[23]门科目(?:考生)?均须选考方可报考|1门科目考生必须选考方可报考)[)]$/,'');
+  const parts=value.split(/[+,]/);
+  if(parts.every(name=>['物理','历史','化学','生物','思想政治','政治','地理'].includes(name)))
+    return parts.filter(subject=>subject!==first).join('且')||'不限';
+  return raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
+}
 export function shortSubject(p:Fact){
-  const first=p.category.slice(0,2),req=p.subjectRequirements||'待核';
-  if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(req))return '不限';
-  return req.replace(/^首选(物理|历史)，再选/,'').replace(/^(物理|历史)[+,]/,'')
-    .replace('物化必选','化').replace('化学','化').replace('生物','生').replace('思想政治','政').replace('地理','地').replace('+','且');
+  return remainingSubjects(p).replace('化学','化').replace('生物','生')
+    .replace('思想政治','政').replace('政治','政').replace('地理','地');
 }
 export function subjectDescription(p:Fact){
   const first=p.category.slice(0,2);
-  const raw=p.subjectRequirements||'待核';
-  if(!['物理','历史'].includes(first))return raw;
-  const further=raw===first||raw===first+'+不限'?'不限':raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
-  return '首选'+first+'，再选'+further;
+  return (['物理','历史'].includes(first)?'首选'+first+'，再选':'')+remainingSubjects(p);
 }
 export function title(item:Item){
   const suffix=item.kind==='中外合作办学'?'中外合作':item.plan.admissionType?.includes('专项')?item.plan.admissionType.replace('计划',''):'';

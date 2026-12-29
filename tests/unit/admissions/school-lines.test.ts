@@ -1,7 +1,8 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {it,expect} from 'vitest';
-import {schoolLines} from '../../../src/modules/admissions/adapters/school-lines';
-import {scoreYear} from '../../../src/modules/admissions/domain/score-metrics';
+import {type Reference,schoolLines} from '../../../src/modules/admissions/adapters/school-lines';
+import {collegeObservations} from '../../../src/modules/admissions/adapters/college-observations';
+import {majorYear,scoreYear} from '../../../src/modules/admissions/domain/score-metrics';
 import type {Fact} from '../../../src/modules/admissions/domain/simulation';
 
 function table(province:number,year:number,type:string){
@@ -63,4 +64,88 @@ it('同省同科同类型的校方汇总可单独换算，只有平均分不能�
   const mining=jx.filter(r=>r.schoolName==='中国矿业大学');
   expect(mining.length).toBeGreaterThan(1);
   expect(schoolLines(mining)).toEqual([]);
+});
+
+it('东北林业组 E 三个专业只有一行，筛到生物技术时仍用同一组线，组 D 和组 F 独立',()=>{
+  const majors=hb.filter(p=>p.schoolName==='东北林业大学'&&p.admissionType==='中外合作办学');
+  const grouped=(plans:Fact[])=>schoolLines(plans).filter(r=>r.year===2026);
+  expect(grouped(majors)).toHaveLength(3);
+  const all=grouped(majors).find(r=>r.label.includes('组E'))!;
+  expect(all.minRank).toBe(29231);
+  expect(all.majorNames).toEqual(['计算机科学与技术(中外合作办学)（校本部）','生物技术(中外合作办学)','化学(中外合作办学)']);
+  const bio=majors.find(p=>p.majorName==='生物技术(中外合作办学)')!;
+  expect(grouped([bio])).toMatchObject([{minScore:591,minRank:29231,majorNames:['生物技术(中外合作办学)']}]);
+});
+
+it('同一校方范围同年不同分、位次或来源发生冲突时不择一，后续重复也不能解封',()=>{
+  const plan=pick('univ-4111010037-2026-14-1');
+  const a:Reference=[['北京物资学院','江西','物理类','普通类','univ-4111010037-2026-14','本科','',''],
+    '校方录取 · 物理类 普通类',2026,529,60572,'https://zs.bwu.edu.cn/static/front/bwu/basic/html_web/lnfs.html','汇总'];
+  expect(schoolLines([plan],[a,a])).toHaveLength(1);
+  const score:Reference=[...a],rank:Reference=[...a],url:Reference=[...a];
+  score[3]=530;rank[4]=60573;url[5]+='?v=2';
+  for(const other of [score,rank,url])expect(schoolLines([plan],[a,other,a])).toEqual([]);
+});
+it('北京农学院原表最低分录取位次须保留，不能只靠分段累计碰巧相等',()=>{
+  const plan=hb.find(p=>p.id==='univ-4111010020-2026-17-3')!;
+  expect(schoolLines([plan])).toMatchObject([{year:2025,minScore:464,minRank:118056}]);
+});
+it('北京语言大学不限组不能跨限政治或物化专业，物理类允许仅限首选物理的计划',()=>{
+  for(const n of [11,22,33])expect(schoolLines([pick('univ-4111010032-2026-14-'+n)])).toEqual([]);
+  for(const [n,score] of [[1,589],[31,553],[32,518]]){
+    const p=pick('univ-4111010032-2026-14-'+n);
+    expect(schoolLines([p])).toMatchObject([{year:2025,minScore:score,label:expect.stringContaining('不限组'),
+      sourceLocator:expect.stringContaining('不限组')}]);
+    for(const subjectRequirements of ['生物','','物理,化学(2门科目考生均须选考方可报考)'])
+      expect(schoolLines([{...p,subjectRequirements}])).toEqual([]);
+  }
+  expect(schoolLines([hb.find(p=>p.id==='univ-4111010032-2026-17-25')!]))
+    .toMatchObject([{minScore:516,label:expect.stringContaining('不限组')}]);
+});
+it('河北农大只限保定校区，东北林大本年和往年均限物化',()=>{
+  const bd=[...jx,...hb].filter(p=>p.schoolName==='河北农业大学'&&p.level==='major'&&p.campus==='保定校区');
+  expect(bd).toHaveLength(19);
+  for(const p of bd){
+    const lines=schoolLines([p]);
+    expect(lines).toHaveLength(2);
+    for(const row of lines){
+      expect(row.label).toContain('保定校区');
+      expect(row.sourceLocator).toContain('保定校区');
+    }
+    for(const campus of ['渤海校区',''])expect(schoolLines([{...p,campus}])).toEqual([]);
+  }
+  const forest=hb.filter(p=>p.schoolName==='东北林业大学'&&p.admissionType==='中外合作办学');
+  expect(schoolLines(forest).map(t=>t.year).sort()).toEqual([2024,2025,2026,2026,2026]);
+  expect(schoolLines(forest.map(p=>({...p,subjectRequirements:'不提科目要求'})))).toEqual([]);
+});
+
+it('北语江西物理普通类仅按同名同选科关联原表组，分组分数不混入专业最低分',()=>{
+  const ids=(ns:number[])=>ns.map(n=>pick('univ-4111010032-2026-14-'+n));
+  for(const [ns,group,score,rank] of [
+    [[2,3,5,7,9,13,14,15,18,19],'不限组',559,28888],
+    [[10,16],'思政组',558,29536],
+    [[6],'物化组',552,33664]
+  ] as const){
+    const requested=ids([...ns]);
+    const lines=schoolLines(requested);
+    expect(lines).toMatchObject([{label:'校方分组录取 · '+group,year:2025,minScore:score,minRank:rank}]);
+    expect(lines[0]?.majorNames.slice().sort()).toEqual(requested.map(p=>p.majorName).sort());
+    for(const p of requested){
+      expect(schoolLines([p])).toMatchObject([{label:'校方分组录取 · '+group,majorNames:[p.majorName]}]);
+      for(const patch of [{majorName:'未核实专业'},{subjectRequirements:'生物'},{campus:'未核实校区'}])
+        expect(schoolLines([{...p,...patch}])).toEqual([]);
+    }
+  }
+  expect(schoolLines(ids([21,23,24,25,28,30]))).toEqual([]);
+});
+
+it('海南热带海洋 2024 江西历史中外，组别统计 496 不替代旅游管理 502',()=>{
+  const tourism=pick('univ-4146011100-2026-14-46'),marketing=pick('univ-4146011100-2026-14-47');
+  const plans=[tourism,marketing];
+  const obs=collegeObservations(plans).records(2024);
+  expect(obs).toHaveLength(2);
+  for(const [plan,score,rank,equivalent] of [[tourism,502,30593,509],[marketing,496,33842,503]] as const)
+    expect(majorYear(plan,2024,[...obs,...table(36,2024,'rank')],table(36,2026,'rank'),2100,600))
+      .toMatchObject({score,rank,equivalent});
+  expect(schoolLines(plans).filter(r=>r.year===2024)).toMatchObject([{minScore:496,minRank:33842}]);
 });

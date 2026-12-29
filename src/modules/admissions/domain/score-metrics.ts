@@ -160,7 +160,11 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
   const scores=rows.filter(r=>r.type==='admission');
   const plans=rows.filter(r=>r.type==='plan');
   const observation=scores.length===1?scores[0]:undefined;
-  const note=year<plan.year&&observation?.referencePlanId?changeOfPlan(plan,year,history):undefined;
+  const historic=year<plan.year&&observation?.referencePlanId;
+  const previous=historic&&observation?.previousCategoryName;
+  const category=previous?(previous.includes('双学位班')?'双学位项目参考。':'专业类参考。')+
+    year+' 年校方原名为“'+previous+'”，所含专业或培养方案可能变化。':'';
+  const note=[category,historic&&changeOfPlan(plan,year,history)].filter(Boolean).join(' ');
   const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
   const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
   return note?{...result,comparisonNote:note}:result;

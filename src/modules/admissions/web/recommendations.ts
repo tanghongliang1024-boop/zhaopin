@@ -166,7 +166,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       for(const [label,list] of labels){
         const part=node('section','','rec-school-line rec-years');
         const heading=node('div','','rec-school-title');
-        const subject=label.startsWith('校方分组')?list[0]?.sourceLocator?.split(' · ').at(-1):'';
+        const subject=list[0]?.majorNames.join('、');
         heading.append(node('strong',label+(subject?' · '+subject:'')));
         part.append(heading);
         for(const line of list){
