@@ -90,7 +90,32 @@ async function run(browser,width,height,mode){
     for(const s of ['化学','生物'])await subject(s);
     await verify('18876',target,'完整科目');
     await shot('physics');
-    if(mode==='integrity'){
+    if(mode==='manual'){
+      await field('year').selectOption('2029');
+      await field('province').selectOption('江西');
+      await subject('历史');await score.fill('599');
+      const range=/2026 年历史类同分位次 2101–2203/;
+      await verify('2203',range,'高一江西历史');
+      assert.match(await hint.innerText(),/按同分末位估算/);
+      for(const value of ['2188','','2203','2188']){
+        await rank.fill(value);
+        assert.equal(await rank.inputValue(),value);
+        assert.match(await hint.innerText(),range);
+        assert.match(await hint.innerText(),value?/已手动填写/:/已清空/);
+        assert.doesNotMatch(await hint.innerText(),/按同分末位估算/);
+        await shot('manual-'+(value||'clear'));
+      }
+      await save();await reopen();
+      await verify('2188',range,'江西历史保存后手填');
+      assert.match(await hint.innerText(),/已手动填写/);
+      await rank.clear();
+      await page.evaluate(()=>GaojiuAdmissions.render());
+      await verify('',range,'手填清空后重绘');
+      assert.match(await hint.innerText(),/已清空/);
+      await score.fill('600');
+      await verify('2100',/2026 年.*2010.*2100/,'更改分数后恢复自动');
+      assert.match(await hint.innerText(),/按同分末位估算/);
+    }else if(mode==='integrity'){
       await field('year').selectOption('2026');
       await verify('18876',target,'同年估分');
       await save();
@@ -149,12 +174,15 @@ async function run(browser,width,height,mode){
       await verify('18383',/2026 年.*18383/,'前一分数迟到');
       await hold();await submitScore('600');await rank.fill('18400');await release();
       await verify('18400',target,'等待中手填');
+      assert.match(await hint.innerText(),/已手动填写/,'等待中手填来源');
       await page.evaluate(()=>GaojiuAdmissions.render());
       await verify('18400',target,'重绘保留手填');
+      assert.match(await hint.innerText(),/已手动填写/,'重绘保留手填来源');
       await save();
       assert.equal((await profile()).rank,'18400');
       await reopen();
       await verify('18400',target,'手填保存再编辑');
+      assert.match(await hint.innerText(),/已手动填写/,'手填保存再编辑来源');
       await hold();await submitScore('601');await save();await release();
       assert.equal((await profile()).rank,'');
       await reopen();
@@ -215,7 +243,7 @@ async function run(browser,width,height,mode){
   }
 }
 (async()=>{
-  const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup']];
+  const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual']];
   if(!site)cases.push([375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];

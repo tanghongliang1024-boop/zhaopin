@@ -92,3 +92,9 @@
 10:47–10:51，[学校检查](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536939)、[常规发布](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536820)、[完整发布](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435567701) 均在旧缓存标记断言失败，后续步骤未执行。[Android API 35](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52435536835) 原生选 2029 届，WebView 注入合成选科和分数，确认 2026 年同分区间和 18876 在保存前后正确，表内实际位次为空。设备流程通过不替代签名安装包升级检查。
 
 [问题 #243](https://github.com/tanghongliang1024-boop/zhaopin/issues/243) 10:50:00 Codex 执行 `node node_modules/vitest/vitest.mjs run tests/unit/site-tables.test.ts`，首轮 8 通过、1 失败。旧读表脚本标记 hn425-1 已更新到 429，测试仍期待旧标记。仅更新该精确期望，保持 HTML 还原等值和错误输入的断言。差异 f722d5f6，10:50:01–02 同命令 9/9。10:50:06–48 `npm.cmd run test:unit` 完整 120 文件、3,677 项通过。运行生成的本机性能计时留在本地，无产品行为变更。本次修正不改变任何网页或 APK 源码，仍在新提交重跑 CI。
+
+## 独立复查发现手填提示问题
+
+2026-12-29 10:54 UTC+8，独立审查人 rank429_review 针对 `430f0007ec8c` 复跑 51 个浏览器场景、22 个相关单测，并独立核对原表与代码。另构造 2029 届江西历史 599 分，自动 2203 名，用户填入 2188 或清空，页面仍提示按末位估算。测试只核对区间，未核对来源，整体暂缓。审查证据保留在 outputs/rank429-review/review-430f.md、430f/manual.png、430f/races.log，登记 [#244](https://github.com/tanghongliang1024-boop/zhaopin/issues/244)。
+
+11:01:39–51 Codex 在相同浏览器环境执行 `node tests/score-rank.cjs`（e60e38e1），9 场景中 7 通过，手填即时及等待中改值 2 失败。修正为依据当前控件状态重绘来源，保留区间。增加手填相同值、手动清空重绘、重开、跨请求、更改分数恢复自动对照。11:02:33–11:03:14 复跑差异 c6c15615，9/9、`node tests/exam-grade.cjs` 3/3、`node tests/exam-changes.cjs` 15/15、`node tests/recommend.cjs` 2/2、`node scripts/build/public-mirror.mjs --check` 952 文件、mobile 下 `npm.cmd run sync:android` 及 `npm.cmd test` 19/19；后两项浏览器回归运行时差异 299b545a 含 Capacitor 本地生成的依赖路径，已还原。无跳过。独立测试和整体审查须按新提交复审，旧 CI 不用作新提交发布资格。

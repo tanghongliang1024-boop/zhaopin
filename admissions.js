@@ -126,6 +126,15 @@
     if(provinces.includes(profile.province))params.set('province',profile.province);
     return '<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><p class="ad-eyebrow">'+esc(m.levelLabel)+' · '+esc(m.category||'专业')+' · '+esc(m.code)+'</p><div class="ad-card-head"><h2>'+esc(m.name)+'</h2>'+favoriteButton('majors',m.id)+'</div><p>'+esc(m.description)+'</p>'+source(m)+'<button class="ad-secondary" data-ad-major="'+esc(m.id)+'" type="button">加入意向草稿</button></section><section class="ad-panel"><h2>在真实招聘中了解专业要求</h2><p class="ad-muted">查看近期央国企公告中出现的相关岗位，逐项核对实际专业、学历和工作地要求。</p><div class="ad-actions">'+words.slice(0,5).map(w=>'<a class="ad-primary" href="#positions?major='+encodeURIComponent(w)+'">'+esc(w)+'相关岗位</a>').join('')+'</div><p class="ad-source">关键词查询用于探索职业方向。能否报考以具体岗位公告为准，近期岗位不代表未来招聘承诺。</p></section><section class="ad-panel"><h2>哪些院校开设及如何招生</h2><p class="ad-muted">按生源省份查询已收录年份的招生计划。有大类记录时，可分别查看“专业单列”和“大类包含”。大类名额由多个专业共享，具体分流以学校规定为准。</p>'+link('/data?'+params,'查询目标院校','ad-secondary')+'</section></div>'+aside()+'</div>';
   }
+  function describeRank(form){
+    const output=form.querySelector('.exam-range'),{rank,scoreMode}=form.elements;
+    const result=output.lookup;
+    if(!result?.range)return;
+    const note=rank.dataset.autoYear
+      ?(scoreMode.value==='official'?'可手动输入实际位次。':'按同分末位估算。')
+      :(rank.value?'已手动填写位次。':'位次已清空。');
+    output.textContent=result.year+' 年'+result.category+'同分位次 '+result.range.join('–')+' 名，'+note;
+  }
   function subjectHint(form) {
     const {province,track}=form.elements;
     const mode=GaojiuSimulation.subjectMode(province.value,track.value);
@@ -170,6 +179,7 @@
     const candidate={province:province.value,track:track.value,year:year.value,subjects:selected,
       score:score.value,scoreMode:fields.scoreMode.value,examType:fields.examType.value};
     const request=output.request=Symbol();
+    output.lookup=null;
     output.textContent=province.value&&!grouped?'当前地区或选科方式暂未收录对应位次，可手动输入。':'选择首选科目并输入分数，查看对应位次。';
     if(!art && grouped && score.value && selected.some(s=>s==='物理'||s==='历史') && facts()){
       output.textContent='正在查询位次…';
@@ -181,9 +191,9 @@
           rank.dataset.autoYear=result.year;
           if(ui.drafts.has(formKey(form)))captureDraft(form);
         }
-        const source=result?result.year+' 年'+result.category:'';
-        output.textContent=range?source+'同分位次 '+range.join('–')+' 名，'+(candidate.scoreMode==='official'?'可手动输入实际位次。':'按同分末位估算。'):
-          source+'未收录对应分数的精确位次，可手动输入。';
+        output.lookup=result;
+        if(range)describeRank(form);
+        else output.textContent=(result?result.year+' 年'+result.category:'')+'未收录对应分数的精确位次，可手动输入。';
       }).catch(()=>{if(output.isConnected && output.request===request)output.textContent='位次查询失败，可手动输入。';});
     }
     hint.hidden=!mode || !GaojiuSimulation.subjectError(province.value,track.value,selected);
@@ -782,6 +792,7 @@
       if(form.id==='ad-profile-form' && el.name==='rank'){
         delete el.dataset.autoYear;
         el.dataset.manual='yes';
+        describeRank(form);
       }
       if(form.id==='ad-profile-form' && ['score','province','year','track','subjects','examType','culture','artScore','batch','scoreMode'].includes(el.name)){
         if(el.name==='subjects' && el.checked && GaojiuSimulation.subjectMode(form.elements.province.value,form.elements.track.value)==='3+1+2'){
