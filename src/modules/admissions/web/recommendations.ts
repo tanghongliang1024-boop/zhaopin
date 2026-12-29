@@ -264,13 +264,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return block;
     }
     function popup(title:string){
+      const origin=doc.activeElement;
       const box=doc.createElement('dialog');
       box.className='rec-popup';
       box.setAttribute('aria-label',title);
       const close=button('关闭',()=>box.close());
       const head=node('header');head.append(node('h3',title),close);
       box.append(head);host.append(box);
-      box.addEventListener('close',()=>box.remove(),{once:true});
+      box.addEventListener('close',()=>{
+        box.remove();
+        if(origin instanceof HTMLElement&&origin.matches('.rec-major button')&&
+            (doc.activeElement===doc.body||doc.activeElement===origin))restoreResultFocus(origin);
+      },{once:true});
       box.showModal();
       return box;
     }
@@ -437,7 +442,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     let {mode='院校',band='全部',limit=6}=filters;
     const tabs=node('div','','rec-tabs rec-bands'),tools=node('div','','rf-tools');
     const count=node('p','','rec-total'),list=node('div','','rec-results'),status=node('div','','rf-rank-status');
-    count.setAttribute('aria-live','polite');status.setAttribute('role','status');
+    count.setAttribute('aria-live','polite');status.setAttribute('role','status');status.tabIndex=-1;
     const facts=new Map<Item,Facets>(),codes=new Map<Item,string>();
     const knownSchools=new Map<string,Directory & ReturnType<typeof resolveSchool>>();
     function school(i:Item){
@@ -627,6 +632,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,preselect,
+        ...(list.contains(trigger)?{restoreFocus:()=>restoreResultFocus(trigger)}:{}),
         suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
         reading,roundNote,
         readonly:readOnlyReason,
@@ -652,8 +658,16 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         school,major,warning:admissionWarning,proof:planProof,historyButton,history:o.history?loadHistory:undefined,popup,
         compare:item=>item.trend?compareYears(item.trend):null,signal});
     }
+    function priorLine(item:Item){
+      const rank=previous(item);
+      return node('p',rank?'上年位次 '+rank+' 名 · '+(rankPriority(myRank,rank)===0?'本人位次达到上年参考线':'本人位次低于上年参考线'):'上年位次待核','rec-basis');
+    }
+    function caption(item:Item){
+      const code=item.plan.groupCode,referenceCode=links.get(item.plan)?.line.groupCode;
+      return groupTitle(item)+(code?' ['+code+' 组]':referenceCode?
+        ' [参考 '+referenceCode+' 组]':' · 未列组号，逐项核验');
+    }
     function card(rows:Item[],pool:Item[]){
-
       const first=rows[0]!;
       const {plan,line}=first;
       const info=school(first);
@@ -663,18 +677,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       badge.dataset.tier=level;
       badge.title=(mode==='专业'?'专业':'专业组')+'演练分档 · '+level;
       const referenceCode=links.get(plan)?.line.groupCode;
-      const title=node('h3',groupTitle(first)+(plan.groupCode?' ['+plan.groupCode+' 组]':referenceCode?
-        ' [参考 '+referenceCode+' 组]':' · 未列组号，逐项核验'));
+      const title=node('h3',caption(first));
       title.prepend(badge);
       const meta=[info?.province,info?.city,info?.category,info?.ownership,...(info?.features||[]),info?.supervisor,plan.batch,first.kind,
         first.kind==='中外合作办学'?'请核对学费、外语及培养地点':''].filter(Boolean);
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       if(referenceCode)el.append(node('p',(referenceCode==='Y02'?'艺术专业（不组织专业考试） · ':'')+
         '按辅助表对照省首投线，校方未列省组号。仅供参考，不参与组线分档。','rec-basis'));
-      if(filters.sort===prior&&status.dataset.state==='done'){
-        const rank=previous(first);
-        el.append(node('p',rank?'上年位次 '+rank+' 名 · '+(rankPriority(myRank,rank)===0?'本人位次达到上年参考线':'本人位次低于上年参考线'):'上年位次待核','rec-basis'));
-      }
+      if(filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
@@ -781,13 +791,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='专业'&&!historyRows){
         if(!o.history){status.textContent='当前没有上年专业资料，保留原顺序。';return}
         if(historyState==='error'){
-          status.dataset.state='error';status.append('上年资料暂不可用，保留原顺序。',button('重新读取',()=>{historyState='idle';draw()}));return;
+          status.dataset.state='error';
+          status.append('上年资料暂不可用，保留原顺序。',button('重新读取',()=>{
+            historyState='idle';
+            draw();
+            focusVisible(status);
+          }));
+          return;
         }
         status.dataset.state='loading';status.textContent='正在核对上年专业位次…';
         if(historyState==='loading')return;
         historyState='loading';
         function refresh(){
-          if(!signal.aborted&&list.isConnected&&filters.sort===prior&&mode==='专业')draw();
+          if(signal.aborted||!list.isConnected||filters.sort!==prior||mode!=='专业')return;
+          if(historyState==='error')priority();
+          else draw(true);
+          if(doc.activeElement===status)focusVisible(status);
         }
         loadHistory(String(Number(year)-1)).then(data=>{
           historyState='ready';historyRows=data.records;refresh();
@@ -829,13 +848,42 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       tabs.append(control);
       return {value,control};
     });
-    function draw(){
+    // A delayed rank lookup changes only order and the previous-rank line. Reuse
+    // cards by Item identity within this packet, never by school name or list index.
+    let visible=new Map<Item,HTMLElement>();
+    function restoreResultFocus(origin:HTMLElement){
+      if(signal.aborted||!count.isConnected)return;
+      focusVisible(list.contains(origin)?origin:count);
+    }
+    function focusVisible(target:HTMLElement){
+      target.focus({preventScroll:true});
+      if(doc.activeElement!==target)return;
+      const r=target.getBoundingClientRect();
+      if([r.top+3,r.bottom-3].some(y=>!target.contains(doc.elementFromPoint(r.left+r.width/2,y)))){
+        target.scrollIntoView({block:'center',behavior:'instant'});
+      }
+    }
+    const more=button('显示更多',()=>{
+      const start=limit;
+      limit+=12;
+      draw();
+      // A save notice may precede the cards, so count recommendation rows only.
+      const heading=list.querySelectorAll<HTMLElement>(':scope > .rec-card > h3')[start];
+      if(heading){
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'center',behavior:'instant'});
+      }
+    });
+    function draw(reorder=false){
       Object.assign(filters,{mode,band,limit});
-      refreshToolbar();priority();
+      if(!reorder)refreshToolbar();
+      priority();
       compare.setAttribute('aria-pressed',String(!!filters.compare));
       const scope=scopeOf(filters),query=queryOf(filters);
       const pool=items.filter(i=>(!filters.compare||!comparable||i.trend)&&
         allows(facts.get(i)!,filters.criteria||{})&&matchesSearch(i.plan,scope,query,{
+          ...(query&&scope==='院校'?{schoolTitle:groupTitle(i),caption:caption(i)}:{}),
           schoolCode:i.line?.schoolCode||'',groupCode:i.line?.groupCode||'',majorCode:codes.get(i)||''
         }));
       const labels:Record<string,string>={'冲':'冲击','稳':'稳妥','保':'保底','全部':'全部'+mode};
@@ -858,7 +906,16 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const focused=!!active&&notice?.contains(active);
       const previousBounds=notice?.getBoundingClientRect();
       const wasVisible=!!previousBounds&&previousBounds.bottom>0&&previousBounds.top<doc.defaultView!.innerHeight;
-      list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
+      const keep=reorder&&!focused&&active instanceof HTMLElement&&list.contains(active)?active:null;
+      const next=new Map<Item,HTMLElement>();
+      for(const rows of cards.slice(0,limit)){
+        const item=rows[0]!;
+        const existing=reorder?visible.get(item):undefined;
+        if(existing)existing.querySelector(':scope > .rec-meta')!.after(priorLine(item));
+        next.set(item,existing??card(rows,pool));
+      }
+      visible=next;
+      list.replaceChildren(...visible.values());
       if(filters.returnTo){
         filters.anchor=filters.returnTo;
         notice=node('div',filters.feedback||'已保存','rec-saved');
@@ -873,18 +930,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
         if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
       }
-      if(cards.length>limit)list.append(button('显示更多',()=>{
-        const start=limit;
-        limit+=12;
-        draw();
-        // A save notice may precede the cards, so count recommendation rows only.
-        const heading=list.querySelectorAll<HTMLElement>(':scope > .rec-card > h3')[start];
-        if(heading){
-          heading.tabIndex=-1;
-          heading.focus({preventScroll:true});
-          heading.scrollIntoView({block:'center',behavior:'instant'});
-        }
-      }));
+      if(cards.length>limit)list.append(more);
+      if(keep)restoreResultFocus(keep);
       if(!reference)o.persist?.();
     }
     const byGroup=new Map<Item,Item[]>();

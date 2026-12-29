@@ -47,7 +47,9 @@ async function run(browser,width,test,fn){
    await page.addInitScript(({base,p})=>{if(!location.href.startsWith(base))return;
      const k='gaojiu:admissions-profile:1';if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(p));
    },{base,p:{...profile,...patch}});
-   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});await ready();
+   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
+   if(patch.year&&patch.year!=='2026')await btn(host,'查看 2026 年历史演练').click();
+   await ready();
  };
  const total=host.locator('.rec-total'),picker=role(page,'dialog','可填专业');
  try{
@@ -57,7 +59,141 @@ async function run(browser,width,test,fn){
  }catch(err){await shot('failed').catch(()=>{});console.error('FAIL',width,test,err.message,errors);throw err}
  finally{await ctx.close()}
 }
+// Hold a real shard until focus has moved. Synthetic visitors only, no production writes.
+async function delayedRanking({page,host,cards,mode,field,visit,shot,picker,total},which){
+ await visit();
+ let release,held=0;
+ const gate=new Promise(resolve=>{release=resolve});
+ await page.route('**/province-43-admission-2025-01.json*',async route=>{
+   held++;await gate;await route.fallback();
+ });
+ const focused=locator=>locator.evaluate(el=>document.activeElement===el);
+ const verify=async target=>{
+   assert.equal(await target.count(),1,'返回位置唯一');
+   assert.ok(await focused(target),'上年位次返回后焦点正确 '+which);
+   assert.ok(await target.evaluate(el=>{
+     const r=el.getBoundingClientRect();
+     return [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+   }),'定位控件没有被固定导航遮住 '+which);
+ };
+ try{
+   await mode('专业');
+   await select(host,'排序').selectOption('优先去年同位次可录取');
+   await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
+   const more=btn(host,'显示更多');
+   await more.focus();await page.keyboard.press('Enter');
+   assert.equal(await cards.count(),18);
+   const displaced=which.startsWith('Displaced');
+   const index=displaced?7:6;
+   const first=cards.nth(index),id=await first.getAttribute('data-plan');
+   assert.equal(id,displaced?'univ-4153010673-2026-18-37':'univ-4153010673-2026-18-36','云南大学相邻专业计划');
+   if(which==='Heading')assert.ok(await focused(first.locator('h3')));
+   if(which==='Source'||which==='Displaced'){
+     await first.locator('summary').focus();
+     await page.keyboard.press('Enter');
+     assert.equal(await first.locator('details[open]').count(),1);
+   }
+   if(which==='Other')await host.locator('[data-band="稳"]').focus();
+   if(which==='Search')await field.focus();
+   if(which==='More')await more.focus();
+   if(['Add','Dialog','DisplacedDialog'].includes(which)){
+     const add=first.locator('.rf-add');assert.ok(await add.isEnabled());
+     await add.focus();
+     if(which!=='Add'){
+       await page.keyboard.press('Enter');await picker.waitFor();
+     }
+   }
+   if(which==='History'){
+     await click(first,'历年录取');await role(page,'dialog','历年录取').waitFor();
+   }
+   assert.ok(held>0,'2025 省录取分片确实被拦截');
+   await shot('waiting');
+   release();
+   await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+   const same=host.locator('.rec-card[data-plan="'+id+'"]');
+   if(displaced)assert.equal(await same.count(),0,'重排后原专业已经离开加载范围');
+   else {
+     assert.equal(await same.count(),1,'仍在本页的原计划');
+     assert.notEqual(await cards.nth(index).getAttribute('data-plan'),id,'确实发生重排');
+   }
+   if(which.endsWith('Dialog')){
+     assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'重排不能关闭弹窗或从弹窗夺走焦点');
+     await page.keyboard.press('Escape');await click(role(page,'dialog','提示'),'取消');
+     await picker.waitFor({state:'detached'});
+     assert.equal(await host.locator('.rec-saved').count(),0);
+   }
+   if(which==='History'){
+     const history=role(page,'dialog','历年录取');
+     assert.ok(await history.evaluate(el=>el.contains(document.activeElement)));
+     await click(history,'关闭');await history.waitFor({state:'detached'});
+   }
+   await shot('done');
+   if(displaced)await verify(total);
+   else if(which==='Source'){
+     await verify(same.locator('details[open] summary'));
+   }else if(which==='Heading'){
+     await verify(same.locator('h3'));
+     await page.keyboard.press('Tab');
+     assert.ok(await same.evaluate(el=>el.contains(document.activeElement)),'下一项还在该专业');
+   }else if(which==='More')await verify(more);
+   else if(which==='History')await verify(btn(same,'历年录取'));
+   else if(which==='Other')assert.ok(await focused(host.locator('[data-band="稳"]')));
+   else if(which==='Search')assert.ok(await focused(field));
+   else await verify(same.locator('.rf-add'));
+ }finally{release()}
+}
+async function retryPriority({page,host,visit,mode,cards,shot,field},leave){
+   await visit();
+   let release,again,tries=0;
+   const retryGate=new Promise(resolve=>{again=resolve});
+   const gate=new Promise(resolve=>{release=resolve});
+   await page.route('**/province-43-admission-2025-01.json*',async route=>{
+     tries++;
+     if(tries===1){
+       await gate;
+       return route.abort('failed');
+     }
+     await retryGate;return route.fallback();
+   });
+   try{
+     await mode('专业');
+     await select(host,'排序').selectOption('优先去年同位次可录取');
+     const status=host.locator('.rf-rank-status');
+     await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
+     const initial=await cards.evaluateAll(nodes=>nodes.map(el=>el.dataset.plan));
+     assert.equal(initial.length,6);
+     release();
+     const retry=btn(status,'重新读取');
+     await retry.waitFor();await has(status,/暂不可用.*保留原顺序/);
+     assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(el=>el.dataset.plan)),initial);
+     await shot('error');
+     await retry.focus();await page.keyboard.press('Enter');
+     await host.locator('.rf-rank-status[data-state="loading"]').waitFor();
+     if(leave)await field.focus();
+     again();
+     await host.locator('.rf-rank-status[data-state="done"]').waitFor();
+     await has(cards.first(),/上年位次/);
+     assert.equal(tries,2,'失败后只重试一次并共用相同读取');
+     assert.equal(await retry.count(),0);
+     assert.equal(await host.getByRole('button',{name:'2025 年重试'}).count(),0);
+     await shot('recovered');
+     if(leave)assert.ok(await field.evaluate(el=>el===document.activeElement),'等待重试期间进入搜索框，恢复后不夺焦点');
+     else{
+       assert.ok(await status.evaluate(e=>e===document.activeElement),'键盘重试后焦点应留在排序结果提示');
+       assert.ok(await status.evaluate(el=>{
+         const r=el.getBoundingClientRect();
+         return [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+       }),'状态文字可见');
+       await page.keyboard.press('Tab');
+       assert.ok(await host.evaluate(el=>el.contains(document.activeElement)),'继续浏览结果');
+     }
+   }finally{release();again()}
+}
 const cases={
+ rankRetry:env=>retryPriority(env,false),
+ rankRetryAway:env=>retryPriority(env,true),
+ ...Object.fromEntries(['Heading','Source','Add','Dialog','History','Displaced','Other','More','DisplacedDialog','Search']
+   .map(which=>['late'+which,env=>delayedRanking(env,which)])),
  async restriction({host,field,visit,mode,open,accept,cards,shot}){
   await visit();await mode('专业');await select(host,'搜索范围').selectOption('院校');
   await field.fill('武汉大学 213');
@@ -257,6 +393,36 @@ const cases={
    await has(page.locator('.vs-sheet'),/武汉大学/);await page.goBack();await ready();assert.equal(await field.inputValue(),query);
   }
   await page.reload({waitUntil:'domcontentloaded'});await ready();assert.equal(await field.inputValue(),'大数据管理与应用');assert.equal((await entries()).length,2);
+ },
+ async title({page,host,cards,visit,q,shot,picker}){
+   await visit();
+   await q('武汉大学中外合作');
+   assert.ok(await cards.count()>0,'可搜到带中外合作后缀的可见校名');
+   for(const heading of await cards.locator('h3').allInnerTexts())assert.match(heading,/武汉大学中外合作/);
+   await q('武汉大学中外合作 [213 组]');
+   assert.equal(await cards.count(),1);
+   const label=await cards.locator('h3').innerText();
+   assert.match(label,/武汉大学中外合作 \[213 组\]/);
+   await q(label);
+   assert.equal(await cards.count(),1,'含分档文字的整行复制');
+   await shot('group');
+   await cards.locator('.rec-expand').click();await picker.waitFor();
+   await has(picker,/武汉大学中外合作/);
+   await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
+   await q('武汉大学中外合作 [107 组]');assert.equal(await cards.count(),0);
+   await q('武汉大学 [107 组]');assert.equal(await cards.count(),1);
+   await select(host,'搜索范围').selectOption('专业');
+   await q('武汉大学中外合作');assert.equal(await cards.count(),0);
+ },
+ async titleHistory({host,cards,visit,q,page,shot}){
+   await visit({province:'湖北',year:'2027',rank:'',subjects:['物理','化学','思想政治']});
+   await q('武汉大学中外合作');
+   assert.ok(await cards.count()>0,'湖北历史演练可按展示校名搜索');
+   for(const title of await cards.locator('h3').allInnerTexts())assert.match(title,/武汉大学中外合作/);
+   await cards.first().locator('.rec-expand').click();
+   const box=role(page,'dialog','查看专业');await box.waitFor();
+   assert.ok(await btn(box,'保存志愿').isDisabled());
+   await shot('hubei-read-only');
  },
  async search({page,host,field,cards,find,visit,q,mode,ready,shot}){
   await visit();await q('4201 213');assert.equal(await find('武汉大学','213').count(),1,'院校代码加专业组');

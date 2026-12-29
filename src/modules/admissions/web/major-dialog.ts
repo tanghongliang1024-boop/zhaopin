@@ -12,6 +12,7 @@ export type PendingSelection={
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
   preselect:boolean;resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
+  restoreFocus?:()=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
   score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
@@ -197,7 +198,11 @@ export function openMajorDialog(o:Options){
     }
     clear();
   }
-  function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
+  function leave(){
+    clear();
+    if(o.restoreFocus)o.restoreFocus();
+    else if(trigger.isConnected)trigger.focus({preventScroll:true});
+  }
   function submit(event:MouseEvent){
     if(save.disabled||saving||signal.aborted)return;
     const adjustment=adjustLabel.hidden?original:adjust.value as Adjustment;

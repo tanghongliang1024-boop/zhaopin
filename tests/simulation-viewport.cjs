@@ -6,7 +6,7 @@ const {VIEW_SITE:site,VIEW_EVIDENCE:dest}=process.env;
 if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
 const base=site||'http://first.localhost/';
 const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
-async function run(browser,width,height,year='2026'){
+async function run(browser,width,height,year='2026',reference){
  const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:6500);
@@ -19,8 +19,9 @@ async function run(browser,width,height,year='2026'){
    const file=path.join('dist',u.pathname.slice(1)||'index.html');
    return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.abort();
  });
- await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),{...profile,year,rank:year==='2026'?'18876':''});
- const shot=async label=>{if(dest){fs.mkdirSync(dest,{recursive:true});await page.screenshot({path:path.join(dest,year+'-'+width+'x'+height+'-'+label+'.png')})}};
+ await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),{...profile,year,rank:year==='2026'?'18876':'',
+   ...reference&&{province:reference.province,subjects:[reference.track,'化学',reference.elective]}});
+ const shot=async label=>{if(dest){fs.mkdirSync(dest,{recursive:true});await page.screenshot({path:path.join(dest,(reference?reference.province+reference.track+reference.elective+'-':'')+year+'-'+width+'x'+height+'-'+label+'.png')})}};
  const check=async(sel,what)=>{
   const locator=page.locator(sel).first();
   assert.ok(await locator.isVisible(),what+'已渲染');
@@ -39,6 +40,48 @@ async function run(browser,width,height,year='2026'){
   if(year!=='2026')await host.getByRole('button',{name:'查看 2026 年历史演练'}).click();
   await host.locator('.rec-card .rec-expand').first().waitFor();
   await shot('first');
+  if(reference){
+    const {province,track,range,elective}=reference;
+    const back=host.getByRole('button',{name:'返回高考信息年份'});
+    const head=page.locator('.ad-profile');
+    await head.getByText('2026 年参考位次 '+range[1],{exact:false}).first().waitFor();
+    const before=await page.evaluate(()=>localStorage.getItem('gaojiu:admissions-profile:1'));
+    await shot('ready');
+    assert.equal(await page.evaluate(()=>scrollY),0);
+    assert.ok((await head.innerText()).includes(year+' 年高考'));
+    assert.ok((await head.innerText()).includes(track));
+    assert.ok((await head.innerText()).includes(elective));
+    const navigation=await page.locator('.ad-nav a').evaluateAll(items=>items.map(el=>{
+      const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      return {name:el.innerText,usable:r.left>=0&&r.right<=innerWidth+.5&&el.scrollWidth<=el.clientWidth+1&&r.height>=36&&el.contains(hit)};
+    }));
+    assert.deepEqual(navigation.map(x=>x.name),['志愿首页','数据查询','查大学','查专业','模拟填报','高考信息']);
+    assert.ok(navigation.every(x=>x.usable),'顶部导航均可点击且字未裁切 '+JSON.stringify(navigation));
+    assert.ok((await host.locator('.rec-range').innerText()).includes(range.join('–')));
+    assert.ok((await host.locator('.rec-history-warning').innerText()).includes('不写入 '+year));
+    for(const target of ['.rec-range','.rec-history-warning','.rec-history-tools button:first-of-type','.rec-policy summary','.rec-bands','[data-rec-search]']){
+      await check('.ad-recommend '+target,province+track+'历史演练 '+target);
+    }
+    const tools=await host.locator('.rf-main :is(button,input,select)').evaluateAll(all=>all.map(el=>{
+      const r=el.getBoundingClientRect();
+      return {label:el.getAttribute('aria-label')||el.innerText,
+        fits:r.left>=0&&r.right<=innerWidth+.5&&r.width>0&&r.height>=30&&
+          (el.localName!=='button'||el.scrollWidth<=el.clientWidth+1)};
+    }));
+    assert.equal(tools.length,11,'模式、五个条件入口、排序、范围、关键词、搜索、重置');
+    assert.ok(tools.every(x=>x.fits),'移动筛选按钮未切边 '+JSON.stringify(tools));
+    await host.locator('.rec-card .rec-expand').first().click();
+    const dialog=page.getByRole('dialog',{name:'查看专业'});
+    await dialog.waitFor();
+    assert.ok(await dialog.getByRole('button',{name:'保存志愿'}).isDisabled());
+    assert.equal(await dialog.getByRole('button',{name:'加入志愿表'}).count(),0);
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await back.click();await host.getByRole('button',{name:'查看 2026 年历史演练'}).waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('gaojiu:admissions-profile:1')),before);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',width,height,year,province,track,elective,base);
+    return;
+  }
   if(year==='2026'){
     assert.equal(await page.evaluate(()=>scrollY),0,'打开本页无需自动滚动');
     await check('.ad-recommend .rec-bands','冲稳保');
@@ -205,7 +248,20 @@ async function run(browser,width,height,year='2026'){
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  const failures=[];
- try{for(const [w,h,y] of [[1280,850],[1223,757],[1110,768],[1024,768],[768,1024],[495,860],[492,854],[390,844],[375,812],[344,768],[340,760],[320,640],[320,568],[320,640,'2027'],[375,812,'2028'],[375,812,'2029']])try{await run(browser,w,h,y)}catch(e){console.error('FAIL',w,h,y||'2026',e.message);failures.push([w,h,y])}}
+ try{
+  // Independent 600-point fixtures from the six published 2026 rank tables (see score-rank.cjs).
+  for(const [province,year,physics,history] of [['湖南','2027',[18384,18876],[2065,2139]],
+    ['湖北','2028',[23040,23608],[3135,3275]],['江西','2029',[14630,15022],[2010,2100]]]){
+    for(const [track,range] of [['物理',physics],['历史',history]])for(const elective of ['生物','思想政治']){
+      try{await run(browser,320,568,year,{province,track,range,elective})}
+      catch(e){console.error('FAIL',320,568,province,year,track,elective,e.message);failures.push([320,568,province,year,track,elective])}
+    }
+  }
+  for(const [w,h] of [[371,568],[390,568],[430,568],[492,568],[520,568],[521,568],[600,568],[520,640],[540,640]]){
+    try{await run(browser,w,h,'2027',{province:'湖南',track:'物理',range:[18384,18876],elective:'思想政治'})}
+    catch(e){console.error('FAIL',w,h,e.message);failures.push([w,h,'历史演练'])}
+  }
+  for(const [w,h,y] of [[1280,850],[1223,757],[1110,768],[1024,768],[768,1024],[495,860],[492,854],[390,844],[375,812],[344,768],[340,760],[320,640],[320,568],[320,640,'2027'],[375,812,'2028'],[375,812,'2029']])try{await run(browser,w,h,y)}catch(e){console.error('FAIL',w,h,y||'2026',e.message);failures.push([w,h,y])}}
  finally{await browser.close()}
  assert.deepEqual(failures,[]);
 })();
