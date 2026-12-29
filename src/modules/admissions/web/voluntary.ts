@@ -1,4 +1,4 @@
-import {fillScoreCell,scoreRow,trendYear} from './score-row.ts';
+import {majorHistoryScope,fillScoreCell,scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
@@ -294,7 +294,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       info.append(metrics);
       if(extra.auxiliary)info.append(el('small','vs-hint','专业代码据辅助表，正式填报请核对省考试院计划。'+(extra.durationRef?'学制仅供参考。':'')));
       if(state.mode==='详细模式'){
-        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · 同名专业往年校区、专业代码、选科与组号可能变化，未公布位次时参考同分末位'));
+        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · '+majorHistoryScope+'历年校区、专业代码、选科与组号可能变化，未公布位次时参考同分末位'));
         const p=d.item.plan;
         history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){

@@ -15,6 +15,56 @@ const whuExamples=new Map([
  ['whu-whu-plan-14-2026-da39a3-23',[15022,661]],['whu-whu-plan-14-2026-da39a3-30',[15022,662]],
  ['whu-whu-plan-14-2026-da39a3-72',[15022,599]]
 ]);
+async function renamedHistory(page,width,search){
+ const shot=async name=>{
+  if(!evidence)return;
+  fs.mkdirSync(evidence,{recursive:true});
+  await page.screenshot({path:path.join(evidence,width+'-renamed-'+name+'.png')});
+ };
+ const reports=[];
+ const verifyNotice=async (name,area)=>{
+  const value=await area.innerText();
+  reports.push([name,/同省同科类.*同名专业.*经核实的更名/.test(value)&&!value.includes('同名专业往年记录')]);
+ };
+ const policy=page.locator('.ad-recommend .rec-policy');
+ await policy.locator('summary').click();
+ await verifyNotice('推荐说明',policy);
+ await policy.locator('summary').click();
+ const current='遥感科学与技术(知卓创新班)',previous='遥感科学与技术(知卓菁英创新班)';
+ const original=async (area)=>{
+  const record=area.locator('.score-year[data-level="major"][data-year="2025"]');
+  await record.filter({hasText:previous}).waitFor();
+  assert.match((await record.innerText()).replace(/\s/g,''),/最低分656分最低位次1566名比我位次靠前17310名等效分662分等效分差高62分.*武汉大学原表/);
+  assert.equal(await record.count(),1);
+ };
+ await search(current);
+ const plan=page.locator('article.rec-card[data-plan="whu-whu-plan-18-2026-da39a3-35"]');
+ await original(plan);
+ await btn(plan,'历年录取').click();
+ const dialog=page.getByRole('dialog',{name:'历年录取'});
+ await original(dialog);
+ assert.ok((await dialog.innerText()).includes(current));
+ await verifyNotice('历年录取',dialog);await shot('history');
+ await btn(dialog,'关闭').click();
+ await btn(plan,'加入志愿表').click();
+ const picker=page.getByRole('dialog',{name:'可填专业'});
+ const major=picker.locator('.md-card').filter({has:btn(page,'专业1')});
+ await original(major);
+ await picker.getByText(/含经核实的更名/).waitFor();
+ await verifyNotice('可填专业',picker);
+ await btn(picker,'保存志愿').click();
+ await btn(page.locator('.rec-saved'),'查看志愿表').click();
+ const sheet=page.locator('.vs-sheet');
+ await sheet.getByRole('radio',{name:'详细模式'}).check();
+ const expand=btn(sheet,'已填专业1');
+ if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+ const selected=sheet.locator('.vs-major').filter({hasText:current});
+ await original(selected);
+ await verifyNotice('志愿表详细模式',selected.locator('.vs-history'));
+ await selected.scrollIntoViewIfNeeded();await shot('sheet');
+ assert.deepEqual(reports.filter(([,ok])=>!ok),[],'历史专业更名说明 '+JSON.stringify(reports));
+ console.log('CHECK',width,'更名专业的原始录取与保存',base);
+}
 async function run(browser,width,height,patch={},scenario='standard'){
  const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
@@ -35,6 +85,11 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await require('./recommendation-controls.cjs').priority(page,'专业');
+ if(scenario==='renamed'){
+  await renamedHistory(page,width,search);
+  assert.deepEqual(errors,[]);assert.deepEqual(attempts,[]);
+  return;
+ }
  assert.ok(scenario.length,'按生源地和科类的非空样本');
  if(scenario.some(x=>x.score)){
   await page.getByRole('combobox',{name:'排序',exact:true}).selectOption('优先去年同位次可录取');
@@ -69,6 +124,11 @@ async function run(browser,width,height,patch={},scenario='standard'){
  } finally {await ctx.close()}
 }
 ;(async()=>{const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});try{
+const failed=[];
+for(const [w,h] of [[320,640],[375,812],[1280,820]]){
+ try{await run(browser,w,h,{},'renamed')}catch(error){failed.push([w,error.message]);console.error('FAIL',w,error.message)}
+}
+assert.deepEqual(failed,[]);
 const original=JSON.parse(fs.readFileSync('tests/data/eol-686.json'));
 const additional=JSON.parse(fs.readFileSync('tests/data/eol-155.json'));
 assert.equal(original.length,48);

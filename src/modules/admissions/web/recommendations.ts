@@ -7,7 +7,7 @@ import {bands,scopeOf,queryOf,type Filters} from './recommendation-state.ts';
 import {recommendationToolbar} from './recommendation-toolbar.ts';
 import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {schoolLines} from '../adapters/school-lines.ts';
-import {scoreRow,trendYear} from './score-row.ts';
+import {majorHistoryScope,scoreRow,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
 import {csuHistory} from '../adapters/csu-history.ts';
@@ -397,7 +397,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     rangeInfo.append(scoreText,doc.createTextNode(' · '),interval);
     heading.append(rangeInfo);
     host.append(details);
-    details.append(node('p','院校看专业组投档线，专业看录取分。同名专业往年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
+    details.append(node('p','院校看专业组投档线，专业看录取分。'+majorHistoryScope+'历年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
     if(o.customize && !reference){
       const picks=node('section','','exam-picks');
       picks.append(node('h3','定制方案'),node('p','每档按演练线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
@@ -540,7 +540,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return button('历年录取',()=>{
         const box=popup('历年录取');
         box.append(node('p',[plan.schoolName,plan.majorName,profile.province,category,plan.admissionType].join(' · ')),
-          node('p','同名专业往年记录，批次、校区、专业代码和选科可能不同，不作为当年组线。'));
+          node('p',majorHistoryScope+'历年批次、校区、专业代码和选科可能不同，不作为当年组线。'));
         for(let y=plan.year-1;y>=Math.max(2024,plan.year-2);y--){
           const section=node('section',y+' 年查询中…');box.append(section);
           const target=y;

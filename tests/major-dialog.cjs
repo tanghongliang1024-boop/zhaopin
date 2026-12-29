@@ -234,7 +234,7 @@ async function exercise(browser,width,height,folder,site){
       await shot('pending-law-'+slowYear);
       await page.evaluate(()=>window.releaseHistory());
     }
-    await status.filter({hasText:/同省同科类同名专业历史参考|查询失败/}).waitFor();
+    await status.filter({hasText:/同省同科类的历史参考包括同名专业，也含经核实的更名|查询失败/}).waitFor();
     assert.doesNotMatch(await status.innerText(),/查询失败/);
     const byYear=await readLawYears();
     assert.deepEqual(byYear,expectedYears);

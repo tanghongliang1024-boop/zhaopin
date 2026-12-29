@@ -1,5 +1,5 @@
 import {professionalBand} from '../domain/band.ts';
-import {scoreRow} from './score-row.ts';
+import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
@@ -365,7 +365,7 @@ export function openMajorDialog(o:Options){
       if(failed.size){
         status.append(el('span','',[...failed].join('、')+' 年查询失败。'),button('md-more','重试',loadYears));
       }else if(targets.some(y=>!history.has(y)))status.textContent='查询历年专业记录中…';
-      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
+      else status.textContent=majorHistoryScope+'历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
     };
     failed.clear();showStatus();
     for(const year of targets)load(String(year)).then(packet=>{
