@@ -44,14 +44,27 @@ def run(*args, binary=False):
     return result.stdout if binary else result.stdout.decode("utf-8").strip()
 
 
+def foreground(activities):
+    # A previous activity or a package sharing a suffix is not our live activity.
+    records = re.findall(
+        r"^\s*(topResumedActivity|mResumedActivity|ResumedActivity)\s*[:=]\s*(.+)$",
+        activities, re.MULTILINE)
+    for priority in ("topResumedActivity", "mResumedActivity", "ResumedActivity"):
+        current = [row for field, row in records if field == priority]
+        if current:
+            package = re.escape(APP)
+            component = rf"ActivityRecord\{{\S+\s+u\d+\s+{package}/(?:{package})?\.MainActivity(?=\s|\}})"
+            return all(re.match(component, row) for row in current)
+    return False
+
+
 def dump_ui(shell, path, pid, last):
     try:
         shell("uiautomator", "dump", path)
     except subprocess.CalledProcessError as exc:
         if last or exc.returncode != 137 or shell("pidof", APP) != pid:
             raise
-        if not any(APP + "/" in line and "ResumedActivity" in line
-                   for line in shell("dumpsys", "activity", "activities").splitlines()):
+        if not foreground(shell("dumpsys", "activity", "activities")):
             raise
         print("uiautomator dump exited 137; app still resumed, discarding hierarchy", path, flush=True)
         return False
@@ -230,8 +243,7 @@ def test_emulator(directory):
             raise ValueError("missing distinct login/register controls: " + json.dumps(seen))
         (evidence / (name + ".png")).write_bytes(screenshot)
         require(shell("pidof", APP) == pid, "process died or restarted")
-        require(any(APP + "/" in line and "ResumedActivity" in line
-                    for line in shell("dumpsys", "activity", "activities").splitlines()),
+        require(foreground(shell("dumpsys", "activity", "activities")),
                 "target activity is not resumed")
         if not replace:
             shell("mkdir", "-p", folder)

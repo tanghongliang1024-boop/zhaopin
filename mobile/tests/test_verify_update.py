@@ -21,7 +21,7 @@ class HierarchyObservation(unittest.TestCase):
                 if args == ("pidof", APP):
                     return pid
                 if args == ("dumpsys", "activity", "activities"):
-                    return "ResumedActivity " + (APP if foreground else "other") + "/.MainActivity"
+                    return "ResumedActivity: ActivityRecord{1 u0 " + (APP if foreground else "other") + "/.MainActivity t18}"
                 raise AssertionError(args)
             with self.subTest(status=status, pid=pid, foreground=foreground, last=last):
                 if retry:
@@ -29,6 +29,35 @@ class HierarchyObservation(unittest.TestCase):
                 else:
                     with self.assertRaises(subprocess.CalledProcessError):
                         dump_ui(shell, "fresh.xml", "333", last)
+
+    def test_require_current_activity_and_complete_component_on_killed_tool(self):
+        import subprocess
+        from verify_update import APP, dump_ui
+        current = "mResumedActivity: ActivityRecord{1 u0 com.other/.Login t19}"
+        target = "ActivityRecord{2 u0 " + APP + "/.MainActivity t18}"
+        cases = [
+            (current + "\n mLastResumedActivity: " + target, False),
+            ("topResumedActivity=" + target.replace(APP, "other." + APP), False),
+            ("ResumedActivity: " + target.replace(".MainActivity", ".MainActivityBackup"), False),
+            ("topResumedActivity=" + target.replace(APP, "other") + "\n mResumedActivity: " + target, False),
+            ("ResumedActivity: " + target, True), (" mResumedActivity: " + target, True),
+            (" topResumedActivity=" + target.replace("/.", "/" + APP + "."), True),
+        ]
+        for activities, allowed in cases:
+            def shell(*args):
+                if args[0] == "uiautomator":
+                    raise subprocess.CalledProcessError(137, args)
+                if args == ("pidof", APP):
+                    return "333"
+                if args == ("dumpsys", "activity", "activities"):
+                    return activities
+                raise AssertionError(args)
+            with self.subTest(activities=activities):
+                if allowed:
+                    self.assertFalse(dump_ui(shell, "now.xml", "333", False))
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        dump_ui(shell, "now.xml", "333", False)
 
     def test_success_requires_new_hierarchy(self):
         from verify_update import dump_ui
