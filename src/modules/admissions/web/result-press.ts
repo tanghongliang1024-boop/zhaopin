@@ -41,11 +41,11 @@ export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(ope
     else release();
   },signal);
   // Space activates on release. Removing and refocusing the same button in
-  // between loses that activation. Let Tab cancel it without starting on a repeat.
+  // between loses that activation. Repeats must neither start a new press
+  // after Tab nor reconnect position tracking after an explicit scroll.
   doc.addEventListener('keydown',event=>{
-    if(event.key!==' '||event.defaultPrevented)return;
+    if(event.key!==' '||event.defaultPrevented||event.repeat)return;
     const target=control(event);
-    if(event.repeat&&(pressed?.id!=='space'||target!==pressed.target))return;
     if(target===doc.activeElement&&target?.matches('button:enabled,summary'))begin('space',target);
   },{signal});
   doc.addEventListener('focusin',event=>{

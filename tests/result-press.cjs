@@ -265,6 +265,7 @@ async function readingLinks({page,card,inside,timing,fast,touch,release24,releas
 }
 
 async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboard=false,fast,height}){
+ const depart=timing.startsWith('depart-');
  const key=[height?width+'x'+height:width,keyboard?'space':touch?'touch':'mouse',prior?'rank':'default',action,timing].join('-');
  const ctx=await browser.newContext({viewport:{width,height:height??(width===320?592:812)},hasTouch:touch,
    isMobile:touch,serviceWorkers:'block',reducedMotion:'reduce'});
@@ -332,8 +333,8 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
      const r=b.getBoundingClientRect();
      const t=window.resultTest={button:b,events:[],x:r.left+r.width/2,y:r.top+r.height/2};
      for(const k of ['pointerdown','pointerup','pointercancel','keydown','keyup','click']){
-       window.addEventListener(k,e=>t.events.push({type:k,control:e.target.className,hit:b.contains(e.target),trusted:e.isTrusted}),
-        {capture:true,once:true});
+       window.addEventListener(k,e=>t.events.push({type:k,control:e.target.className,hit:b.contains(e.target),
+        trusted:e.isTrusted,key:e.key,repeat:e.repeat}),{capture:true});
      }
      return {x:t.x,y:t.y};
    });
@@ -356,7 +357,30 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
          await page.waitForFunction(()=>scrollY===0);
        }
      }
-     release();await ready();
+     if(depart){
+       assert.ok(down.scrollY>350);
+       if(timing.includes('home'))await page.keyboard.press('Home');
+       else{
+         await page.mouse.move(20,90);
+         await page.mouse.wheel(0,-35000);
+       }
+       await page.waitForFunction(()=>scrollY===0);
+       const out=await sample('away');
+       assert.ok(!out.hit&&out.top>down.top+350&&out.attached);
+       const repeat=timing.endsWith('repeat');
+       if(repeat)await page.keyboard.down('Space');
+       release24();
+       await page.waitForFunction(()=>![...document.querySelectorAll('.rec-fetch')].some(e=>e.innerText.includes('2024')));
+       const partial=await sample('first-year');
+       assert.ok(partial.loading>0);
+       if(repeat)await page.keyboard.down('Space');
+       release25();await ready();
+       const both=await sample('both-years');
+       assert.deepEqual(both.events.filter(e=>e.type==='keydown'&&e.key===' '&&e.trusted&&e.hit).map(e=>e.repeat),
+         repeat?[false,true,true]:[false]);
+       await shot('held');
+       assert.ok(partial.scrollY===0&&both.scrollY===0,'a Space repeat must not drag a departed reader back');
+     }else{release();await ready()}
    }
    assert.deepEqual([...packets].sort(),['2024','2025']);
    const during=await sample('ready');
@@ -384,7 +408,8 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
      assert.equal(await page.locator('dialog[open],.rec-results details[open],.rec-saved').count(),0);
    }else{
      assert.ok(end.events.some(e=>e.type==='click'&&e.hit&&e.trusted),'the intended button must receive the real click');
-     assert.ok(during.attached&&during.hit&&Math.abs(during.top-down.top)<=1,'late results displaced a press');
+     if(depart)assert.ok(during.attached&&!during.hit&&during.scrollY===0);
+     else assert.ok(during.attached&&during.hit&&Math.abs(during.top-down.top)<=1,'late results displaced a press');
      if(action==='more'){
        assert.equal(end.cards,12);
        assert.equal(await card.count(),1);
@@ -461,9 +486,16 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
    }
  }
  assert.equal(links.length,28);
- const run=process.argv[2]==='--source'?proof:process.argv[2]==='--keyboard'?keys:
+ const departures=[];
+ for(const [width,height]of [[320,568],[1280,820]])for(const action of ['add','more','source']){
+   for(const timing of ['depart-wheel','depart-wheel-repeat','depart-home','depart-home-repeat']){
+     departures.push({width,height,keyboard:true,prior:true,action,timing});
+   }
+ }
+ assert.equal(departures.length,24);
+ const run=process.argv[2]==='--departures'?departures:process.argv[2]==='--source'?proof:process.argv[2]==='--keyboard'?keys:
    process.argv[2]==='--links'?links:cases.concat(proof,keys,links);
- assert.equal(run.length,process.argv[2]==='--source'?32:['--keyboard','--links'].includes(process.argv[2])?28:156);
+ assert.equal(run.length,process.argv[2]==='--departures'?24:process.argv[2]==='--source'?32:['--keyboard','--links'].includes(process.argv[2])?28:156);
  const browser=await chromium.launch({channel:'chrome'});
  try{for(const opts of run)await scenario(browser,opts)}
  finally{await browser.close()}

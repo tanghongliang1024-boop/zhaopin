@@ -39,6 +39,7 @@ const steps=[
   ['tests/major-late-order.cjs'],
   ['tests/dialog-space.cjs'],
   ['tests/result-press.cjs'],
+  ['tests/result-press.cjs','--departures'],
   ['tests/voluntary.cjs'],
   ['tests/voluntary-actions.cjs'],
   ['tests/voluntary-integrity.cjs'],
