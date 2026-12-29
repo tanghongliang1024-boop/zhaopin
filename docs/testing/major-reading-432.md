@@ -203,3 +203,13 @@ Codex 使用 Windows、Chrome 159、Node 24.3、合成的湖南 600 分物化生
 #### 作业边界
 
 本台账追加 123 条记录，102 条零退出，21 条非零退出，保留上述故障注入、探针错误和业务首败。dcb79f9 [默认作业](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52625766351) 51 步、4169 项 Vitest，日志摘要 2962e5e4312673eebbe2e3b1b527500bef33204280936a1d13f4a64b22d685bc。[完整作业](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52625754976)在 07:07 尚未结束。最新候选重新跑默认、完整和安卓，结果、独立审查、双站和下载核验附在 [PR #370](https://github.com/tanghongliang1024-boop/zhaopin/pull/370)。全国招生计划的完整性仍未通过独立验收，补录结果见业务验收清单。功能测试不代表已验证所有计划、第三方会员数据、正式志愿提交或实体机。
+
+### 2026-12-30 07:07–07:43 UTC+8，#414 与 #415
+
+执行人 Codex。见[本轮 78 条命令和日志摘要](major-reading-432-reading.tsv)，68 个零退出、10 个非零退出。Windows、Node 24.3、Chrome 159，合成访客，数据基线 main 47e231f。发布树 973a1c1617b93fc9c54b305854b48536b4e87cb4。独立审查与复验继续附在 [PR #370](https://github.com/tanghongliang1024-boop/zhaopin/pull/370)。
+
+- 9664c9b 的位次、阅读、翻页、志愿保存、两账号隔离、Android 设备和覆盖安装通过局部验证。swap-final08 刻意交换同版本档案正确失败。bands-verify-red 缺核验器，补后验证两个宽度、101 和 20 条待核计划、三组选科与错误样本。#412 复审见[结果和边界](https://github.com/tanghongliang1024-boop/zhaopin/issues/412#issuecomment-8202935539)。[先期复核](https://github.com/tanghongliang1024-boop/zhaopin/pull/370#issuecomment-8203209721)列出设备和升级作业、独立复审摘要。候选随后因 #414 退回，4.1.32 原草稿 503157508 已单独标记且未发布，设备诊断保留在 #406、#411、#143。
+- #414 本地全量筛选 328/334。原两项 Windows 作业 [默认](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52633715591)、[完整](https://github.com/tanghongliang1024-boop/zhaopin/actions/runs/52633707970) 同样在第 28 步的 6 项失败停止。后续步骤未执行。[两份日志摘要和失败原因](https://github.com/tanghongliang1024-boop/zhaopin/issues/414#issuecomment-8203642761)。再次单跑 lateDisplaced、lateHistorySourceDisplaced，三宽均复现。旧测试在读者尚未收起来源时便要求移除该项。#409 已改变此时机。
+- bc4f591 只改两个测试。仍要求原计划实际离开当前页、相邻计划换位、焦点回到计数、后到的 2024 年不得破坏状态。之前先核对未移除、18 项顺序、原节点、焦点和点击范围，再用原交互输入收起。6 项通过，针对未保护阅读状态的 86cbd17 均按预期失败。audit414 独立复测 6 个正例与 6 个旧版反例，28 个相关回归、15 条独立路径和 33 个实际生效的变异反例。首次 320 上遮挡随布局失效的探针保留。review414/LOCAL.md 为 4027cad5896906a1c64a1c3b728bda9184360df63e1085a16e091e2cda206f21。07:42 本地原 334 项全通过，逐一比对旧两项 CI 与本地的用例、宽度，确认无删减。
+- #415 旧预览错误混用了当届分数用例截图。首次因宽度不同拦截，补直接来源断言后明确拒绝 score-metrics-h07 与 live-local-07-walk 混用。独立重新走查访客，用同次 375×812 的 12 步展示高一历史只读、改为 2026 年、加入、保存和两次刷新。另有 3 对修正前后对照。核验 7 个篡改反例，四宽图集测试通过。未把本机预览报告为发布验证。
+- 隔离目录 compat413 基于尚未合入的 9551c1f 预演，不能与本 PR 上述数据混算。新增 32 条物理、24 条历史计划。旧 1573 条门槛正确拒绝 1605，补按 32 个新增编号逐个核对旧序列后 134 次翻页通过。#414 旧断言仍 6 败，修正后 6 过，但此预演全量仅 331/334。具体专业法学从 7 条变成 8 条，旧 chips 在三个宽度失败，单列为 [#416](https://github.com/tanghongliang1024-boop/zhaopin/issues/416)。本轮未合入或修改数据分支。功能覆盖及收录数据完整性继续分别验收。
