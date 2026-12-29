@@ -4,7 +4,7 @@ import {releaseOnScrollIntent} from './scroll-intent.ts';
 // Preserve the physical control through that click. Never synthesize activation.
 export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(opening?:HTMLDetailsElement)=>void){
   const doc=list.ownerDocument;
-  let pressed:{id:number;target:HTMLElement;top:number;delivered:boolean}|undefined;
+  let pressed:{id:number|'space';target:HTMLElement;top:number;delivered:boolean}|undefined;
   let origin:HTMLElement|null|undefined;
   function control(event:Event){
     const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,summary,a'):null;
@@ -31,13 +31,38 @@ export function trackResultPress(list:HTMLElement,signal:AbortSignal,resume:(ope
     origin=undefined;
     release(details instanceof HTMLDetailsElement&&!details.open?details:undefined);
   }
-  releaseOnScrollIntent(doc,()=>release(),signal);
+  function begin(id:number|'space',target:HTMLElement){
+    pressed={id,target,top:target.getBoundingClientRect().top,delivered:false};
+    observer.observe(list.parentElement??list,{childList:true,subtree:true});
+  }
+  releaseOnScrollIntent(doc,()=>{
+    // Moving the viewport does not cancel a Space activation on the focused element.
+    if(pressed?.id==='space')observer.disconnect();
+    else release();
+  },signal);
+  // Space activates on release. Removing and refocusing the same button in
+  // between loses that activation. Let Tab cancel it without starting on a repeat.
+  doc.addEventListener('keydown',event=>{
+    if(event.key!==' '||event.defaultPrevented)return;
+    const target=control(event);
+    if(event.repeat&&(pressed?.id!=='space'||target!==pressed.target))return;
+    if(target===doc.activeElement&&target?.matches('button:enabled,summary'))begin('space',target);
+  },{signal});
+  doc.addEventListener('focusin',event=>{
+    if(pressed?.id==='space'&&!pressed.delivered&&pressed.target!==event.target)finish();
+  },{signal});
+  doc.addEventListener('keyup',event=>{
+    const key=pressed;
+    if(key?.id!=='space'||event.key!==' ')return;
+    // Give the native click its turn, then release even if a keyup handler
+    // prevented activation or a disabled control could no longer receive it.
+    doc.defaultView?.requestAnimationFrame(()=>{if(pressed===key)finish()});
+  },{capture:true,signal});
   doc.addEventListener('pointerdown',event=>{
     if(!event.isPrimary)return;
     origin=event.target instanceof Node&&list.contains(event.target)?control(event):undefined;
-    if(!origin||event.button!==0||origin.matches(':disabled'))return;
-    pressed={id:event.pointerId,target:origin,top:origin.getBoundingClientRect().top,delivered:false};
-    observer.observe(list.parentElement??list,{childList:true,subtree:true});
+    if(!origin||event.button!==0||origin.matches(':disabled')){release();return}
+    begin(event.pointerId,origin);
   },{capture:true,signal});
   doc.addEventListener('pointercancel',event=>{
     if(pressed?.id===event.pointerId)finish();

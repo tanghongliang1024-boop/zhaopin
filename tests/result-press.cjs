@@ -41,7 +41,25 @@ async function expectHeading(cards,index){
 
 // On the initial list these plans are adjacent. Priority moves 36 to #4 and
 // 37 out of the first 18. An already finished interaction keeps the old contract.
-async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,packets,trace,shot,ready,cdp}){
+async function tabTo(page,target){
+ // Use actual browser keyboard navigation for the final focus move.
+ await target.focus();
+ await page.keyboard.press('Shift+Tab');
+ assert.ok(await target.evaluate(b=>b!==document.activeElement));
+ await page.keyboard.press('Tab');
+ assert.ok(await target.evaluate(b=>b===document.activeElement));
+}
+async function holdSpace(page,target,repeat){
+ await page.keyboard.down('Space');
+ assert.ok(await target.evaluate(b=>b===document.activeElement&&b.matches(':active')));
+ if(repeat)await page.keyboard.down('Space');
+}
+async function releaseSpace(page,cancel){
+ if(cancel)await page.keyboard.press('Tab');
+ await page.keyboard.up('Space');
+}
+
+async function sourceAtBoundary({page,touch,keyboard,sourceId,timing,release24,release25,packets,trace,shot,ready,cdp}){
  const cards=page.locator('.rec-results > .rec-card');
  const id=n=>'univ-4153010673-2026-18-'+n;
  const target=page.locator('article[data-plan="'+id(sourceId)+'"]');
@@ -69,10 +87,15 @@ async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,
    release24();await noYear(2024);
    assert.ok(await target.locator('.rec-fetch').filter({hasText:'2025'}).count());
  }
+ if(keyboard)await tabTo(page,summary);
  const {x,y}=await summary.evaluate(e=>{
    e.scrollIntoView({block:'center',behavior:'instant'});
    const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
-   window.proofTest={top:r.top,summary:e,clicks:[]};
+   window.proofTest={top:r.top,summary:e,clicks:[],events:[]};
+   for(const k of ['keydown','focusout','keyup','click']){
+     e.addEventListener(k,ev=>window.proofTest.events.push([ev.type,ev.isTrusted,ev.key,ev.repeat]));
+   }
+   e.addEventListener('keydown',ev=>{window.proofTest.down=ev.key===' '&&ev.isTrusted},{once:true});
    e.addEventListener('pointerdown',event=>{window.proofTest.down=event.isTrusted&&event.isPrimary},{once:true});
    e.addEventListener('click',event=>window.proofTest.clicks.push(event.isTrusted));
    return {x,y};
@@ -81,7 +104,7 @@ async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,
    const v=await page.evaluate(({x,y,label})=>{
      const {top,summary:b,clicks}=window.proofTest;
      return {label,top,now:b.getBoundingClientRect().top,hit:b.contains(document.elementFromPoint(x,y)),connected:b.isConnected,
-       state:b.parentElement.open,clicks,text:b.parentElement.innerText};
+       state:b.parentElement.open,clicks,text:b.parentElement.innerText,events:window.proofTest.events};
    },{x,y,label});
    trace.push(v);return v;
  };
@@ -106,15 +129,26 @@ async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,
    assert.deepEqual([...packets].sort(),['2024','2025']);
  };
  const completed=timing==='opened'||timing==='closed';
- if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ if(keyboard)await holdSpace(page,summary,timing==='first24');
+ else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
  else{await page.mouse.move(x,y);await page.mouse.down()}
  assert.equal(await page.evaluate(()=>window.proofTest.down),true);
  assert.equal(await page.locator('.rf-rank-status[data-state=loading]').count(),1);
  if(!completed)await deliver();
  const held=await snap('held');
- assert.ok(held.connected&&held.hit&&Math.abs(held.top-held.now)<=1);
- if(touch)await cdp.send('Input.dispatchTouchEvent',{type:timing==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
- else{
+ if(keyboard){
+   await releaseSpace(page,timing==='cancel');
+   const {events}=await snap('space-up');
+   assert.deepEqual(events[0],['keydown',true,' ',false]);
+   if(timing==='first24')assert.deepEqual(events[1],['keydown',true,' ',true]);
+   if(timing!=='cancel'){
+     assert.deepEqual(events.filter(([k])=>k!=='focusout'&&k!=='keydown').map(e=>e.slice(0,2)),[['keyup',true],['click',true]]);
+     assert.ok(!events.slice(0,events.findIndex(e=>e[0]==='click')).some(e=>e[0]==='focusout'));
+   }
+ }
+ assert.ok(held.connected&&held.hit&&Math.abs(held.top-held.now)<=1,'pressed summary stays visible');
+ if(!keyboard&&touch)await cdp.send('Input.dispatchTouchEvent',{type:timing==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
+ else if(!keyboard){
    if(timing==='cancel')await page.mouse.move(2,2);
    await page.mouse.up();
  }
@@ -131,7 +165,8 @@ async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,
      return;
    }
    if(timing!=='opened'){
-     if(touch)await summary.tap();else await summary.click();
+     if(keyboard)await page.keyboard.press('Space');
+     else if(touch)await summary.tap();else await summary.click();
      assert.deepEqual((await snap('closed')).clicks,[true,true]);
    }
    if(completed)await deliver();
@@ -149,8 +184,8 @@ async function sourceAtBoundary({page,touch,sourceId,timing,release24,release25,
  }
 }
 
-async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
- const key=[width,touch?'touch':'mouse',prior?'rank':'default',action,timing].join('-');
+async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboard=false}){
+ const key=[width,keyboard?'space':touch?'touch':'mouse',prior?'rank':'default',action,timing].join('-');
  const ctx=await browser.newContext({viewport:{width,height:width===320?592:812},hasTouch:touch,
    isMobile:touch,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],trace=[],packets=new Set();
@@ -192,7 +227,7 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
    await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
    await page.getByRole('combobox',{name:'推荐模式'}).selectOption('专业');
    if(sourceId){
-     await sourceAtBoundary({page,touch,sourceId,timing,release24,release25,packets,trace,shot,ready,cdp});
+     await sourceAtBoundary({page,touch,keyboard,sourceId,timing,release24,release25,packets,trace,shot,ready,cdp});
      await shot('result');assert.deepEqual(errors,[]);console.log('PASS',key);return;
    }
    await page.locator('[data-rec-search]').fill('法学');
@@ -204,21 +239,23 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
    if(timing==='early'){release();await ready()}
    const target=action==='more'?more:action==='source'?card.locator('summary').filter({hasText:'查看计划与来源'}):button(card,'加入志愿表');
    assert.equal(await target.count(),1);
+   if(keyboard)await tabTo(page,target);
    const {x,y}=await target.evaluate(b=>{
      b.scrollIntoView({block:'center',behavior:'instant'});
      const r=b.getBoundingClientRect();
      const t=window.resultTest={button:b,events:[],x:r.left+r.width/2,y:r.top+r.height/2};
-     for(const k of ['pointerdown','pointerup','pointercancel','click']){
+     for(const k of ['pointerdown','pointerup','pointercancel','keydown','keyup','click']){
        window.addEventListener(k,e=>t.events.push({type:k,control:e.target.className,hit:b.contains(e.target),trusted:e.isTrusted}),
         {capture:true,once:true});
      }
      return {x:t.x,y:t.y};
    });
    assert.ok((await sample('pre')).hit,'button initially hittable');
-   if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   if(keyboard)await holdSpace(page,target,timing==='late');
+   else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
    else{await page.mouse.move(x,y);await page.mouse.down()}
    const down=await sample('down');
-   assert.ok(down.events.some(e=>e.type==='pointerdown'&&e.hit&&e.trusted));
+   assert.ok(down.events.some(e=>e.type===(keyboard?'keydown':'pointerdown')&&e.hit&&e.trusted));
    if(timing!=='early'){
      assert.ok(down.loading>0);
      if(timing==='leave'||timing==='home'){
@@ -237,13 +274,19 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
    assert.deepEqual([...packets].sort(),['2024','2025']);
    const during=await sample('ready');
    await shot('ready');
-   if(touch){
+   if(keyboard)await releaseSpace(page,timing==='cancel');
+   else if(touch){
      await cdp.send('Input.dispatchTouchEvent',{type:timing==='cancel'?'touchCancel':'touchEnd',touchPoints:[]});
    }else{
      if(timing==='cancel')await page.mouse.move(2,2);
      await page.mouse.up();
    }
    const end=await sample('released');
+   if(keyboard){
+     const clicks=end.events.filter(e=>e.type==='click');
+     assert.equal(clicks.length,timing==='cancel'?0:1);
+     if(timing!=='cancel')assert.ok(end.events.some(e=>e.type==='keyup'&&e.hit&&e.trusted));
+   }
    if(end.cards===12)assert.equal(await count.nth(prior?10:8).getAttribute('data-plan'),law,
      'the actual target must be eleventh by prior rank or ninth in the default order');
    if(timing==='cancel'||timing==='leave'||timing==='home'){
@@ -311,8 +354,20 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId}){
    }
  }
  assert.equal(proof.length,32);
- const run=process.argv[2]==='--source'?proof:cases.concat(proof);
- assert.equal(run.length,process.argv[2]==='--source'?32:100);
+ const keys=[];
+ for(const width of [320,1280]){
+   for(const sourceId of [36,37]){
+     for(const timing of ['held','first24','closed','cancel']){
+       keys.push({width,keyboard:true,prior:true,action:'source'+sourceId,timing,sourceId});
+     }
+   }
+   for(const action of ['more','add']){
+     for(const timing of ['early','late','cancel'])keys.push({width,keyboard:true,prior:true,action,timing});
+   }
+ }
+ assert.equal(keys.length,28);
+ const run=process.argv[2]==='--source'?proof:process.argv[2]==='--keyboard'?keys:cases.concat(proof,keys);
+ assert.equal(run.length,process.argv[2]==='--source'?32:process.argv[2]==='--keyboard'?28:128);
  const browser=await chromium.launch({channel:'chrome'});
  try{for(const opts of run)await scenario(browser,opts)}
  finally{await browser.close()}
