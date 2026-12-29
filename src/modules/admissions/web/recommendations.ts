@@ -141,17 +141,21 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return block;
     }
-    const heading=node('h2',(reference?'历史演练':'推荐院校与专业')+' · '+profile.province+' '+year+' '+category);
+    const heading=node('h2');
+    const label=(reference?'历史演练':'推荐院校与专业')+' · '+profile.province+' '+year+' ';
+    heading.append(node('span',label,reference?'':'rec-title-context'),category);
     const directory=new Map(o.schools.map(s=>[s.id,s]));
     const catalog=new Map(o.majors.map(m=>[m.id,m]));
     const info=node('div','','rec-score');
-    info.append(node('strong',score!==null?score+' 分':'分数待核'),
-      node('span',range?'同分位次 '+range.join('–'):'暂无精确同分位次'));
+    const scoreText=node('strong',score!==null?score+' 分':'分数待核');
+    const interval=node('span',range?'同分位次 '+range.join('–'):'暂无精确同分位次');
+    info.append(scoreText,interval);
     if(conflict)info.append(node('span','填写位次无法与同年分数表核对，暂停分档'));
     host.replaceChildren(heading,info);
     if(reference){
-      host.append(node('p','按高考信息分数对照 2026 年历史资料，不沿用跨年位次。仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit'),
-        button('返回高考信息年份',()=>load(o.profile.year)));
+      host.append(node('p','仅供浏览，不写入 '+o.profile.year+' 年志愿表。','rec-audit rec-history-warning'));
+      info.classList.add('rec-history-tools');
+      info.append(button('返回高考信息年份',()=>load(o.profile.year)));
     }else if(o.manage)info.append(button(canAdd?'我的志愿表':'管理方案',o.manage));
     function groupYears(current:ScoreYear,trend:Trend|null,seats:number|null){
       const rows=node('div','','rec-years');
@@ -260,13 +264,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return block;
     }
     function popup(title:string){
+      const origin=doc.activeElement;
       const box=doc.createElement('dialog');
       box.className='rec-popup';
       box.setAttribute('aria-label',title);
       const close=button('关闭',()=>box.close());
       const head=node('header');head.append(node('h3',title),close);
       box.append(head);host.append(box);
-      box.addEventListener('close',()=>box.remove(),{once:true});
+      box.addEventListener('close',()=>{
+        box.remove();
+        if(origin instanceof HTMLElement&&origin.matches('.rec-major button')&&
+            (doc.activeElement===doc.body||doc.activeElement===origin))restoreResultFocus(origin);
+      },{once:true});
       box.showModal();
       return box;
     }
@@ -291,7 +300,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }));
     }
     const references=filingReferences(packet.records,profile.province,year,category,'');
-    if(references.length)host.append(node('p','本次已收录 '+new Set(references.map(r=>r.schoolName)).size+' 所院校的投档记录。推荐仅含有分专业计划且匹配选科的项目，缺失不代表不招生。','rec-scope'));
+    const scopeNote=references.length?node('p','本次已收录 '+new Set(references.map(r=>r.schoolName)).size+' 所院校的投档记录。推荐仅含有分专业计划且匹配选科的项目，缺失不代表不招生。','rec-scope'):null;
     if(references.length)info.append(button('投档线查询',()=>{
       const box=popup('投档线查询');
       const search=doc.createElement('input');
@@ -352,18 +361,30 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }));
     if(!items.length){
       if(o.sheet){host.replaceChildren();o.sheet(null);return}
+      if(scopeNote)host.append(scopeNote);
       host.append(node('p','暂无该年度可核对的普通本科专业计划。未收录不代表不招生，未使用其他年份替代。'));
       if(!reference&&Number(year)>2026&&profile.score)host.append(button('查看 2026 年历史演练',()=>load('2026')));
       return;
     }
     const comparable=items.filter(i=>i.trend).length;
-    const details=node('details');
-    details.append(node('summary',comparable?'如何分档 · 含三年对比':'如何分档 · 同年专业组投档分差演练'),
+    const details=node('details','','rec-policy');
+    const counting=node('p');
+    const summary=node('summary');
+    summary.append(node('b','分档与数据说明'),node('span','仅供演练 · 数据未收全'));
+    details.append(summary,node('p','不会提交至考试院。请核对当年招生计划与选科要求。'));
+    if(scopeNote)details.append(scopeNote);
+    details.append(counting);
+    details.append(node('p',comparable?'如何分档 · 含三年对比':'如何分档 · 同年专业组投档分差演练'),
       node('p','按模拟分数减演练线分档。院校优先通常使用同年同科类本科专业组投档线。专业优先按该项本年专业最低分单独演练，缺失或冲突标为待核。低于 −20 分为高风险，−20 至不足 0 分为冲，0 至不足 10 分为稳，10 分及以上为保。仅为练习阈值，不代表招生资格或录取概率。'),
       node('p','仅展示已收录且能核对选科的普通类及中外合作本科计划。合作项目须核对费用和外语要求，定制方案不自动纳入。组线同分末位取自同年一分一段表。职业关键词按专业目录标签筛选，不代表就业率。缺少唯一对应组线或可用分数时标为待核。数据版本 '+packet.version));
     if(comparable)details.append(node('p','有三年可比资料的 '+comparable+' 组按当年组线和三年等效分中位数中较高者演练。较上年缩招时取三年最高值。其余按当年组线演练。语种、体检等限制须另查招生章程。'));
     if(result.row)details.append(evidence(result.row));
-    host.append(details,node('p','院校看专业组投档线，专业看录取分。同名专业往年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
+    if(reference)details.append(node('p','按高考信息分数对照 '+year+' 年历史资料，不沿用跨年位次。'));
+    const rangeInfo=node('span','','rec-range');
+    rangeInfo.append(scoreText,doc.createTextNode(' · '),interval);
+    heading.append(rangeInfo);
+    host.append(details);
+    details.append(node('p','院校看专业组投档线，专业看录取分。同名专业往年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
     if(o.customize && !reference){
       const picks=node('section','','exam-picks');
       picks.append(node('h3','定制方案'),node('p','每档按演练线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
@@ -416,12 +437,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       info.append(button('防掉档诊断',diagnose));
       o.bindDiagnosis?.(diagnose);
       host.append(node('p','当前表 · 高风险 '+high+' 项 · 无法唯一分档 '+unknown+' 项','rec-audit'));
-    }else if(!reference)host.append(node('p',createOnSave?'选择可填专业，首次保存志愿时自动创建模拟志愿表。':'切换到同省同年的方案后再加入。'));
+    }else if(!reference)(createOnSave?details:host).append(node('p',createOnSave?'选择可填专业，首次保存志愿时自动创建模拟志愿表。':'切换到同省同年的方案后再加入。'));
     const filters:Filters=reference?{}:o.filters;
     let {mode='院校',band='全部',limit=6}=filters;
     const tabs=node('div','','rec-tabs rec-bands'),tools=node('div','','rf-tools');
     const count=node('p','','rec-total'),list=node('div','','rec-results'),status=node('div','','rf-rank-status');
-    count.setAttribute('aria-live','polite');status.setAttribute('role','status');
+    count.setAttribute('aria-live','polite');status.setAttribute('role','status');status.tabIndex=-1;
     const facts=new Map<Item,Facets>(),codes=new Map<Item,string>();
     const knownSchools=new Map<string,Directory & ReturnType<typeof resolveSchool>>();
     function school(i:Item){
@@ -611,6 +632,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       groups.sort((a,b)=>(a.items[0]!.plan.groupCode||'').localeCompare(b.items[0]!.plan.groupCode||'','zh-CN',{numeric:true}));
       const entry=asEntry(target);
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,preselect,
+        ...(list.contains(trigger)?{restoreFocus:()=>restoreResultFocus(trigger)}:{}),
         suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
         reading,roundNote,
         readonly:readOnlyReason,
@@ -636,8 +658,16 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         school,major,warning:admissionWarning,proof:planProof,historyButton,history:o.history?loadHistory:undefined,popup,
         compare:item=>item.trend?compareYears(item.trend):null,signal});
     }
+    function priorLine(item:Item){
+      const rank=previous(item);
+      return node('p',rank?'上年位次 '+rank+' 名 · '+(rankPriority(myRank,rank)===0?'本人位次达到上年参考线':'本人位次低于上年参考线'):'上年位次待核','rec-basis');
+    }
+    function caption(item:Item){
+      const code=item.plan.groupCode,referenceCode=links.get(item.plan)?.line.groupCode;
+      return groupTitle(item)+(code?' ['+code+' 组]':referenceCode?
+        ' [参考 '+referenceCode+' 组]':' · 未列组号，逐项核验');
+    }
     function card(rows:Item[],pool:Item[]){
-
       const first=rows[0]!;
       const {plan,line}=first;
       const info=school(first);
@@ -647,18 +677,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       badge.dataset.tier=level;
       badge.title=(mode==='专业'?'专业':'专业组')+'演练分档 · '+level;
       const referenceCode=links.get(plan)?.line.groupCode;
-      const title=node('h3',groupTitle(first)+(plan.groupCode?' ['+plan.groupCode+' 组]':referenceCode?
-        ' [参考 '+referenceCode+' 组]':' · 未列组号，逐项核验'));
+      const title=node('h3',caption(first));
       title.prepend(badge);
       const meta=[info?.province,info?.city,info?.category,info?.ownership,...(info?.features||[]),info?.supervisor,plan.batch,first.kind,
         first.kind==='中外合作办学'?'请核对学费、外语及培养地点':''].filter(Boolean);
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       if(referenceCode)el.append(node('p',(referenceCode==='Y02'?'艺术专业（不组织专业考试） · ':'')+
         '按辅助表对照省首投线，校方未列省组号。仅供参考，不参与组线分档。','rec-basis'));
-      if(filters.sort===prior&&status.dataset.state==='done'){
-        const rank=previous(first);
-        el.append(node('p',rank?'上年位次 '+rank+' 名 · '+(rankPriority(myRank,rank)===0?'本人位次达到上年参考线':'本人位次低于上年参考线'):'上年位次待核','rec-basis'));
-      }
+      if(filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
@@ -765,13 +791,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(mode==='专业'&&!historyRows){
         if(!o.history){status.textContent='当前没有上年专业资料，保留原顺序。';return}
         if(historyState==='error'){
-          status.dataset.state='error';status.append('上年资料暂不可用，保留原顺序。',button('重新读取',()=>{historyState='idle';draw()}));return;
+          status.dataset.state='error';
+          status.append('上年资料暂不可用，保留原顺序。',button('重新读取',()=>{
+            historyState='idle';
+            draw();
+            focusVisible(status);
+          }));
+          return;
         }
         status.dataset.state='loading';status.textContent='正在核对上年专业位次…';
         if(historyState==='loading')return;
         historyState='loading';
         function refresh(){
-          if(!signal.aborted&&list.isConnected&&filters.sort===prior&&mode==='专业')draw();
+          if(signal.aborted||!list.isConnected||filters.sort!==prior||mode!=='专业')return;
+          if(historyState==='error')priority();
+          else draw(true);
+          if(doc.activeElement===status)focusVisible(status);
         }
         loadHistory(String(Number(year)-1)).then(data=>{
           historyState='ready';historyRows=data.records;refresh();
@@ -806,26 +841,62 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       cards.sort((a,b)=>orderMissingLast(values.get(a)!,values.get(b)!,!sort.endsWith('从高到低')));
     }
-    function draw(){
+    // Keep focus and tab order through synchronous filtering and subsequent asynchronous re-ranking.
+    const bandButtons=bands.map(value=>{
+      const control=button('',()=>{if(band!==value){band=value;restart()}});
+      control.dataset.band=value;
+      tabs.append(control);
+      return {value,control};
+    });
+    // A delayed rank lookup changes only order and the previous-rank line. Reuse
+    // cards by Item identity within this packet, never by school name or list index.
+    let visible=new Map<Item,HTMLElement>();
+    function restoreResultFocus(origin:HTMLElement){
+      if(signal.aborted||!count.isConnected)return;
+      focusVisible(list.contains(origin)?origin:count);
+    }
+    function focusVisible(target:HTMLElement){
+      target.focus({preventScroll:true});
+      if(doc.activeElement!==target)return;
+      const r=target.getBoundingClientRect();
+      if([r.top+3,r.bottom-3].some(y=>!target.contains(doc.elementFromPoint(r.left+r.width/2,y)))){
+        target.scrollIntoView({block:'center',behavior:'instant'});
+      }
+    }
+    const more=button('显示更多',()=>{
+      const start=limit;
+      limit+=12;
+      draw();
+      // A save notice may precede the cards, so count recommendation rows only.
+      const heading=list.querySelectorAll<HTMLElement>(':scope > .rec-card > h3')[start];
+      if(heading){
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'center',behavior:'instant'});
+      }
+    });
+    function draw(reorder=false){
       Object.assign(filters,{mode,band,limit});
-      refreshToolbar();priority();
+      if(!reorder)refreshToolbar();
+      priority();
       compare.setAttribute('aria-pressed',String(!!filters.compare));
       const scope=scopeOf(filters),query=queryOf(filters);
       const pool=items.filter(i=>(!filters.compare||!comparable||i.trend)&&
         allows(facts.get(i)!,filters.criteria||{})&&matchesSearch(i.plan,scope,query,{
+          ...(query&&scope==='院校'?{schoolTitle:groupTitle(i),caption:caption(i)}:{}),
           schoolCode:i.line?.schoolCode||'',groupCode:i.line?.groupCode||'',majorCode:codes.get(i)||''
         }));
       const labels:Record<string,string>={'冲':'冲击','稳':'稳妥','保':'保底','全部':'全部'+mode};
       const tiers=new Map(pool.map(i=>[i,tier(i)]));
-      tabs.replaceChildren(...bands.map(value=>{
+      for(const {value,control} of bandButtons){
         const hits=value==='全部'?pool:pool.filter(i=>tiers.get(i)===value);
         const n=mode==='专业'?hits.length:new Set(hits.map(i=>i.plan.schoolName)).size;
-        const b=button((labels[value]||value)+' '+n,()=>{if(band!==value){band=value;restart()}});
-        b.dataset.band=value;b.setAttribute('aria-pressed',String(value===band));return b;
-      }));
+        control.textContent=(labels[value]||value)+' '+n;
+        control.setAttribute('aria-pressed',String(value===band));
+      }
       const filtered=pool.filter(i=>band==='全部'||tiers.get(i)===band);
-      count.textContent=filtered.length?'共 '+new Set(filtered.map(i=>i.plan.schoolName)).size+' 所院校 · '+subjectCount(filtered)+' 个专业 · '+filtered.length+' 条计划，'+
-        (mode==='专业'?'按专业计划分档，缺少本年专业分标为待核':'各档按院校名称去重，同一院校可能有不同组别'):'未匹配，请移除部分条件、更换关键词或分档';
+      count.textContent=filtered.length?'共 '+new Set(filtered.map(i=>i.plan.schoolName)).size+' 所院校 · '+subjectCount(filtered)+' 个专业 · '+filtered.length+' 条计划':'未匹配，请移除部分条件、更换关键词或分档';
+      counting.textContent=mode==='专业'?'按专业计划分档，缺少本年专业分标为待核。':'各档按院校名称去重，同一院校可能有不同组别。';
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
       // Ranking can finish after the acknowledgement is already on screen.
@@ -835,7 +906,16 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const focused=!!active&&notice?.contains(active);
       const previousBounds=notice?.getBoundingClientRect();
       const wasVisible=!!previousBounds&&previousBounds.bottom>0&&previousBounds.top<doc.defaultView!.innerHeight;
-      list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
+      const keep=reorder&&!focused&&active instanceof HTMLElement&&list.contains(active)?active:null;
+      const next=new Map<Item,HTMLElement>();
+      for(const rows of cards.slice(0,limit)){
+        const item=rows[0]!;
+        const existing=reorder?visible.get(item):undefined;
+        if(existing)existing.querySelector(':scope > .rec-meta')!.after(priorLine(item));
+        next.set(item,existing??card(rows,pool));
+      }
+      visible=next;
+      list.replaceChildren(...visible.values());
       if(filters.returnTo){
         filters.anchor=filters.returnTo;
         notice=node('div',filters.feedback||'已保存','rec-saved');
@@ -850,7 +930,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
         if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
       }
-      if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
+      if(cards.length>limit)list.append(more);
+      if(keep)restoreResultFocus(keep);
       if(!reference)o.persist?.();
     }
     const byGroup=new Map<Item,Item[]>();
@@ -909,8 +990,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     }
     collect();
     const refreshToolbar=recommendationToolbar(tools,filters,[...facts.values()],restart,count,signal);
-    if(comparable)tools.append(compare);
-    host.append(tabs,tools,status,count,list);
+    const totalLine=node('div','','rec-summary-line');
+    totalLine.append(count);
+    if(comparable)totalLine.append(compare);
+    host.append(tabs,tools,status,totalLine,list);
     draw();
     restoreInterrupted();
     if(o.restore&&filters.anchor&&!o.resume){

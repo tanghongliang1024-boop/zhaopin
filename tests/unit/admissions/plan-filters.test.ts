@@ -35,6 +35,28 @@ describe('#295 筛选依据不会改选中专业身份',()=>{
    expect(u.ownership).toBe('');expect(u.features).not.toContain('985');
  });
 });
+describe('#325 卡片标题检索',()=>{
+ const listed={schoolTitle:'样本大学中外合作',caption:'样本大学中外合作 [213 组]'};
+ it.each(['样本大学中外合作','样本大学 中外合作','样本大学中外合作 [213 组]','样本大学中外合作 [第213 专业组]','冲样本大学中外合作 [213 组]','样本大学中外合作【２１３组】'])('%s 不丢失同一计划',q=>{
+   expect(matchesSearch(p,'院校',q,listed)).toBe(true);
+   expect(matchesSearch(p,'院校',q)).toBe(false);
+   expect(matchesSearch(p,'专业',q,listed)).toBe(false);
+ });
+ it('仍保留原始校名精确组号和范围隔离',()=>{
+   expect(matchesSearch(p,'院校','样本大学',listed)).toBe(true);
+   expect(matchesSearch(p,'院校','样本大学 [213 组]')).toBe(true);
+   expect(matchesSearch(p,'院校','样本大学中外合作 13组',listed)).toBe(false);
+   expect(matchesSearch(p,'院校','样本大学中外合作 [4201 组]',listed)).toBe(false);
+   expect(matchesSearch(p,'院校','样本大学中外合作 [216 组]',listed)).toBe(false);
+   expect(matchesSearch(p,'院校','样本大学国家专项 [213 组]',listed)).toBe(false);
+   expect(matchesSearch(p,'院校','高风险样本大学中外合作',listed)).toBe(false);
+ });
+ it('学校标题中的专项计划和参考组号可以整体查询',()=>{
+   const special={schoolTitle:'样本大学国家专项',caption:'样本大学国家专项 [参考 Y02 组]'};
+   expect(matchesSearch({...p,groupCode:'Y02'},'院校',special.caption,special)).toBe(true);
+   expect(matchesSearch({...p,groupCode:'Y02'},'院校','样本大学国家专项 [参考 Y03 组]',special)).toBe(false);
+ });
+});
 describe('#296 检索和条件恢复',()=>{
  it.each(['样本大学 213','4201 213','4201 第213组','样本大学【213组】','４２０１','  样本 大学  '])('院校查询 %s',q=>expect(matchesSearch(p,'院校',q)).toBe(true));
  it('院校代码、专业代码和组号分开，数字不做模糊后缀或计划 ID 匹配',()=>{

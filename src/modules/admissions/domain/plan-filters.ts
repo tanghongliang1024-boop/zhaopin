@@ -2,7 +2,7 @@ import type {Fact} from './simulation.ts';
 
 type Programme={name:string;levelLabel?:string;code?:string;discipline?:string;category?:string;keywords?:readonly string[]};
 export type Mode='院校'|'专业';
-type LookupCodes={schoolCode?:string;majorCode?:string;groupCode?:string};
+type SearchContext={schoolCode?:string;majorCode?:string;groupCode?:string;schoolTitle?:string;caption?:string};
 export {practiceBand,professionalBand} from './band.ts';
 type Classification=Partial<Pick<Programme,'name'|'discipline'|'category'|'keywords'>>;
 const normal=(v:string)=>v.normalize('NFKC').trim();
@@ -44,22 +44,30 @@ export function programmeLookup(items:readonly Programme[]){
     if(discipline)return {discipline,category:key,keywords:[]};
   };
 }
-export function matchesSearch(p:Fact,scope:Mode,q:string,codes:LookupCodes={}){
+export function matchesSearch(p:Fact,scope:Mode,q:string,codes:SearchContext={}){
   if(!q.trim())return true;
   const school=scope==='院校';
-  const name=normal((school?p.schoolName:p.majorName)??'').toLowerCase();
+  const names=[normal((school?p.schoolName:p.majorName)??'').toLowerCase()];
+  if(school&&codes.schoolTitle)names.push(normal(codes.schoolTitle).toLowerCase());
   const ids=(school?[p.schoolCode,codes.schoolCode]:[p.majorCode,p.applicationMajorCode,codes.majorCode]).filter(Boolean).map(v=>normal(v!).toLowerCase());
   const group=normal(p.groupCode||codes.groupCode||'').toLowerCase();
   const query=normal(q).toLowerCase();
+  // A copied badge is decoration. Strip it only on a complete, exact card label.
+  if(school&&codes.caption){
+    const label=normal(codes.caption).toLowerCase().replace(/\s/g,'');
+    const full=query.replace(/\s/g,'');
+    if(label&&(full===label||full.replace(/^(?:高风险|待核|冲|稳|保)/,'')===label))return true;
+  }
   // A literal match handles programmes containing parentheses, punctuation and letters.
-  if(name.includes(query)&&!(/^[a-z]*\d+[a-z]*$/.test(query)))return true;
-  const terms=query.replace(/[【】\[\](),，、]/g,' ').trim().split(/\s+/);
+  if(names.some(name=>name.includes(query))&&!(/^[a-z]*\d+[a-z]*$/.test(query)))return true;
+  const words=school?query.replace(/([a-z\d])\s+((?:专业)?组)/g,'$1$2'):query;
+  const terms=words.replace(/[【】\[\](),，、]/g,' ').trim().split(/\s+/);
   return terms.every(term=>{
     if(!term)return false;
     const tagged=term.match(/^第?([a-z\d]+)(?:专业)?组$/);
     if(tagged)return school&&tagged[1]===group;
     if(ids.includes(term)||school&&group===term)return true;
-    return !/^[a-z]*\d+[a-z]*$/.test(term)&&name.includes(term);
+    return !/^[a-z]*\d+[a-z]*$/.test(term)&&names.some(name=>name.includes(term));
   });
 }
 export function tuition(raw:string){

@@ -205,6 +205,14 @@ public class OfflineJourneyTest {
     }
 
     private void exerciseFilters(ActivityScenario<MainActivity> screen) throws Exception {
+        awaitPage(screen, "document.querySelector('.rec-range')?.innerText.includes('18384–18876')"
+            + " && document.querySelector('.rec-policy summary')?.innerText.includes('仅供演练')"
+            + " && !document.querySelector('.rec-policy').open");
+        click(screen, ".rec-policy summary");
+        awaitPage(screen, "document.querySelector('.rec-policy[open]')?.innerText.includes('不代表不招生')");
+        click(screen, ".rec-policy summary");
+        awaitPage(screen, "!document.querySelector('.rec-policy').open");
+        checkpoint("visible same-score range and touch disclosure with source limits");
         final String school = ".rf-main button[aria-label=\"院校\"]";
         final String wuhan = ".rf-panel[open] input[aria-label=\"武汉市\"]";
         final String panel = "document.querySelector('dialog.rf-panel[open]')";
@@ -229,6 +237,13 @@ public class OfflineJourneyTest {
             + " && document.querySelector('.rec-card')?.innerText.includes('专业待核')"
             + " && document.querySelector('[data-rec-search]')?.value==='4201 213'"
             + " && document.querySelector('[aria-label=\"搜索范围\"]')?.value==='院校'");
+        click(screen, ".rf-search .rf-primary");
+        awaitPage(screen, "document.activeElement===document.querySelector('.rec-total')"
+            + " && ['.rec-total','.rec-card h3'].every(selector=>{"
+            + "const e=document.querySelector(selector);if(!e)return false;"
+            + "const r=e.getBoundingClientRect();return r.height>8 && [r.top+3,r.bottom-3].every(y=>"
+            + "e.contains(document.elementFromPoint(r.left+r.width/2,y)))})");
+        checkpoint("explicit search focuses visible count and first result, clear of navigation");
         click(screen, ".rec-card .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')?.innerText==='专业1'"
             + " && !document.querySelector('.md-save').disabled && document.querySelectorAll('.ad-entry').length===0");

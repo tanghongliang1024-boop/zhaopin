@@ -66,9 +66,14 @@
       for(const label of labels)if(label.isConnected)label.textContent=text;
     }).catch(()=>{for(const label of labels)if(label.isConnected)label.textContent='参考位次暂不可用';});
   }
-  function profileCard() {
+  function profileCard(compact=false) {
     const p=getProfile(), parts=[p.province?'生源省份 '+p.province:'尚未设置生源省份',p.year?p.year+' 年高考':''];
     const selection=Array.isArray(p.subjects)?p.subjects.join(' / '):'';
+    if(compact){
+      const score=p.score?esc(p.score)+' 分':'分数待填',status=p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':'';
+      const profile=[esc(p.province)+' '+esc(p.year)+' 年高考',esc(selection.replaceAll(' / ','/')),status].filter(Boolean).join(' · ');
+      return '<section class="ad-profile ad-simulation rec-profile"><div><h1>模拟志愿填报</h1><p>'+profile+'</p><strong>'+score+' · '+rankSummary(p,'位次待填')+'</strong></div>'+link('/profile','修改高考信息')+'</section>';
+    }
     return '<section class="ad-profile"><div><span class="ad-eyebrow">从专业选择开始规划未来</span><h1>高考志愿</h1><p>'+esc(parts.filter(Boolean).join(' · '))+'</p><p class="ad-muted">'+([esc(p.track),esc(selection),p.score?esc(p.score)+' 分':'',rankSummary(p),p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':''].filter(Boolean).join(' · ')||'填写选科与成绩，整理自己的院校和专业意向。')+'</p></div>'+link('/profile',validProfile(p)?'修改高考信息':'填写高考信息')+'</section>';
   }
   function nav(path) {
@@ -268,7 +273,7 @@
   }
   const profileIssue=p=>GaojiuSimulation.subjectError(p.province,p.track,Array.isArray(p.subjects)?p.subjects:[]);
   let displayedPlan='',displayedTarget='';
-  function plansView(p) {
+  function plansView(p,ready) {
     retainRemovedNotes();
     const store=plansState(), all=plans(), plan=currentPlan(store), list=entries(plan);
     const target=JSON.stringify([plan?.id,plan?.province,plan?.year,plan?.createdAt]);
@@ -293,11 +298,10 @@
     const editable=plan&&GaojiuSimulation.sheetMatches(p,plan);
     const scope=plan&&GaojiuSimulation.sheetScope(plan);
     const editor=plan?'<section class="ad-panel ad-stack"><div class="ad-section-heading"><div><h2>'+esc(plan.name)+'</h2><p class="ad-muted">'+esc(plan.province)+' · '+esc(plan.year)+' 年 · 意向草稿</p></div><button class="ad-secondary" data-ad-export type="button">导出草表 CSV</button></div>'+(!editable?'<p class="ad-notice">本表只读。请切换到 '+esc([scope.province,scope.year+' 年',scope.examType,scope.batch].join(' · '))+' 后再编辑，或新建方案。</p>':'')+'<form id="ad-rename-plan" class="ad-inline-form"><label>方案名称<input name="name" value="'+esc(plan.name)+'" maxlength="80" required></label><button type="submit" class="ad-secondary">重命名</button></form>'+checklist+'<details class="ad-add-box"  open><summary>添加意向院校与专业</summary><form id="ad-add-entry" class="ad-form-grid"><label>意向院校<input type="search" name="schoolSearch" aria-label="搜索院校" placeholder="输入校名或所在省份"><select name="schoolId" required>'+option('','请选择院校',ui.pickSchool)+(data().schools||[]).map(s=>option(s.id,s.name+' · '+s.province,ui.pickSchool)).join('')+'</select></label><label>意向专业<input type="search" name="majorSearch" aria-label="搜索专业" placeholder="输入专业名或代码"><select name="majorId">'+option('','专业待确定',ui.pickMajor)+(data().majors||[]).map(m=>option(m.id,majorTitle(m),ui.pickMajor)).join('')+'</select></label><label>专业组代码（核验后填写）<input name="groupCode" maxlength="40" placeholder="待核验，可稍后补充"></label><label>核验笔记<input name="note" maxlength="600" placeholder="记录官方章程中的条件"></label><p class="ad-muted ad-full">院校与专业自由组合用于记录个人意向。请核验该校是否开设、是否在你的生源省份招生，以及正式志愿填报单位。</p><button class="ad-primary ad-full" type="submit">加入当前方案</button></form></details><div class="ad-section-heading"><h3 id="ad-list-title" tabindex="-1">志愿意向清单</h3><button type="button" class="ad-secondary" data-review-back hidden>继续选专业</button><span class="ad-muted">'+list.length+' 项</span></div><div class="ad-entries">'+(list.length?list.map((e,i)=>planEntry(e,i,list.length)).join(''):'<div class="ad-empty"><p>还没有添加意向。选一所院校开始整理。</p></div>')+'</div><details class="ad-delete-plan"><summary>删除这个方案</summary><p>删除后会同步到账号，其他方案不受影响。</p><button class="ad-danger" type="button" data-ad-delete-plan>确认删除此方案</button></details></section>':'<section class="ad-empty"><h2>开始你的第一份志愿方案</h2><p>创建后可以添加意向、调整顺序和导出草表。</p></section>';
-    const ready=GaojiuSimulation.ordinaryPreview(p)&&validProfile(p)&&!problem&&GaojiuSimulation.grouped(p.province,p.track);
     const rec=ready
-      ?'<section class="ad-panel ad-recommend"></section>'
+      ?'<section class="ad-panel ad-recommend"></section><p class="rec-caution">仅供演练，不会提交至考试院。请核对当年招生计划与选科要求。</p>'
       :'<p class="ad-muted">当前条件可整理志愿草稿。模拟推荐限湘鄂赣新高考普通类本科批。</p>';
-    return bar+steps+rec+'<div class="ad-layout"><div class="ad-stack"><section class="ad-panel" id="ad-manage"><h2>我的志愿方案</h2><p class="ad-muted">按省份与年份独立保存。草稿用于准备，正式志愿请前往生源省份官方系统提交。</p>'+(all.length?select:'')+create+'</section>'+editor+'</div>'+aside()+'</div>';
+    return bar+(ready?'':steps)+rec+'<div class="ad-layout"><div class="ad-stack"><section class="ad-panel" id="ad-manage"><h2>我的志愿方案</h2><p class="ad-muted">按省份与年份独立保存。草稿用于准备，正式志愿请前往生源省份官方系统提交。</p>'+(all.length?select:'')+create+'</section>'+editor+'</div>'+aside()+'</div>';
   }
   function notFound() {return '<section class="ad-empty"><h2>这条资料暂未收录</h2><p>可以返回当前院校与专业目录继续查询。</p>'+link('','返回志愿首页','ad-primary')+'</section>';}
   function formKey(form) {return form.id || form.dataset.entryForm || '';}
@@ -582,6 +586,9 @@
     if(ui.route!==route.path){recommendationState=null;ui.sheet=null;ui.page=1;ui.query='';ui.province='';ui.category='';ui.level='';ui.onlyFavorites=route.query.get('favorites')==='1';ui.route=route.path;ui.drafts.clear();ui.planId='';}
     else if(route.query.get('favorites')==='1')ui.onlyFavorites=true;
     const source=ui.drafts.get('ad-profile-form')?.source||profileSource();
+    const planning=route.path==='admissions/plans';
+    const p=source.value;
+    const preview=planning&&!sheetView()&&GaojiuSimulation.ordinaryPreview(p)&&validProfile(p)&&!profileIssue(p)&&GaojiuSimulation.grouped(p.province,p.track);
     let body;
     if(route.path==='admissions/data')body=facts()?.shell()||'<section class="ad-empty"><h2>数据查询暂时无法打开</h2><p>请刷新页面后重试。</p></section>';
     else if(route.path==='admissions/schools')body=directory('schools');
@@ -589,12 +596,13 @@
     else if(route.path==='admissions/school')body=schoolDetail(route.query.get('id'));
     else if(route.path==='admissions/major')body=majorDetail(route.query.get('id'));
     else if(route.path==='admissions/profile')body=examInformation(source.value);
-    else if(route.path==='admissions/plans')body=plansView(source.value);
+    else if(route.path==='admissions/plans')body=plansView(p,preview);
     else body=home();
     root.classList.add('ad');
-    const planning=route.path==='admissions/plans';
     root.classList.toggle('vs-plans',planning);
-    const summary=ui.notice&&!ui.error?status()+profileCard():profileCard()+status();
+    root.classList.toggle('vs-preview',!!preview);
+    const card=profileCard(preview);
+    const summary=ui.notice&&!ui.error?status()+card:card+status();
     // Detaching a focused control fires a final change event synchronously.
     // A disposed form must not repopulate a cleared draft (especially on sign-out).
     ui.replacing=true;

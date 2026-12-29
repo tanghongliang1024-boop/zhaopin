@@ -21,6 +21,9 @@ test('the distributed package upgrades the public 4.1.30 APK and matches its dow
   assert.match(landing,/高考信息.*选科.*位次/);
   assert.match(landing,/所属年级.*高考年份/);
   assert.match(landing,/预估分数.*最近.*一分一段.*对应位次.*年级/);
+  assert.match(landing,/对应位次.*湖南、湖北、江西普通类 2026/);
+  assert.match(landing,/湖南、湖北、江西 2026 可查同分位次/);
+  assert.match(await read('mobile/README.md'),/湖南、湖北、江西普通类 2026/);
   assert.match(landing,/可填专业.*加入志愿表.*保存志愿.*志愿表/);
   assert.match(landing,/精简.*详细.*表格/);
   assert.match(landing,/最低分.*最低位次.*比我位次.*等效分.*等效分差/);
