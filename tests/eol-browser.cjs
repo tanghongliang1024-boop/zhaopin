@@ -43,6 +43,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
 }
 ;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
 const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json')).filter(x=>x.raw.id!=='gkspecialscore20241416107').concat(JSON.parse(fs.readFileSync('tests/data/eol-155.json')).filter(x=>x.id!=='invschool-eab2e28847fa3bca-24'))
+data.push(...JSON.parse(fs.readFileSync('tests/data/bjtu-449.json')))
 data.push(...JSON.parse(fs.readFileSync('tests/data/eol-230.json')).filter(x=>x.accepted))
 data.push(...JSON.parse(fs.readFileSync('tests/data/whu-482.json')).map(x=>({...x,major:x.current.zymc})))
 data.push(...JSON.parse(fs.readFileSync('tests/data/bnu-452.json')))

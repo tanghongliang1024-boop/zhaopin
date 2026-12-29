@@ -1,0 +1,24 @@
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {recommend} from '../src/modules/admissions/domain/simulation.ts';
+import {majorYear} from '../src/modules/admissions/domain/score-metrics.ts';
+import {eolHistory} from '../src/modules/admissions/adapters/eol-history.ts';
+const read=f=>JSON.parse(readFileSync(f,'utf8'));
+test('北交湖南普通类理科试验班仅引用2025大类，不回填2024两个方向',()=>{
+ const [{id,raw,url,groupId}]=read('tests/data/bjtu-449.json');
+ const rows=read('admissions-db/manifest.json').provinces.find(p=>p.province==='湖南').files.filter(f=>[2025,2026].includes(f.year)&&['admission','plan','rank'].includes(f.type)).flatMap(f=>read('admissions-db/'+f.file).records);
+ const p=recommend({province:'湖南',year:'2026',subjects:['物理','化学','生物'],track:'新高考选科',score:'620'},rows).items.find(x=>x.plan.id===id).plan;
+ assert.deepEqual([p.majorName,p.planCount,p.groupCode,p.admissionType],['理科试验班',5,'109','普通类']);
+ assert.deepEqual([raw.min,raw.max,raw.min_section,raw.sg_name],[623,628,7713,'（107）']);
+ assert.equal(rows.find(r=>r.id===groupId).minScore,623);
+ const {records,sources}=eolHistory('湖南',2025);
+ const h=rows.filter(r=>r.year===2025).concat(records);
+ const v=majorYear(p,2025,h,[],null,null);
+ assert.deepEqual([v.score,v.rank],[raw.min,raw.min_section]);
+ const r=records.find(r=>r.id===raw.id);
+ assert.equal(sources.find(s=>s.id===r.sourceId).url,url);
+ assert.ok(r.sourceLocator.includes(raw.spname));
+ assert.equal(majorYear({...p,id:'other'},2025,records,[],null,null).score,null);
+ assert.equal(majorYear(p,2024,eolHistory('湖南',2024).records,[],null,null).score,null);
+});
