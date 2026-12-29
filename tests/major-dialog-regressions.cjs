@@ -271,7 +271,7 @@ async function reachable(b){
       assert.equal(await dlg.getByRole('button',{name:'专业1',exact:true}).count(),1);
       await dlg.getByRole('tab',{name:/213/}).click();
       await page.evaluate(()=>window.deliverHistory());
-      await dlg.getByText(/同省同科类同名专业历史参考/).waitFor();
+      await dlg.getByText(/同省同科类的历史参考包括同名专业，也含经核实的更名/).waitFor();
       assert.equal(await dlg.locator('.md-card').count(),1);
       assert.doesNotMatch(await dlg.locator('.md-list').innerText(),/法学|2614名|1958名/);
       assert.ok(await dlg.locator('.md-save').isDisabled());

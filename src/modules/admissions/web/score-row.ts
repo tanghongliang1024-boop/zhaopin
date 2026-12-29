@@ -1,6 +1,8 @@
 import type {ScoreYear} from '../domain/score-metrics.ts';
 import type {Trend} from '../domain/hn-trend.ts';
 
+export const majorHistoryScope='同省同科类的历史参考包括同名专业，也含经核实的更名。';
+
 export function trendYear(r:Trend['rows'][number]):ScoreYear{
   return {year:r.year,seats:r.seats,score:r.score,rank:r.rank,gap:r.rankDelta,equivalent:r.equivalent,
     delta:r.scoreDelta===null?null:Number(r.scoreDelta.toFixed(1))};

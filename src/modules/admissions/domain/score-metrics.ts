@@ -1,3 +1,4 @@
+import {whuReference} from './whu-reference.ts';
 import type {Fact} from './simulation.ts';
 import {rankMatch} from './rank.ts';
 
@@ -120,6 +121,8 @@ function changeOfPlan(plan:Fact,year:number,history:Fact[]){
 
 export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
   if(year>plan.year||!plan.schoolName||!plan.majorName)return [];
+  const whu=whuReference(records,plan,year);
+  if(whu)return [whu.p,whu.s];
   const rows=records.filter(r=>(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
     (!r.referencePlanId||r.referencePlanId===plan.id)&&r.province===plan.province&&
     r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
@@ -156,6 +159,13 @@ export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
 }
 
 export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],myRank:number|null,myScore:number|null){
+  const link=whuReference(history,plan,year);
+  if(link){
+    const result=scoreYear(plan,year,{...link.s,minRank:link.rank},history,current,myRank,myScore,link.p.planCount);
+    if(link.p.admissionType!==plan.admissionType)
+      return {...result,scopeChanged:true,comparisonNote:link.note+'两年招生类型不同，不参与上年同位次排序。'};
+    return {...result,comparisonNote:link.note};
+  }
   const rows=majorRecords(history,plan,year);
   const scores=rows.filter(r=>r.type==='admission');
   const plans=rows.filter(r=>r.type==='plan');
@@ -167,6 +177,6 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
   const note=[category,historic&&changeOfPlan(plan,year,history)].filter(Boolean).join(' ');
   const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
   const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
-  const comparisonNote=[observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
+  const comparisonNote=[observation?.historyNote,observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
   return comparisonNote?{...result,comparisonNote,...(note?{scopeChanged:true}:{})}:result;
 }

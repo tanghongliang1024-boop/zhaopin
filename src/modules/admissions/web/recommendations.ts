@@ -1,4 +1,5 @@
 import type {scoreRank} from '../application/score-rank.ts';
+import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
 import {eolHistory} from '../adapters/eol-history.ts';
 import {resolveSchool} from '../adapters/school-filters.ts';
 import {relatedCareersByName} from '../../career-atlas-v4/related-careers.ts';
@@ -7,7 +8,7 @@ import {bands,scopeOf,queryOf,type Filters} from './recommendation-state.ts';
 import {recommendationToolbar} from './recommendation-toolbar.ts';
 import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {schoolLines} from '../adapters/school-lines.ts';
-import {scoreRow,trendYear} from './score-row.ts';
+import {majorHistoryScope,scoreRow,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
 import {csuHistory} from '../adapters/csu-history.ts';
@@ -91,10 +92,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(pending)return pending;
       const query=o.history!(y).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
+        const hr=hrbeuHistory(result.items.map(item=>item.plan),Number(y));
         const eol=eolHistory(profile.province,Number(y));
         const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records,...eol.records,...college.records(Number(y))],
-          sources:[...data.sources,...extra.sources,...eol.sources,...college.sources]};
+        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...college.records(Number(y))],
+          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...college.sources]};
       }).catch(error=>{cached.delete(y);throw error});
       cached.set(y,query);
       return query;
@@ -397,7 +399,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     rangeInfo.append(scoreText,doc.createTextNode(' · '),interval);
     heading.append(rangeInfo);
     host.append(details);
-    details.append(node('p','院校看专业组投档线，专业看录取分。同名专业往年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
+    details.append(node('p','院校看专业组投档线，专业看录取分。'+majorHistoryScope+'历年校区、专业代码和选科可能变化。未单列位次时参考同分末位，按位次换算为 '+year+' 年等效分。— 表示暂无可核数据。','rec-basis'));
     if(o.customize && !reference){
       const picks=node('section','','exam-picks');
       picks.append(node('h3','定制方案'),node('p','每档按演练线分差绝对值选取一所不同院校，未匹配档位留空。请在下方核对后加入草稿。'));
@@ -540,7 +542,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return button('历年录取',()=>{
         const box=popup('历年录取');
         box.append(node('p',[plan.schoolName,plan.majorName,profile.province,category,plan.admissionType].join(' · ')),
-          node('p','同名专业往年记录，批次、校区、专业代码和选科可能不同，不作为当年组线。'));
+          node('p',majorHistoryScope+'历年批次、校区、专业代码和选科可能不同，不作为当年组线。'));
         for(let y=plan.year-1;y>=Math.max(2024,plan.year-2);y--){
           const section=node('section',y+' 年查询中…');box.append(section);
           const target=y;

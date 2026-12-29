@@ -8,6 +8,71 @@ if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-b
 const base=site||'http://metrics.test/';
 const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
 const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+// Physical science, 600 points. Year 2026 rank and equivalent score from the provincial bands.
+const historicalExamples=new Map([
+ ['whu-whu-plan-18-2026-da39a3-37',[18876,655]],['whu-whu-plan-18-2026-da39a3-35',[18876,662]],
+ ['whu-whu-plan-17-2026-da39a3-31',[23608,652]],['whu-whu-plan-17-2026-da39a3-35',[23608,668]],
+ ['whu-whu-plan-14-2026-da39a3-23',[15022,661]],['whu-whu-plan-14-2026-da39a3-30',[15022,662]],
+ ['whu-whu-plan-14-2026-da39a3-72',[15022,599]]
+]);
+// Independent 2026 score-band lookups (province, my rank at 600, plan suffix -> equivalent).
+for(const [code,rank,values] of [
+ ['18',18876,{8:631,7:641,11:631,12:632,13:634,15:632,17:628}],
+ ['17',23608,{10:639,17:637,19:640,13:638,7:639,6:641,11:639,15:638}],
+ ['14',15022,{10:636,17:630,19:632,13:642,8:634,7:640,11:636,15:635}]
+]){
+ for(const [n,value] of Object.entries(values))historicalExamples.set('univ-4123010217-2026-'+code+'-'+n,[rank,value]);
+}
+async function renamedHistory(page,width,search){
+ const shot=async name=>{
+  if(!evidence)return;
+  fs.mkdirSync(evidence,{recursive:true});
+  await page.screenshot({path:path.join(evidence,width+'-renamed-'+name+'.png')});
+ };
+ const reports=[];
+ const verifyNotice=async (name,area)=>{
+  const value=await area.innerText();
+  reports.push([name,/同省同科类.*同名专业.*经核实的更名/.test(value)&&!value.includes('同名专业往年记录')]);
+ };
+ const policy=page.locator('.ad-recommend .rec-policy');
+ await policy.locator('summary').click();
+ await verifyNotice('推荐说明',policy);
+ await policy.locator('summary').click();
+ const current='遥感科学与技术(知卓创新班)',previous='遥感科学与技术(知卓菁英创新班)';
+ const original=async (area)=>{
+  const record=area.locator('.score-year[data-level="major"][data-year="2025"]');
+  await record.filter({hasText:previous}).waitFor();
+  assert.match((await record.innerText()).replace(/\s/g,''),/最低分656分最低位次1566名比我位次靠前17310名等效分662分等效分差高62分.*武汉大学原表/);
+  assert.equal(await record.count(),1);
+ };
+ await search(current);
+ const plan=page.locator('article.rec-card[data-plan="whu-whu-plan-18-2026-da39a3-35"]');
+ await original(plan);
+ await btn(plan,'历年录取').click();
+ const dialog=page.getByRole('dialog',{name:'历年录取'});
+ await original(dialog);
+ assert.ok((await dialog.innerText()).includes(current));
+ await verifyNotice('历年录取',dialog);await shot('history');
+ await btn(dialog,'关闭').click();
+ await btn(plan,'加入志愿表').click();
+ const picker=page.getByRole('dialog',{name:'可填专业'});
+ const major=picker.locator('.md-card').filter({has:btn(page,'专业1')});
+ await original(major);
+ await picker.getByText(/含经核实的更名/).waitFor();
+ await verifyNotice('可填专业',picker);
+ await btn(picker,'保存志愿').click();
+ await btn(page.locator('.rec-saved'),'查看志愿表').click();
+ const sheet=page.locator('.vs-sheet');
+ await sheet.getByRole('radio',{name:'详细模式'}).check();
+ const expand=btn(sheet,'已填专业1');
+ if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+ const selected=sheet.locator('.vs-major').filter({hasText:current});
+ await original(selected);
+ await verifyNotice('志愿表详细模式',selected.locator('.vs-history'));
+ await selected.scrollIntoViewIfNeeded();await shot('sheet');
+ assert.deepEqual(reports.filter(([,ok])=>!ok),[],'历史专业更名说明 '+JSON.stringify(reports));
+ console.log('CHECK',width,'更名专业的原始录取与保存',base);
+}
 async function run(browser,width,height,patch={},scenario='standard'){
  const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
@@ -28,8 +93,17 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
  await require('./recommendation-controls.cjs').priority(page,'专业');
+ if(scenario==='renamed'){
+  await renamedHistory(page,width,search);
+  assert.deepEqual(errors,[]);assert.deepEqual(attempts,[]);
+  return;
+ }
  assert.ok(scenario.length,'按生源地和科类的非空样本');
- for(const {raw:r,id,major} of scenario){
+ if(scenario.some(x=>x.score||x.official)){
+  await page.getByRole('combobox',{name:'排序',exact:true}).selectOption('优先去年同位次可录取');
+  await page.locator('.rf-rank-status[data-state="done"]').waitFor();
+ }
+ for(const {raw:r,id,major,score,previous,current,official} of scenario){
   await search(major||r.sp_name)
   const plan=page.locator('article.rec-card[data-plan="'+id+'"]').filter({hasText:r.name});
   for(let n=0;n<30&&!await plan.count()&&await btn(page,'显示更多').count();n++)await btn(page,'显示更多').click();
@@ -39,12 +113,35 @@ async function run(browser,width,height,patch={},scenario='standard'){
   assert.equal(await row.count(),1,'一个专业年份只列一次 '+id);
   const lines=await row.allInnerTexts()
   assert(lines.some(l=>l.replace(/\s/g,'').includes(r.min+'分最低位次'+r.min_section+'名')),r.id+JSON.stringify(lines))
+  if(score||official){
+    const [reference,equivalent]=historicalExamples.get(id);
+    const text=lines[0].replace(/\s/g,'');
+    if(official){
+      assert.ok(text.includes('哈工程原表「'+official[4]+'」'),r.id+' 校方原名');
+      const sourceRanks=Number(official[6])===Number(r.min_section)?'校方与掌上高考位次均为'+official[6]+'名':
+        '表中采用掌上高考'+r.min_section+'名，校方列'+official[6]+'名（同分末位）';
+      assert.ok(text.includes(sourceRanks),r.id+' '+sourceRanks+' '+text);
+    }else assert(lines.some(l=>l.includes(score.zymc)&&l.includes(score.zdfwc)),r.id);
+    const gap=r.min_section-reference;
+    const label=gap<0?'靠前':'靠后';
+    assert.ok(text.includes('比我位次'+label+Math.abs(gap)+'名等效分'+equivalent+'分等效分差'+
+      (equivalent<600?'低':'高')+Math.abs(equivalent-600)+'分'),r.id+' '+text);
+    const basis=await plan.locator(':scope > .rec-basis').allInnerTexts();
+    const expected=official||previous.zslb===current.zslb?'上年位次 '+r.min_section+' 名 · 本人位次低于上年参考线':'上年位次待核';
+    assert.ok(basis.includes(expected),r.id+' '+expected+' '+basis.join(' '));
+    if(!official&&previous.zslb!==current.zslb)assert.match(text,/单设投档.*招生类型不同.*不参与上年同位次排序/);
+  }
   console.log('PASS',r.id)
  }
  assert.deepEqual(attempts,[]);assert.deepEqual(errors,[])
  } finally {await ctx.close()}
 }
 ;(async()=>{const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});try{
+const failed=[];
+for(const [w,h] of [[320,640],[375,812],[1280,820]]){
+ try{await run(browser,w,h,{},'renamed')}catch(error){failed.push([w,error.message]);console.error('FAIL',w,error.message)}
+}
+assert.deepEqual(failed,[]);
 const original=JSON.parse(fs.readFileSync('tests/data/eol-686.json'));
 const additional=JSON.parse(fs.readFileSync('tests/data/eol-155.json'));
 assert.equal(original.length,48);
@@ -62,6 +159,25 @@ for(const x of directions){
 const data=all.filter(x=>!excluded.has(x.raw.id));
 assert.equal(data.length,320);
 assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,320);
+const whu=JSON.parse(fs.readFileSync('tests/data/whu-482.json'));
+assert.equal(whu.length,7);
+// The architecture source also occurs in the direction file. Only the specific
+// mapping corroborated by the two years of university plans is displayable.
+const rechecked=whu.filter(x=>excluded.has(x.raw.id));
+assert.deepEqual(rechecked.map(x=>x.raw.id),['gkspecialscore20252304402']);
+assert.equal(rechecked[0].id,directions.find(x=>x.raw.id===rechecked[0].raw.id).id);
+data.push(...whu.map(x=>({...x,major:x.current.zymc})));
+assert.equal(data.length,327);
+assert.equal(new Set(data.map(x=>x.raw.id)).size,327);
+assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,327);
+const hrbeu=JSON.parse(fs.readFileSync('tests/data/hrbeu-475.json'));
+assert.equal(hrbeu.length,23);
+assert.deepEqual([...historicalExamples.keys()].sort(),whu.concat(hrbeu).map(x=>x.id).sort());
+data.push(...hrbeu.map(x=>({...x,major:x.official[4].replace('兴海领军','兴海领军班')})));
+assert.equal(data.length,350);
+assert.equal(new Set(data.map(x=>x.raw.id)).size,350);
+assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,350);
+assert.equal(new Set(all.concat(whu,hrbeu).map(x=>x.raw.id)).size,356);
 const seen=[];
 for(const province of ['湖南','湖北','江西'])for(const s of ['物理','历史']){
  const subset=data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类');

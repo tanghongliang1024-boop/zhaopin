@@ -14,7 +14,7 @@ APP = "com.gaojiu.career"
 CERT = "8729891def6f4b45329207e280844a556d5bb031f270e01588f7647ad8b1f40d"
 # The old public asset and the locally verified signed candidate, by digest.
 OLD = ("4.1.30", 32, "f3c01e0ccf11706ac334efdf73faaba030cd5bd784b01e7175f0902b507120e9")
-NEW = ("4.1.31", 33, "c6166439aeec2f1b478f6ee8b72193ea87d9cc5608ecaacbed2da83357d8c3c0")
+NEW = ("4.1.31", 33, "b84ed4d375f5ee8b970fd8a7fa2434330321998e7140c3c1e4b11dd46129c5f8")
 
 
 def require(ok, message):
