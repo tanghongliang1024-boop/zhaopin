@@ -616,8 +616,9 @@ const cases={
   await p.getByRole('searchbox').fill('法学');await tick(p,'法学');await accept(p);
   const list=host.locator('.rf-remove');assert.equal(await list.count(),2);
   const text=await list.allInnerTexts();assert.deepEqual(text,['学科门类 法学','具体专业 法学']);
-  await has(total,/7 条计划/);await shot('distinct');await click(host,'移除 具体专业 法学');
-  await has(total,/18 条计划/);assert.equal(await list.count(),1);
+  // 湘南学院新增法学和社会工作，只有法学符合具体专业筛选。
+  await has(total,/共 8 所院校 · 1 个专业 · 8 条计划/);await shot('distinct');await click(host,'移除 具体专业 法学');
+  await has(total,/· 20 条计划/);assert.equal(await list.count(),1);
   await click(host,'重置');await select(host,'排序').selectOption('招生人数从高到低');
   const visible=host.locator('.rf-rank-status');await has(visible,/整组招生人数从高到低/);
   assert.ok(await visible.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
