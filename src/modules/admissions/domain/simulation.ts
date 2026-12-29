@@ -39,7 +39,7 @@ export type Fact = {
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
   majorCode?:string; applicationMajorCode?:string; tuition?:string; studyLength?:string; duration?:string; campus?:string;
-  id?:string; referencePlanId?:string; previousCategoryName?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
+  id?:string; referencePlanId?:string; previousCategoryName?:string; historyNote?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
   groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
 function matches(requirement: string, subjects: string[]) {

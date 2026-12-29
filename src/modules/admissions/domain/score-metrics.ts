@@ -177,6 +177,6 @@ export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],my
   const note=[category,historic&&changeOfPlan(plan,year,history)].filter(Boolean).join(' ');
   const seats=year===plan.year?plan.planCount:plans.length===1&&!note?plans[0]!.planCount:undefined;
   const result=scoreYear(plan,year,observation,year===plan.year?current:history,current,myRank,myScore,seats);
-  const comparisonNote=[observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
+  const comparisonNote=[observation?.historyNote,observation?.sourceId?.startsWith('eol-')&&'掌上高考同名专业历史参考，原批次及专业组以当年为准。',note].filter(Boolean).join(' ');
   return comparisonNote?{...result,comparisonNote,...(note?{scopeChanged:true}:{})}:result;
 }
