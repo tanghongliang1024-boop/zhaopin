@@ -1,4 +1,5 @@
 'use strict';
+const ui431=require('./recommendation-controls.cjs');
 // Observed reference journey, synthetic profile, isolated browser. No account or production API writes.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -233,7 +234,7 @@ async function exercise(browser,width,height,folder,site){
       await shot('pending-law-'+slowYear);
       await page.evaluate(()=>window.releaseHistory());
     }
-    await status.filter({hasText:/同省同科类同名专业历史参考|查询失败/}).waitFor();
+    await status.filter({hasText:/同省同科类的历史参考包括同名专业，也含经核实的更名|查询失败/}).waitFor();
     assert.doesNotMatch(await status.innerText(),/查询失败/);
     const byYear=await readLawYears();
     assert.deepEqual(byYear,expectedYears);
@@ -348,15 +349,14 @@ async function exercise(browser,width,height,folder,site){
     await page.reload({waitUntil:'domcontentloaded'});
     await entries.nth(1).waitFor();
     assert.equal(await entries.count(),2);
-    const discipline=page.getByRole('combobox',{name:'学科门类',exact:true});
-    await discipline.selectOption({label:'法学'});
+    await ui431.filter(page,'专业','法学');
     await open('107');await add('法学');
     assert.equal(await button(card('法学'),/^专业\d+$/).innerText(),'专业3','筛选前选中的两个专业仍占据位置');
     assert.match(await dlg.innerText(),/已选 3 \/ 6/);
     assert.match(await dlg.innerText(),/另有 2 .*整组/);
     await save().click();await closed();
     await entries.nth(2).filter({hasText:'法学'}).waitFor();
-    await discipline.selectOption({index:0});
+    await ui431.filter(page,'专业','');
     await open('107');
     await button(card('法学'),'专业3').click();
     await save().click();await closed();

@@ -1,3 +1,4 @@
+import {practiceBand} from './band.ts';
 import {majorRecords,scoreYear,type ScoreYear} from './score-metrics.ts';
 import {hunanTrends} from './hn-trend.ts';
 import {grouped,rankMatch} from './rank.ts';
@@ -153,7 +154,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
       const delta=line && score!==null && Number.isFinite(score) && score>=0 && score<=750 ? score-line.minScore! : null;
       const trend=line?trends.matches.get(line)??null:null;
       const referenceDelta=delta!==null&&trend?.reference!=null?score!-trend.reference:delta;
-      const band=referenceDelta===null?'待核':referenceDelta < -20?'高风险':referenceDelta<0?'冲':referenceDelta<10?'稳':'保';
+      const band:string=practiceBand(referenceDelta);
       const metrics=(line&&comparisons.get(line))??scoreYear(plan,plan.year,line,points,points,myRank,score);
       if(line)comparisons.set(line,metrics);
       const {rank:lineRank,gap:rankDelta}=metrics;

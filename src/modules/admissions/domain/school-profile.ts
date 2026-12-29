@@ -34,6 +34,8 @@ export interface DesignationResult {
   sources: readonly ProfileSource[];
 }
 export interface SchoolProfile {
+  ownership: string;
+  category: string;
   introduction: SchoolIntroduction|null;
   basicTags: readonly string[];
   featureTags: readonly {key: string; label: string}[];
@@ -119,7 +121,7 @@ export function getSchoolProfile(school: SchoolProfileSchool, registry?: SchoolR
   const sources=[...new Map([...designations.flatMap(d=>d.sources),...(provincialLabels.length?regionalSources:[]),...attributeSources,...(hasStrong?strongSources:[])].map(s=>[s.id,{...s}])).values()];
   return {
     introduction:schoolIntroduction(school,registry?.introductions),
-    name,summary,facts,designations,confirmedTypes,basicTags,featureTags,
+    name,ownership,category,summary,facts,designations,confirmedTypes,basicTags,featureTags,
     priorityStatus:confirmedTypes.length?'yes':'unknown',
     provincialStatus:provincialLabels.length||priorityLabels.includes('省重点')?'yes':'unknown',provincialLabels,sources,
     provincialVerifiedAt:provincialLabels.length && regionalDate && /^\d{4}-\d{2}-\d{2}$/.test(regionalDate)?regionalDate:'',

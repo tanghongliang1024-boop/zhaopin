@@ -4,4 +4,4 @@
 
 原文括号列举所含专业，含拔尖班等字样。仅按指定计划 ID 补 2025 年大类历史数据，未将 2024 年两个方向合并。未推定两年所含专业完全相同。
 
-新增测试初次返回空分数和位次，接入后通过。node --test tests/bjtu-449.test.mjs tests/bnu-452.test.mjs tests/hrbeu-475.test.mjs tests/whu-482.test.mjs tests/eol-*.test.mjs tests/recommend.test.mjs tests/simulation.test.mjs 共 55 项通过。node tests/eol-browser.cjs 354 条、node tests/score-metrics.cjs 41 场景、npm run typecheck 和 957 文件镜像检查通过。回退版本 9838ec0deac7。
+新增测试初次返回空分数和位次，接入后通过。node --test tests/bjtu-449.test.mjs tests/bnu-452.test.mjs tests/hrbeu-475.test.mjs tests/whu-482.test.mjs tests/eol-*.test.mjs tests/recommend.test.mjs tests/simulation.test.mjs 共 55 项通过。node tests/eol-browser.cjs 354 条、node tests/score-metrics.cjs 41 场景、npm run typecheck 和 957 文件镜像检查通过。回退版本 3c46d74af31a。

@@ -1,4 +1,7 @@
-import {scoreRow} from './score-row.ts';
+import type {HistoryQueries} from './history-queries.ts';
+import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {professionalBand} from '../domain/band.ts';
+import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
@@ -10,7 +13,8 @@ export type PendingSelection={
 };
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Options={
-  resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
+  preselect:boolean;resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
+  restoreFocus?:()=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
   score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
@@ -18,7 +22,7 @@ type Options={
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
   warning:(p:Fact)=>string|undefined;proof:(i:Item)=>HTMLElement;historyButton:(i:Item)=>HTMLButtonElement|null;
-  history:((year:string)=>Promise<Packet>)|undefined;popup:(title:string)=>HTMLDialogElement;
+  history:HistoryQueries<Packet>|undefined;popup:(title:string)=>HTMLDialogElement;
   compare:(i:Item)=>HTMLElement|null;signal:AbortSignal;newPlan:boolean;
 };
 
@@ -196,7 +200,11 @@ export function openMajorDialog(o:Options){
     }
     clear();
   }
-  function leave(){clear();if(trigger.isConnected)trigger.focus({preventScroll:true})}
+  function leave(){
+    clear();
+    if(o.restoreFocus)o.restoreFocus();
+    else if(trigger.isConnected)trigger.focus({preventScroll:true});
+  }
   function submit(event:MouseEvent){
     if(save.disabled||saving||signal.aborted)return;
     const adjustment=adjustLabel.hidden?original:adjust.value as Adjustment;
@@ -264,11 +272,16 @@ export function openMajorDialog(o:Options){
   function makeCard(item:Item){
     const p=item.plan,entry=o.asEntry(item),extra=majorFacts(p);
     const card=el('section','rec-major md-card'),main=el('div','md-main'),top=el('div','md-line');
-    const band=el('span','md-band',active.reference?'专项':item.band);
+    const band=el('span','md-band',active.reference?'专项':'组线 '+item.band);
     band.dataset.tier=active.reference?'专项':item.band;
     const name=button('md-name','',()=>showMajor(item,'专业详情'));
     name.append(el('strong','',p.majorName),glyph('right'));
     top.append(name);
+    if(!active.reference){
+      const level=professionalBand(o.score,o.reading(p,p.year));
+      const tag=el('span','md-tag md-major-tier',level==='待核'?'专业待核':'专业 '+level);
+      tag.dataset.tier=level;top.append(tag);
+    }
     const limits=extra.notice||o.warning(p);
     const tags=[item.kind==='中外合作办学'?'中外合作':'',...['色盲','色弱'].filter(tag=>limits?.includes(tag))].filter(Boolean);
     for(const text of tags)top.append(el('span','md-tag',text));
@@ -320,6 +333,28 @@ export function openMajorDialog(o:Options){
     rendered.set(item,card);
     return card;
   }
+  // Historical rows can change both card height and the order of majors within one group.
+  // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
+  let restoring=false,followControl=false;
+  releaseOnScrollIntent(body,()=>{followControl=false});
+  function revealCurrent(){
+    const current=doc.activeElement;
+    if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
+    const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
+    if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
+    else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
+  }
+  function activateControl(){
+    if(restoring)return;
+    followControl=true;
+    revealCurrent();
+  }
+  body.addEventListener('focusin',activateControl);
+  body.addEventListener('click',activateControl);
+  function retainFocus(target:HTMLElement){
+    restoring=true;
+    try{target.focus({preventScroll:true})}finally{restoring=false}
+  }
   function populate(resetPosition=false){
     const y=body.scrollTop;
     const q=search.value.trim().toLowerCase();
@@ -341,26 +376,45 @@ export function openMajorDialog(o:Options){
     const focus=doc.activeElement;
     list.replaceChildren(...cards);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
-    if(focus instanceof HTMLElement&&list.contains(focus))focus.focus({preventScroll:true});
+    if(focus instanceof HTMLElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
+    revealCurrent();
+  }
+  const pending=new Set<number>();
+  const message=el('span');
+  message.setAttribute('aria-live','polite');
+  status.tabIndex=-1;
+  const retry=button('md-more','重试',()=>{
+    for(const year of [...failed])o.history!.retry(year);
+  });
+  function showStatus(){
+    if(!status.contains(message))status.append(message);
+    if(failed.size){
+      message.textContent=[...failed].sort((a,b)=>b-a).join('、')+' 年查询失败。';
+      if(!status.contains(retry))status.append(retry);
+      if(doc.activeElement===status)retainFocus(retry);
+    }else{
+      message.textContent=pending.size?'查询历年专业记录中…':
+        majorHistoryScope+'历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
+      if(doc.activeElement===retry)retainFocus(status);
+      retry.remove();
+    }
+    revealCurrent();
   }
   function loadYears(){
-    const load=o.history;
-    if(!load||plan().year<=2024)return;
-    const targets=[plan().year-1,plan().year-2].filter(year=>year>=2024&&!history.has(year));
-    const showStatus=()=>{
-      status.replaceChildren();
-      if(failed.size){
-        status.append(el('span','',[...failed].join('、')+' 年查询失败。'),button('md-more','重试',loadYears));
-      }else if(targets.some(y=>!history.has(y)))status.textContent='查询历年专业记录中…';
-      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
-    };
-    failed.clear();showStatus();
-    for(const year of targets)load(String(year)).then(packet=>{
-      if(!box.open||signal.aborted)return;
-      history.set(year,packet.records);populate();showStatus();
-    },()=>{if(box.open&&!signal.aborted){failed.add(year);showStatus()}});
+    const source=o.history;
+    if(!source)return;
+    for(let y=plan().year-1;y>=Math.max(2024,plan().year-2);y--){
+      source.watch(y,status,{
+        loading(){pending.add(y);failed.delete(y);showStatus()},
+        success(packet){
+          if(!box.open)return;
+          pending.delete(y);history.set(y,packet.records);populate();showStatus();
+        },
+        error(){if(box.open){pending.delete(y);failed.add(y);showStatus()}}
+      });
+    }
   }
   function activate(group:MajorGroup,focus:boolean){
     active=group;
@@ -443,6 +497,8 @@ export function openMajorDialog(o:Options){
     adjust.value=o.resume.adjustment;search.value=o.resume.search;sort.value=o.resume.sort;
     notice.textContent='已恢复本页未保存的选择，请核对后保存。 '+notice.textContent;
     populate(true);
+  }else if(o.preselect&&!readonly&&scope.length===1&&limit>0&&scope[0]?.planId&&!initial.length){
+    slots=toggleSlot(slots,scope[0].planId,limit);touched=true;update();
   }
   loadYears();
 }

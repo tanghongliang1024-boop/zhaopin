@@ -1,4 +1,5 @@
 'use strict';
+const ui431=require('./recommendation-controls.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base='http://flow.test/',proof=process.env.FLOW_EVIDENCE;
@@ -204,8 +205,7 @@ for(const [mode,width] of [['manual',1280],['mixed',375],['all-manual',320]]){
     }
     const trigger=await whu(page,card);
     if(mode==='all-manual'){
-      const select=page.locator('.ad-recommend select').filter({has:page.locator('option[value="法学"]')}).first();
-      await select.selectOption('法学');
+      await ui431.filter(page,'专业','法学');
     }
     const label=await trigger.innerText();
     await trigger.click();
@@ -333,11 +333,11 @@ for(const how of ['discipline','single-major','reserve','reserve-cancel','sheet'
       await btn(row(1),'修改专业').click();
       await btn(dialogBox.locator('.md-card').filter({hasText:'大数据管理与应用'}),'加入志愿表').click();
     }else if(how==='single-major'){
-      await btn(page,'按专业').click();await page.locator('[data-rec-search]').fill('药学(中外合作办学)');
+      await ui431.priority(page,'专业');await page.locator('[data-rec-search]').fill('药学(中外合作办学)');
       const first=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'213 组'});
-      await btn(first,'加入志愿表').click();await btn(dialogBox,'加入志愿表').click();
+      await btn(first,'加入志愿表').click();await btn(dialogBox,'专业1').waitFor();
     }else{
-      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption('法学');
+      await ui431.filter(page,'专业','法学');
       await (await whu(page,card)).click();await btn(dialogBox,'加入志愿表').click();
     }
     const original=await book(),before=await tabs();
@@ -352,7 +352,7 @@ for(const how of ['discipline','single-major','reserve','reserve-cancel','sheet'
     assert.deepEqual(await tabs(),before,'恢复时不可放大或缩小原入口能切换的组');
     if(how==='discipline'){
       assert.deepEqual(await dialogBox.locator('.md-name').allTextContents(),['法学']);
-      assert.equal(await page.getByRole('combobox',{name:'学科门类',exact:true,includeHidden:true}).inputValue(),'法学');
+      assert.equal(await page.locator('.rf-remove[aria-label="移除 法学"]').textContent(),'法学');
     }
     if(reserve){
       const hint=page.locator('.vs-place');

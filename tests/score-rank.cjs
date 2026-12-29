@@ -31,12 +31,12 @@ async function run(browser,width,height,mode){
       hb.files=hb.files.filter(f=>f.type!=='rank');hb.yearsByType.rank=[];hb.counts.rank=0;
       return r.fulfill({json:manifest});
     }
-    if(mode==='rollover'&&u.pathname.endsWith('/admissions-db/manifest.json')){
+    if(['rollover','future'].includes(mode)&&u.pathname.endsWith('/admissions-db/manifest.json')){
       const manifest=JSON.parse(fs.readFileSync(file));
       manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
       return r.fulfill({json:manifest});
     }
-    if(mode==='rollover'&&u.pathname.endsWith('/synthetic-rank-2027.json')){
+    if(['rollover','future'].includes(mode)&&u.pathname.endsWith('/synthetic-rank-2027.json')){
       return r.fulfill({json:{records:[{type:'rank',year:2027,province:'湖南',category:'物理类',batch:'普通高考',score:600,count:100,cumulative:17200}]}});
     }
     if(!fs.existsSync(file)||!fs.statSync(file).isFile()){errors.push([u.pathname,'missing']);return r.abort()}
@@ -197,6 +197,103 @@ async function run(browser,width,height,mode){
       await verify('17200',/2027 年.*17101.*17200/,'下一届表生效后，自动值不能被上次保存的同年值挡住');
       await modeTo('official');
       await verify('18876',target,'往届正式成绩仍使用本人当年');
+    }else if(mode==='future'){
+      // A newer published table must inform the score preview without creating a plan-year rank.
+      await field('year').selectOption('2029');
+      await verify('18876',target,'高一预估');
+      await page.clock.setFixedTime(new Date('2027-09-01T02:00:00Z'));
+      await score.fill('600');
+      await save();
+      await page.locator('.ad-profile').filter({hasText:/2027 年参考位次 17200/}).waitFor();
+      const panel=page.locator('.ad-recommend .rec-score');
+      assert.match(await panel.innerText(),/2027 年参考同分位次 17101–17200/);
+      assert.doesNotMatch(await panel.innerText(),/18876/);
+      assert.deepEqual([(await profile()).year,(await profile()).rank],['2029','']);
+      await page.getByRole('button',{name:'查看 2026 年历史演练'}).click();
+      await page.locator('.ad-recommend .rec-range').filter({hasText:'18384–18876'}).waitFor();
+      assert.doesNotMatch(await page.locator('.ad-recommend').innerText(),/17101–17200/);
+      await page.getByRole('button',{name:'返回高考信息年份'}).click();
+      await panel.waitFor();
+      assert.match(await panel.innerText(),/2027 年参考同分位次 17101–17200/);
+    }else if(mode==='yearGuard'){
+      const panel=page.locator('.ad-recommend .rec-score');
+      await modeTo('official');
+      await verify('',/未收录|暂无.*位次/,'正式分不预估位次');
+      await save();await panel.waitFor();
+      assert.match(await panel.innerText(),/2027 年暂无精确同分位次/);
+      assert.doesNotMatch(await panel.innerText(),/参考同分|18876/);
+      await reopen();await modeTo('estimate');
+      await verify('18876',target,'切换预估后可手填');
+      await rank.fill('18555');await save();await panel.waitFor();
+      assert.equal((await profile()).rank,'18555');
+      assert.match(await page.locator('.ad-profile').innerText(),/位次 18555/);
+      assert.match(await panel.innerText(),/2027 年暂无精确同分位次/);
+      assert.doesNotMatch(await panel.innerText(),/参考同分|18876/);
+      await reopen();await score.fill('600.5');await verify('',/精确位次|整数/,'小数不换算');
+      await save();await panel.waitFor();
+      assert.doesNotMatch(await panel.innerText(),/18384|18876|18555/);
+    }else if(mode==='badYear'){
+      const panel=page.locator('.ad-recommend .rec-score');
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,original=api.rankFiles;
+        api.rankFiles=async(...args)=>{
+          if(!document.querySelector('.ad-recommend'))return original(...args);
+          throw Error('synthetic outage on the plan screen');
+        };
+      });
+      await save();await panel.waitFor();
+      await page.locator('.ad-profile').filter({hasText:/参考位次暂不可用/}).waitFor();
+      assert.match(await panel.innerText(),/参考位次暂不可用/);
+      assert.doesNotMatch(await panel.innerText(),/18384|18876/);
+      assert.equal((await profile()).rank,'');
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.locator('.ad-profile').filter({hasText:/2026 年参考位次 18876/}).waitFor();
+      assert.match(await panel.innerText(),/2026 年参考同分位次 18384–18876/);
+    }else if(mode==='lateYear'){
+      // Block only the saved-profile lookup. Opening history and changing the profile must still work.
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,original=api.rankFiles;
+        window.heldRankCount=0;
+        api.rankFiles=async(...args)=>{
+          const files=await original(...args);
+          if(!document.querySelector('.ad-recommend'))return files;
+          window.heldRankCount++;
+          if(window.heldRankCount===1)await new Promise(resolve=>{window.unblockSaved=resolve});
+          return files;
+        };
+      });
+      await save();
+      const view=page.getByRole('button',{name:'查看 2026 年历史演练'});
+      await view.waitFor();
+      const panel=page.locator('.ad-recommend .rec-score');
+      await page.waitForFunction(()=>typeof window.unblockSaved==='function');
+      assert.equal(await page.evaluate(()=>window.heldRankCount),1);
+      assert.match(await panel.innerText(),/正在查询参考位次/);
+      await view.click();
+      await page.locator('.rec-history-warning').waitFor();
+      assert.match(await page.locator('.rec-range').innerText(),/18384–18876/);
+      await reopen();await field('province').selectOption('湖北');
+      await verify('23608',/2026 年.*23608/,'新省份估分');
+      await save();await panel.waitFor();
+      await page.locator('.ad-profile').filter({hasText:/2026 年参考位次 23608/}).waitFor();
+      assert.match(await panel.innerText(),/2026 年参考同分位次 23040–23608/);
+      await page.evaluate(async()=>{
+        const api=GaojiuAdmissionsFacts,original=api.recommendationData;
+        window.oldLookupCompleted=false;
+        api.recommendationData=async(...args)=>{
+          const data=await original(...args);
+          if(args[0]==='湖南'&&args[1]==='2026'){
+            api.recommendationData=original;
+            requestAnimationFrame(()=>{window.oldLookupCompleted=true});
+          }
+          return data;
+        };
+        window.unblockSaved();
+      });
+      await page.waitForFunction(()=>window.oldLookupCompleted);
+      assert.match(await panel.innerText(),/2026 年参考同分位次 23040–23608/);
+      assert.doesNotMatch(await panel.innerText(),/18384|18876/);
+      assert.equal((await profile()).rank,'');
     }else if(mode==='interleave'){
       const hold=async()=>{
         await page.evaluate(()=>{
@@ -295,7 +392,8 @@ async function run(browser,width,height,mode){
 }
 (async()=>{
   const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual'],[320,640,'official']];
-  if(!site)cases.push([1280,820,'missing'],[1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
+  if(!site)cases.push([1280,820,'missing'],[1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty'],
+    [375,812,'future'],[320,640,'yearGuard'],[1280,820,'badYear'],[375,812,'lateYear']);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
   try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}

@@ -26,6 +26,7 @@ test('掌上高考历史参考逐项核对，禁止跨计划或年度复用',()=
   }
   assert.deepEqual([v.score,v.rank],[raw.min,raw.min_section],id);
   assert.match(v.comparisonNote,/掌上高考/);
+  if(id==='cnu-2026-3d49500391-43-10'&&y===2025)assert.equal(v.scopeChanged,undefined,'来源附注不改变口径');
   const record=extra.records.find(r=>r.id===raw.id);
   assert.equal(extra.sources.find(s=>s.id===record.sourceId).url,url);
   assert.ok(record.sourceLocator.includes(raw.local_batch_name+' '+raw.sg_name));

@@ -1,4 +1,5 @@
 'use strict';
+const ui431=require('./recommendation-controls.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -56,7 +57,7 @@ async function reachable(b){
         await open('太原理工大学','109');
         for(const name of ['化学工程与工艺','信息与计算科学','材料科学与工程'])await row(name).click();
         await submit();
-        if(filtered)await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'工学'});
+        if(filtered)await ui431.filter(page,'专业','工学');
         await open('太原理工大学','109');
         assert.equal(await row('信息与计算科学').count(),filtered?0:1);
         await row('化学工程与工艺').click();
@@ -110,7 +111,7 @@ async function reachable(b){
         if(existing){
           await page.fill('#ad-create-plan input','快捷加入演练');await page.click('#ad-create-plan button');
         }
-        await page.getByRole('button',{name:'按专业',exact:true}).click();
+        await ui431.priority(page,'专业');
         await page.locator('[data-rec-search]').fill('药学(中外合作办学)');
         const card=page.locator('.rec-card').filter({hasText:'武汉大学'}).filter({hasText:'213 组'});
         const before=await card.innerText();
@@ -119,13 +120,18 @@ async function reachable(b){
         await card.locator('a[href*="aoff.whu.edu.cn"]').waitFor();
         await picture('proof');
         await card.getByRole('button',{name:'加入志愿表',exact:true}).click();
+        await dlg.locator('.md-card').filter({hasText:'第4年'}).waitFor();
+        assert.equal(await page.locator('.ad-entry').count(),0);
+        await dlg.getByRole('button',{name:'专业1',exact:true}).waitFor();
         if(existing){
+          await ui431.savePick(page,1);
           await page.locator('.ad-entry').filter({hasText:'药学(中外合作办学)'}).waitFor();
           assert.equal(await page.locator('.ad-entry').count(),1);
           await card.getByRole('button',{name:'已加入',exact:true,disabled:true}).waitFor();
         }else{
-          await dlg.locator('.md-card').filter({hasText:'第4年'}).waitFor();
-          assert.equal(await page.locator('.ad-entry').count(),0);
+          await ui431.savePick(page,1);
+          await page.locator('.ad-entry').filter({hasText:'药学(中外合作办学)'}).waitFor();
+          assert.equal(await page.locator('.ad-entry').count(),1);
         }
       });
     }
@@ -140,14 +146,14 @@ async function reachable(b){
       });
     }
     await check(browser,'166-scope',async({page,dlg,open,picture})=>{
-      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'法学'});
+      await ui431.filter(page,'专业','法学');
       await open('武汉大学','107');await picture('law');
       const header=(await dlg.locator('.md-school').innerText()).replace(/\s/g,'');
       assert.ok(header.includes('招生人数22')&&header.includes('当前匹配2'),header);
       assert.equal(await dlg.locator('.md-card').count(),1);
     });
     await check(browser,'167-discipline',async({page,dlg,open,picture})=>{
-      await page.getByRole('combobox',{name:'学科门类',exact:true}).selectOption({label:'经济学'});
+      await ui431.filter(page,'专业','经济学');
       await page.locator('[data-rec-search]').fill('武汉大学');
       const economic=page.locator('.rec-expand[data-group="107"]');
       assert.equal(await economic.count(),1,'经济学应包括有校方分类码的专业类和专业方向');
@@ -167,6 +173,84 @@ async function reachable(b){
       assert.ok(cards.length>=2);
       for(const text of cards)assert.match(text,/选科要求.+(物理|不限|不提科目要求)/);
     },{province:'江西'});
+    for(const offscreen of [false,true]){
+      await check(browser,'309-feedback-'+offscreen,async({page,dlg,picture})=>{
+        const hold=()=>page.evaluate(()=>{
+          const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+          window.waiters=[];window.restoreHistoryReader=()=>{api.recommendationData=read};
+          api.recommendationData=(p,y,...rest)=>y!=='2025'?read(p,y,...rest):
+            new Promise((resolve,reject)=>window.waiters.push(()=>read(p,y,...rest).then(resolve,reject)));
+        });
+        const host=page.locator('.ad-recommend'),field=host.locator('[data-rec-search]');
+        const prior=host.locator('.rf-rank-status[data-state="done"]');
+        if(offscreen)await hold();
+        await ui431.priority(page,'专业');
+        if(!offscreen)await host.getByRole('combobox',{name:'搜索范围'}).selectOption('院校');
+        await field.fill(offscreen?'计算机科学与技术':'武汉大学 213');
+        await host.getByRole('combobox',{name:'排序',exact:true}).selectOption('优先去年同位次可录取');
+        if(!offscreen)await prior.waitFor();
+        const entry=offscreen?'cnu-2026-3d49500391-43-12':'whu-whu-plan-18-2026-da39a3-74';
+        const row=page.locator('.rec-card[data-plan="'+entry+'"]');
+        await row.getByRole('button',{name:'加入志愿表'}).click();
+        await dlg.getByRole('button',{name:'专业1',exact:true}).waitFor();
+        if(!offscreen)await hold();
+        await dlg.getByRole('button',{name:'保存志愿',exact:true}).click();
+        const saved=page.locator('.rec-saved');
+        await saved.waitFor();
+        await page.waitForFunction(n=>window.waiters.length>=n,offscreen?2:1);
+        const before=await saved.innerText();
+        assert.match(before,offscreen?/首都师范大学.*112 组/:/武汉大学.*213 组/);
+        const link=saved.getByRole('button',{name:'查看志愿表'});
+        await link.focus();await picture('before');
+        await page.evaluate(()=>{
+          window.restoreHistoryReader();
+          return Promise.all(window.waiters.map(send=>send()));
+        });
+        await prior.waitFor();
+        if(offscreen)assert.ok(!(await host.locator('.rec-card').evaluateAll(es=>es.slice(0,6).some(e=>e.dataset.plan==='cnu-2026-3d49500391-43-12'))));
+        assert.equal(await saved.count(),1,'重排后保留一次反馈');
+        assert.equal(await saved.innerText(),before);
+        assert.equal(await link.evaluate(l=>l===document.activeElement),true,'查看入口保留焦点');
+        await picture('after');await link.click();
+        await page.locator('.vs-summary').waitFor();
+        assert.match(await page.locator('.vs-sheet').innerText(),offscreen?/首都师范大学.*112/:/武汉大学.*213/);
+        await page.goBack();await field.waitFor();await prior.waitFor();
+        assert.equal(await saved.count(),0,'已确认反馈不重复播放');
+      },{width:375});
+    }
+    await check(browser,'431-priority-retry',async({page,picture})=>{
+      await page.evaluate(()=>{
+        const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+        api.recommendationData=(p,y,...rest)=>{
+          if(y!=='2025')return read(p,y,...rest);
+          if(!window.historyRetry)return Promise.reject(new Error('fixture: offline'));
+          return new Promise((resolve,reject)=>{window.releasePrior=()=>read(p,y,...rest).then(resolve,reject)});
+        };
+      });
+      await page.locator('[data-rec-search]').fill('武汉大学 107');
+      const order=page.getByRole('combobox',{name:'排序',exact:true});
+      await order.selectOption('优先去年同位次可录取');
+      await page.getByRole('combobox',{name:'推荐模式'}).selectOption('专业');
+      const status=page.locator('.rf-rank-status');
+      await status.locator('button').waitFor();assert.equal(await status.getAttribute('data-state'),'error');
+      assert.equal(await page.locator('.rec-card').count(),4);
+      await page.evaluate(()=>{window.historyRetry=true});
+      await status.getByRole('button',{name:'重新读取'}).click();
+      await page.waitForFunction(()=>typeof window.releasePrior==='function');
+      assert.equal(await status.getAttribute('data-state'),'loading');
+      await order.selectOption('招生人数从高到低');
+      await page.locator('[data-rec-search]').fill('武汉大学 213');
+      await page.evaluate(()=>window.releasePrior());
+      const cards=page.locator('.rec-card');
+      assert.equal(await cards.count(),1);assert.match(await cards.innerText(),/药学/);
+      assert.equal(await order.inputValue(),'招生人数从高到低');
+      assert.doesNotMatch(await status.innerText(),/上年/);
+      await order.selectOption('优先去年同位次可录取');
+      assert.equal(await status.getAttribute('data-state'),'done');
+      await page.locator('[data-rec-search]').fill('武汉大学 107');
+      assert.match(await cards.filter({hasText:'法学'}).innerText(),/上年位次 2614 名/);
+      await picture('recovered');
+    });
     await check(browser,'history-retry',async({page,dlg,open})=>{
       await page.evaluate(()=>{
         const api=GaojiuAdmissionsFacts,read=api.recommendationData;
@@ -187,7 +271,7 @@ async function reachable(b){
       assert.equal(await dlg.getByRole('button',{name:'专业1',exact:true}).count(),1);
       await dlg.getByRole('tab',{name:/213/}).click();
       await page.evaluate(()=>window.deliverHistory());
-      await dlg.getByText(/同省同科类同名专业历史参考/).waitFor();
+      await dlg.getByText(/同省同科类的历史参考包括同名专业，也含经核实的更名/).waitFor();
       assert.equal(await dlg.locator('.md-card').count(),1);
       assert.doesNotMatch(await dlg.locator('.md-list').innerText(),/法学|2614名|1958名/);
       assert.ok(await dlg.locator('.md-save').isDisabled());
