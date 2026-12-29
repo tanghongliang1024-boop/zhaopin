@@ -10,24 +10,26 @@ const expected=['signedOutOfflineVisitorCannotOpenBusinessRoutes','coldLaunchAnd
 export function verifyLaunch(report){
   const finished=[];
   let current,observation;
-  // Fields may arrive in any order. The status code terminates the packet.
-  let method,launch;
+  // Fields may arrive in any order. A status code terminates exactly one bundle.
+  const packet=new Map();
   for(const line of report.split(/\r?\n/)){
-    if(line.startsWith('INSTRUMENTATION_STATUS: test=')){
-      assert.equal(method,undefined,'duplicate test field');
-      method=line.slice(line.indexOf('=')+1);
-    }
-    if(line.startsWith('INSTRUMENTATION_STATUS: gaojiuLaunch=')){
-      assert.equal(launch,undefined,'duplicate launch field');
-      launch=line;
+    const field=/^INSTRUMENTATION_STATUS: ([^=]+)=(.*)$/.exec(line);
+    if(field){
+      assert.ok(!packet.has(field[1]),'duplicate field '+field[1]);
+      packet.set(field[1],field[2]);
+      continue;
     }
     if(!line.startsWith('INSTRUMENTATION_STATUS_CODE: '))continue;
     const status=line.slice('INSTRUMENTATION_STATUS_CODE: '.length);
+    const method=packet.get('test');
+    const launch=packet.get('gaojiuLaunch');
     if(status==='2'){
       assert.ok(current&&(method===undefined||method===current),'progress outside its test');
       if(launch!==undefined){
         assert.ok(!observation,'one launch event required per method');
-        const match=/^INSTRUMENTATION_STATUS: gaojiuLaunch=accountReady=true windowFocus=true interactive=(true|false) keyguardLocked=(true|false)$/.exec(launch);
+        // Our Java sender emits launch, asset and checkpoint in separate bundles.
+        assert.equal(packet.size,method===undefined?1:2,'mixed launch packet');
+        const match=/^accountReady=true windowFocus=true interactive=(true|false) keyguardLocked=(true|false)$/.exec(launch);
         assert.ok(match,'incomplete launch or window not ready: '+current);
         observation={name:current,interactive:match[1]==='true',keyguardLocked:match[2]==='true'};
       }
@@ -43,9 +45,9 @@ export function verifyLaunch(report){
         current=observation=undefined;
       }
     }
-    method=launch=undefined;
+    packet.clear();
   }
-  assert.ok(!current&&method===undefined&&launch===undefined,'truncated instrumentation packet');
+  assert.ok(!current&&!packet.size,'truncated instrumentation packet');
   assert.deepEqual(finished.map(row=>row.name).sort(),expected);
   return finished;
 }
