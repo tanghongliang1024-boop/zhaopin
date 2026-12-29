@@ -14,6 +14,12 @@ const sections:Record<Panel,readonly string[]>={
   类型:[],意向:['意向城市','意向专业','其他偏好']
 };
 const labels:Record<string,string>={意向:'填报意向'};
+const dimensions:Record<keyof Criteria,string>={
+  regions:'省份',cities:'城市',features:'院校特色',owners:'办学性质',levels:'层次',schoolCategories:'院校类型',supervisors:'主管部门',
+  disciplines:'学科门类',categories:'专业类',majors:'具体专业',jobs:'职业关键词',roles:'职业',industries:'行业',
+  include:'招生类型',exclude:'排除',subjects:'必选科目',intentCities:'意向城市',intentMajors:'意向专业',
+  minFee:'学费',maxFee:'学费',avoidCoop:'意向'
+};
 type Chip={key:keyof Criteria;label:string;value:string};
 const unique=(list:readonly string[])=>Array.from(new Set(list.filter(Boolean))).sort((a,b)=>a.localeCompare(b,'zh-CN'));
 const excludeLabel=(s:string)=>'不看'+(s==='中外合作办学'?'中外合作':s);
@@ -131,14 +137,20 @@ export function recommendationToolbar(root:HTMLElement,filters:Filters,rows:read
     sort.classList.toggle('rf-on',!!sort.value);
     active.replaceChildren();
     const c=filters.criteria||{};
+    const selected=new Map<Panel,Chip[]>(),counts=new Map<string,number>();
+    for(const key of entries.keys()){
+      const list=chips(key,c);selected.set(key,list);
+      for(const item of list)counts.set(item.label,(counts.get(item.label)||0)+1);
+    }
     for(const [key,b] of entries){
-      const selections=chips(key,c),n=selections.length;
+      const selections=selected.get(key)!,n=selections.length;
       b.classList.toggle('rf-on',!!n);
       const text=n>1?'已选 '+n:selections[0]?.label||'不限';
       b.title=selections.map(v=>v.label).join('、')||'不限';
       b.replaceChildren(el('b','',key),el('span','',key==='意向'?(n?String(n):''):text));
       for(const item of selections){
-        const chip=button(item.label,'rf-remove',()=>{
+        const label=counts.get(item.label)!>1?dimensions[item.key]+' '+item.label:item.label;
+        const chip=button(label,'rf-remove',()=>{
           const next=cleanSelection(filters.criteria),k=item.key;
           if(k==='minFee'||k==='maxFee'){delete next.minFee;delete next.maxFee}
           else if(k==='avoidCoop')delete next.avoidCoop;
@@ -147,7 +159,7 @@ export function recommendationToolbar(root:HTMLElement,filters:Filters,rows:read
           changed();
           b.focus({preventScroll:true});
         });
-        chip.title='移除 '+item.label;chip.setAttribute('aria-label',chip.title);active.append(chip);
+        chip.title='移除 '+label;chip.setAttribute('aria-label',chip.title);active.append(chip);
       }
     }
   }

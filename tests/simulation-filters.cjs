@@ -58,6 +58,70 @@ async function run(browser,width,test,fn){
  finally{await ctx.close()}
 }
 const cases={
+ async restriction({host,field,visit,mode,open,accept,cards,shot}){
+  await visit();await mode('专业');await select(host,'搜索范围').selectOption('院校');
+  await field.fill('武汉大学 213');
+  for(const key of ['不看色弱','不看色盲']){
+   assert.equal(await cards.count(),1);
+   await has(cards,/色弱、色盲不录/);const p=await open('类型');await tick(p,key);await accept(p);
+   assert.equal(await cards.count(),0,key+' 不得保留明确不录的药学');await click(host,'移除 '+key);
+  }
+  const p=await open('类型');await tick(p,'不看语种要求');await accept(p);
+  assert.equal(await cards.count(),1,'入学后第一外语不是报考语种限制');await shot('preserved');
+ },
+ async teacher({host,visit,field,mode,open,accept,cards,shot}){
+  await visit({province:'湖北',rank:''});await mode('专业');await select(host,'搜索范围').selectOption('院校');
+  await field.fill('广西民族大学');
+  const parent=await open('类型');await tick(parent,'师范');await accept(parent);
+  const target='invschool-aca64bdd1bf6dbe2-11';
+  assert.equal(await host.locator('[data-plan="'+target+'"]').count(),1,'招考方向师范类');
+  for(const c of await cards.allInnerTexts())assert.match(c,/数学与应用数学|师范/);await shot('matched');
+  const p=await open('类型');await click(p,'清空已选');await tick(p,'不看师范');await accept(p);
+  if(await btn(host,'显示更多').count())await click(host,'显示更多');
+  assert.equal(await btn(host,'显示更多').count(),0);assert.equal(await host.locator('[data-plan="'+target+'"]').count(),0);
+ },
+ async language({host,visit,mode,field,open,accept,cards,shot}){
+  await visit({province:'湖北',rank:'',subjects:['历史','化学','生物']});
+  await mode('专业');await select(host,'搜索范围').selectOption('院校');await field.fill('宜春学院');
+  const target=host.locator('[data-plan="invschool-421c0f395b8a5b9c-2"]');
+  const expand=async()=>{for(let i=0;i<8&&await btn(host,'显示更多').count();i++)await click(host,'显示更多');assert.equal(await btn(host,'显示更多').count(),0)};
+  await expand();assert.equal(await target.count(),1);await has(target,/法语/);
+  const p=await open('类型');await tick(p,'不看语种要求');await accept(p);await expand();
+  assert.equal(await target.count(),0,'法语有英语语种要求');assert.ok(await cards.count());await shot('excluded');
+ },
+ async chips({page,host,visit,open,accept,total,shot}){
+  await visit();
+  const p=await open('专业');await tick(p,'法学');await role(p,'tab','具体专业').click();
+  await p.getByRole('searchbox').fill('法学');await tick(p,'法学');await accept(p);
+  const list=host.locator('.rf-remove');assert.equal(await list.count(),2);
+  const text=await list.allInnerTexts();assert.deepEqual(text,['学科门类 法学','具体专业 法学']);
+  await has(total,/7 条计划/);await shot('distinct');await click(host,'移除 具体专业 法学');
+  await has(total,/18 条计划/);assert.equal(await list.count(),1);
+  await click(host,'重置');await select(host,'排序').selectOption('招生人数从高到低');
+  const visible=host.locator('.rf-rank-status');await has(visible,/整组招生人数从高到低/);
+  assert.ok(await visible.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+  await select(host,'排序').selectOption('招生人数从低到高');await has(visible,/整组招生人数从低到高/);
+  const sort=select(host,'排序');
+  const fits=()=>sort.evaluate(field=>{
+   const style=getComputedStyle(field),canvas=document.createElement('canvas').getContext('2d');
+   canvas.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+   const pixels=canvas.measureText(field.selectedOptions[0].text).width+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+22;
+   return {text:field.selectedOptions[0].text,pixels,actual:field.clientWidth};
+  });
+  const measure=await fits();assert.ok(measure.pixels<=measure.actual,'排序需要完整可见 '+JSON.stringify(measure));
+  await sort.scrollIntoViewIfNeeded();await shot('selected-control');
+  await visible.scrollIntoViewIfNeeded();await shot('sort-order');
+ },
+ async savedOrder({page,host,visit,mode,field,picker,cards,shot}){
+  await visit();await mode('专业');await select(host,'搜索范围').selectOption('院校');await field.fill('武汉大学 213');
+  await select(host,'排序').selectOption('优先去年同位次可录取');
+  const loaded=host.locator('.rf-rank-status[data-state="done"]');await loaded.waitFor();
+  await click(cards,'加入志愿表');await picker.waitFor();await click(picker,'保存志愿');
+  await picker.waitFor({state:'detached'});await loaded.waitFor();
+  assert.equal(await host.locator('.rec-saved').count(),1,'历史缓存返回不得抹掉反馈');
+  await has(cards,/已加入/);await shot('after-ranking');await click(host,'查看志愿表');
+  await page.locator('.vs-summary').waitFor();await has(page.locator('.vs-sheet'),/武汉大学.*213/);
+ },
  async pinpoint({picker,q,find,visit,shot}){
   await visit();const open=async(input,g)=>{
     await q(input);await find('武汉大学',g).locator('.rec-expand').click();await picker.waitFor();

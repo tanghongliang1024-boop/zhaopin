@@ -449,7 +449,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       filters.compare=!filters.compare;restart(true);
     });
     compare.className='rf-compare';
+    let notice:HTMLElement|undefined;
     function restart(reset=false){
+      notice=undefined;
       mode=filters.mode||'院校';limit=6;
       if(reset)band='全部';
       delete filters.anchor;
@@ -755,8 +757,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function priority(){
       status.replaceChildren();status.dataset.state='';
       if(filters.sort?.startsWith('招生人数')){
-        status.textContent=mode==='院校'?'按整组招生人数排序，未列组号的院校按匹配计划合计。':'按单个专业的计划人数排序。';
+        status.textContent=mode==='院校'?'整组'+filters.sort+'，未列组号的院校按匹配计划合计。':'专业'+filters.sort+'，按单项计划排序。';
       }
+      if(filters.sort?.startsWith('组线'))status.textContent=mode==='专业'?filters.sort.replace('组线','专业分'):filters.sort;
       if(filters.sort!==prior)return;
       if(!myRank){status.textContent='暂无可核对的本人位次，保留原顺序。';return}
       if(mode==='专业'&&!historyRows){
@@ -825,19 +828,27 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         (mode==='专业'?'按专业计划分档，缺少本年专业分标为待核':'各档按院校名称去重，同一院校可能有不同组别'):'未匹配，请移除部分条件、更换关键词或分档';
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
+      // Ranking can finish after the acknowledgement is already on screen.
+      // Keep one notice for this result set, even if its card leaves the first page.
+      const firstRender=!!filters.returnTo;
+      const active=doc.activeElement;
+      const focused=!!active&&notice?.contains(active);
+      const previousBounds=notice?.getBoundingClientRect();
+      const wasVisible=!!previousBounds&&previousBounds.bottom>0&&previousBounds.top<doc.defaultView!.innerHeight;
       list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
       if(filters.returnTo){
-        const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.returnTo);
         filters.anchor=filters.returnTo;
-        delete filters.returnTo;
-        const trigger=row?.querySelector<HTMLButtonElement>('.rec-expand,.rf-add:not([disabled])');
-        const saved=node('div',filters.feedback||'已保存','rec-saved');
-        saved.setAttribute('role','status');
-        delete filters.feedback;
-        if(o.review)saved.append(button('查看志愿表',o.review));
-        (row||list).append(saved);
-        trigger?.focus({preventScroll:true});
-        saved.scrollIntoView({block:'center'});
+        notice=node('div',filters.feedback||'已保存','rec-saved');
+        notice.setAttribute('role','status');
+        if(o.review)notice.append(button('查看志愿表',o.review));
+        delete filters.returnTo;delete filters.feedback;
+      }
+      if(notice){
+        const row=[...list.children].find(c=>(c as HTMLElement).dataset.plan===filters.anchor);
+        if(row)row.append(notice);else list.prepend(notice);
+        if(focused&&active instanceof HTMLElement)active.focus({preventScroll:true});
+        else if(firstRender)row?.querySelector<HTMLButtonElement>('.rec-expand')?.focus({preventScroll:true});
+        if(firstRender||focused||wasVisible)notice.scrollIntoView({block:firstRender?'center':'nearest'});
       }
       if(cards.length>limit)list.append(button('显示更多',()=>{limit+=12;draw()}));
       if(!reference)o.persist?.();

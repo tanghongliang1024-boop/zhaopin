@@ -76,14 +76,29 @@ export function mandatory(raw:string){
   if(names.some(n=>!['物理','历史','思想政治','化学','生物','地理','技术'].includes(n)))return [];
   return names.filter(n=>n!=='物理'&&n!=='历史');
 }
+// Explicit admission restrictions are local to a clause. "语种不限" and
+// "不招色盲" can occur in the same note and must not cancel one another.
+function colourRestriction(clause:string,key:'色盲'|'色弱'){
+  if(!clause.includes(key))return false;
+  if(/不限|不限制|不受限制|无要求|不作要求|无(?:色盲|色弱|、)+要求/.test(clause))return false;
+  const vision=/(?:色盲|色弱)/;
+  const forbid=/不予录取|不能录取|不录(?:取)?|限报|不能报考|不可报|不得报考|不宜报考/;
+  if(/(?:^|须|要求|需)无(?:色盲|色弱)/.test(clause))return true;
+  if(/(?:不招(?:收)?|不录(?:取)?)(?:患有)?(?:色盲|色弱)/.test(clause))return true;
+  const first=clause.search(vision);
+  return first>=0&&forbid.test(clause.slice(first));
+}
+function languageRestriction(clause:string){
+  if(/不限|不限制|无限制|不作要求|慎报|慎重|建议|授课|教学|入校后|入学后/.test(clause))return false;
+  return /(?:(?:只|仅|限)招(?:收)?(?:外语语种为)?|限(?:考生)?|外语语种(?:须为|必须为|限|为|:)?|语种限)(?:英语|日语|俄语|德语|法语|西班牙语)/.test(clause)||
+    /^外语要求:(?:英语|日语|俄语|德语|法语|西班牙语)(?:语种|考生)?$/.test(clause);
+}
 export function planTags(p:Fact,kind:string,notice:string){
   const tags=[kind],name=normal(p.majorName??'');
-  if(/[(、,]师范(?:类|方向)?[),、]/.test(name))tags.push('师范');
-  const clauses=[name,p.text,p.notice,notice].filter(Boolean).join('；').split(/[；。;\n]/);
-  for(const key of ['色盲','色弱']){
-    if(clauses.some(t=>t.includes(key)&&!/(?:不限|无要求|不限制)/.test(t)&&/(?:不予录取|不录取|限报|不能报考|不招|不可报|不得报考|不宜报考)/.test(t)))tags.push(key);
-  }
-  if(clauses.some(t=>/(?:只招|限招|仅招|语种限|限英语|外语要求[：:])/.test(t)&&!/(?:不限|无要求|不限制)/.test(t)&&/(?:英语|语种|日语|俄语|德语|法语)/.test(t)))tags.push('语种要求');
+  const clauses=normal([p.text,p.notice,notice].filter(Boolean).join('；')).replace(/\s/g,'').split(/[;。,！!]/);
+  if(/[(、,]师范(?:类|方向)?[),、]/.test(name)||clauses.some(t=>/^招考方向:?师范(?:类|方向)?$/.test(t)))tags.push('师范');
+  for(const key of ['色盲','色弱'] as const)if(clauses.some(t=>colourRestriction(t,key)))tags.push(key);
+  if(clauses.some(languageRestriction))tags.push('语种要求');
   return tags;
 }
 

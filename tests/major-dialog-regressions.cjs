@@ -173,6 +173,51 @@ async function reachable(b){
       assert.ok(cards.length>=2);
       for(const text of cards)assert.match(text,/选科要求.+(物理|不限|不提科目要求)/);
     },{province:'江西'});
+    for(const offscreen of [false,true]){
+      await check(browser,'309-feedback-'+offscreen,async({page,dlg,picture})=>{
+        const hold=()=>page.evaluate(()=>{
+          const api=GaojiuAdmissionsFacts,read=api.recommendationData;
+          window.waiters=[];window.restoreHistoryReader=()=>{api.recommendationData=read};
+          api.recommendationData=(p,y,...rest)=>y!=='2025'?read(p,y,...rest):
+            new Promise((resolve,reject)=>window.waiters.push(()=>read(p,y,...rest).then(resolve,reject)));
+        });
+        const host=page.locator('.ad-recommend'),field=host.locator('[data-rec-search]');
+        const prior=host.locator('.rf-rank-status[data-state="done"]');
+        if(offscreen)await hold();
+        await ui431.priority(page,'专业');
+        if(!offscreen)await host.getByRole('combobox',{name:'搜索范围'}).selectOption('院校');
+        await field.fill(offscreen?'计算机科学与技术':'武汉大学 213');
+        await host.getByRole('combobox',{name:'排序',exact:true}).selectOption('优先去年同位次可录取');
+        if(!offscreen)await prior.waitFor();
+        const entry=offscreen?'cnu-2026-3d49500391-43-12':'whu-whu-plan-18-2026-da39a3-74';
+        const row=page.locator('.rec-card[data-plan="'+entry+'"]');
+        await row.getByRole('button',{name:'加入志愿表'}).click();
+        await dlg.getByRole('button',{name:'专业1',exact:true}).waitFor();
+        if(!offscreen)await hold();
+        await dlg.getByRole('button',{name:'保存志愿',exact:true}).click();
+        const saved=page.locator('.rec-saved');
+        await saved.waitFor();
+        await page.waitForFunction(n=>window.waiters.length>=n,offscreen?2:1);
+        const before=await saved.innerText();
+        assert.match(before,offscreen?/首都师范大学.*112 组/:/武汉大学.*213 组/);
+        const link=saved.getByRole('button',{name:'查看志愿表'});
+        await link.focus();await picture('before');
+        await page.evaluate(()=>{
+          window.restoreHistoryReader();
+          return Promise.all(window.waiters.map(send=>send()));
+        });
+        await prior.waitFor();
+        if(offscreen)assert.ok(!(await host.locator('.rec-card').evaluateAll(es=>es.slice(0,6).some(e=>e.dataset.plan==='cnu-2026-3d49500391-43-12'))));
+        assert.equal(await saved.count(),1,'重排后保留一次反馈');
+        assert.equal(await saved.innerText(),before);
+        assert.equal(await link.evaluate(l=>l===document.activeElement),true,'查看入口保留焦点');
+        await picture('after');await link.click();
+        await page.locator('.vs-summary').waitFor();
+        assert.match(await page.locator('.vs-sheet').innerText(),offscreen?/首都师范大学.*112/:/武汉大学.*213/);
+        await page.goBack();await field.waitFor();await prior.waitFor();
+        assert.equal(await saved.count(),0,'已确认反馈不重复播放');
+      },{width:375});
+    }
     await check(browser,'431-priority-retry',async({page,picture})=>{
       await page.evaluate(()=>{
         const api=GaojiuAdmissionsFacts,read=api.recommendationData;
