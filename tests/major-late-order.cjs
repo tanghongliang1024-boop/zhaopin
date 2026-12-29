@@ -42,6 +42,8 @@ async function shortList(opts){
  const rank=card.locator('.md-year[data-year="2024"] span b').nth(2);
  const add=card.locator('.md-add');
  const target=copy?rank:proof?card.locator('summary').first():add;
+ const auxiliary=action.startsWith('middle')||action.startsWith('right');
+ const button=action.startsWith('middle')?'middle':action.startsWith('right')?'right':'left';
  const settle=async()=>{
   assert.ok(gates[2025].n>0);
   gates[2025].release();await year(2025).waitFor();
@@ -66,6 +68,11 @@ async function shortList(opts){
  await track('start');
  const cdp=touch?await ctx.newCDPSession(page):null;
  const hover=action==='readHover',drag=action==='readDrag';
+ if(auxiliary)await page.evaluate(()=>{
+  window.auxEvents=[];
+  for(const name of ['pointerdown','pointerup','auxclick','contextmenu','click'])
+   document.addEventListener(name,e=>window.auxEvents.push([name,e.button,e.isTrusted]),true);
+ });
  const finishDrag=async()=>{
   await page.mouse.move(r.x+r.width-.2,p.y,{steps:5});
   await page.mouse.up();
@@ -77,7 +84,7 @@ async function shortList(opts){
   assert.ok(partial&&'1958名'.startsWith(partial));
   if(!drag)await finishDrag();
  }else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});
- else{await page.mouse.move(p.x,p.y);if(!hover)await page.mouse.down()}
+ else{await page.mouse.move(p.x,p.y);if(!hover)await page.mouse.down({button})}
  await shot('start');
  if(!loaded)await settle();
  await track('ready');
@@ -98,11 +105,20 @@ async function shortList(opts){
   }else await page.mouse.move(2,2);
  }else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});
  else{
-  if(cancel){
+  if(cancel&&!auxiliary){
    const dest={x:frame.x+frame.width/2,y:frame.y+5};
    assert.ok(!await hit(target,dest),'cancel off target');await page.mouse.move(dest.x,dest.y);
   }
-  await page.mouse.up();
+  await page.mouse.up({button});
+ }
+ if(auxiliary){
+  await page.mouse.move(2,2);
+  const events=await page.evaluate(()=>window.auxEvents);
+  trace.push({events});
+  const id=button==='middle'?1:2;
+  assert.ok(events.some(([type,b,real])=>type==='pointerdown'&&b===id&&real));
+  assert.ok(events.some(([type,b,real])=>type===(id===1?'auxclick':'contextmenu')&&b===id&&real));
+  assert.ok(!events.some(([type])=>type==='click'));
  }
  await track('released');await shot('released');
  const pressed=await card.locator('.md-add[aria-pressed=true]').count();
@@ -111,14 +127,27 @@ async function shortList(opts){
  assert.equal(pressed,choose?1:0,'only a requested choice may be added');
  assert.equal(open,proof&&!cancel?1:0,'plan source opens once on the requested card');
  assert.equal(await btn(dialog,'保存志愿').isEnabled(),choose);
- assert.ok(stationary,'late history must not move the target');
+ if(button!=='right')assert.ok(stationary,'late history must not move the target');
  if(cancel&&await page.evaluate(()=>!getSelection().isCollapsed))await clearMark();
  // Compare the actual scroll range to the bottom of the content. Temporary room must not linger.
- const gap=await pane.evaluate(e=>{
+ const bottomGap=()=>pane.evaluate(e=>{
   const end=e.querySelector('.md-history').getBoundingClientRect().bottom-e.getBoundingClientRect().top+e.scrollTop;
   const padding=parseFloat(getComputedStyle(e).paddingBottom);
   return e.scrollHeight-Math.max(e.clientHeight,end+padding);
  });
+ const gap=await bottomGap();
+ if(auxiliary){
+  const gaps=[gap];
+  await page.keyboard.press('Tab');
+  gaps.push(await bottomGap());
+  await page.mouse.move(frame.x+frame.width*.75,frame.y+frame.height*.7);
+  await page.mouse.wheel(0,300);await page.mouse.move(2,2);
+  await track('wheel');
+  gaps.push(await bottomGap());
+  trace.push({gaps});
+  assert.ok(gaps.every(n=>Math.abs(n)<=2),'extra space after auxiliary release, Tab or wheel '+gaps);
+  assert.doesNotMatch(await dialog.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+ }
  assert.ok(Math.abs(gap)<=2,'unexpected blank space after gesture '+gap);
  if(choose)await verifySaved(page,dialog,major,shot,trace);
  else{
@@ -392,8 +421,14 @@ async function scenario(browser,options){
   for(const action of ['mouseProofBoth','touchProofBoth','touchProofReady','mouseProofReady'])
    single.push({width:768,height:1024,group:'317',action,single:true,scroll:0});
   assert.equal(single.length,64);
-  const run=process.argv[2]==='--single'?single:cases.concat(single);
-  assert.equal(run.length,process.argv[2]==='--single'?64:142);
+  const auxiliary=[];
+  for(const button of ['middle','right']){
+   auxiliary.push({width:1280,height:820,group:'107',action:button+'CancelBoth',single:true,scroll:0});
+   auxiliary.push({width:768,height:1024,group:'317',action:button+'ProofCancelBoth',single:true,scroll:0});
+  }
+  assert.equal(auxiliary.length,4);
+  const run=process.argv[2]==='--single'?single:cases.concat(single,auxiliary);
+  assert.equal(run.length,process.argv[2]==='--single'?64:146);
   for(const c of run)await scenario(browser,c);
  }finally{await browser.close()}
 })();

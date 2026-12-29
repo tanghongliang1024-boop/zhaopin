@@ -460,6 +460,8 @@ export function openMajorDialog(o:Options){
     }
   },true);
   box.addEventListener('click',finishClick);
+  // A middle press ends with auxclick, without a subsequent primary click.
+  box.addEventListener('auxclick',finishClick);
   box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
     if(resetPosition)extraSpace.remove();
