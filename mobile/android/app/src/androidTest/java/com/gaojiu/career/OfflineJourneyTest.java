@@ -496,7 +496,20 @@ public class OfflineJourneyTest {
         String law = ".rec-card[data-plan=\"whu-whu-plan-18-2026-da39a3-15\"]";
         awaitPage(screen, "document.querySelector('[aria-label=\"搜索范围\"]')?.value==='专业'"
             + " && document.querySelector('.rec-results > button')?.innerText==='显示更多'");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=window.moreTap={events:[],button:document.querySelector('.rec-results > button')};"
+            + "t.details=()=>{const b=t.button,r=b.getBoundingClientRect();return {y:r.top,h:r.height,"
+            + "attached:b.isConnected,scrollY,count:document.querySelectorAll('.rec-results > .rec-card').length,"
+            + "loading:document.querySelectorAll('.rec-fetch').length,tail:document.querySelector('.rec-results .rec-card:last-of-type')?.dataset.plan,"
+            + "law:!!document.querySelector('" + law + "'),hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}};"
+            + "t.start=t.details();for(const k of ['pointerdown','pointerup','touchstart','pointercancel','click'])"
+            + "window.addEventListener(k,e=>t.events.push([k,e.isTrusted,Math.round(e.clientY),"
+            + "e.target.tagName,e.target.className,t.button.contains(e.target),t.details()]),{capture:true,once:true})})()",null));
         click(screen, ".rec-results > button");
+        CompletableFuture<String> more = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=moreTap;return {before:t.start,events:t.events,after:t.details()}})()", more::complete));
+        checkpoint("show more touch " + more.get(5,TimeUnit.SECONDS));
         awaitPage(screen, "document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
         click(screen, law + " .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
