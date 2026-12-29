@@ -198,6 +198,9 @@
         if(range && !rank.dataset.manual && (!rank.value||rank.dataset.autoYear)){
           rank.value=String(range[1]);
           rank.dataset.autoYear=result.year;
+          // A lookup may finish between focusing the empty field and typing.
+          // Keep the estimate visible but replaceable by the first manual input.
+          if(rank===form.ownerDocument.activeElement)rank.select();
           if(ui.drafts.has(formKey(form)))captureDraft(form);
         }
         output.lookup=result;

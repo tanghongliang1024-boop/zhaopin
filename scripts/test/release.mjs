@@ -22,6 +22,7 @@ const steps=[
   ['node_modules/@playwright/test/cli.js','test','--config','playwright.auth.config.ts'],
   ['tests/exam-grade.cjs'],
   ['tests/score-rank.cjs'],
+  ['tests/rank-entry.cjs'],
   ['--test','tests/recommend.test.mjs'],
   ['tests/score-metrics.cjs'],
   ['--test','tests/eol-686.test.mjs','tests/eol-155.test.mjs','tests/eol-230.test.mjs'],
