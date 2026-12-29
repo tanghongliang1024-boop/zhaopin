@@ -6,6 +6,37 @@ from xml.etree import ElementTree
 from verify_update import login_ready, check_pair, select_emulator, verify_certificate, CERT, package_path
 
 
+class HierarchyObservation(unittest.TestCase):
+    def test_only_killed_tool_with_same_foreground_process_may_use_another_observation(self):
+        import subprocess
+        from verify_update import APP, dump_ui
+        for status, pid, foreground, last, retry in [
+            (137, "333", True, False, True), (137, "333", True, True, False),
+            (137, "444", True, False, False), (137, "", True, False, False),
+            (137, "333", False, False, False), (1, "333", True, False, False),
+        ]:
+            def shell(*args):
+                if args[0] == "uiautomator":
+                    raise subprocess.CalledProcessError(status, args)
+                if args == ("pidof", APP):
+                    return pid
+                if args == ("dumpsys", "activity", "activities"):
+                    return "ResumedActivity " + (APP if foreground else "other") + "/.MainActivity"
+                raise AssertionError(args)
+            with self.subTest(status=status, pid=pid, foreground=foreground, last=last):
+                if retry:
+                    self.assertFalse(dump_ui(shell, "fresh.xml", "333", last))
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        dump_ui(shell, "fresh.xml", "333", last)
+
+    def test_success_requires_new_hierarchy(self):
+        from verify_update import dump_ui
+        calls = []
+        self.assertTrue(dump_ui(lambda *args: calls.append(args), "new.xml", "333", False))
+        self.assertEqual(calls, [("uiautomator", "dump", "new.xml")])
+
+
 class EntryControls(unittest.TestCase):
     # The shipped HTML uses an anchor for registration and a submit button for login.
     def setUp(self):

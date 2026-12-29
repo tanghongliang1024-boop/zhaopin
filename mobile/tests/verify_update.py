@@ -44,6 +44,20 @@ def run(*args, binary=False):
     return result.stdout if binary else result.stdout.decode("utf-8").strip()
 
 
+def dump_ui(shell, path, pid, last):
+    try:
+        shell("uiautomator", "dump", path)
+    except subprocess.CalledProcessError as exc:
+        if last or exc.returncode != 137 or shell("pidof", APP) != pid:
+            raise
+        if not any(APP + "/" in line and "ResumedActivity" in line
+                   for line in shell("dumpsys", "activity", "activities").splitlines()):
+            raise
+        print("uiautomator dump exited 137; app still resumed, discarding hierarchy", path, flush=True)
+        return False
+    return True
+
+
 def apk(directory, version):
     return directory / ("gaojiu-v" + version + ".apk")
 
@@ -192,9 +206,13 @@ def test_emulator(directory):
         pid = shell("pidof", APP)
         require(pid.isdigit(), "missing process")
         # Wait for the login screen using actual rendered controls, with a finite attempt budget.
-        for attempt in range(6):
+        tool_killed = False
+        observations = 6
+        for attempt in range(observations):
             xml_file = f"/data/local/tmp/gaojiu-ui-{code}-{attempt}.xml"
-            shell("uiautomator", "dump", xml_file)
+            if not dump_ui(shell, xml_file, pid, tool_killed or attempt + 1 == observations):
+                tool_killed = True
+                continue
             xml = adb("exec-out", "cat", xml_file, binary=True)
             screenshot = adb("exec-out", "screencap", "-p", binary=True)
             width, height = screen_size(screenshot)
