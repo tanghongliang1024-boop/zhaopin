@@ -939,8 +939,10 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     const more=button('显示更多',()=>{
       const start=limit;
       limit+=12;
-      if(pendingRank)draw(true);
-      else{
+      // If a disclosure holds back the new order, the click still advances
+      // the currently visible order. Never consume a page without rendering it.
+      const alreadyRanked=pendingRank&&draw(true);
+      if(!alreadyRanked){
         const {cards,pool}=paging;
         const extra=cards.slice(start,limit).map(rows=>{
           const el=card(rows,pool);
@@ -1029,7 +1031,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       }
       return true;
     }
-    function draw(reorder=false,opening?:HTMLDetailsElement){
+    function draw(reorder=false,opening?:HTMLDetailsElement):boolean{
       pendingRank=false;
       Object.assign(filters,{mode,band,limit});
       if(!reorder)refreshToolbar();
@@ -1055,7 +1057,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
       const page=cards.slice(0,limit);
-      if(reorder&&stillReading(page,opening))return;
+      if(reorder&&stillReading(page,opening))return false;
       deferredSources=undefined;
       paging={cards,pool};
       // Ranking can finish after the acknowledgement is already on screen.
@@ -1099,6 +1101,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(reorder&&followed&&(followed===count||list.contains(followed)))reveal(followed);
       watchHistory();
       if(!reference)o.persist?.();
+      return true;
     }
     const byGroup=new Map<Item,Item[]>();
     for(const group of schoolCards(items))for(const item of group)byGroup.set(item,group);
