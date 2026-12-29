@@ -71,7 +71,7 @@
     const selection=Array.isArray(p.subjects)?p.subjects.join(' / '):'';
     if(compact){
       const score=p.score?esc(p.score)+' 分':'分数待填',status=p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':'';
-      const profile=[esc(p.province),esc(p.year)+' 年高考',esc(selection),status].filter(Boolean).join(' · ');
+      const profile=[esc(p.province)+' '+esc(p.year)+' 年高考',esc(selection.replaceAll(' / ','/')),status].filter(Boolean).join(' · ');
       return '<section class="ad-profile ad-simulation rec-profile"><div><h1>模拟志愿填报</h1><p>'+profile+'</p><strong>'+score+' · '+rankSummary(p,'位次待填')+'</strong></div>'+link('/profile','修改高考信息')+'</section>';
     }
     return '<section class="ad-profile"><div><span class="ad-eyebrow">从专业选择开始规划未来</span><h1>高考志愿</h1><p>'+esc(parts.filter(Boolean).join(' · '))+'</p><p class="ad-muted">'+([esc(p.track),esc(selection),p.score?esc(p.score)+' 分':'',rankSummary(p),p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':''].filter(Boolean).join(' · ')||'填写选科与成绩，整理自己的院校和专业意向。')+'</p></div>'+link('/profile',validProfile(p)?'修改高考信息':'填写高考信息')+'</section>';

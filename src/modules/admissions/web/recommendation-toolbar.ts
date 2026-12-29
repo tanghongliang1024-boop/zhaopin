@@ -88,12 +88,18 @@ export function recommendationToolbar(root:HTMLElement,filters:Filters,rows:read
     const key=entryKey(scopeOf(filters));
     if(input.value!==filters[key]){filters[key]=input.value;changed()}
   }
+  function submitSearch(){
+    search();
+    count.focus({preventScroll:true});
+    // Leave room below the result for its first row, including in a WebView with a fixed bottom bar.
+    count.scrollIntoView({block:'start',behavior:'instant'});
+  }
   input.oninput=e=>{if(!(e as InputEvent).isComposing)search()};
   input.addEventListener('compositionend',search,{signal});
-  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search()}};
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitSearch()}};
   const form=el('div','rf-search');
   count.tabIndex=-1;
-  form.append(scope,input,button('搜索','rf-primary',()=>{search();count.focus({preventScroll:true});count.scrollIntoView({block:'nearest'})}));
+  form.append(scope,input,button('搜索','rf-primary',submitSearch));
   const main=el('div','rf-main'),active=el('div','rf-active');
   const reset=button('重置','rf-clear',()=>{
     filters.criteria={};filters.compare=false;filters.scope=filters.mode||'院校';

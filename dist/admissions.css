@@ -651,6 +651,7 @@ html:has(.rf-panel[open]){overflow:hidden}
 .ad.vs-preview .ad-recommend .rec-score button{padding:4px 10px;min-height:36px;font-size:14px;margin-left:0}
 .ad.vs-preview .ad-recommend .rec-score button:first-of-type{margin-left:0}
 .ad.vs-preview .ad-recommend:has(>.rec-policy) > h2{font-size:16px;margin:0;line-height:1.5}
+.ad.vs-preview .ad-recommend .rec-history-warning{clear:both;color:#813409;font-size:14px;line-height:1.5;margin:5px 0}
 .ad.vs-preview .rec-range{display:inline-block;margin-inline-start:14px;font-size:14px;font-weight:400;color:#8d3500;font-variant-numeric:tabular-nums}
 .ad.vs-preview .ad-recommend .rec-policy{font-size:14px;color:#46536a;margin:4px 0}
 .ad.vs-preview .rec-policy summary{cursor:pointer;line-height:1.5;padding:5px 0;min-height:32px;color:#88400e}
@@ -661,7 +662,7 @@ html:has(.rf-panel[open]){overflow:hidden}
 .ad.vs-preview .ad-recommend .rec-bands{margin:3px 0 10px}
 .ad.vs-preview .ad-recommend .rec-bands button[data-band]{min-height:40px;padding:5px 14px}
 .ad.vs-preview .rec-summary-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
-.ad.vs-preview .rec-summary-line .rec-total{font-size:13px;margin:0;line-height:1.45;scroll-margin-top:calc(var(--vs-nav) + 8px)}
+.ad.vs-preview .rec-summary-line .rec-total{font-size:13px;margin:0;line-height:1.45;scroll-margin-top:calc(max(var(--vs-nav),44px) + 10px)}
 .ad.vs-preview .rec-summary-line .rf-compare{min-height:34px;flex:none;border:1px solid #dbe0e8;border-radius:6px;font-size:13px;padding:4px 7px;background:#fff;color:#38445b}
 .ad.vs-preview .rec-summary-line .rf-compare:is(:hover,[aria-pressed=true]){color:#ab4109;background:#fff5ea;border-color:#ffb077}
 .ad.vs-preview .rf-tools .rf-search select{width:57px;padding-left:3px}
@@ -701,6 +702,18 @@ html:has(.rf-panel[open]){overflow:hidden}
   /* 年份与生源地已在上方展示，窄屏保留科类和同分区间。 */
   .ad.vs-preview .ad-recommend h2:has(.rec-range) .rec-title-context{position:absolute;inline-size:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .ad.vs-preview .rec-range{display:inline-block;margin-left:9px}
+  .ad.vs-preview .ad-recommend .rec-history-tools{gap:3px}
+  .ad.vs-preview .ad-recommend .rec-history-tools button{padding-inline:1px}
+}
+@media(max-width:370px){
+  .ad.vs-preview .ad-nav{margin-bottom:2px}
+  .ad.vs-plans.vs-preview .rec-profile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;padding:4px 8px}
+  .ad.vs-plans.vs-preview .rec-profile>div{display:contents}
+  .ad.vs-preview .rec-profile>div p{grid-column:1/-1}
+  .ad.vs-preview .rec-profile>div strong{line-height:1.4;overflow-wrap:anywhere}
+  .ad.vs-preview .ad-status{margin:2px 0}
+  .ad.vs-plans.vs-preview .ad-recommend.ad-panel{padding-top:4px}
+  .ad.vs-preview .ad-recommend .rec-policy{margin:0}
 }
 @container rec-tools (max-width:445px){
   .ad.vs-preview .rf-tools .rf-main{grid-template-columns:repeat(3,minmax(0,1fr)) 54px;gap:5px}
