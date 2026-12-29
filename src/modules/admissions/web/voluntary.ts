@@ -1,4 +1,5 @@
-import {fillScoreCell,scoreRow,trendYear} from './score-row.ts';
+import {historyControl,historyFocus} from './history-control.ts';
+import {majorHistoryScope,fillScoreCell,scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
@@ -77,20 +78,7 @@ type TabsOptions={
   diagnose:()=>void|null;review:()=>void;
 };
 
-// Only serializable search parameters are restored for the current history entry.
-export function restoreFilters(value:unknown){
-  const filters:Record<string,unknown>={};
-  if(!value||typeof value!=='object')return filters;
-  const entries=value as Record<string,unknown>;
-  for(const k of ['query','city','major','kind','mode','band','region','discipline','owner','sort','job','anchor']){
-    const field=entries[k];
-    if(typeof field==='string')filters[k]=field;
-  }
-  for(const k of ['compare','excludeCoop'])if(typeof entries[k]==='boolean')filters[k]=entries[k];
-  const limit=entries.limit;
-  if(typeof limit==='number'&&Number.isSafeInteger(limit)&&limit>=6)filters.limit=limit;
-  return filters;
-}
+export {restoreFilters,filterScope} from './recommendation-state.ts';
 
 export function tabs(host:HTMLElement,o:TabsOptions){
   const {el,button,modal}=controls(host.ownerDocument);
@@ -270,19 +258,18 @@ export function mount(host:HTMLElement,o:SheetOptions){
   function number(n:number|null|undefined,unit:string){
     return n==null?'—':n+unit;
   }
+  const lifetime=new AbortController();
+  const transfer=historyFocus(body,{target:doc,signal:lifetime.signal});
   function fillHistory(target:HTMLElement,d:Description,year:number,table:boolean){
     if(!catalog||year<2024)return;
-    const run=()=>{
-      target.textContent='查询中…';
-      catalog.history(d.item.plan,year).then(r=>{
-        if(!alive||!target.isConnected)return;
-        if(table)fillScoreCell(doc,target,r);
-        else target.replaceChildren(scoreRow(doc,r,'major','vs-year'));
-      },()=>{
-        if(alive&&target.isConnected)target.replaceChildren(button(year+' 年重试',run));
-      });
-    };
-    run();
+    historyControl(catalog.history,year,target,data=>{
+      if(!alive)return null;
+      const r=catalog.reading(d.item.plan,year,data.records);
+      if(table){fillScoreCell(doc,target,r);return target}
+      const line=scoreRow(doc,r,'major','vs-year');
+      target.replaceChildren(line);
+      return line;
+    },transfer);
   }
   function fee(d:Description){
     if(!d.extra.fee)return '—';
@@ -307,7 +294,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       info.append(metrics);
       if(extra.auxiliary)info.append(el('small','vs-hint','专业代码据辅助表，正式填报请核对省考试院计划。'+(extra.durationRef?'学制仅供参考。':'')));
       if(state.mode==='详细模式'){
-        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · 同名专业往年校区、专业代码、选科与组号可能变化，未公布位次时参考同分末位'));
+        const history=el('div','vs-history');history.append(el('small','vs-hint','专业录取 · '+majorHistoryScope+'历年校区、专业代码、选科与组号可能变化，未公布位次时参考同分末位'));
         const p=d.item.plan;
         history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){
@@ -460,7 +447,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     if(first&&doc.defaultView!.innerHeight<500)first.scrollIntoView({block:'center'});
   }
   function dispose(){
-    alive=false;
+    alive=false;lifetime.abort();
     doc.defaultView?.removeEventListener('hashchange',dispose);
     for(const box of host.querySelectorAll('dialog')){if(box.open)box.close();box.remove()}
   }

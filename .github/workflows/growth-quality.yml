@@ -10,7 +10,8 @@ on:
 jobs:
   release-checks:
     runs-on: windows-latest
-    timeout-minutes: 35
+    # The browser suite now includes over 230 simulation scenarios. Keep per-case timeouts unchanged.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

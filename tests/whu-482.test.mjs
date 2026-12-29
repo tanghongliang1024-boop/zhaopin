@@ -22,6 +22,11 @@ for(const province of ['湖南','湖北','江西']){
    assert.deepEqual([v.score,v.rank,v.seats],[x.raw.min,x.raw.min_section,old.planCount]);
    assert.ok(v.comparisonNote.includes(old.majorName));
    assert.ok(v.comparisonNote.includes(String(score.minRank)));
+   // The 2025 standalone intake is useful history, but not a comparable 2026 priority.
+   const changed=x.id==='whu-whu-plan-14-2026-da39a3-72';
+   assert.equal(x.current.zslb!==x.previous.zslb,changed);
+   assert.equal(Boolean(v.scopeChanged),changed,'招生类别变化不参与同位次排序 '+x.id);
+   if(changed)assert.match(v.comparisonNote,/单设投档.*招生类型不同.*不参与上年同位次排序/);
    assert.deepEqual(majorHistory(h,p,2025).map(r=>r.id),[score.id]);
    for(const different of [{majorName:'机器人工程(具身机器人自强班)'},{majorName:'遥感科学与技术'},{majorCode:'000000'},{category:'历史类'},{admissionType:'国家专项计划'}])
     assert.ok(!majorHistory(h,{...p,...different},2025).some(r=>r.id===score.id));

@@ -1,4 +1,5 @@
 'use strict';
+const ui431=require('./recommendation-controls.cjs');
 // Independent UI expectations from the public filing, college and rank tables in score-metrics-430.md.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -76,7 +77,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
    if(scenario==='closest'){
-     await btn(page,'按专业').click();
+     await ui431.priority(page,'专业');
      await page.locator('[data-band="全部"]').click();
      const order=page.getByLabel('排序',{exact:true});
      await order.selectOption('位次最接近');
@@ -117,7 +118,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
        assert.deepEqual(values,[...values].sort((a,b)=>(a-b)*dir));
      }
      await order.selectOption('位次最接近');
-     await btn(page,'按院校').click();
+     await ui431.priority(page,'院校');
      assert.match(await order.locator('option:checked').innerText(),/组线.*位次/);
      if(p.province==='湖南'){
        const first=cards.first().locator('.score-year[data-level="group"][data-year="2026"]');
@@ -157,10 +158,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
      assert.equal(await card.count(),1);
      const label=await card.locator('.rec-school-line').filter({hasText:hist?/589\s*分/:/518\s*分/}).innerText();
      for(const name of hist?['国际政治','外交学']:['听力与言语康复学(中外合作办学)']){
-       await btn(page,'意向').click();
-       const intent=page.getByRole('dialog',{name:'填报意向'});
-       await intent.getByLabel('意向专业').selectOption(name);
-       await btn(intent,'应用意向').click();
+       await ui431.filter(page,'意向',name,'意向专业');
        await search('北京语言大学');
        const filtered=cards.filter({hasText:'北京语言大学'});
        assert.equal(await filtered.count(),1);
@@ -189,10 +187,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await verify();
      assert.match(await years.innerText(),/计算机科学与技术.*生物技术.*化学\(中外/s);
      await shot('all');
-     await btn(page,'意向').click();
-     const intent=page.getByRole('dialog',{name:'填报意向'});
-     await intent.getByLabel('意向专业').selectOption('生物技术(中外合作办学)');
-     await btn(intent,'应用意向').click();
+     await ui431.filter(page,'意向','生物技术(中外合作办学)','意向专业');
      await verify();
      assert.match(await years.innerText(),/生物技术/);
      assert.doesNotMatch(await years.innerText(),/计算机科学与技术/);
@@ -582,7 +577,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
    await check(psych,'major',2024,'2人',['606分','12053名','靠前6823名','615分','高15分']);
    assert.equal(await btn(special,'加入志愿表').count(),0);
    await btn(lookup,'关闭').click();
-   await btn(page,'按专业').click();await allMajors('法学');
+   await ui431.priority(page,'专业');await allMajors('法学');
    const major=cards.filter({hasText:'武汉大学'}).filter({hasText:'107 组]'});
    await check(major,'major',2025,'5人',law25);
    await check(major,'major',2024,'5人',law24);

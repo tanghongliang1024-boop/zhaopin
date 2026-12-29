@@ -1,3 +1,4 @@
+import {indexMajorYears} from '../../../src/modules/admissions/domain/score-metrics.ts';
 import {shortSubject,subjectDescription} from '../../../src/modules/admissions/web/major-dialog';
 import {describe,expect,it} from 'vitest';
 import {majorYear} from '../../../src/modules/admissions/domain/major-selection.ts';
@@ -159,5 +160,28 @@ describe('投档卡片和专业弹窗按首选、再选显示选科条件',()=>{
     const row={...plan,category,subjectRequirements};
     expect(shortSubject(row)).toBe(short);
     expect(subjectDescription(row)).toBe(long);
+  });
+});
+
+describe('同一历史分片批量查专业',()=>{
+  it('不同院校、科类、年份和模拟考生隔离，历史分段仍按省表取值',()=>{
+    const prior:Fact={...admission,year:2025,minScore:599};
+    const elsewhere:Fact={...prior,schoolName:'隔离校',minScore:611};
+    const data=[prior,elsewhere,{...prior,category:'历史类'},{...prior,province:'湖北'},point(599,250,16047,2025)];
+    const first=indexMajorYears(data,[mine,six],18876,600);
+    expect(first(plan,2025)).toEqual({year:2025,seats:null,score:599,rank:16047,gap:-2829,equivalent:606,delta:6});
+    expect(first({...plan,schoolName:'隔离校'},2025)).toMatchObject({score:611,rank:null,equivalent:null});
+    expect(first(plan,2024)).toMatchObject(nothing);
+    const second=indexMajorYears(data,[mine,six],16047,606);
+    expect(second(plan,2025)).toMatchObject({rank:16047,gap:0,equivalent:606,delta:0});
+    expect(first(plan,2025)).toMatchObject({rank:16047,gap:-2829,delta:6});
+  });
+  it('保留同校冲突、同分重复与缺失，不从其他包或院校组借用结果',()=>{
+    const prior:Fact={...admission,year:2025,minScore:599};
+    const row=point(599,300,16047,2025);
+    expect(indexMajorYears([prior,prior,row],[mine,six],18876,600)(plan,2025)).toMatchObject(nothing);
+    expect(indexMajorYears([prior,row,row],[mine,six],18876,600)(plan,2025)).toMatchObject({...nothing,score:599});
+    expect(indexMajorYears([line],[mine,six],18876,600)(plan,2026)).toEqual({year:2026,seats:2,...nothing});
+    expect(indexMajorYears([admission],[mine,six],18876,600)(plan,2026)).toEqual({year:2026,seats:2,score:606,rank:16047,gap:-2829,equivalent:606,delta:6});
   });
 });
