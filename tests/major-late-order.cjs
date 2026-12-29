@@ -15,6 +15,124 @@ function held(){
  const wait=new Promise(resolve=>{release=resolve});
  return {wait,release,n:0};
 }
+async function verifySaved(page,dialog,major,shot,trace){
+ await btn(dialog,'保存志愿').click();
+ await btn(page.locator('.rec-saved'),'查看志愿表').click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const sheet=page.locator('.vs-sheet');
+ await sheet.getByRole('radio',{name:'详细模式'}).check();
+ const expand=btn(sheet,'已填专业1');
+ if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+ const details=sheet.locator('.vs-major-info');
+ await details.first().waitFor();
+ trace.push({saved:await details.allInnerTexts()});
+ await shot('saved');
+ assert.equal(await details.count(),1);
+ assert.equal((await details.locator('h4').innerText()).trim(),major,'wrong major saved');
+}
+// A filtered list can be shorter than the viewport. Even one new line can displace the press.
+async function shortList(opts){
+ const {page,ctx,action,dialog,card,cards,top,pane,year,ready,gates,hit,shot,trace,clearMark,major}=opts;
+ const law=major==='法学';
+ if(law)await dialog.getByRole('searchbox').fill(major);
+ assert.equal(await cards.count(),law?1:2);
+ assert.equal(await card.count(),1);
+ const copy=action.startsWith('read'),touch=action.startsWith('touch'),cancel=action.includes('Cancel');
+ const proof=action.includes('Proof'),both=!law||action.endsWith('Both'),loaded=action.endsWith('Ready');
+ const rank=card.locator('.md-year[data-year="2024"] span b').nth(2);
+ const add=card.locator('.md-add');
+ const target=copy?rank:proof?card.locator('summary').first():add;
+ const settle=async()=>{
+  assert.ok(gates[2025].n>0);
+  gates[2025].release();await year(2025).waitFor();
+  if(both)gates[2024].release();
+  await ready();
+  if(law){
+   assert.equal((await rank.innerText()).trim(),'1958名');
+   assert.equal((await year(2025).locator('span b').nth(2).innerText()).trim(),'2614名');
+  }else{
+   assert.equal(await card.locator('.md-year[data-year="2025"]').count(),1);
+   assert.equal(await year(2024).count(),0);
+  }
+ };
+ if(!both){gates[2024].release();await rank.waitFor()}
+ if(loaded)await settle();
+ await target.scrollIntoViewIfNeeded();
+ const frame=await pane.boundingBox(),r=await target.boundingBox();
+ const p={x:r.x+r.width/2,y:r.y+r.height/2};
+ assert.ok(await hit(target,p),'press actually reaches target');
+ const track=async tag=>trace.push({tag,y:(await target.boundingBox()).y,scroll:await top(),
+  max:await pane.evaluate(e=>e.scrollHeight-e.clientHeight),hit:await hit(target,p)});
+ await track('start');
+ const cdp=touch?await ctx.newCDPSession(page):null;
+ const hover=action==='readHover',drag=action==='readDrag';
+ const finishDrag=async()=>{
+  await page.mouse.move(r.x+r.width-.2,p.y,{steps:5});
+  await page.mouse.up();
+ };
+ if(copy&&!hover){
+  await page.mouse.move(r.x+.2,p.y);await page.mouse.down();
+  await page.mouse.move(r.x+r.width*.55,p.y,{steps:5});
+  const partial=await page.evaluate(()=>getSelection().toString());
+  assert.ok(partial&&'1958名'.startsWith(partial));
+  if(!drag)await finishDrag();
+ }else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});
+ else{await page.mouse.move(p.x,p.y);if(!hover)await page.mouse.down()}
+ await shot('start');
+ if(!loaded)await settle();
+ await track('ready');
+ await shot('ready');
+ const stationary=await hit(target,p)&&Math.abs((await target.boundingBox()).y-r.y)<=1;
+ if(copy){
+  if(drag)await finishDrag();
+  if(!hover){
+   await page.evaluate(()=>document.addEventListener('copy',e=>{
+    e.preventDefault();window.capturedCopy={text:getSelection().toString(),trusted:e.isTrusted};
+   },{once:true}));
+   await page.keyboard.press('Control+c');
+   const result=await page.evaluate(()=>window.capturedCopy);
+   assert.ok(result,'copy event fired');
+   trace.push({copy:result.text.slice(0,40)});
+   assert.deepEqual(result,{text:'1958名',trusted:true});
+   await clearMark();
+  }else await page.mouse.move(2,2);
+ }else if(touch)await cdp.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});
+ else{
+  if(cancel){
+   const dest={x:frame.x+frame.width/2,y:frame.y+5};
+   assert.ok(!await hit(target,dest),'cancel off target');await page.mouse.move(dest.x,dest.y);
+  }
+  await page.mouse.up();
+ }
+ await track('released');await shot('released');
+ const pressed=await card.locator('.md-add[aria-pressed=true]').count();
+ const open=await card.locator('.md-proof details[open]').count();
+ const choose=!cancel&&!copy&&!proof;
+ assert.equal(pressed,choose?1:0,'only a requested choice may be added');
+ assert.equal(open,proof&&!cancel?1:0,'plan source opens once on the requested card');
+ assert.equal(await btn(dialog,'保存志愿').isEnabled(),choose);
+ assert.ok(stationary,'late history must not move the target');
+ if(cancel&&await page.evaluate(()=>!getSelection().isCollapsed))await clearMark();
+ // Compare the actual scroll range to the bottom of the content. Temporary room must not linger.
+ const gap=await pane.evaluate(e=>{
+  const end=e.querySelector('.md-history').getBoundingClientRect().bottom-e.getBoundingClientRect().top+e.scrollTop;
+  const padding=parseFloat(getComputedStyle(e).paddingBottom);
+  return e.scrollHeight-Math.max(e.clientHeight,end+padding);
+ });
+ assert.ok(Math.abs(gap)<=2,'unexpected blank space after gesture '+gap);
+ if(choose)await verifySaved(page,dialog,major,shot,trace);
+ else{
+  if(!law){
+   assert.equal(await card.evaluate(c=>c.parentElement.lastElementChild===c),true);
+   assert.equal(await cards.locator('.md-proof details[open]').count(),proof&&!cancel?1:0);
+  }
+  await dialog.getByRole('searchbox').fill('');
+  await dialog.getByRole('searchbox').fill(major);
+  assert.equal(await cards.count(),1);
+  assert.equal(await top(),0);
+  assert.ok(!/结束当前操作后更新排序/.test(await dialog.locator('.md-history').innerText()));
+ }
+}
 async function scenario(browser,options){
  const {width,height,group,action,scroll,early24,late}=options;
  const key=[width,group,action,scroll??late].join('-');
@@ -45,10 +163,11 @@ async function scenario(browser,options){
   await page.goto(origin+'#admissions/plans');
   await page.locator('[data-rec-search]').fill('武汉大学');
   await page.locator('.rec-card .rec-expand[data-group="213"]').click();
-  const dialog=page.getByRole('dialog',{name:'可填专业'});
-  await dialog.getByRole('tab',{name:new RegExp(group)}).click();
+  const picker=page.getByRole('dialog',{name:'可填专业'});
+  await picker.getByRole('tab',{name:new RegExp(group)}).click();
+  const dialog=group==='317'?page.getByRole('dialog',{name:'查看专业'}):picker;
   const pane=dialog.locator('.md-body'),cards=dialog.locator('.md-card');
-  const plan=plans[group],major=read?'法学':plan.name;
+  const plan=plans[group],major=group==='317'?'大数据管理与应用':read||options.single?'法学':plan.name;
   const card=cards.filter({has:btn(page,major)});
   const add=card.locator('.md-add');
   const index=()=>card.evaluate(el=>Array.from(el.parentElement.children).indexOf(el));
@@ -68,7 +187,11 @@ async function scenario(browser,options){
    return {x:b.x+b.width/2,y:b.y+b.height/2};
   };
   const hit=(locator,pt)=>locator.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),pt);
-  await add.waitFor();
+  if(group==='317'){
+   await card.locator('summary').first().waitFor();
+   assert.equal(await dialog.locator('.md-add').count(),0,'special plan must remain read only');
+   assert.match(await dialog.locator('.md-notice').innerText(),/不能加入普通志愿/);
+  }else await add.waitFor();
   assert.equal(await card.count(),1);
   const selectedText=()=>page.evaluate(()=>getSelection().toString().replace(/\s/g,''));
   const clearMark=async()=>{
@@ -76,7 +199,9 @@ async function scenario(browser,options){
    await info.click();
    assert.equal(await selectedText(),'','user has finished copying');
   };
-  if(action.startsWith('copy')){
+  if(options.single){
+   await shortList({page,ctx,action,dialog,card,cards,top,pane,year,ready,gates,hit,shot,trace,clearMark,major});
+  }else if(action.startsWith('copy')){
    assert.equal(await index(),0);
    if(action==='copyReady'){gates[2025].release();gates[2024].release();await ready();assert.equal(await index(),5)}
    const value=card.locator('.md-year[data-year="2026"] span b').first();
@@ -219,19 +344,7 @@ async function scenario(browser,options){
    await shot('selected');
    assert.equal(await btn(dialog,'保存志愿').isEnabled(),!cancel);
    if(!cancel){
-    await btn(dialog,'保存志愿').click();
-    await btn(page.locator('.rec-saved'),'查看志愿表').click();
-    await page.reload({waitUntil:'domcontentloaded'});
-    const sheet=page.locator('.vs-sheet');
-    await sheet.getByRole('radio',{name:'详细模式'}).check();
-    const expand=btn(sheet,'已填专业1');
-    if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
-    const details=sheet.locator('.vs-major-info');
-    await details.first().waitFor();
-    trace.push({saved:await details.allInnerTexts()});
-    await shot('saved');
-    assert.equal(await details.count(),1);
-    assert.ok((await details.innerText()).includes(major),'wrong major saved '+JSON.stringify(chosen));
+    await verifySaved(page,dialog,major,shot,trace);
    }
    assert.deepEqual(chosen,cancel?[]:[major]);
    assert.equal(reordered,plan.last,'apply the latest ranking after the gesture');
@@ -268,6 +381,19 @@ async function scenario(browser,options){
     cases.push({width,height,group:'108',scroll:0,early24:false,action});
   }
   assert.equal(cases.length,78);
-  for(const c of cases)await scenario(browser,c);
+  const single=[];
+  for(const [width,height] of [[1280,820],[1024,1366],[375,812],[320,640]]){
+   for(const action of ['mouseAdd','touchAdd','touchAddBoth','mouseAddBoth','mouseProof','touchProof','mouseProofBoth','touchProofBoth',
+    'mouseCancel','touchCancel','readHover','readDrag','readDone','touchAddReady','mouseProofReady']){
+    single.push({width,height,group:'107',action,single:true,scroll:0});
+   }
+  }
+  assert.equal(single.length,60);
+  for(const action of ['mouseProofBoth','touchProofBoth','touchProofReady','mouseProofReady'])
+   single.push({width:768,height:1024,group:'317',action,single:true,scroll:0});
+  assert.equal(single.length,64);
+  const run=process.argv[2]==='--single'?single:cases.concat(single);
+  assert.equal(run.length,process.argv[2]==='--single'?64:142);
+  for(const c of run)await scenario(browser,c);
  }finally{await browser.close()}
 })();

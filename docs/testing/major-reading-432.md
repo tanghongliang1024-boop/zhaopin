@@ -45,3 +45,14 @@ PR #370 首稿 1ed4fe5681f7cd0be7296f206082f0a512ea1172 基于 main 7f7260d。�
 Codex。1ed4fe5 加 e6c3a773，Chrome 159、Node 24.3、Windows、本地三省静态资料，打包后 dist/simulation.js 的 SHA256 为 a058d957c231ac7c5ca9ae422a450d7dcde7c623b8220003985f68411d509ab9。重跑 major-late-order 78/78，major-reading 53/53，score-metrics 41/41，major-dialog 三种宽度九项观察，major-dialog-regressions 23/23。严格类型、架构、choices 一致性、安卓版本元数据两项及差异空白均通过。启动浏览器不调用生产接口，历史响应来自隔离的本机静态资源，安卓只核验元数据。
 
 [PR 记录](https://github.com/tanghongliang1024-boop/zhaopin/pull/370)后续单列首稿及本版的 CI、设备、独立复测与复审结果。此时未验收上线。未以本地浏览器检查代替数据库、API、安卓升级或公网回归，三省切片与全量数据另行披露。
+
+## 12 月 30 日 02:37–02:58 UTC+8，短列表反例与修正
+
+执行环境延续上述 Windows、本地 Chrome 159、Node 24.3 和合成资料。Codex 在 fix368 核对 f927ce92e8971d4052ef2c41c5de7623b0aaebde，旧版回归运行期间在独立工作树 fix377 同一提交上先写测试再修复，随后逐字节核对转入功能分支。实际命令、起止时间、版本差异及结果见[短列表台账](major-reading-432-short.tsv)。该组 29 轮，26 个命令成功，3 轮故意复现或定位失败。[完整审查记录](https://github.com/tanghongliang1024-boop/zhaopin/pull/370#issuecomment-8196160837)。
+
+- 独立黑盒 baseline368 在修订 f927ce9 的 226 次复测均通过。留存 after372/README.md。Codex 另跑位次 16、志愿表 3、历年资料 354、视口 37、筛选交互 334。本轮 staticv2 仅检查打包与预期 3 项改动，不发布。
+- review432_pr 和 counter432 于 02:37–02:46 退回测试与整体代码复审。触屏错存已修复，短列表新增年份行时仍会漏点。第一位审查员的 12 个触屏或鼠标用例均漏选，12 个预加载对照正常。第二位审查员总共 118 项，98 过 20 败。原始报告 review432/v2/README.md 与 counter432/v2/REVIEW.md，SHA256 分别为 94e448325ee342264b826a60338f945932b9b29bf381db72e7693e122b354c2e、e18e9f8b541306e1b105d7d32af169bd29475e6d158c4db81555e82447638bd6。
+- #377。仅余武大 107 法学，375 宽时列表新增的一行高约 75 像素，可滚动量最多约 20 像素。单卡首次 60 项，21 过 39 败。原坐标悬停读数可从 1958 变 2614，拖选中继续拖动后 Ctrl+C 会包含其他年份。已完成的选区即使文本仍正确也要验证可见位置。鼠标、触屏点加入及查看来源，既要成功，也要验证用户移开、取消不误选。
+- #378。无需筛选的 768 宽 317 组国家专项属于只读。首次 direct377-red01 错等普通填报按钮，4 个定位超时不算业务失败。改为验证查看专业、无加入按钮及禁用保存。direct377-red02 加载前对照 2 过，手势中回包 2 败。direct-377.cjs 与 direct-377b.cjs 的 SHA256 分别为 ab24e035028529107ca4a6ef36c2dcf16e9bda845968274a919b77783d0aff7c、4094c9e0277fb701821e04612535f58f40eacbee04df1ffe93e61f37bc8af26c。
+- 仅在短列表滚动空间不足时临时增加底部空间，数据照常到达，原生手势或选区结束后移除。单独回归 64 过。随后追加底部多余空白校验及刷新后标题精确相等。差异 65f48d84，dist/simulation.js SHA256 24b8eb1c79a08056f82e76e22b0192e5fa66491d2ca08abe7275ba1107515b78。major-late-order 142、major-reading 53、score-metrics 41、major-dialog 9 项观察、major-dialog-regressions 23，类型、架构、choices 构建一致性、安装信息及空白检查全部通过。
+- 另在兼容目录 compat373 上，以 #373 的 ae0f861 为底叠加上述功能并重建，保留该分支的 choices.js 和新计划数据。56 个江西师范大学编号逐项匹配，原历年资料 354 项和 3 个更名专业用例通过，3 个数据单测通过。此处不代表已合并 #373。最终合并版、独立复测与复审结果另记 PR。
