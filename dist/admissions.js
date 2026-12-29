@@ -635,6 +635,10 @@
       if(!ui.drafts.has(formKey(profile)) && source.value.manualRank===true && profile.elements.rank.value){
         profile.elements.rank.dataset.manual='yes';
       }
+      const rank=profile.elements.rank;
+      // A tap may finish after the estimate has already arrived. Only select
+      // the automatic value on entry, never a saved or partially typed rank.
+      rank.addEventListener('focus',()=>{if(rank.dataset.autoYear)rank.select()});
       subjectHint(profile);
       dialog.showModal();
       profileConflict(profile);

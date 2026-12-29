@@ -160,7 +160,8 @@ test('a public entrance chosen while an account is being restored stays open aft
 });
 
 test('FR-018 admissions query and cloud plan survive refresh and a growth visit',async({page})=>{
-  test.setTimeout(60000);await authenticate(page);
+  test.setTimeout(60000);
+  await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));await authenticate(page);
   await page.goto('/#admissions/data?province=湖南&type=plan&year=2026');await synced(page);
   const admissions=page.locator('#admissionsApp');
   await expect(admissions.getByRole('heading',{name:'招生数据查询',exact:true})).toBeVisible();
