@@ -215,8 +215,8 @@ public class OfflineJourneyTest {
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
         String open = ".rec-expand[data-group=\"213\"]";
         String modal = "document.querySelector('dialog.md-picker[open]')";
-        String group = "document.querySelector('.rec-expand[data-group=\"213\"]')?.closest('.rec-card')";
-        awaitPage(screen, group + "?.querySelector('.score-year[data-level=group]')?.innerText.replace(/\\s/g,'')"
+        String metricsCard = "document.querySelector('.rec-expand[data-group=\"213\"]')?.closest('.rec-card')";
+        awaitPage(screen, metricsCard + "?.querySelector('.score-year[data-level=group]')?.innerText.replace(/\\s/g,'')"
             + "==='26年招生2人最低分606分最低位次16047名比我位次靠前2829名等效分606分等效分差高6分'");
         checkpoint("WHU 213 group: 606, 16047, ahead 2829, 606, above 6");
         click(screen, open);
