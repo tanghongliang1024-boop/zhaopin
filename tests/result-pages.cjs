@@ -64,7 +64,7 @@ async function scenario(browser,width,mode,deep,late){
      const list=document.querySelector('.rec-results');
      const prefix=[...document.querySelectorAll(selector)];
      const saved=prefix[late?7:0].querySelector(mode==='专业'?'details[open]':'.rec-expand');
-     const state={prefix,saved,list,removed:0,added:0,clicks:0};
+     const state={prefix,saved,list,removed:0,added:0,clicks:0,bubbled:0,removedAtClick:0};
      const observer=new MutationObserver(records=>{
        for(const record of records){
          state.removed+=[...record.removedNodes].filter(n=>n.matches?.('.rec-card')).length;
@@ -72,8 +72,15 @@ async function scenario(browser,width,mode,deep,late){
        }
      });
      observer.observe(list,{childList:true});
+     const more=list.querySelector(':scope > button');
      list.addEventListener('click',e=>{
-       if(e.isTrusted&&e.target.parentElement===list&&e.target.innerText==='显示更多')state.clicks++;
+       if(e.isTrusted&&e.target===more&&more.parentElement===list&&more.textContent==='显示更多')state.clicks++;
+     },true);
+     list.addEventListener('click',e=>{
+       if(e.isTrusted&&e.target===more&&e.composedPath()[1]===list){
+         state.bubbled++;
+         if(!more.isConnected)state.removedAtClick++;
+       }
      });
      return state;
    },{mode,selector,late});
@@ -96,11 +103,11 @@ async function scenario(browser,width,mode,deep,late){
        return {length:current.length,firstVisible:visible&&document.activeElement===heading,
          same:s.prefix.every((node,k)=>current[k]===node)&&s.saved.isConnected,
          open:mode==='专业'?s.saved.isConnected&&s.saved.open:!s.saved.disabled,
-         clicks:s.clicks,added:s.added,removed:s.removed};
+         clicks:s.clicks,bubbled:s.bubbled,removedAtClick:s.removedAtClick,added:s.added,removed:s.removed};
      },{start,mode});
      trace.push(row);
      if(i===0||i===pages-1)await shot('after-'+(i+1));
-     assert.deepEqual(row,{length:expected,firstVisible:true,same:true,open:true,clicks:i+1,added:expected-initial,removed:0},label+' page '+(i+1));
+     assert.deepEqual(row,{length:expected,firstVisible:true,same:true,open:true,clicks:i+1,bubbled:i+1,removedAtClick:deep&&expected===count?1:0,added:expected-initial,removed:0},label+' page '+(i+1));
    }
    if(late){
      assert.equal(await first.getAttribute('data-plan'),rank37);
@@ -117,11 +124,52 @@ async function scenario(browser,width,mode,deep,late){
    assert.equal(await page.locator('.rec-total').innerText(),before);
    if(deep){assert.equal(ids.length,count);assert.equal(await more.count(),0)}
    trace.push({ids});
+   if(deep){
+     const selected=cards.last(),id=ids.at(-1);
+     const name=await selected.locator('.rec-major > strong').innerText();
+     const title=await selected.locator('h3').innerText();
+     trace.push({id,name,title});
+     await act(button(selected,'加入志愿表'));
+     const picker=page.locator('dialog.md-picker[open]');
+     const chosen=picker.locator('.md-card').filter({has:page.locator('.md-add[aria-pressed=true]')});
+     await chosen.first().waitFor();
+     assert.equal(await chosen.count(),1);
+     assert.equal(await chosen.locator('.md-name strong').innerText(),name);
+     await shot('last-selected');
+     await act(button(picker,'保存志愿'));
+     const notice=page.locator('.rec-saved');
+     await notice.waitFor();
+     assert.equal(await notice.count(),1);
+     assert.equal(await cards.last().getAttribute('data-plan'),id);
+     assert.equal(await cards.last().locator('.rec-saved').count(),1);
+     await act(button(notice,'查看志愿表'));
+     await page.locator('.vs-sheet').waitFor();
+     assert.equal(await tracking.evaluate(s=>s.saved.isConnected),false);
+     await page.reload({waitUntil:'domcontentloaded'});
+     const sheet=page.locator('.vs-sheet');
+     await sheet.getByRole('radio',{name:'详细模式'}).check();
+     const expand=button(sheet,'已填专业1');
+     await expand.waitFor();
+     if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+     const details=sheet.locator('.vs-major-info');
+     await details.first().waitFor();
+     assert.equal(await details.count(),1);
+     assert.equal((await details.locator('h4').innerText()).trim(),name);
+     const saved=await page.evaluate(()=>{
+       const book=JSON.parse(localStorage.getItem('gaojiu:admissions-plans:1'));
+       return Object.values(book.plans[book.activeId].entries).filter(Boolean).map(r=>[r.planId,r.planMajor]);
+     });
+     assert.deepEqual(saved,[[id,name]]);
+     trace.push({saved});
+     await shot('saved-reload');
+     await act(button(page.locator('.vs-nav'),'模拟填报'));
+     await page.locator('[data-rec-search]').waitFor();
+   }
    await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
    await page.locator('[data-rec-search]').fill('武汉大学 213');
    assert.equal(await cards.count(),1);
    assert.match(await cards.first().innerText(),/武汉大学.*213/);
-   assert.equal(await tracking.evaluate(s=>s.saved.isConnected),false);
+   if(!deep)assert.equal(await tracking.evaluate(s=>s.saved.isConnected),false);
    await page.locator('[data-rec-search]').fill('');
    assert.equal(await cards.count(),6);
    assert.equal(await cards.locator('details[open]').count(),0);

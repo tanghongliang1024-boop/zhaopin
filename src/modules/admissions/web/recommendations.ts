@@ -721,7 +721,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       if(referenceCode)el.append(node('p',(referenceCode==='Y02'?'艺术专业（不组织专业考试） · ':'')+
         '按辅助表对照省首投线，校方未列省组号。仅供参考，不参与组线分档。','rec-basis'));
-      if(filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
+      if(!deferredSource&&filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
@@ -809,6 +809,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       return el;
     }
     let pendingRank=false;
+    let deferredSource:HTMLDetailsElement|undefined;
     resultInput=new AbortController();
     const pressing=trackResultPress(list,resultInput.signal,opening=>{
       if(pendingRank)draw(true,opening);
@@ -932,10 +933,27 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         revealSource(followed);
       }
     },true);
+    // Retain the ordered result set until a filter, search or rank update replaces it.
+    // Paging over it must not replace open disclosures or re-register earlier history requests.
+    let paging:{cards:Item[][];pool:Item[]};
     const more=button('显示更多',()=>{
       const start=limit;
       limit+=12;
-      draw();
+      if(pendingRank)draw(true);
+      else{
+        const {cards,pool}=paging;
+        const extra=cards.slice(start,limit).map(rows=>{
+          const el=card(rows,pool);
+          visible.set(rows[0]!,el);
+          if(notice&&filters.anchor&&el.dataset.plan===filters.anchor)el.append(notice);
+          return el;
+        });
+        more.before(...extra);
+        if(cards.length<=limit)more.remove();
+        filters.limit=limit;
+        watchHistory();
+        if(!reference)o.persist?.();
+      }
       // A save notice may precede the cards, so count recommendation rows only.
       const heading=list.querySelectorAll<HTMLElement>(':scope > .rec-card > h3')[start];
       if(heading){
@@ -1014,11 +1032,18 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const note=node('small','收起来源后按上年位次更新排序。','rec-no-score');
         opening.querySelector('summary')?.after(note);
         status.textContent=note.textContent;
-        opening.addEventListener('toggle',()=>{
-          if(!opening.open&&list.contains(opening)&&list.isConnected&&!signal.aborted)draw(true);
-        });
+        deferredSource=opening;
+        function resume(){
+          if(!opening||opening.open)return;
+          opening.removeEventListener('toggle',resume);
+          note.remove();
+          if(deferredSource===opening&&list.contains(opening)&&list.isConnected&&!signal.aborted)draw(true);
+        }
+        opening.addEventListener('toggle',resume);
         return;
       }
+      deferredSource=undefined;
+      paging={cards,pool};
       // Ranking can finish after the acknowledgement is already on screen.
       // Keep one notice for this result set, even if its card leaves the first page.
       const firstRender=!!filters.returnTo;

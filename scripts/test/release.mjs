@@ -41,6 +41,8 @@ const steps=[
   ['tests/dialog-space.cjs'],
   ['tests/result-press.cjs'],
   ['tests/result-press.cjs','--departures'],
+  ['tests/result-pages.cjs'],
+  ...(full?[['tests/result-pages.cjs','--deep']]:[]),
   ['tests/voluntary.cjs'],
   ['tests/voluntary-actions.cjs'],
   ['tests/voluntary-integrity.cjs'],
