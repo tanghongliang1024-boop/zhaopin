@@ -42,5 +42,5 @@ async function run(browser,width,height,patch={},scenario='standard'){
 }
 ;(async()=>{const browser=await chromium.launch({channel:'chrome'});try{
 const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json'))
-for(const province of ['湖南','湖北'])for(const s of ['物理','历史'])await run(browser,375,812,{province,rank:'',subjects:[s,'化学','思想政治']},data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类'))
+for(const province of ['湖南','湖北'])for(const s of ['物理','历史'])await run(browser,375,812,{province,rank:'',subjects:[s,'化学','思想政治']},data.filter(x=>x.raw.id!=="gkspecialscore20241416107"&&x.raw.local_province_name===province&&x.raw.local_type_name===s+'类'))
 }finally{await browser.close()}})()

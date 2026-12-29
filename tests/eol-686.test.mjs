@@ -19,6 +19,11 @@ test('掌上高考历史参考逐项核对，禁止跨计划或年度复用',()=
   const y=raw.year,extra=eolHistory(p.province,y);
   const h=rows.filter(r=>r.year===y&&r.province===p.province).concat(extra.records);
   const v=majorYear(p,y,h,[],null,null);
+  if(raw.id==='gkspecialscore20241416107'){
+    assert.equal(raw.min,439);
+    assert.equal(v.score,null,'低于湖北03组首投459分，轮次未明，隔离');
+    continue;
+  }
   assert.deepEqual([v.score,v.rank],[raw.min,raw.min_section],id);
   assert.match(v.comparisonNote,/掌上高考/);
   const record=extra.records.find(r=>r.id===raw.id);
@@ -31,4 +36,3 @@ test('掌上高考历史参考逐项核对，禁止跨计划或年度复用',()=
   assert.equal(eolHistory(p.province,2026).records.length,0);
  }
 });
-
