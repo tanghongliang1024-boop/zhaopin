@@ -111,7 +111,7 @@ public class OfflineJourneyTest {
         CompletableFuture<String> text = new CompletableFuture<>();
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const t=window.lateMajor,b=t?.button,r=b?.getBoundingClientRect();"
-            + "return {events:t?.events,armed:t?.armed,loaded:t?.loaded,touch:t?.touch,clicked:t?.clicked,"
+            + "return {events:t?.events,armed:t?.armed,held:t?.held,records:document.querySelectorAll('.rec-fetch').length,touch:t?.touch,clicked:t?.clicked,"
             + "x:t?.x,y:t?.y,pressedTop:t?.top,now:r?.top,connected:b?.isConnected,"
             + "hit:b?.contains(document.elementFromPoint(t.x||0,t.y||0)),state:b?.getAttribute('aria-pressed'),"
             + "picker:!!document.querySelector('.md-picker[open]'),width:innerWidth,height:innerHeight,"
@@ -121,33 +121,23 @@ public class OfflineJourneyTest {
         return text.get(5, TimeUnit.SECONDS);
     }
 
-    // Gate delivery of the real 2025 packet, not its contents. Release on the trusted WebView
-    // pointerdown and do not lift the Android pointer until the new row has been rendered.
-    private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
+    // Gate delivery only. Use local release data, and release on a trusted WebView pointerdown.
+    private void delayHistory(ActivityScenario<MainActivity> screen, boolean both) throws Exception {
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const api=GaojiuAdmissionsFacts,read=api.recommendationData;"
-            + "const t=window.lateMajor={};const hold=new Promise(resolve=>t.release=resolve);"
+            + "const t=window.lateMajor={held:{}};const hold=new Promise(resolve=>t.release=resolve);"
             + "api.recommendationData=async(...args)=>{const value=await read(...args);"
-            + "if(args[0]==='湖南'&&Number(args[1])===2025&&args[2]?.includes('admission')){t.loaded=true;await hold}"
+            + "if(args[0]==='湖南'&&(" + (both ? "[2024,2025]" : "[2025]")
+            + ".includes(Number(args[1])))&&args[2]?.includes('admission')){t.held[args[1]]=true;await hold}"
             + "return value};t.restore=()=>{api.recommendationData=read};GaojiuAdmissions.render()})()", null));
         awaitPage(screen, "window.lateMajor && document.querySelector('[data-rec-search]')");
+    }
+
+    private void pressThroughHistory(ActivityScenario<MainActivity> screen, String selector,
+                                     String loaded, String expectation) throws Exception {
+        float[] point = centerOf(screen, selector);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';"
-            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
-        click(screen, ".rec-expand[data-group=\"213\"]");
-        click(screen, ".md-tab[data-group=\"107\"]");
-        awaitPage(screen, "document.querySelectorAll('.md-card').length===4");
-        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "(()=>{const q=document.querySelector('.md-find input');q.value='法学';"
-            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
-        awaitPage(screen, "lateMajor.loaded && document.querySelectorAll('.md-card').length===1"
-            + " && document.querySelector('.md-card strong')?.innerText==='法学'"
-            + " && document.querySelector('.md-year[data-year=\"2024\"]')?.innerText.includes('1958名')"
-            + " && !document.querySelector('.md-year[data-year=\"2025\"]')"
-            + " && document.querySelector('.md-add')?.getAttribute('aria-pressed')==='false'");
-        float[] point = centerOf(screen, ".md-add");
-        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "(()=>{const t=lateMajor,b=document.querySelector('.md-add');t.button=b;"
+            "(()=>{const t=lateMajor,b=document.querySelector('" + selector + "');t.button=b;"
             + "t.events=[];for(const type of ['touchstart','pointerdown','pointerup','pointercancel','click'])"
             + "window.addEventListener(type,e=>t.events.push([type,e.target.tagName,e.target.closest('button')?.className,"
             + "e.pointerType,e.isTrusted,Math.round(e.clientX),Math.round(e.clientY)]),{capture:true,once:true});"
@@ -162,19 +152,40 @@ public class OfflineJourneyTest {
         try {
             awaitPage(screen, "lateMajor.touch===true");
             checkpoint("trusted native press received " + tapSnapshot(screen));
-            awaitPage(screen, "document.querySelector('.md-year[data-year=\"2025\"]')"
-                + "?.innerText.includes('2614名') && document.querySelector('.md-history')"
-                + "?.innerText.includes('无确切记录显示')");
-            checkpoint("WHU 107 law: 2024 rank 1958 then 2025 rank 2614 during a native touch");
+            awaitPage(screen, loaded);
+            checkpoint(expectation);
             String held = tapSnapshot(screen);
             checkpoint("before release " + held);
             org.json.JSONObject state = new org.json.JSONObject(held);
-            assertTrue("press left the law button " + held, state.getBoolean("hit")
+            assertTrue("press left " + selector + " " + held, state.getBoolean("hit")
                 && Math.abs(state.getDouble("now") - state.getDouble("pressedTop")) <= 1);
         } finally {
             pointer(point, down, MotionEvent.ACTION_UP);
             checkpoint("after release " + tapSnapshot(screen));
         }
+        awaitPage(screen, "lateMajor.clicked===true");
+    }
+
+    private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
+        delayHistory(screen, false);
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        click(screen, ".rec-expand[data-group=\"213\"]");
+        click(screen, ".md-tab[data-group=\"107\"]");
+        awaitPage(screen, "document.querySelectorAll('.md-card').length===4");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('.md-find input');q.value='法学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "lateMajor.held[2025] && document.querySelectorAll('.md-card').length===1"
+            + " && document.querySelector('.md-card strong')?.innerText==='法学'"
+            + " && document.querySelector('.md-year[data-year=\"2024\"]')?.innerText.includes('1958名')"
+            + " && !document.querySelector('.md-year[data-year=\"2025\"]')"
+            + " && document.querySelector('.md-add')?.getAttribute('aria-pressed')==='false'");
+        pressThroughHistory(screen, ".md-add", "document.querySelector('.md-year[data-year=\"2025\"]')"
+                + "?.innerText.includes('2614名') && document.querySelector('.md-history')"
+                + "?.innerText.includes('无确切记录显示')",
+            "WHU 107 law: 2024 rank 1958 then 2025 rank 2614 during a native touch");
         awaitPage(screen, "lateMajor.clicked && document.querySelectorAll('.md-add[aria-pressed=true]').length===1"
             + " && lateMajor.button.getAttribute('aria-pressed')==='true'"
             + " && lateMajor.button.closest('.md-card').querySelector('strong').innerText==='法学'"
@@ -488,6 +499,7 @@ public class OfflineJourneyTest {
 
     private void exerciseSavedReceipt(ActivityScenario<MainActivity> screen) throws Exception {
         click(screen, ".rf-main .rf-clear");
+        delayHistory(screen, true);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const m=document.querySelector('[aria-label=\"推荐模式\"]');m.value='专业';"
             + "m.dispatchEvent(new Event('change',{bubbles:true}));"
@@ -496,21 +508,17 @@ public class OfflineJourneyTest {
         String law = ".rec-card[data-plan=\"whu-whu-plan-18-2026-da39a3-15\"]";
         awaitPage(screen, "document.querySelector('[aria-label=\"搜索范围\"]')?.value==='专业'"
             + " && document.querySelector('.rec-results > button')?.innerText==='显示更多'");
+        awaitPage(screen, "lateMajor.held[2024] && lateMajor.held[2025] && document.querySelector('.rec-fetch')"
+            + " && document.querySelectorAll('.rec-results > .rec-card').length===6 && !document.querySelector('" + law + "')");
+        pressThroughHistory(screen, ".rec-results > button", "!document.querySelector('.rec-fetch')"
+            + " && document.querySelectorAll('.rec-results > .rec-card').length===6",
+            "show more: 2024 and 2025 records delivered between native down and up");
+        awaitPage(screen, "document.querySelectorAll('.rec-results > .rec-card').length===12"
+            + " && document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
+        checkpoint("show more: real tap revealed WHU 107 law after delayed records");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "(()=>{const t=window.moreTap={events:[],button:document.querySelector('.rec-results > button')};"
-            + "t.details=()=>{const b=t.button,r=b.getBoundingClientRect();return {y:r.top,h:r.height,"
-            + "attached:b.isConnected,scrollY,count:document.querySelectorAll('.rec-results > .rec-card').length,"
-            + "loading:document.querySelectorAll('.rec-fetch').length,tail:document.querySelector('.rec-results .rec-card:last-of-type')?.dataset.plan,"
-            + "law:!!document.querySelector('" + law + "'),hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}};"
-            + "t.start=t.details();for(const k of ['pointerdown','pointerup','touchstart','pointercancel','click'])"
-            + "window.addEventListener(k,e=>t.events.push([k,e.isTrusted,Math.round(e.clientY),"
-            + "e.target.tagName,e.target.className,t.button.contains(e.target),t.details()]),{capture:true,once:true})})()",null));
-        click(screen, ".rec-results > button");
-        CompletableFuture<String> more = new CompletableFuture<>();
-        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "(()=>{const t=moreTap;return {before:t.start,events:t.events,after:t.details()}})()", more::complete));
-        checkpoint("show more touch " + more.get(5,TimeUnit.SECONDS));
-        awaitPage(screen, "document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
+            "lateMajor.restore();delete window.lateMajor", null));
+        awaitPage(screen, "!window.lateMajor && !document.querySelector('.rec-fetch')");
         click(screen, law + " .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
             + "?.closest('.md-card')?.innerText.includes('法学')");
