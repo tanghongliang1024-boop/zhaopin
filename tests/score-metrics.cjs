@@ -275,7 +275,11 @@ async function run(browser,width,height,patch={},scenario='standard'){
    }
    if(scenario==='cugb'){
      await search('中国地质大学（北京）');
-     const school=cards.filter({hasText:'未列组号'});
+     const ungrouped=cards.filter({hasText:/中国地质大学（北京）(?:中外合作)?\s*· 未列组号/});
+     const ordinary=ungrouped.filter({hasText:'本科批（普通） / 普通类'});
+     assert.match(await ordinary.innerText(),/匹配计划合计\s*35 人/);
+     await check(ordinary,'group',2026,'—',blank);
+     const school=ungrouped.filter({hasText:'本科批（普通） / 中外合作办学'});
      const summary=school.locator('details.rec-unavailable summary');
      assert.match(await summary.innerText(),/暂无唯一匹配/);
      await summary.click();
