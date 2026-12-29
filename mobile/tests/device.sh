@@ -17,6 +17,11 @@ adb shell svc data disable
 [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 adb install "$candidate"
 adb install "$test_apk"
+# The disposable CI AVD starts at 320 x 640. Also cover the non-scrolling viewport.
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+trap 'adb shell wm size reset' EXIT
+adb shell wm size 375x860
+adb shell wm size
 adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/gaojiu-android-test.txt"
 grep -Fq 'OK (4 tests)' "$RUNNER_TEMP/gaojiu-android-test.txt"
 grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$RUNNER_TEMP/gaojiu-android-test.txt"

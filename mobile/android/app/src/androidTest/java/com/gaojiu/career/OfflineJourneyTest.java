@@ -92,8 +92,17 @@ public class OfflineJourneyTest {
     }
 
     private void pointer(float[] xy, long start, int action) {
-        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
-        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        MotionEvent.PointerProperties finger = new MotionEvent.PointerProperties();
+        finger.id = 0;
+        finger.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords pos = new MotionEvent.PointerCoords();
+        pos.x = xy[0];
+        pos.y = xy[1];
+        pos.pressure = action == MotionEvent.ACTION_UP ? 0f : 1f;
+        pos.size = 1f;
+        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1,
+            new MotionEvent.PointerProperties[]{finger}, new MotionEvent.PointerCoords[]{pos},
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
         try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
         finally { event.recycle(); }
     }
