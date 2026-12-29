@@ -10,7 +10,8 @@ const selector='.rec-results > article.rec-card';
 const button=(root,name)=>root.getByRole('button',{name,exact:true});
 
 async function scenario(browser,width,mode,deep,late){
- const label=width+'-'+mode+(deep?'-all':late==='both'?'-both':late?'-late':'');
+ const holdMore=typeof late==='string'&&late.startsWith('more-');
+ const label=width+'-'+mode+(deep?'-all':holdMore?'-'+late:late==='both'?'-both':late?'-late':'');
  const touch=width<500;
  const ctx=await browser.newContext({viewport:{width,height:840},isMobile:touch,hasTouch:touch,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),trace=[],errors=[];
@@ -49,7 +50,10 @@ async function scenario(browser,width,mode,deep,late){
      assert.equal(await first.getAttribute('data-plan'),rank37);
      const summary=first.locator('summary').filter({hasText:'查看计划与来源'});
      const other=cards.nth(9),message='收起来源后按上年位次更新排序。';
-     if(late==='both'){
+     if(holdMore){
+       await act(summary);
+       assert.equal(await cards.locator('details[open]').count(),1);
+     }else if(late==='both'){
        assert.equal(await other.getAttribute('data-plan'),'univ-4153010673-2026-18-39');
        await act(other.locator('summary').filter({hasText:'查看计划与来源'}));
        await act(summary);
@@ -59,8 +63,10 @@ async function scenario(browser,width,mode,deep,late){
        await page.keyboard.down('Space');
        assert.ok(await summary.evaluate(el=>el===document.activeElement&&el.matches(':active')));
      }
-     release();
-     await page.locator('.rf-rank-status[data-state=done]').waitFor();
+     if(!holdMore){
+       release();
+       await page.locator('.rf-rank-status[data-state=done]').waitFor();
+     }
      if(late==='both'){
        assert.equal(await cards.locator('details[open]').count(),2,'both pending sources preserved');
        assert.equal(await cards.getByText(message,{exact:true}).count(),2);
@@ -68,8 +74,8 @@ async function scenario(browser,width,mode,deep,late){
        await other.getByText(message,{exact:true}).waitFor({state:'detached'});
        assert.equal(await cards.locator('details[open]').count(),1);
        assert.equal(await first.getAttribute('data-plan'),rank37);
-     }else await page.keyboard.up('Space');
-     await first.locator('details[open]').filter({hasText:message}).waitFor();
+     }else if(!holdMore)await page.keyboard.up('Space');
+     if(!holdMore)await first.locator('details[open]').filter({hasText:message}).waitFor();
    }
    if(mode==='专业'&&!late){
      await act(first.locator('summary').filter({hasText:'查看计划与来源'}));
@@ -106,7 +112,25 @@ async function scenario(browser,width,mode,deep,late){
      const start=initial+12*i;
      const expected=deep?Math.min(start+12,count):start+12;
      assert.equal(await more.count(),1);
-     if(!touch&&i===1){
+     if(holdMore&&i===0){
+       await more.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+       const point=await more.evaluate(e=>{
+         const r=e.getBoundingClientRect();
+         return {x:r.left+r.width/2,y:r.top+r.height/2};
+       });
+       const cdp=touch?await ctx.newCDPSession(page):null;
+       if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+       else if(late==='more-space'){await more.focus();await page.keyboard.down('Space')}
+       else{await page.mouse.move(point.x,point.y);await page.mouse.down()}
+       assert.equal(await page.locator('.rf-rank-status[data-state=loading]').count(),1);
+       release();
+       await page.locator('.rf-rank-status[data-state=done]').waitFor();
+       assert.equal(await cards.count(),18);
+       if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+       else if(late==='more-space')await page.keyboard.up('Space');
+       else await page.mouse.up();
+       await page.waitForFunction(t=>t.bubbled===1,tracking);
+     }else if(!touch&&i===1){
        await more.focus();
        await page.keyboard.press('Space');
      }else await act(more);
@@ -121,6 +145,19 @@ async function scenario(browser,width,mode,deep,late){
          clicks:s.clicks,bubbled:s.bubbled,removedAtClick:s.removedAtClick,added:s.added,removed:s.removed};
      },{start,mode});
      trace.push(row);
+     if(holdMore){
+       // China Agricultural University rows 42–45, then the five plans below and
+       // Guangxi University rows 1–15, in the same order as before ranking.
+       const expectedIds=[
+         ...[42,43,44,45].map(n=>'univ-4111010019-2026-18-'+n),
+         ...[26,27,34,39,53].map(n=>'invschool-7eb980c3700ede71-'+n),
+         ...Array.from({length:15},(_,j)=>'invschool-ad1776bca89fc2ad-'+(j+1))
+       ];
+       const added=await cards.evaluateAll(els=>els.slice(18).map(e=>e.dataset.plan));
+       trace.push({added});
+       assert.deepEqual(added,expectedIds.slice(0,(i+1)*12),'no skipped page while a disclosure delays ranking');
+       assert.equal(await first.locator('details[open]').count(),1);
+     }
      if(i===0||i===pages-1)await shot('after-'+(i+1));
      assert.deepEqual(row,{length:expected,firstVisible:true,same:true,open:true,clicks:i+1,bubbled:i+1,removedAtClick:deep&&expected===count?1:0,added:expected-initial,removed:0},label+' page '+(i+1));
    }
@@ -202,7 +239,8 @@ async function scenario(browser,width,mode,deep,late){
  const browser=await chromium.launch({channel:'chrome'});
  if(dest)fs.mkdirSync(dest,{recursive:true});
  const deep=process.argv.includes('--deep');
- const cases=deep?[[1280,'专业']]:[[1280,'专业'],[375,'院校'],[375,'专业'],[1280,'院校'],[1280,'专业',true],[375,'专业',true],[1280,'专业','both'],[375,'专业','both']];
+ const cases=deep?[[1280,'专业']]:[[1280,'专业'],[375,'院校'],[375,'专业'],[1280,'院校'],[1280,'专业',true],[375,'专业',true],[1280,'专业','both'],[375,'专业','both'],
+   [1280,'专业','more-space'],[1280,'专业','more-mouse'],[375,'专业','more-touch']];
  try{
    for(const [w,mode,late=false] of cases){
      try{await scenario(browser,w,mode,deep,late)}
