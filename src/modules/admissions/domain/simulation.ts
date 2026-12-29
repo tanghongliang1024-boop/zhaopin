@@ -41,7 +41,7 @@ export type Fact = {
   schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
-  majorCode?:string; applicationMajorCode?:string; tuition?:string; studyLength?:string; duration?:string; campus?:string;
+  majorCode?:string; universityMajorCode?:string; applicationMajorCode?:string; tuition?:string; studyLength?:string; duration?:string; campus?:string;
   id?:string; referencePlanId?:string; previousCategoryName?:string; historyNote?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
   groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
