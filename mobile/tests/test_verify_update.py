@@ -1,0 +1,149 @@
+"""Negative controls for the Android emulator upgrade acceptance probe."""
+import unittest
+
+from xml.etree import ElementTree
+
+from verify_update import login_ready, check_pair, select_emulator, verify_certificate, CERT, package_path
+
+
+class EntryControls(unittest.TestCase):
+    # The shipped HTML uses an anchor for registration and a submit button for login.
+    def setUp(self):
+        self.root = ElementTree.Element("hierarchy")
+        self.common = {"package": "com.gaojiu.career", "clickable": "true", "enabled": "true"}
+        ElementTree.SubElement(self.root, "node", dict(self.common, text="注册或登录高就",
+            clickable="false", bounds="[10,5][350,45]", **{"class": "android.widget.TextView"}))
+
+    def register(self):
+        return ElementTree.SubElement(self.root, "node", dict(self.common, bounds="[10,70][350,120]",
+            **{"class": "android.view.View", "content-desc": "注册账号"}))
+
+    def login(self):
+        return ElementTree.SubElement(self.root, "node", dict(self.common, text="登录",
+            bounds="[10,200][350,244]", **{"class": "android.widget.Button"}))
+
+    def ready(self):
+        return login_ready(ElementTree.tostring(self.root, encoding="utf-8"), 360, 640)
+
+    def test_title_only_and_each_missing_control(self):
+        with self.subTest("title"):
+            self.assertFalse(self.ready())
+        register = self.register()
+        with self.subTest("only registration"):
+            self.assertFalse(self.ready())
+        self.root.remove(register)
+        self.login()
+        with self.subTest("only login"):
+            self.assertFalse(self.ready())
+
+    def test_each_control_must_be_visible_enabled_clickable_in_app(self):
+        for key, value in [("visible-to-user", "false"), ("enabled", "false"), ("clickable", "false"),
+                           ("package", "other.app"), ("class", "android.widget.TextView"),
+                           ("bounds", "[1,1][1,22]"), ("bounds", "[22,1][2,33]"),
+                           ("bounds", "[1,640][240,680]"), ("bounds", "[360,0][400,22]"),
+                           ("bounds", "unknown")]:
+            for operation in ["login", "register"]:
+                with self.subTest(key=key, value=value, operation=operation):
+                    nodes = {"login": self.login(), "register": self.register()}
+                    nodes[operation].set(key, value)
+                    try:
+                        self.assertFalse(self.ready())
+                    finally:
+                        for node in nodes.values():
+                            self.root.remove(node)
+
+    def test_duplicate_or_overlapping_controls(self):
+        self.register()
+        self.login()
+        extra = self.login()
+        with self.subTest("duplicate"):
+            self.assertFalse(self.ready())
+        self.root.remove(extra)
+        self.root[-1].set("bounds", "[10,70][350,120]")
+        with self.subTest("overlap"):
+            self.assertFalse(self.ready())
+
+    def test_confusing_text_or_one_control_with_both_names(self):
+        register = self.register()
+        login = self.login()
+        login.set("text", "已有账号登录")
+        with self.subTest("not exact"):
+            self.assertFalse(self.ready())
+        self.root.remove(login)
+        register.set("text", "登录")
+        with self.subTest("one dual-labelled node"):
+            self.assertFalse(self.ready())
+
+    def test_two_distinct_real_controls(self):
+        self.register()
+        self.login()
+        self.assertTrue(self.ready())
+
+
+class UpgradeTest(unittest.TestCase):
+    def setUp(self):
+        self.old = dict(version="4.1.28", code=30, uid=10147, first="2026-12-15 08:01:02", marker="retained", last="2026-12-15 08:01:02")
+        self.new = dict(self.old, version="4.1.29", code=31, last="2026-12-15 08:02:02")
+
+    def test_same_application_with_new_version(self):
+        check_pair(self.old, self.new, "retained")
+
+    def test_unchanged_install_and_backwards_update_times_rejected(self):
+        for value in [self.old["last"],"2026-12-15 07:53:00",""]:
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "update time"):
+                    check_pair(self.old, dict(self.new,last=value), "retained")
+
+    def test_wrong_prior_application_must_fail(self):
+        for field, wrong in [("code",15),("version","4.1.16"),("uid",9999),("marker","lost")]:
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, field):
+                    check_pair(dict(self.old,**{field:wrong}), self.new, "retained")
+
+    def test_wrong_candidates_must_fail(self):
+        for field, wrong in (("version", "4.1.28"), ("code", 30), ("uid", 10888),
+                             ("first", "2026-12-15 08:02:30"), ("marker", ""), ("marker", "wrong")):
+            with self.subTest(field=field, wrong=wrong):
+                with self.assertRaisesRegex(ValueError, field):
+                    check_pair(self.old, dict(self.new, **{field: wrong}), "retained")
+
+    def test_reject_matching_empty_markers_and_first_times(self):
+        for field in ["marker", "first"]:
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, field):
+                    check_pair(dict(self.old, **{field: ""}), dict(self.new, **{field: ""}), "retained")
+
+    def test_reject_previous_apk_as_target_and_reverse_upgrade(self):
+        with self.assertRaisesRegex(ValueError, "version"):
+            check_pair(self.old, self.old, "retained")
+        with self.assertRaisesRegex(ValueError, "version"):
+            check_pair(self.new, self.old, "retained")
+
+    def test_printed_digest_cannot_replace_certificate_bytes(self):
+        fake = "Signer #1 certificate SHA-256 digest: " + CERT
+        for pem in ["", "\n-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----"]:
+            with self.subTest(pem=pem):
+                with self.assertRaisesRegex(ValueError, "signer"):
+                    verify_certificate(fake + pem)
+
+    def test_modern_staged_package_path(self):
+        path = "/data/app/~~0a-ABC_123==/com.gaojiu.career-xyZ_09-abc==/base.apk"
+        self.assertEqual(package_path("package:" + path), path)
+        for path in ["/data/app/../base.apk", "/data/app/com.other-xyz/base.apk",
+                     "/data/app/com.gaojiu.career-x/other.apk"]:
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(ValueError, "package path"):
+                    package_path("package:" + path)
+
+    def test_only_one_android_emulator(self):
+        self.assertEqual(select_emulator(["emulator-5554 device"]), "emulator-5554")
+        for listing in [[], ["USB-device device"], ["emulator-5554 offline"],
+                        ["emulator-5554 device", "USB-device device"],
+                        ["emulator-5554 device", "emulator-5556 device"]]:
+            with self.subTest(listing=listing):
+                with self.assertRaisesRegex(ValueError, "emulator"):
+                    select_emulator(listing)
+
+
+if __name__ == "__main__":
+    unittest.main()
