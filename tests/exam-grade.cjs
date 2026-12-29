@@ -57,6 +57,12 @@ async function run(browser,[width,height,start]){
     assert.ok(state.fits>=state.textWidth && state.inView && state.hit && state.inDialog,note+' '+JSON.stringify(state));
     assert.match(await form.locator('.exam-batch').innerText(),new RegExp('^'+year+' 年'));
   }
+  const verifyRank=async()=>{
+    const label=form.locator('.exam-range');
+    await label.filter({hasText:/同分位次|未收录|查询失败|暂无.*位次/}).waitFor();
+    assert.equal(await form.getByRole('spinbutton',{name:'对应位次'}).inputValue(),'18876','湖南物理 600 分，各届都应显示已公布的 2026 年同分末位');
+    assert.match(await label.innerText(),/2026 年.*18384.*18876/);
+  };
   const options=()=>grade.locator('option').evaluateAll(opts=>opts.map(o=>[o.value,o.label]));
   const profile=()=>page.evaluate(()=>window.GaojiuAdmissions.getProfile());
   const open=async()=>{await page.goto(base+'#admissions/profile');await grade.waitFor()};
@@ -78,21 +84,23 @@ async function run(browser,[width,height,start]){
     await field('province').selectOption('湖南');
     for(const s of ['物理','化学','生物'])await form.locator('input[value="'+s+'"]').check();
     await field('score').fill('600');
+    await verifyRank();
     await grade.selectOption({label:'往届2026年高考'});
     await verify('2026','往届2026年高考','往届演练');
-    await form.locator('.exam-range').filter({hasText:/18384.*18876/}).waitFor();
-    assert.equal(await field('rank').inputValue(),'18876');
+    await verifyRank();
     assert.match(await field('batch').innerText(),/批次线 400/);
     for(const [value,label] of [expected[2],expected[1],expected[0]]){
       await grade.selectOption({label});
       await verify(value,label,'按完整文案选择');
-      assert.equal(await field('rank').inputValue(),'');
+      await verifyRank();
       assert.doesNotMatch(await field('batch').innerText(),/批次线|推荐/);
       await shot('02-select-'+value);
       await save(value);
       await page.locator('.ad-recommend').getByText(/未使用其他年份替代/).waitFor();
       assert.equal(await page.locator('.ad-recommend article').count(),0);
-      assert.equal((await profile()).rank,'');
+      assert.equal((await profile()).rank,'','跨年估算不能写入本届正式位次');
+      await page.locator('.ad-profile').filter({hasText:/2026 年参考位次 18876/}).waitFor();
+      assert.match(await page.locator('.ad-simulation strong').first().innerText(),/2026 年参考位次 18876/);
       if(value==='2029'){
         await page.locator('.ad-recommend').getByText('查看 2026 年历史演练').click();
         await page.getByText(/不写入 2029 年志愿表/).waitFor();
@@ -109,6 +117,7 @@ async function run(browser,[width,height,start]){
       assert.equal(await page.locator('#ad-plan-select option').allTextContents().then(t=>t.join()),'合成测试表 · 湖南 2029');
       await page.getByRole('link',{name:'修改高考信息',exact:true}).click();
       await verify(value,label,'保存刷新后再编辑');
+      await verifyRank();
       await shot('03-reopen-'+value);
     }
     await form.getByText('艺术类',{exact:true}).click();

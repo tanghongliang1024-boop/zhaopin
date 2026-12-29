@@ -52,10 +52,24 @@
     const text=window.GaojiuChoices?.describe?.()||'资料保存在当前浏览器。';
     return '<div class="ad-status'+(ui.error?' ad-error':'')+'" role="'+(ui.error?'alert':'status')+'"><span>'+esc(ui.notice)+'</span><small data-ad-sync>'+esc(text)+'</small></div>';
   }
+  // Keep a cross-year estimate out of the saved rank used for same-year recommendations.
+  function rankSummary(p,empty=''){
+    if(p.rank&&!p.autoRankYear)return '位次 '+esc(p.rank);
+    if(p.scoreMode==='official'||!p.score||p.examType==='艺术类'||!GaojiuExamYears.grouped(p.province,p.track))return esc(empty);
+    return '<span data-score-rank>正在查询位次…</span>';
+  }
+  function showSavedRank(p){
+    const labels=root.querySelectorAll('[data-score-rank]');
+    if(!labels.length||!facts())return;
+    GaojiuExamYears.scoreRank(p,facts(),Date.now()).then(result=>{
+      const text=result?.range?result.year+' 年参考位次 '+result.range[1]+' 名':'暂无精确位次';
+      for(const label of labels)if(label.isConnected)label.textContent=text;
+    }).catch(()=>{for(const label of labels)if(label.isConnected)label.textContent='参考位次暂不可用';});
+  }
   function profileCard() {
     const p=getProfile(), parts=[p.province?'生源省份 '+p.province:'尚未设置生源省份',p.year?p.year+' 年高考':''];
     const selection=Array.isArray(p.subjects)?p.subjects.join(' / '):'';
-    return '<section class="ad-profile"><div><span class="ad-eyebrow">从专业选择开始规划未来</span><h1>高考志愿</h1><p>'+esc(parts.filter(Boolean).join(' · '))+'</p><p class="ad-muted">'+esc([p.track,selection,p.score?String(p.score)+' 分':'',p.rank?'位次 '+p.rank:'',p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':''].filter(Boolean).join(' · ')||'填写选科与成绩，整理自己的院校和专业意向。')+'</p></div>'+link('/profile',validProfile(p)?'修改高考信息':'填写高考信息')+'</section>';
+    return '<section class="ad-profile"><div><span class="ad-eyebrow">从专业选择开始规划未来</span><h1>高考志愿</h1><p>'+esc(parts.filter(Boolean).join(' · '))+'</p><p class="ad-muted">'+([esc(p.track),esc(selection),p.score?esc(p.score)+' 分':'',rankSummary(p),p.scoreMode==='official'?'正式成绩':p.scoreMode==='estimate'?'估分演练':''].filter(Boolean).join(' · ')||'填写选科与成绩，整理自己的院校和专业意向。')+'</p></div>'+link('/profile',validProfile(p)?'修改高考信息':'填写高考信息')+'</section>';
   }
   function nav(path) {
     return '<nav class="ad-nav" aria-label="高考志愿导航">'+[['','志愿首页'],['/data','数据查询'],['/schools','查大学'],['/majors','查专业'],['/plans','模拟填报'],['/profile','高考信息']].map(([route,label])=>'<a href="#admissions'+route+'"'+(path==='admissions'+route || (route==='/schools'&&path==='admissions/school') || (route==='/majors'&&path==='admissions/major')?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';
@@ -112,6 +126,15 @@
     if(provinces.includes(profile.province))params.set('province',profile.province);
     return '<div class="ad-layout"><div class="ad-stack"><section class="ad-panel"><p class="ad-eyebrow">'+esc(m.levelLabel)+' · '+esc(m.category||'专业')+' · '+esc(m.code)+'</p><div class="ad-card-head"><h2>'+esc(m.name)+'</h2>'+favoriteButton('majors',m.id)+'</div><p>'+esc(m.description)+'</p>'+source(m)+'<button class="ad-secondary" data-ad-major="'+esc(m.id)+'" type="button">加入意向草稿</button></section><section class="ad-panel"><h2>在真实招聘中了解专业要求</h2><p class="ad-muted">查看近期央国企公告中出现的相关岗位，逐项核对实际专业、学历和工作地要求。</p><div class="ad-actions">'+words.slice(0,5).map(w=>'<a class="ad-primary" href="#positions?major='+encodeURIComponent(w)+'">'+esc(w)+'相关岗位</a>').join('')+'</div><p class="ad-source">关键词查询用于探索职业方向。能否报考以具体岗位公告为准，近期岗位不代表未来招聘承诺。</p></section><section class="ad-panel"><h2>哪些院校开设及如何招生</h2><p class="ad-muted">按生源省份查询已收录年份的招生计划。有大类记录时，可分别查看“专业单列”和“大类包含”。大类名额由多个专业共享，具体分流以学校规定为准。</p>'+link('/data?'+params,'查询目标院校','ad-secondary')+'</section></div>'+aside()+'</div>';
   }
+  function describeRank(form){
+    const output=form.querySelector('.exam-range'),{rank,scoreMode}=form.elements;
+    const result=output.lookup;
+    if(!result?.range)return;
+    const note=rank.dataset.autoYear
+      ?(scoreMode.value==='official'?'可手动输入实际位次。':'按同分末位估算。')
+      :!rank.value?'位次已清空。':rank.dataset.manual?'已手动填写位次。':'已保存位次。';
+    output.textContent=result.year+' 年'+result.category+'同分位次 '+result.range.join('–')+' 名，'+note;
+  }
   function subjectHint(form) {
     const {province,track}=form.elements;
     const mode=GaojiuSimulation.subjectMode(province.value,track.value);
@@ -149,21 +172,29 @@
     if(!form.hasAttribute('data-stale'))form.querySelector('.ei-error').textContent='';
     const hint=form.querySelector('.ad-subject-hint');
     const output=form.querySelector('.exam-range');
-    const {year,score}=form.elements;
-    const candidate={province:province.value,track:track.value,year:year.value,subjects:selected,score:score.value};
+    const {year,score,rank}=fields;
+    const scoreLabel=fields.scoreMode.value==='official'?'高考分数':'预估分数';
+    score.setAttribute('aria-label',scoreLabel);
+    score.closest('.ei-row').querySelector('span').textContent=scoreLabel;
+    const candidate={province:province.value,track:track.value,year:year.value,subjects:selected,
+      score:score.value,scoreMode:fields.scoreMode.value,examType:fields.examType.value};
     const request=output.request=Symbol();
-    output.textContent='选好科目并输入总分，查看已收录的同分位次。';
-    if(!art && grouped && year.value && score.value && !GaojiuSimulation.subjectError(candidate.province,candidate.track,selected) && facts()?.recommendationData){
+    output.lookup=null;
+    output.textContent=province.value&&!grouped?'当前地区或选科方式暂未收录对应位次，可手动输入。':'选择首选科目并输入分数，查看对应位次。';
+    if(!art && grouped && score.value && selected.some(s=>s==='物理'||s==='历史') && facts()){
       output.textContent='正在查询位次…';
-      facts().recommendationData(candidate.province,candidate.year,['rank']).then(({records})=>{
+      GaojiuExamYears.scoreRank(candidate,facts(),Date.now()).then(result=>{
         if(!output.isConnected || output.request!==request)return;
-        const {range}=GaojiuSimulation.recommend(candidate,records);
-        if(range && !fields.rank.value && !fields.rank.dataset.manual){
-          fields.rank.value=String(range[1]);
+        const range=result?.range;
+        if(range && !rank.dataset.manual && (!rank.value||rank.dataset.autoYear)){
+          rank.value=String(range[1]);
+          rank.dataset.autoYear=result.year;
           if(ui.drafts.has(formKey(form)))captureDraft(form);
         }
-        output.textContent=range?candidate.year+' 年同分位次 '+range.join('–')+' 名，可手动输入实际位次。':'未收录对应分数的精确位次，可手动输入。';
-      }).catch(()=>{if(output.request===request)output.textContent='位次查询失败，可手动输入。';});
+        output.lookup=result;
+        if(range)describeRank(form);
+        else output.textContent=(result?result.year+' 年'+result.category:'')+'未收录对应分数的精确位次，可手动输入。';
+      }).catch(()=>{if(output.isConnected && output.request===request)output.textContent='位次查询失败，可手动输入。';});
     }
     hint.hidden=!mode || !GaojiuSimulation.subjectError(province.value,track.value,selected);
     hint.textContent=mode?(GaojiuSimulation.subjectError(province.value,track.value,selected)||'选科组合已填齐'):'';
@@ -215,8 +246,8 @@
       fields('所属年级',select('year','所属年级',grades,p.year||grades[0][0]))+'</div>'+
       '<div class="ei-art">'+fields('专业类别','<select aria-label="专业类别"><option>美术与设计类</option></select>')+'</div>'+
       '<div class="ad-subjects">'+fields('首选科目',chips(subjects.slice(0,2)))+fields('再选科目',chips(subjects.slice(2)))+'</div>'+
-      '<div class="ei-ordinary"><div class="ei-pair">'+number('score','预估分数',p.score,1000,'分')+number('rank','对应位次',p.rank,9999999,'名')+'</div>'+
-      '<p class="exam-range" role="status"></p></div>'+
+      '<div class="ei-ordinary"><div class="ei-pair">'+number('score','预估分数',p.score,1000,'分')+number('rank','对应位次',p.autoRankYear?'':p.rank,9999999,'名','aria-describedby="ei-rank-source"')+'</div>'+
+      '<p class="exam-range" id="ei-rank-source" role="status"></p></div>'+
       '<div class="ei-art"><div class="ei-pair">'+number('culture','文化分数',p.culture,750,'分')+number('artScore','统考分数',p.artScore,300,'分')+'</div>'+
       '<div class="ei-pair">'+number('combined','综合分数','',750,'分','disabled placeholder="暂无公式"')+number('artRank','综合分位次','',9999999,'名','disabled placeholder="暂无数据"')+'</div></div>'+
       fields('填报批次',select('batch','填报批次',[['本科批','本科批'],['专科批','专科批']],p.batch))+
@@ -246,7 +277,7 @@
     displayedPlan=JSON.stringify(plan);
     ui.planId=plan?.id||'';
     const audit=GaojiuSimulation.audit(list);
-    const overview=validProfile(p)?[p.province,p.year,p.score?p.score+' 分':'分数待填',p.rank?'位次 '+p.rank:'位次待填'].map(esc).join(' · '):'先选择生源省份和高考年份';
+    const overview=validProfile(p)?[esc(p.province),esc(p.year),p.score?esc(p.score)+' 分':'分数待填',rankSummary(p,'位次待填')].join(' · '):'先选择生源省份和高考年份';
     const problem=profileIssue(p);
     const stage=!plan&&(!validProfile(p)||problem)?0:!plan?1:list.length?3:2;
     const steps='<section class="ad-simulation"><h2>模拟志愿填报</h2><strong>'+overview+'</strong><ol>'+
@@ -286,7 +317,8 @@
   function captureDraft(form) {
     const key=formKey(form);if(!key)return;
     const previous=ui.drafts.get(key);
-    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),
+    const rankFlags=form.id==='ad-profile-form'?{...form.elements.rank.dataset}:undefined;
+    ui.drafts.set(key,{entry:form.dataset.entryForm,source:profileSources.get(form),values:formValues(form),rankFlags,
       baseline:previous?.baseline||formValues(form,true),unsaved:previous?.unsaved});
   }
   function planDraftChanged(form){
@@ -361,6 +393,7 @@
         else if(el instanceof HTMLSelectElement)[...el.options].forEach(o=>{o.selected=selected.includes(o.value);});
         else if('value' in el)el.value=selected[0]||'';
       }
+      if(snapshot.rankFlags)Object.assign(form.elements.rank.dataset,snapshot.rankFlags);
       if(snapshot.unsaved)unsavedWarning(form);
       warnDraft(form);
     }
@@ -561,6 +594,7 @@
     try{root.innerHTML=nav(route.path)+(planning&&sheetView()?'':summary)+body;}
     finally{ui.replacing=false;}
     restoreDrafts();
+    showSavedRank(getProfile());
     if(planning)displayRemovedNotes();
     const profile=root.querySelector('#ad-profile-form');
     if(profile){
@@ -574,6 +608,9 @@
       dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
       profile.querySelector('[data-exam-close]').onclick=close;
       if(!source.value.province && !ui.drafts.has(formKey(profile)))profile.elements.province.value='';
+      if(!ui.drafts.has(formKey(profile)) && source.value.manualRank===true && profile.elements.rank.value){
+        profile.elements.rank.dataset.manual='yes';
+      }
       subjectHint(profile);
       dialog.showModal();
       profileConflict(profile);
@@ -656,6 +693,16 @@
       if(profileConflict(form))return;
       const p={...profileSources.get(form).value};
       for(const [key,value] of Object.entries(submitted))if(changedField(form,key)||p[key]===undefined)p[key]=value;
+      const autoYear=form.elements.rank.dataset.autoYear;
+      // Unlike a typed value, a computed rank has an empty default on reopen and
+      // may become empty again after editing. Persist the current field in both cases.
+      p.rank=autoYear && autoYear!==String(p.year)?'':submitted.rank;
+      delete p.autoRankYear;
+      delete p.manualRank;
+      if(p.rank && !art){
+        if(autoYear && p.scoreMode==='estimate')p.autoRankYear=autoYear;
+        else if(form.elements.rank.dataset.manual)p.manualRank=true;
+      }
       if(!GaojiuSimulation.subjectMode(p.province,p.track))p.subjects=[];
       p.customize=event.submitter?.name==='custom' && GaojiuSimulation.ordinaryPreview(p);
       if(p.examType==='艺术类'){
@@ -749,16 +796,21 @@
     if(event.target.id==='ad-search'){ui.page=1;ui.query=event.target.value;renderResults(routeInfo().path.split('/')[1]);}
     else if(event.target.closest('form')){
       const el=event.target, form=el.closest('form');
-      if(form.id==='ad-profile-form' && el.name==='rank')el.dataset.manual='yes';
+      if(form.id==='ad-profile-form' && el.name==='rank'){
+        delete el.dataset.autoYear;
+        el.dataset.manual='yes';
+        describeRank(form);
+      }
       if(form.id==='ad-profile-form' && ['score','province','year','track','subjects','examType','culture','artScore','batch','scoreMode'].includes(el.name)){
         if(el.name==='subjects' && el.checked && GaojiuSimulation.subjectMode(form.elements.province.value,form.elements.track.value)==='3+1+2'){
           for(const other of form.querySelectorAll('[name=subjects]:checked')){
             if(GaojiuSimulation.replacesFirst(el.value,other.value))other.checked=false;
           }
         }
-        if(['score','province','year','track'].includes(el.name)||(el.name==='subjects'&&['物理','历史'].includes(el.value))){
+        if(['score','province','year','track','examType','scoreMode'].includes(el.name)||(el.name==='subjects'&&['物理','历史'].includes(el.value))){
           form.elements.rank.value='';
           delete form.elements.rank.dataset.manual;
+          delete form.elements.rank.dataset.autoYear;
         }
         subjectHint(form);
       }

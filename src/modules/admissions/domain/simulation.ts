@@ -1,8 +1,7 @@
 import {hunanTrends} from './hn-trend.ts';
+import {grouped,rankMatch} from './rank.ts';
+export {grouped} from './rank.ts';
   type Choice = { id?: string; schoolId: string; majorId?: string; groupCode?: string; planId?: string; planMajor?: string };
-  export function grouped(province: string, track: string): boolean {
-    return ['湖南','湖北','江西'].includes(province) && track === '新高考选科';
-  }
   export function subjectError(province: string, track: string, subjects: readonly string[]): string {
     const mode=subjectMode(province,track);
     if (!mode) return '';
@@ -109,12 +108,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const scoped = rows.filter(row => valid && row.province===p.province && String(row.year)===p.year && row.category===category);
   const scoreInput = p.score ? Number(p.score) : null;
   const rankInput = p.rank ? Number(p.rank) : null;
-  const points = scoped.filter(r => r.type==='rank' && r.batch==='普通高考' && !r.isRange && !r.scoreLabel
-    && Number.isInteger(r.score) && r.score!>=0 && r.score!<=750 && Number.isInteger(r.count) && Number.isInteger(r.cumulative)
-    && r.count!>0 && r.cumulative!>=r.count!);
-  const ranks=points.filter(r=> (scoreInput!==null ? r.score===scoreInput : rankInput!==null && rankInput<=r.cumulative! && rankInput>r.cumulative!-r.count!));
-  const row = ranks.length===1 ? ranks[0] : undefined;
-  const range: [number,number]|null = row ? [row.cumulative!-row.count!+1,row.cumulative!] : null;
+  const {row,range,points}=rankMatch(scoped,scoreInput,rankInput);
   const conflict = rankInput!==null && (!Number.isSafeInteger(rankInput) || rankInput<=0 || !range || rankInput<range[0] || rankInput>range[1]);
   const score = conflict ? null : scoreInput ?? row?.score ?? null;
   const myRank=conflict?null:rankInput??range?.[1]??null;
