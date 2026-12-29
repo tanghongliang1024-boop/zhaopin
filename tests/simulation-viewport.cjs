@@ -23,7 +23,7 @@ async function run(browser,width,height,year='2026',reference){
    ...reference&&{province:reference.province,subjects:[reference.track,'化学',reference.elective]}});
  const shot=async label=>{if(dest){fs.mkdirSync(dest,{recursive:true});await page.screenshot({path:path.join(dest,(reference?reference.province+reference.track+reference.elective+'-':'')+year+'-'+width+'x'+height+'-'+label+'.png')})}};
  const check=async(sel,what)=>{
-  const locator=page.locator(sel).first();
+  const locator=typeof sel==='string'?page.locator(sel).first():sel;
   assert.ok(await locator.isVisible(),what+'已渲染');
   const result=await locator.evaluate(el=>{
     const r=el.getBoundingClientRect();
@@ -37,7 +37,25 @@ async function run(browser,width,height,year='2026',reference){
  try{
   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
   const host=page.locator('.ad-recommend');
-  if(year!=='2026')await host.getByRole('button',{name:'查看 2026 年历史演练'}).click();
+  const btnHistory=host.getByRole('button',{name:'查看 2026 年历史演练'});
+  const beforeHistory=async(label='unpublished')=>{
+    const expected=reference?.range??[18384,18876];
+    await btnHistory.waitFor();
+    await page.locator('.ad-profile').getByText('2026 年参考位次 '+expected[1],{exact:false}).first().waitFor();
+    const panel=host.locator('.rec-score');
+    await shot(label);
+    const text=await panel.innerText();
+    assert.ok(text.includes('2026 年参考同分位次 '+expected.join('–')),year+' 预估分参考区间 '+text);
+    assert.doesNotMatch(text,/暂无精确同分位次|暂停分档/);
+    const local=await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1')));
+    assert.deepEqual([local.year,local.rank],[year,''],'参考区间只读');
+    assert.equal(await host.locator('.rec-card').count(),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await check('.ad-recommend .rec-score span','模拟填报参考年及同分位次');
+    await check(btnHistory,'未出分年级的历史演练入口');
+    await check('.ad-recommend .rec-score button','管理方案');
+  };
+  if(year!=='2026'){await beforeHistory();await btnHistory.click()}
   await host.locator('.rec-card .rec-expand').first().waitFor();
   await shot('first');
   if(reference){
@@ -76,7 +94,7 @@ async function run(browser,width,height,year='2026',reference){
     assert.ok(await dialog.getByRole('button',{name:'保存志愿'}).isDisabled());
     assert.equal(await dialog.getByRole('button',{name:'加入志愿表'}).count(),0);
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
-    await back.click();await host.getByRole('button',{name:'查看 2026 年历史演练'}).waitFor();
+    await back.click();await beforeHistory('returned');
     assert.equal(await page.evaluate(()=>localStorage.getItem('gaojiu:admissions-profile:1')),before);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,height,year,province,track,elective,base);
@@ -237,7 +255,7 @@ async function run(browser,width,height,year='2026',reference){
   assert.equal(await input.inputValue(),'武汉大学 213');
   if(year!=='2026'){
     await host.getByRole('button',{name:'返回高考信息年份'}).click();
-    await host.getByRole('button',{name:'查看 2026 年历史演练'}).waitFor();
+    await beforeHistory('returned');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gaojiu:admissions-profile:1')).year),year);
   }
   assert.deepEqual(failures,[]);
