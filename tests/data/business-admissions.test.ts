@@ -3,7 +3,9 @@ import {verifySnapshot} from '../../scripts/test/business/admissions';
 it('requires a newly sourced snapshot to carry its own independently reviewed baseline',()=>{
   expect(verifySnapshot('unknown-version','')).toMatch(/未核验/);
   expect(verifySnapshot('20261223-android-415','976475c51f229d30fee9b2d5d18fa720ad4f571af6c2a570394b5a94f469b9b7')).toMatch(/未核验/);
-  expect(verifySnapshot('20261227-hn-425','5c9bba2d8681c2b9b5426f12f4b3f8978eeac4788397b886a6e03273039acfec')).toMatch(/已改变/);
+  expect(verifySnapshot('20261227-hn-425','78a5adee42e858ce713f0a15693c59548afa3485f7b3488ead1dbe7ce3a16394')).toMatch(/未核验/);
+  expect(verifySnapshot('20261229-hb-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/未核验/);
+  expect(verifySnapshot('20261229-xeg-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -29,14 +31,16 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      const six=report.metrics.version==='20261227-hn-425';
+      const regional=report.metrics.version==='20261229-xeg-430';
+      const hubeiRank=regional||report.metrics.version==='20261229-hb-430';
+      const six=hubeiRank||report.metrics.version==='20261227-hn-425';
       if(six||report.metrics.version==='20261223-android-415'){
         // 4.1.14 had 409141 plans and 127665 results. The 454 new Zhuhai rows
         // are searchable from BNU, but are a separate intake for reconciliation.
         // Original school plans, JMU results, 32 primary tables, four Hubei image tables.
         const plans=six?25008+72+172:0, results=six?37+125933+6529:0;
         const unresolved=six?6799:0;
-        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans,admission:127665+6117+results,rank:six?12006+3387:12006});
+        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans,admission:127665+6117+results,rank:six?12006+3387+(hubeiRank?553+526:0)+(regional?1064+1311+1146+1137:0):12006});
         expect(screen.summary).toMatchObject({
           mappedPlans:402978+1950-454+plans,unlinkedPlans:6163+454,
           mappedAdmissions:115438+6117+8380+results-unresolved,unlinkedAdmissions:12227-8380+unresolved,nonMajorPlans:0

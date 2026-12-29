@@ -1,3 +1,4 @@
+import {majorRecords,scoreYear,type ScoreYear} from './score-metrics.ts';
 import {hunanTrends} from './hn-trend.ts';
 import {grouped,rankMatch} from './rank.ts';
 export {grouped} from './rank.ts';
@@ -37,7 +38,7 @@ export type Fact = {
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
   score?: number; count?: number; cumulative?: number; scoreLabel?: string; isRange?: boolean;
   majorCode?:string; applicationMajorCode?:string; tuition?:string; studyLength?:string; duration?:string; campus?:string;
-  id?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
+  id?:string; referencePlanId?:string; previousCategoryName?:string; groupLineId?:string; notice?:string; noticeUrl?:string;
   groupSource?:string; groupName?:string; minRank?:number; minScore?: number; sourceId?: string; sourceLocator?: string; text?: string;
 };
 function matches(requirement: string, subjects: string[]) {
@@ -48,7 +49,7 @@ function matches(requirement: string, subjects: string[]) {
     .split(/[+,]/).map(name => name === '政治' ? '思想政治' : name);
   return names.every(name => subjects.includes(name));
 }
-function groupLine(plan: Fact, rows: Fact[]) {
+function matchingGroup(plan:Fact,rows:Fact[]){
   if (!plan.groupCode) return;
   const found = rows.filter(row => {
     if (row.schoolName !== plan.schoolName || row.level !== 'group') return false;
@@ -59,8 +60,20 @@ function groupLine(plan: Fact, rows: Fact[]) {
   });
   const only=found.length===1 ? found[0] : undefined;
   // 先判断唯一性，再排除同号但用途矛盾的记录。原表未附组名时沿用既有组号核验。
-  if(plan.province==='湖南'&&only?.groupName&&
-    !['第'+plan.groupCode+'组','第'+plan.groupCode+'组(中外合作办学或国际项目)'].includes(only.groupName))return;
+  if(plan.province==='湖南'&&only?.groupName){
+    const joint=plan.admissionType?.includes('中外')||plan.majorName?.includes('中外合作办学');
+    if(only.groupName!=='第'+plan.groupCode+'组'+(joint?'(中外合作办学或国际项目)':''))return;
+  }
+  return only;
+}
+export function firstWithoutScore(plan:Fact,rows:Fact[]){
+  if(!plan.groupCode||plan.province!=='湖南')return;
+  const original=matchingGroup(plan,rows.filter(r=>r.province===plan.province&&r.year===plan.year&&
+    r.type==='admission'&&r.category===plan.category));
+  return original&&original.minScore==null?original:undefined;
+}
+function groupLine(plan: Fact, rows: Fact[]) {
+  const only=matchingGroup(plan,rows);
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
 }
 // 本轮补证记录只允许声明的湖南首投原行参与。学校原表可能没有批次，
@@ -114,6 +127,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const myRank=conflict?null:rankInput??range?.[1]??null;
   const trends=hunanTrends(scoped,points,myRank,score!==null&&score>=0&&score<=750?score:null);
   const lines = scoped.filter(r=>r.type==='admission');
+  const comparisons=new Map<Fact,ScoreYear>();
   // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
   const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
     if(plan.groupLineId!==undefined)return checkedGroup(plan,lines);
@@ -132,11 +146,11 @@ export function recommend(p: Candidate, rows: Fact[]) {
       const trend=line?trends.matches.get(line)??null:null;
       const referenceDelta=delta!==null&&trend?.reference!=null?score!-trend.reference:delta;
       const band=referenceDelta===null?'待核':referenceDelta < -20?'高风险':referenceDelta<0?'冲':referenceDelta<10?'稳':'保';
-      const linePoints=line ? points.filter(point=>point.score===line.minScore) : [];
-      const lineRank=linePoints.length===1 ? linePoints[0]?.cumulative??null : null;
-      const rankDelta=lineRank!==null && myRank!==null?lineRank-myRank:null;
+      const metrics=(line&&comparisons.get(line))??scoreYear(plan,plan.year,line,points,points,myRank,score);
+      if(line)comparisons.set(line,metrics);
+      const {rank:lineRank,gap:rankDelta}=metrics;
       const kind=plan.admissionType==='中外合作办学'||plan.majorName!.includes('中外合作办学')||line?.groupName?.includes('中外合作')?'中外合作办学':'普通类';
-      return {plan,line,delta,band,lineRank,rankDelta,kind,trend,referenceDelta};
+      return {plan,line,delta,band,lineRank,rankDelta,kind,trend,referenceDelta,metrics};
     }).sort((a,b)=>Math.abs(a.referenceDelta??Infinity)-Math.abs(b.referenceDelta??Infinity));
   return {valid,category,score,range,conflict,row,items,specialTrend:trends.special};
 }
@@ -222,9 +236,6 @@ export function filingReferences(rows:Fact[],province:string,year:string,categor
     (r.schoolName.includes(q)||r.schoolCode?.includes(q)));
 }
 export function majorHistory(rows:Fact[],plan:Fact,year:number){
-  return rows.filter(r=>r.type==='admission' && r.level==='major' && r.province===plan.province &&
-    r.year===year && year<plan.year && r.category===plan.category && r.schoolName===plan.schoolName &&
-    r.majorName===plan.majorName && r.admissionType===plan.admissionType &&
-    (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode) &&
-    Number.isFinite(r.minScore) && r.minScore!>0 && r.minScore!<=750);
+  if(year>=plan.year)return [];
+  return majorRecords(rows,plan,year).filter(r=>r.type==='admission'&&Number.isInteger(r.minScore)&&r.minScore!>0&&r.minScore!<=750);
 }

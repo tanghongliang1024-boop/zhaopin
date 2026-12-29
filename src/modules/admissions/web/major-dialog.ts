@@ -1,3 +1,4 @@
+import {scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
 import {editGroup,majorAccess,groupDraft,hunanGroup,majorFacts,majorYear,sameGroup,toggleSlot,type SelectionEntry,type Adjustment} from '../domain/major-selection.ts';
 import {groupAdjustment,sheetGroups,sheetRules,unitKey} from '../domain/voluntary.ts';
@@ -11,7 +12,8 @@ type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];versio
 type Options={
   resume:PendingSelection|undefined;suspend:(draft:PendingSelection)=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
-  score:number|null;rank:number|null;points:Fact[];stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
+  reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
+  score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
   asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item,scope:readonly SelectionEntry[])=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
   major:(item:Item)=>{discipline?:string;category?:string;keywords?:string[]}|undefined;
@@ -28,24 +30,27 @@ const iconPaths={
   plus:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v10M7 12h10',
   cross:'M5 5l14 14M5 19 19 5',right:'M9 5l7 7-7 7'
 };
-const currentYear=(plan:Fact)=>({
-  year:plan.year,seats:plan.planCount??null,score:null,rank:null,gap:null,equivalent:null,delta:null
-});
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
 }
+function remainingSubjects(p:Fact){
+  const first=p.category.slice(0,2),raw=p.subjectRequirements||'待核';
+  if(!['物理','历史'].includes(first))return raw;
+  if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(raw))return '不限';
+  if(first==='物理'&&['首选物理，再选化学','物化必选','物理,化学必选'].includes(raw))return '化学';
+  const value=raw.replace(/[(](?:[23]门科目(?:考生)?均须选考方可报考|1门科目考生必须选考方可报考)[)]$/,'');
+  const parts=value.split(/[+,]/);
+  if(parts.every(name=>['物理','历史','化学','生物','思想政治','政治','地理'].includes(name)))
+    return parts.filter(subject=>subject!==first).join('且')||'不限';
+  return raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
+}
 export function shortSubject(p:Fact){
-  const first=p.category.slice(0,2),req=p.subjectRequirements||'待核';
-  if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(req))return '不限';
-  return req.replace(/^首选(物理|历史)，再选/,'').replace(/^(物理|历史)[+,]/,'')
-    .replace('物化必选','化').replace('化学','化').replace('生物','生').replace('思想政治','政').replace('地理','地').replace('+','且');
+  return remainingSubjects(p).replace('化学','化').replace('生物','生')
+    .replace('思想政治','政').replace('政治','政').replace('地理','地');
 }
 export function subjectDescription(p:Fact){
   const first=p.category.slice(0,2);
-  const raw=p.subjectRequirements||'待核';
-  if(!['物理','历史'].includes(first))return raw;
-  const further=raw===first||raw===first+'+不限'?'不限':raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
-  return '首选'+first+'，再选'+further;
+  return (['物理','历史'].includes(first)?'首选'+first+'，再选':'')+remainingSubjects(p);
 }
 export function title(item:Item){
   const suffix=item.kind==='中外合作办学'?'中外合作':item.plan.admissionType?.includes('专项')?item.plan.admissionType.replace('计划',''):'';
@@ -217,7 +222,7 @@ export function openMajorDialog(o:Options){
   function showSchool(analysis:boolean){
     const item=first(),p=plan(),school=o.school(item);
     const sub=popup(analysis?'院校分析':'院校详情');
-    sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':'未列组号')));
+    sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':item.line?.groupCode?'参考 '+item.line.groupCode+' 组':'未列组号')));
     if(!analysis){
       sub.append(el('p','',[school?.province,school?.city,school?.ownership,school?.supervisor].filter(Boolean).join(' / ')),
         el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType,p.subjectRequirements].filter(Boolean).join(' · ')),
@@ -247,28 +252,14 @@ export function openMajorDialog(o:Options){
     sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
   function years(item:Item){
-    const p=item.plan,rows=[currentYear(p) as ReturnType<typeof majorYear>];
+    const p=item.plan,rows=[o.reading(p,p.year)];
     for(let y=p.year-1;y>=Math.max(2024,p.year-2);y--){
       const records=history.get(y);
       if(!records)continue;
-      const row=majorYear(p,y,records,o.points,o.rank,o.score);
+      const row=o.reading(p,y,records);
       if(row.seats!==null||row.score!==null)rows.push(row);
     }
     return rows;
-  }
-  function yearLine(s:ReturnType<typeof majorYear>){
-    const row=el('div','md-year');
-    const difference=(d:number|null,high:string,low:string,unit:string)=>d===null?'—':(d>0?high:d<0?low:'相同')+(d===0?'':Math.abs(d)+unit);
-    const cells=[
-      [String(s.year).slice(-2)+'年招生',s.seats!==null?s.seats+'人':'—'],
-      ['最低分',s.score!==null?s.score+'分':'—'],['最低位次',s.rank?s.rank+'名':'—'],
-      ['比我位次',difference(s.gap,'靠后','靠前','名')],['等效分',s.equivalent!==null?s.equivalent+'分':'—'],
-      ['等效分差',difference(s.delta,'高','低','分')]
-    ] as const;
-    for(const [label,value] of cells){
-      const cell=el('span','',label);cell.append(el('b','',value));row.append(cell);
-    }
-    return row;
   }
   function makeCard(item:Item){
     const p=item.plan,entry=o.asEntry(item),extra=majorFacts(p);
@@ -311,7 +302,10 @@ export function openMajorDialog(o:Options){
     const source=el('div','md-proof');source.append(proof);
     const lead=el('div','md-lead');lead.append(band,el('small','',active.reference?'待核':'组线'));
     if(item.delta!==null)lead.append(el('b','',difference(item.delta)));
-    main.append(actions,summary,lines,source);
+    main.append(actions,summary,lines);
+    const note=o.roundNote(item);
+    if(note)main.append(el('p','rec-warning',note));
+    main.append(source);
     card.append(lead,main);
     const isManual=manual.has(entry.planId!);
     if(!readonly||isManual){
@@ -341,7 +335,7 @@ export function openMajorDialog(o:Options){
     data.sort((a,b)=>Number(saved.has(b.item.plan.id!))-Number(saved.has(a.item.plan.id!))||a.key-b.key||a.code.localeCompare(b.code));
     const cards=data.map(({item,rows})=>{
       const card=rendered.get(item)||makeCard(item);
-      card.querySelector('.md-years')!.replaceChildren(...rows.map(yearLine));
+      card.querySelector('.md-years')!.replaceChildren(...rows.map(r=>scoreRow(doc,r,'major','md-year')));
       return card;
     });
     const focus=doc.activeElement;
@@ -360,7 +354,7 @@ export function openMajorDialog(o:Options){
       if(failed.size){
         status.append(el('span','',[...failed].join('、')+' 年查询失败。'),button('md-more','重试',loadYears));
       }else if(targets.some(y=>!history.has(y)))status.textContent='查询历年专业记录中…';
-      else status.textContent='同省同科类同名专业历史参考，批次、选科、校区可能变化。等效分按最低位次换算，缺失或有多条记录显示 —。';
+      else status.textContent='同省同科类同名专业历史参考，含经核实的更名。历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
     };
     failed.clear();showStatus();
     for(const year of targets)load(String(year)).then(packet=>{
@@ -391,7 +385,7 @@ export function openMajorDialog(o:Options){
     if(readonly)hint.push(readonly);
     else if(others)hint.push('本组另有 '+others+' 个已选专业未在本列表显示，保存将保留这些专业。'+
       (hunanGroup(profile,p.groupCode||'')?'专业服从适用于整组计划。':''));
-    if(!p.groupCode)hint.push('未列组号，以下各专业单独核对招生条件。');
+    if(!p.groupCode)hint.push(item.line?.groupCode?'辅助表参考 '+item.line.groupCode+' 组，请逐专业核对。':'未列组号，以下各专业单独核对招生条件。');
     if(sort.value==='录取概率'&&!active.reference)hint.push('暂无专业录取概率，按往年最低位次参考排序。');
     notice.textContent=hint.join(' ');
     body.setAttribute('aria-label',(p.groupCode||'未列组号')+' 专业');
@@ -412,7 +406,8 @@ export function openMajorDialog(o:Options){
     tab.setAttribute('role','tab');tab.dataset.group=code;
     const badge=el('span','',group.reference?'专项':item.band);
     badge.dataset.tier=group.reference?'专项':item.band;
-    const tabTitle=item.plan.groupCode?'['+code+']':'未列 · '+(item.plan.admissionType||item.kind);
+    const tabTitle=item.plan.groupCode?'['+code+']':item.line?.groupCode?
+      '参考 '+item.line.groupCode:'未列 · '+(item.plan.admissionType||item.kind);
     tab.append(el('span','',tabTitle),badge);
     tab.onkeydown=e=>{
       const i=({ArrowRight:(index+1)%groups.length,ArrowLeft:(index+groups.length-1)%groups.length,Home:0,End:groups.length-1} as Record<string,number>)[e.key];

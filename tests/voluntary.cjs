@@ -130,6 +130,12 @@ async function run(browser,width,height){
   const law=detail.locator('.vs-major').filter({hasText:'法学'});
   await law.getByText(/1958/).first().waitFor();
   assert.match(await law.innerText(),/25年招生\s*5人.*最低分\s*647分.*最低位次\s*2614名.*24年招生\s*5人.*最低分\s*653分.*1958名/s);
+  const rows=await law.locator('.vs-year').evaluateAll(lines=>lines.map(r=>[...r.children].map(c=>c.innerText.replace(/\s/g,''))));
+  assert.deepEqual(rows,[
+    ['26年招生2人','最低分—','最低位次—','比我位次—','等效分—','等效分差—'],
+    ['25年招生5人','最低分647分','最低位次2614名','比我位次靠前16262名','等效分653分','等效分差高53分'],
+    ['24年招生5人','最低分653分','最低位次1958名','比我位次靠前16918名','等效分658分','等效分差高58分']
+  ]);
   await law.scrollIntoViewIfNeeded();await checkWidth();await shot('07-detail');
   await pickMode('表格模式');
   const tbl=sheet.getByRole('table').first();

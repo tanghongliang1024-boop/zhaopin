@@ -1,4 +1,4 @@
-import {duplicate,majorHistory,type Fact,type Candidate} from './simulation.ts';
+import {duplicate,type Candidate} from './simulation.ts';
 
 import {keepPositions,sheetGroups,sheetRules,unitKey} from './voluntary.ts';
 
@@ -211,24 +211,4 @@ export function editGroup(profile:Profile,stored:readonly SelectionEntry[],offer
 }
 
 export {majorFacts} from './major-facts.ts';
-const positive=(v:number|undefined)=>Number.isSafeInteger(v)&&v!>0?v!:null;
-
-export function majorYear(plan:Fact,year:number,history:Fact[],current:Fact[],myRank:number|null,myScore:number|null){
-  // Previous admissions and seats may come from different publications.
-  // A changed group number alone is not a match. Never substitute group lines.
-  const rows=history.filter(r=>!r.batch||!plan.batch||r.batch===plan.batch);
-  const scores=majorHistory(rows,plan,year);
-  const match=scores.length===1?scores[0]:undefined;
-  const plans=rows.filter(r=>r.type==='plan'&&r.level==='major'&&year<plan.year&&r.year===year&&r.province===plan.province&&
-    r.category===plan.category&&r.schoolName===plan.schoolName&&r.majorName===plan.majorName&&r.admissionType===plan.admissionType&&
-    (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode));
-  const rank=positive(match?.minRank);
-  const points=rank===null?[]:current.filter(r=>r.type==='rank'&&r.province===plan.province&&r.year===plan.year&&
-    r.category===plan.category&&r.batch==='普通高考'&&!r.scoreLabel&&!r.isRange&&Number.isSafeInteger(r.score)&&
-    r.score!>=0&&r.score!<=750&&positive(r.count)&&positive(r.cumulative)&&r.cumulative!>=r.count!&&
-    rank<=r.cumulative!&&rank>r.cumulative!-r.count!);
-  const equivalent=points.length===1?points[0]!.score!:null;
-  return {year,seats:plans.length===1?positive(plans[0]!.planCount):null,score:match?.minScore??null,rank,
-    gap:rank!==null&&myRank!==null?rank-myRank:null,equivalent,
-    delta:equivalent!==null&&myScore!==null?Number((equivalent-myScore).toFixed(1)):null};
-}
+export {majorYear} from './score-metrics.ts';
