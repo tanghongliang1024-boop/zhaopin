@@ -45,6 +45,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
 const data=JSON.parse(fs.readFileSync('tests/data/eol-686.json')).filter(x=>x.raw.id!=='gkspecialscore20241416107').concat(JSON.parse(fs.readFileSync('tests/data/eol-155.json')).filter(x=>x.id!=='invschool-eab2e28847fa3bca-24'))
 data.push(...JSON.parse(fs.readFileSync('tests/data/eol-230.json')).filter(x=>x.accepted))
 data.push(...JSON.parse(fs.readFileSync('tests/data/whu-482.json')).map(x=>({...x,major:x.current.zymc})))
+data.push(...JSON.parse(fs.readFileSync('tests/data/bnu-452.json')))
 data.push(...JSON.parse(fs.readFileSync('tests/data/hrbeu-475.json')).map(x=>({...x,major:x.official[4].replace('兴海领军','兴海领军班'),score:{zymc:x.official[4],zdfwc:x.official[6]}})))
 for(const province of ['湖南','湖北','江西'])for(const s of ['物理','历史']){
  const subset=data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类')
