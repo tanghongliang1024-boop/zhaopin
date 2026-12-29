@@ -149,3 +149,30 @@ it('海南热带海洋 2024 江西历史中外，组别统计 496 不替代旅�
       .toMatchObject({score,rank,equivalent});
   expect(schoolLines(plans).filter(r=>r.year===2024)).toMatchObject([{minScore:496,minRank:33842}]);
 });
+
+it('湖北、江西高校按同页专业明细取分，不能只展示院校概况或填充同名异校区项目',()=>{
+  const rows=[...jx,...hb];
+  const obs=collegeObservations(rows);
+  // 校方各年度本省、科类、招生类型分专业表，含同名跨年及不同省份。
+  for(const [id,year,score,rank] of [
+    ['univ-4111010033-2026-14-25',2025,612,1231],
+    ['univ-4111010033-2026-14-25',2024,611,1235],
+    ['univ-4111010033-2026-17-38',2026,590,4753],
+    ['univ-4111010033-2026-17-39',2026,598,3542],
+    ['univ-4122010191-2026-14-1',2025,501,83105],
+    ['univ-4137010434-2026-17-1',2025,548,14175],
+    ['univ-4137010447-2026-14-1',2025,554,11353],
+    ['univ-4146011100-2026-14-46',2025,492,43622],
+    ['univ-4146011100-2026-14-47',2025,492,43622],
+    ['univ-4146011100-2026-17-39',2026,502,30432],
+    ['univ-4146011100-2026-17-40',2026,503,30058]
+  ] as const){
+    const plan=rows.find(p=>p.id===id)!;
+    const exact=obs.records(year).filter(r=>r.referencePlanId===id);
+    expect(exact).toMatchObject([{minScore:score,minRank:rank,majorName:plan.majorName,category:plan.category}]);
+    expect(exact[0]?.sourceLocator).toContain(String(year));
+    expect(exact[0]?.sourceLocator).toContain(plan.province);
+    for(const patch of [{campus:'不同校区'},{admissionType:'不同类别'},{category:'不同科类'}])
+      expect(collegeObservations([{...plan,...patch}]).records(year)).toEqual([]);
+  }
+});

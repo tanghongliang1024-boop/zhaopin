@@ -108,7 +108,9 @@
 .vs-sheet th:nth-child(1){width:43px}
 .vs-sheet th:is(:nth-child(2),:nth-child(5),:nth-child(8),:nth-child(9)){width:68px}
 .vs-sheet th:is(:nth-child(3),:nth-child(6)){width:124px}
-.vs-sheet th:nth-child(n+11){width:112px}
+.vs-sheet th:nth-child(n+11){width:148px}
+.vs-sheet .vs-scroll td small{display:block;white-space:normal;overflow-wrap:anywhere;margin-top:3px;font-size:12px;color:#505c72}
+.vs-sheet .vs-scroll td :is(.rec-comparison,.rec-warning){text-align:left;color:#914318}
 .vs-scroll tbody:nth-child(odd) td{background:#fffbf7}
 .vs-sheet td[rowspan]{vertical-align:middle}
 .vs-plans .vs-dialog{border:0;position:fixed;inset:0;margin:auto;padding:18px 24px;width:min(408px,94vw);height:fit-content;max-height:92dvh;overflow:auto;border-radius:14px;color:#141922;box-shadow:0 10px 40px #3332;font-size:16px}

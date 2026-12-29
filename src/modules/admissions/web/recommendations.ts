@@ -304,7 +304,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             const plans=specialPlans(packet.records,row);
             const matches=items.filter(i=>i.line===row);
             const trend=result.specialTrend?.line===row?result.specialTrend:matches[0]?.trend??null;
-            const offered=plans.length?plans:matches.map(i=>i.plan);
+            // An auxiliary lookup links a score only. Its selected majors do not
+            // constitute a complete group quota.
+            const offered=plans.length?plans:matches.filter(i=>i.plan.groupCode&&!links.has(i.plan)).map(i=>i.plan);
             const seats=offered.length?offered.reduce((n,p)=>n+p.planCount!,0):null;
             const current=matches[0]?.metrics??scoreYear(row,row.year,row,points,points,myRank,score);
             li.append(groupYears(current,trend,seats),evidence(row));
@@ -769,6 +771,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function draw(){
       Object.assign(filters,{mode,band,limit,query:input.value});
       const key=mode==='院校'?'schoolName':'majorName';
+      // Keep option values stable when switching modes or reopening a draft.
+      for(const option of Array.from(sort.options)){
+        if(option.value==='位次最接近')option.text=(mode==='专业'?'专业':'组线')+option.value;
+        else if(option.value.startsWith('组线'))option.text=mode==='专业'?option.value.replace('组线','专业分'):option.value;
+      }
       const q=input.value.trim().toLowerCase();
       intent.setAttribute('aria-pressed',String(!!(filters.city||filters.major||filters.excludeCoop)));
       intent.title=[filters.city,filters.major,filters.excludeCoop?'不含中外合作':''].filter(Boolean).join(' · ');
@@ -799,10 +806,21 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(intent.title)count.textContent+=' · 意向 '+intent.title;
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       if(sort.value==='院校名称')cards.sort((a,b)=>a[0]!.plan.schoolName!.localeCompare(b[0]!.plan.schoolName!,'zh-CN'));
-      else if(sort.value==='位次最接近')cards.sort((a,b)=>Math.abs(a[0]!.rankDelta??Infinity)-Math.abs(b[0]!.rankDelta??Infinity));
       else if(sort.value){
+        const closest=sort.value==='位次最接近';
         const dir=sort.value==='组线从高到低'?-1:1;
-        cards.sort((a,b)=>(a[0]!.line?.minScore??dir*Infinity)*dir-(b[0]!.line?.minScore??dir*Infinity)*dir);
+        const value=(item:Item)=>{
+          const row=mode==='专业'?currentMajor(item.plan):item.metrics;
+          if(closest)return row.gap===null?null:Math.abs(row.gap);
+          return row.score;
+        };
+        cards.sort((a,b)=>{
+          const left=value(a[0]!),right=value(b[0]!);
+          if(left===right)return 0;
+          if(left===null)return 1;
+          if(right===null)return -1;
+          return (left-right)*dir;
+        });
       }
       list.replaceChildren(...cards.slice(0,limit).map(rows=>card(rows,pool)));
       if(filters.returnTo){

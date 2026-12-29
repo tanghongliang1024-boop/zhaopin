@@ -53,6 +53,87 @@ async function run(browser,width,height,patch={},scenario='standard'){
    if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+   const savedTable=async(program,year,pair,expectations)=>{
+     const modal=page.locator('dialog.md-picker[open]');
+     await btn(program,'加入志愿表').click();
+     await btn(modal,'保存志愿').click();await modal.waitFor({state:'detached'});
+     const verify=async()=>{
+       const sheet=page.locator('.vs-sheet');
+       if(!await sheet.isVisible())await btn(page.locator('.vs-nav'),'志愿表(1)').click();
+       await sheet.getByRole('radio',{name:'表格模式'}).check();
+       const table=sheet.getByRole('table');
+       const headers=await table.getByRole('columnheader').allInnerTexts();
+       const column=headers.findIndex(h=>h.includes(String(year)));
+       assert.ok(column>=10);
+       const cell=table.locator('tbody tr').first().locator('td').nth(column);
+       await cell.filter({hasText:pair}).waitFor();
+       await cell.scrollIntoViewIfNeeded();
+       const shown=(await cell.innerText()).replace(/\s/g,'');
+       for(const exp of expectations)assert.match(shown,exp);
+       assert.equal(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1),true);
+       assert.doesNotMatch(await sheet.innerText(),/仅展示已核专业录取数据/);
+     };
+     await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
+   };
+   if(scenario==='closest'){
+     await btn(page,'按专业').click();
+     await page.locator('[data-band="全部"]').click();
+     const order=page.getByLabel('排序',{exact:true});
+     await order.selectOption('位次最接近');
+     const rows=cards.locator('.score-year[data-level="major"][data-year="2026"]');
+     await rows.first().waitFor();
+     const read=async index=>(await rows.evaluateAll((els,i)=>els.map(e=>e.querySelectorAll('b')[i].textContent.replace(/\s/g,'')),index));
+     const gaps=await read(3);
+     assert.equal(gaps[0],'同位次');
+     assert.ok(gaps.length>=6);
+     await btn(page,'显示更多').click();
+     const shown=await read(3);
+     assert.ok(shown.length>gaps.length);
+     const values=shown.map(s=>s==='同位次'?0:Number(/^靠[前后](\d+)名$/.exec(s)?.[1]));
+     assert.ok(values.every(Number.isFinite));
+     assert.deepEqual(values,[...values].sort((a,b)=>a-b));
+     await shot('rank');
+     for(const [sort,dir] of [['组线从高到低',-1],['组线从低到高',1]]){
+       await order.selectOption(sort);
+       const scores=(await read(1)).map(s=>Number(/^(\d+)分$/.exec(s)?.[1]));
+       assert.ok(scores.length>=6&&scores.every(Number.isFinite));
+       assert.deepEqual(scores,[...scores].sort((a,b)=>(a-b)*dir));
+       assert.match(await order.locator('option:checked').innerText(),/专业/);
+     }
+     await order.selectOption('位次最接近');
+     const query=p.province==='江西'?'网络空间安全':'数字媒体技术';
+     await search(query);
+     const sortedGaps=await read(3);
+     const missing=sortedGaps.indexOf('—');
+     assert.ok(missing>=2);
+     assert.ok(sortedGaps.slice(missing).every(s=>s==='—'));
+     for(const [sort,dir] of [['组线从高到低',-1],['组线从低到高',1]]){
+       await order.selectOption(sort);
+       const shown=await read(1);
+       assert.equal(shown.indexOf('—'),missing);
+       assert.ok(shown.slice(missing).every(s=>s==='—'));
+       const values=shown.slice(0,missing).map(s=>Number.parseInt(s));
+       assert.ok(values.every(Number.isFinite));
+       assert.deepEqual(values,[...values].sort((a,b)=>(a-b)*dir));
+     }
+     await order.selectOption('位次最接近');
+     await btn(page,'按院校').click();
+     assert.match(await order.locator('option:checked').innerText(),/组线.*位次/);
+     if(p.province==='湖南'){
+       const first=cards.first().locator('.score-year[data-level="group"][data-year="2026"]');
+       assert.equal(await first.locator('b').nth(3).innerText(),'同位次');
+     }
+     return;
+   }
+   const queryLine=async(school,code,seats,values)=>{
+     await btn(page,'投档线查询').click();
+     const query=page.getByRole('dialog',{name:'投档线查询'});
+     await query.getByLabel('院校名称或代号').fill(school);
+     const row=query.locator('li').filter({hasText:'第'+code+'组'});
+     await check(row,'group',2026,seats,values);
+     await shot('lookup-'+code);
+     await btn(query,'关闭').click();
+   };
    if(scenario==='blcu-groups'){
      await search('北京语言大学');
      const groups=cards.filter({hasText:'北京语言大学'}).locator('.rec-school-line').filter({hasText:'校方分组录取'});
@@ -170,10 +251,14 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await school.locator('.rec-expand').click();
      const items=page.locator('dialog.md-picker[open] .md-card');
      await check(items.filter({hasText:'市场营销'}),'major',2024,'2人',low);
+     for(const [name,seats] of [['市场营销','2人'],['旅游管理','3人']])
+       await check(items.filter({hasText:name}),'major',2025,seats,['492分','43622名','靠后41522名','485分','低115分']);
      await check(items.filter({hasText:'旅游管理'}),'major',2024,'3人',['502分','30593名','靠后28493名','509分','低91分']);
      await shot('detail');return;
    }
    if(scenario==='blank-first'){
+     await queryLine('武汉大学','213','2人',whu);
+     await queryLine('北京语言大学','111','—',['572分','35225名','靠后16349名','572分','低28分']);
      await search('吉林建筑大学');
      const group=cards.filter({hasText:'[209 组]'});
      await group.waitFor();
@@ -232,6 +317,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
      assert.equal(await modal.locator('.md-card').count(),6);
      assert.equal(await modal.locator('.md-card').filter({hasText:'广播电视编导'}).count(),0);
      await btn(modal,'关闭').click();await shot('groups');
+     await queryLine('山东师范大学','101','—',['536分','13532名','靠后11393名','536分','低64分']);
      if(p.subjects.includes('思想政治')){
        await check(cards.filter({hasText:'参考 103 组'}),'group',2026,'—',['566分','6642名','靠后4503名','566分','低34分']);
      }else assert.equal(await cards.filter({hasText:'参考 103 组'}).count(),0);
@@ -283,7 +369,9 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await past.waitFor();
      assert.deepEqual(await past.locator('b').allInnerTexts(),['—','639分','3975名','靠前14901名','645分','高45分']);
      assert.match(await past.innerText(),/专业类参考.*计算机类.*所含专业/s);
-     await past.scrollIntoViewIfNeeded();await shot('history');return;
+     await past.scrollIntoViewIfNeeded();await shot('history');
+     await savedTable(program,2025,'639 / 3975',[/专业类参考.*计算机类.*所含专业/,/比我位次靠前14901名/,/等效分645分/,/等效分差高45分/]);
+     return;
    }
    if(scenario==='batch-label'){
      await search('兰州大学');
@@ -306,7 +394,10 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await check(ref,'group',2026,'—',geography?
        ['447分','170028名','靠后151152名','447分','低153分']:['572分','35225名','靠后16349名','572分','低28分']);
      assert.match(await ref.innerText(),geography?/风景园林/:/国际政治|外交学/);
-     await shot('auxiliary');return;
+     await shot('auxiliary');
+     await queryLine('北京语言大学','111','—',['572分','35225名','靠后16349名','572分','低28分']);
+     await queryLine('吉林建筑大学','110','—',['447分','170028名','靠后151152名','447分','低153分']);
+     return;
    }
    if(scenario==='campus'){
      await search('海南大学');
@@ -347,7 +438,10 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await btn(it,'历年录取').click();
      const past=page.getByRole('dialog',{name:'历年录取'});
      assert.match(await past.innerText(),/2024.*位次.*口径/s);
-     assert.doesNotMatch(await past.innerText(),/位次 17928/);await shot('disagreement');return;
+     assert.doesNotMatch(await past.innerText(),/位次 17928/);await shot('disagreement');
+     await btn(past,'关闭').click();
+     await savedTable(it,2024,'591 / —',[/位次.*口径.*暂停换算/]);
+     return;
    }
    if(scenario==='rounds'){
      await search('山东理工大学');
@@ -511,7 +605,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
     [375,812,{subjects:['历史','思想政治','地理'],rank:''},'sheet-ref'],[320,640,{},'campus'],[375,812,{province:'江西',rank:'',subjects:['历史','思想政治','地理']},'blcu'],
     [320,690,{province:'江西',rank:'',subjects:['物理','化学','思想政治']},'blcu-groups'],
     [375,812,{province:'江西',rank:''},'blcu'],[375,812,{province:'湖北',rank:''},'bua'],
-    [320,720,{province:'湖北',rank:''},'nefu'],[1280,820,{province:'湖北',rank:''},'nefu'],[375,812,{},'curriculum'],
+    [320,720,{province:'湖北',rank:''},'nefu'],[1280,820,{province:'湖北',rank:''},'nefu'],[375,812,{},'curriculum'],[1280,820,{},'curriculum'],
+    [375,812,{},'closest'],[1280,820,{province:'江西',rank:''},'closest'],[320,680,{province:'湖北',rank:''},'closest'],
     [375,812,{province:'江西',rank:'',subjects:['历史','化学','生物']},'hntou'],
     [320,690,{province:'江西',rank:''},'school-lines'],[1280,800,{province:'湖北',rank:''},'school-lines'],
     [375,812,{province:'江西',rank:'',subjects:['历史','化学','生物']},'school-lines'],

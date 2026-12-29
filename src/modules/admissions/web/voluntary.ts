@@ -1,4 +1,4 @@
-import {scoreRow,trendYear} from './score-row.ts';
+import {fillScoreCell,scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
 import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
@@ -276,7 +276,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       target.textContent='查询中…';
       catalog.history(d.item.plan,year).then(r=>{
         if(!alive||!target.isConnected)return;
-        if(table)target.textContent=(r.score??'—')+' / '+(r.rank??'—');
+        if(table)fillScoreCell(doc,target,r);
         else target.replaceChildren(scoreRow(doc,r,'major','vs-year'));
       },()=>{
         if(alive&&target.isConnected)target.replaceChildren(button(year+' 年重试',run));
@@ -411,7 +411,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
         for(const y of years){
           const cell=el('td','','—');
           if(d&&y<d.item.plan.year)fillHistory(cell,d,y,true);
-          else if(d&&y===d.item.plan.year&&d.current.score!==null)cell.textContent=d.current.score+' / '+(d.current.rank??'—');
+          else if(d&&y===d.item.plan.year&&d.current.score!==null)fillScoreCell(doc,cell,d.current);
           tr.append(cell);
         }
         rows.append(tr);
@@ -439,7 +439,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
   function draw(){
     if(message.parentElement!==host)body.before(message);
     body.replaceChildren();
-    if(state.mode==='表格模式')body.append(el('p','vs-hint','专业代码含辅助表资料。最低分和排名仅展示已核专业录取数据。暂无院校或专业录取概率，“—”表示待核。'));
+    if(state.mode==='表格模式')body.append(el('p','vs-hint','专业代码含辅助表资料。各年按专业显示最低分、位次和换算结果。专业类或培养方案调整请看对应年份的说明。暂无院校或专业录取概率，“—”表示待核。'));
     body.append(section(false));if(fixed||spares.length)body.append(section(true));
   }
   host.replaceChildren(tools,summary,message,body);
