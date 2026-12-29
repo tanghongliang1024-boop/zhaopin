@@ -138,12 +138,13 @@ public class OfflineJourneyTest {
         float[] point = centerOf(screen, selector);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const t=lateMajor,b=document.querySelector('" + selector + "');t.button=b;"
-            + "t.events=[];for(const type of ['touchstart','pointerdown','pointerup','pointercancel','click'])"
+            + "t.events=[];const watch=new AbortController();for(const type of ['touchstart','pointerdown','pointerup','pointercancel','click'])"
             + "window.addEventListener(type,e=>t.events.push([type,e.target.tagName,e.target.closest('button')?.className,"
-            + "e.pointerType,e.isTrusted,Math.round(e.clientX),Math.round(e.clientY)]),{capture:true,once:true});"
+            + "e.pointerType,e.isTrusted,Math.round(e.clientX),Math.round(e.clientY)]),{capture:true,signal:watch.signal});"
             + "b.addEventListener('pointerdown',e=>{t.touch=e.isTrusted&&e.pointerType==='touch';"
             + "t.x=e.clientX;t.y=e.clientY;t.top=b.getBoundingClientRect().top;t.release()},{once:true});"
-            + "b.addEventListener('click',e=>t.clicked=e.isTrusted,{once:true});t.armed=true})()", null));
+            + "b.addEventListener('click',e=>{t.clicked=e.isTrusted;"
+            + "requestAnimationFrame(()=>{watch.abort();t.settled=true})},{once:true});t.armed=true})()", null));
         awaitPage(screen, "lateMajor.armed===true && (()=>{const b=lateMajor.button,r=b.getBoundingClientRect();"
             + "return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
         checkpoint("target " + point[0] + "," + point[1] + " " + tapSnapshot(screen));
@@ -161,9 +162,11 @@ public class OfflineJourneyTest {
                 && Math.abs(state.getDouble("now") - state.getDouble("pressedTop")) <= 1);
         } finally {
             pointer(point, down, MotionEvent.ACTION_UP);
-            checkpoint("after release " + tapSnapshot(screen));
+            checkpoint("native up " + tapSnapshot(screen));
         }
-        awaitPage(screen, "lateMajor.clicked===true");
+        // WebView can deliver click after ACTION_UP has returned. Keep both diagnostics.
+        awaitPage(screen, "lateMajor.clicked===true && lateMajor.settled===true");
+        checkpoint("after release " + tapSnapshot(screen));
     }
 
     private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
