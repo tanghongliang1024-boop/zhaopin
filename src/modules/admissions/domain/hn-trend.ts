@@ -46,7 +46,10 @@ export function hunanTrends(scoped:Fact[], points:Fact[], myRank:number|null, sc
       p.majorName===name&&p.planCount===count&&p.subjectRequirements===series.subjects&&
       p.batch===(isSpecial?'本科批':'本科批（普通）')&&p.admissionType===series.type)))continue;
     const current=points.filter(p=>p.score===minimum);
-    if(current.length!==1||current[0]?.cumulative!==rank)continue;
+    // A published in-band minimum may be more precise than the last
+    // candidate on that score. Never replace it with the preset series.
+    if(current.length!==1||current[0]?.cumulative!==rank||
+       (only.minRank!==undefined&&only.minRank!==rank))continue;
     const rows:YearRow[]=[];
     for(const [i,[code,n,value,last]] of series.years.entries()){
       const band=points.filter(p=>last<=p.cumulative!&&last>p.cumulative!-p.count!);

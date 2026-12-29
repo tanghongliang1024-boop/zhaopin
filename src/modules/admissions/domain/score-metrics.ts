@@ -32,7 +32,10 @@ export function scoreYear(plan:Fact,year:number,record:Fact|undefined,source:rea
   const rank=reported===undefined?(equal.length===1?equal[0]!.cumulative!:null):positive(reported);
   if(rank===null)return result;
   const covers=(r:Fact)=>rank!<=r.cumulative!&&rank!>r.cumulative!-r.count!;
-  if(reported!==undefined&&(equal.length>1||equal.length===1&&!covers(equal[0]!)))return result;
+  // A university may supply the precise rank even where the province did
+  // not publish a single-score row. Any available evidence must agree.
+  const matching=origin.filter(covers);
+  if(equal.length>1||matching.length>1||matching[0]!==equal[0])return result;
   result.rank=rank;
   if(myRank!==null&&positive(myRank))result.gap=rank-myRank;
   const points=source===current&&year===plan.year?origin:pointsFor(plan,plan.year,current);
@@ -72,7 +75,11 @@ export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
   const rows=records.filter(r=>(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
     r.province===plan.province&&r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
     (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode)&&sameBatch(plan,r)&&
-    (year<plan.year||!r.groupCode||!plan.groupCode||r.groupCode===plan.groupCode));
+    (!r.campus||!plan.campus||r.campus===plan.campus)&&
+    (year<plan.year||(
+      (!r.groupCode||!plan.groupCode||r.groupCode===plan.groupCode)&&
+      (!r.majorCode||!plan.majorCode||r.majorCode===plan.majorCode)&&
+      (!r.applicationMajorCode||!plan.applicationMajorCode||r.applicationMajorCode===plan.applicationMajorCode))));
   // A directory code alone cannot establish continuity across different tracks.
   // This single rename is confirmed by the 2024–26 Wuhan University plans.
   const rename=plan.province==='湖南'&&plan.category==='物理类'&&plan.schoolName==='武汉大学'&&

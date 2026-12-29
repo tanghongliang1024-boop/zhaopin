@@ -20,7 +20,8 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Sorted filename + NUL + raw SHA256 of its LF-normalized UTF-8 contents, including manifest.
 // Reconcile source corrections and update the inventory together with their new version.
 // 旧版见 docs/testing/Android-4.1.15.md，本次增量见 docs/testing/六生源地2024-2025招生补录.md。
-const snapshot={version:'20261227-hn-425',sha256:'78a5adee42e858ce713f0a15693c59548afa3485f7b3488ead1dbe7ce3a16394'};
+// 4.1.30 adds only Hubei's 2026 rank shard and ten official images, see score-metrics-430.md.
+const snapshot={version:'20261229-hb-430',sha256:'616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];

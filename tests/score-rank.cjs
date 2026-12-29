@@ -26,6 +26,11 @@ async function run(browser,width,height,mode){
     if(u.pathname.includes('-rank-'))loads.push(path.basename(u.pathname));
     if(site)return r.continue();
     const file=path.join(root,u.pathname.slice(1)||'index.html');
+    if(mode==='missing'&&u.pathname.endsWith('/admissions-db/manifest.json')){
+      const manifest=JSON.parse(fs.readFileSync(file)),hb=manifest.provinces.find(p=>p.province==='湖北');
+      hb.files=hb.files.filter(f=>f.type!=='rank');hb.yearsByType.rank=[];hb.counts.rank=0;
+      return r.fulfill({json:manifest});
+    }
     if(mode==='rollover'&&u.pathname.endsWith('/admissions-db/manifest.json')){
       const manifest=JSON.parse(fs.readFileSync(file));
       manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
@@ -90,7 +95,11 @@ async function run(browser,width,height,mode){
     for(const s of ['化学','生物'])await subject(s);
     await verify('18876',target,'完整科目');
     await shot('physics');
-    if(mode==='official'||mode==='legacy'){
+    if(mode==='missing'){
+      await field('province').selectOption('湖北');
+      await verify('',/未收录|暂无.*位次/,'同分缺表不可跨省');
+      assert.equal(loads.some(f=>f.includes('province-42-rank')),false);
+    }else if(mode==='official'||mode==='legacy'){
       await field('year').selectOption('2026');
       await verify('18876',target,'同年估分自动回填');
       if(mode==='official'){
@@ -246,7 +255,13 @@ async function run(browser,width,height,mode){
       await score.fill('698');
       await verify('',/精确位次/,'合并分数段不能伪造精确值');
       await field('province').selectOption('湖北');await score.fill('600');
-      await verify('',/未收录|暂无.*位次/,'缺表不跨省');
+      await verify('23608',/2026 年.*23040.*23608/,'湖北物理 w1 第三栏 27 行');
+      await subject('历史');
+      await verify('3275',/2026 年.*3135.*3275/,'湖北历史 l1 第二栏 38 行');
+      await score.fill('672');await verify('',/精确位次/,'未列分数不按相邻位次补齐');
+      await score.fill('600');await subject('物理');
+      await verify('23608',/2026 年.*23608/,'返回湖北物理');
+      await shot('hubei');
       await field('province').selectOption('湖南');
       await verify('18876',target,'返回湖南');
       await modeTo('official');
@@ -280,7 +295,7 @@ async function run(browser,width,height,mode){
 }
 (async()=>{
   const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual'],[320,640,'official']];
-  if(!site)cases.push([1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
+  if(!site)cases.push([1280,820,'missing'],[1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty']);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
   try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}

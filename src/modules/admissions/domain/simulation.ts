@@ -60,8 +60,10 @@ function groupLine(plan: Fact, rows: Fact[]) {
   });
   const only=found.length===1 ? found[0] : undefined;
   // 先判断唯一性，再排除同号但用途矛盾的记录。原表未附组名时沿用既有组号核验。
-  if(plan.province==='湖南'&&only?.groupName&&
-    !['第'+plan.groupCode+'组','第'+plan.groupCode+'组(中外合作办学或国际项目)'].includes(only.groupName))return;
+  if(plan.province==='湖南'&&only?.groupName){
+    const joint=plan.admissionType?.includes('中外')||plan.majorName?.includes('中外合作办学');
+    if(only.groupName!=='第'+plan.groupCode+'组'+(joint?'(中外合作办学或国际项目)':''))return;
+  }
   return only && Number.isInteger(only.minScore) && Number(only.minScore)>0 && Number(only.minScore)<=750 ? only : undefined;
 }
 // 本轮补证记录只允许声明的湖南首投原行参与。学校原表可能没有批次，

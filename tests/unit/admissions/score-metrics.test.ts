@@ -78,3 +78,42 @@ describe('组投档与专业录取分别计算五项，湖南省考试院 2026 �
     expect(read([country,local,{...raw,schoolName:'某省属高校',admissionType:'普通类'}],{...p,schoolName:'某省属高校'})).toMatchObject({...nothing,score:638});
   });
 });
+
+describe('独立复审发现的冲突不得继续换算或由预设趋势覆盖',()=>{
+  it('原年同一位次由不同分数覆盖即为冲突，校方单独给出的有效位次可用',()=>{
+    const raw={...admission,year:2025,minScore:647,minRank:2614};
+    const read=(rows:Fact[])=>majorYear(plan,2025,[raw,...rows],[high],18876,600);
+    const last=point(647,133,2614,2025),wrong=point(648,133,2614,2025);
+    for(const rows of [[],[last]])expect(read(rows)).toMatchObject({score:647,rank:2614,gap:-16262,equivalent:653,delta:53});
+    for(const rows of [[wrong],[last,wrong]])expect(read(rows)).toMatchObject({...nothing,score:647});
+    expect(majorYear(plan,2025,[{...admission,year:2025,minScore:647},last,wrong],[high],18876,600)).toMatchObject({...nothing,score:647});
+  });
+  it('明确不同校区、同年代号冲突不串专业，跨年招生代号可变',()=>{
+    const p={...plan,majorCode:'100701',applicationMajorCode:'078',campus:'东校区'};
+    const read=(r:Fact)=>majorYear(p,r.year,[r],[six],18876,600);
+    for(const patch of [{campus:'西校区'},{majorCode:'080901'},{applicationMajorCode:'079'}]){
+      expect(read({...admission,...patch})).toMatchObject(nothing);
+    }
+    expect(read({...admission,campus:'东校区',majorCode:'100701',applicationMajorCode:'078'})).toMatchObject({score:606,rank:16047});
+    expect(read({...admission,year:2025,applicationMajorCode:'079',minRank:16000})).toMatchObject({score:606,rank:16000});
+  });
+  it('湖南普通与中外组号相同时不互借，招生类型标普通但专业明确标注中外仍核实组名',()=>{
+    const normal={...plan,admissionType:'普通类',majorName:'药学'};
+    const plain={...line,groupName:'第213组'};
+    const read=(p:Fact,r:Fact)=>recommend(profile,[p,r,mine,six]).items[0]!.metrics;
+    for(const other of [line,{...line,groupName:'第213组(国家专项)'},{...plain,batch:'本科提前批'}])
+      expect(read(normal,other)).toMatchObject(nothing);
+    expect(read(plan,plain)).toMatchObject(nothing);
+    expect(read({...plan,admissionType:'普通类'},line)).toMatchObject({rank:16047});
+    expect(read(normal,plain)).toMatchObject({rank:16047});
+  });
+  it('宁大 106 的固定趋势不覆盖显式冲突或组内更精确的录取位次',()=>{
+    const n={...plan,schoolName:'宁夏大学',schoolCode:'10749',majorName:'建筑学',groupCode:'106',
+      admissionType:'普通类',planCount:3,subjectRequirements:'不提科目要求'};
+    const g={...line,schoolName:'宁夏大学',groupName:'第106组',groupCode:'106',schoolCode:'6402',minScore:548};
+    const read=(minRank?:number)=>recommend(profile,[n,minRank===undefined?g:{...g,minRank},mine,point(548,650,53708),point(557,700,46000),point(551,690,51000)]).items[0]!;
+    expect(read().trend?.rows[0]?.rank).toBe(53708);
+    expect(read(53000)).toMatchObject({metrics:{score:548,rank:null},trend:null});
+    expect(read(53650)).toMatchObject({metrics:{score:548,rank:53650},trend:null});
+  });
+});

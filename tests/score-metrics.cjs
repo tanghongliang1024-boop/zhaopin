@@ -53,6 +53,15 @@ async function run(browser,width,height,patch={}){
    if(p.year!=='2026')await btn(page,'查看 2026 年历史演练').click();
    const field=page.locator('[data-rec-search]'),cards=page.locator('article.rec-card');
    const search=async q=>{await field.fill(q);await page.locator('[data-band="全部"]').click()};
+   if(p.province==='湖北'){
+     await search('武汉大学');
+     const hist=p.subjects[0]==='历史';
+     const group=cards.filter({hasText:hist?'[05 组]':'[15 组]'});
+     await check(group,'group',2026,hist?'373人':'4人',hist?
+       ['628分','849名','靠前2426名','628分','高28分']:
+       ['618分','14518名','靠前9090名','618分','高18分']);
+     await shot(hist?'hubei-history':'hubei-physics');return;
+   }
    if(p.province==='江西'){
      await search('中国矿业大学');
      const mining=cards.filter({hasText:/中国矿业大学\s*· 未列组号/});
@@ -150,7 +159,8 @@ async function run(browser,width,height,patch={}){
  const failed=[];
  try{
   for(const [width,height,patch] of [[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
-    [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}]]){
+    [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}],
+    [375,812,{province:'湖北',rank:''}],[1280,820,{province:'湖北',subjects:['历史','化学','生物'],rank:''}]]){
     try{await run(browser,width,height,patch);console.log('PASS',base,width,patch)}
     catch(e){failed.push(e);console.error('FAIL',base,width,patch,e)}
   }
