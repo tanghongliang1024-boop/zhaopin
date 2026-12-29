@@ -10,8 +10,8 @@ on:
 jobs:
   release-checks:
     runs-on: windows-latest
-    # The browser suite now includes over 230 simulation scenarios. Keep per-case timeouts unchanged.
-    timeout-minutes: 45
+    # Full run 52587521775 used 44 min before the extra 68 gesture checks. Keep per-case limits.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

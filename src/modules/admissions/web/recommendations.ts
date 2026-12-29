@@ -1,6 +1,7 @@
 import {historyQueries,type HistoryQueries} from './history-queries.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
 import {bnuHistory} from '../adapters/bnu-history.ts';
 import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
@@ -75,10 +76,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   // Preserve that choice through both an asynchronous sort and later history rows.
   let followed:HTMLElement|null=null,reattaching=false;
   let historyObserver:MutationObserver|undefined;
+  let resultInput:AbortController|undefined;
   const releasePosition=()=>{followed=null};
   releaseOnScrollIntent(doc,releasePosition,signal);
   doc.addEventListener('focusin',()=>{if(!reattaching)releasePosition()},{capture:true,signal});
   function stopWatching(){
+    resultInput?.abort();
+    resultInput=undefined;
     historyObserver?.disconnect();
     historyObserver=undefined;
     releasePosition();
@@ -803,6 +807,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(plan.id)el.dataset.plan=plan.id;
       return el;
     }
+    let pendingRank=false;
+    resultInput=new AbortController();
+    const pressing=trackResultPress(list,resultInput.signal,()=>{
+      if(pendingRank)draw(true);
+    });
     const prior='优先去年同位次可录取';
     let historyRows:Fact[]|undefined,historyState:'idle'|'loading'|'error'|'ready'='idle';
     function previous(item:Item){
@@ -843,7 +852,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           success(data){
             historyState='ready';historyRows=data.records;
             if(active()){
-              draw(true);
+              // Leave the pressed node in the tree through pointerup and click.
+              // The score rows update immediately. A new search supersedes the deferred reordering.
+              if(pressing()){
+                pendingRank=true;
+                priority();
+              }else draw(true);
               if(followed===status&&doc.activeElement===status)reveal(status);
             }
           },
@@ -955,13 +969,14 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!list.querySelector('.rec-fetch'))return;
       const observer=new MutationObserver(()=>{
         if(signal.aborted||!list.isConnected){observer.disconnect();return}
-        if(followed&&list.contains(followed)&&(followed===notice||followed===doc.activeElement))reveal(followed);
+        if(!pressing()&&followed&&list.contains(followed)&&(followed===notice||followed===doc.activeElement))reveal(followed);
         if(!list.querySelector('.rec-fetch'))observer.disconnect();
       });
       historyObserver=observer;
       observer.observe(list,{childList:true,subtree:true});
     }
     function draw(reorder=false){
+      pendingRank=false;
       Object.assign(filters,{mode,band,limit});
       if(!reorder)refreshToolbar();
       priority();
