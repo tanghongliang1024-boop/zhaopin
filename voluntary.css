@@ -109,8 +109,9 @@
 .vs-sheet .vs-adjust{font-size:14px;margin-top:8px}
 .vs-sheet .vs-reserve h2{margin-top:24px;font-size:18px}
 .vs-sheet .vs-grid{container:sheet-grid / inline-size;--vs-table-min:1130px}
-.vs-sheet .vs-swipe{display:none}
+.vs-sheet :is(.vs-swipe,.vs-year-major){display:none}
 @container sheet-grid (width < 1132px){
+  .vs-sheet .vs-year-major{display:block;font-size:12px;font-weight:600;color:#394665;line-height:1.5;overflow-wrap:anywhere;margin-bottom:4px;text-wrap:balance}
   .vs-sheet .vs-swipe{display:block;margin:10px 0 0;color:#42516e;font-size:13px}
 }
 .vs-scroll{width:100%;overflow:auto;border:1px solid #e4e6eb;border-radius:6px;margin-top:12px}

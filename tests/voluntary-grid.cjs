@@ -26,7 +26,10 @@ module.exports=async function checkColumns(page,table,shot){
         for(const m of node.data.matchAll(/\d{4,}/g)){
           range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
           const rects=Array.from(range.getClientRects());
-          values.push({number:m[0],lines:new Set(rects.map(r=>Math.round(r.top))).size,width:rects.reduce((n,r)=>n+r.width,0)});
+          const parent=node.parentElement;
+          values.push({number:m[0],lineCount:new Set(rects.map(r=>Math.round(r.top))).size,
+            width:rects.reduce((n,r)=>n+r.width,0),context:parent.classList.contains('vs-year-major'),
+            visible:parent.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})});
         }
       }
     }
@@ -35,10 +38,16 @@ module.exports=async function checkColumns(page,table,shot){
     return {clipped,values,lines:new Set(Array.from(txt.getClientRects(),r=>Math.round(r.top))).size,
       priceWidth:price.getBoundingClientRect().width,scroll:grid.parentElement.scrollWidth-grid.parentElement.clientWidth};
   });
-  for(const value of ['80000','5850','4500','2614','1958']){
-    assert.ok(dimensions.values.some(v=>v.number===value&&v.width>0),'应实际排版 '+value);
+  const captions=dimensions.values.filter(v=>v.context),normal=dimensions.values.filter(v=>!v.context);
+  const years=['2026','2025','2024'];
+  assert.deepEqual(captions.map(v=>v.number),[...years,...years,...years],'三个专业各应有三年横滑提示');
+  for(const value of [...years,'80000','5850','4500','2614','1958']){
+    assert.ok(normal.some(v=>v.number===value&&v.width>0),'应实际排版 '+value);
   }
-  assert.deepEqual(dimensions.values.filter(v=>v.lines!==1||v.width<=0),[],'学费、年份和位次数字不可拆行');
+  const brokenNumbers=values=>values.filter(v=>v.lineCount!==1||v.width<=0||!v.visible);
+  assert.deepEqual(brokenNumbers(normal),[],'学费、年份和位次数字不可隐藏或拆行');
+  if(dimensions.scroll)assert.deepEqual(brokenNumbers(captions),[],'横滑时年份不得隐藏或拆行');
+  else assert.deepEqual(captions.filter(v=>v.lineCount||v.width||v.visible),[],'宽屏沿用表头，行内不能重复年份');
   assert.deepEqual(dimensions.clipped,[],'金额、说明和完整分年数据必须留在各自单元格内');
   assert.ok(dimensions.lines>=2&&dimensions.lines<=5,'分段费用说明应横排并自然换行 '+dimensions.lines);
   const broken=await table.evaluate(grid=>{
@@ -136,6 +145,7 @@ module.exports=async function checkColumns(page,table,shot){
     for(const [i,year] of [2026,2025,2024].entries()){
       const cell=row.locator('td:nth-last-child('+(3-i)+')');
       const note=cell.getByText(year+' · '+name,{exact:true});
+      assert.equal(await note.count(),1);
       assert.equal(await note.isVisible(),dimensions.scroll>0,'横滑后仍能判断年份与专业 '+year+' '+name);
       if(dimensions.scroll){
         assert.ok(await note.evaluate(el=>{

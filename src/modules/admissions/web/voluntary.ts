@@ -396,9 +396,14 @@ export function mount(host:HTMLElement,o:SheetOptions){
         for(const value of [d?.extra.code||'—',entry?majorTitle(entry):'—','—',String(d?.item.plan.planCount??'—'),
           d?.extra.duration?(d.extra.duration+(d.extra.durationRef?'（参考）':'')):'—',d?fee(d):'—'])tr.append(el('td','',value));
         for(const y of years){
-          const cell=el('td','','—');
-          if(d&&y<d.item.plan.year)fillHistory(cell,d,y,true);
-          else if(d&&y===d.item.plan.year&&d.current.score!==null)fillScoreCell(doc,cell,d.current);
+          const cell=el('td');
+          // History can resolve after a swipe. Only replace the value,
+          // keeping the year and major visible when their headings are off screen.
+          if(entry)cell.append(el('span','vs-year-major',y+' · '+majorTitle(entry)));
+          const value=el('div','','—');
+          cell.append(value);
+          if(d&&y<d.item.plan.year)fillHistory(value,d,y,true);
+          else if(d&&y===d.item.plan.year&&d.current.score!==null)fillScoreCell(doc,value,d.current);
           tr.append(cell);
         }
         rows.append(tr);

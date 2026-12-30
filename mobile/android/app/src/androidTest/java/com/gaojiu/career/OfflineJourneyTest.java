@@ -605,6 +605,8 @@ public class OfflineJourneyTest {
             + "return lines.length===1 && lines[0].width>0 && lines[0].left>=box.left && lines[0].right<=box.right};"
             + "const drug=grid.tBodies[0].rows[0],law=grid.tBodies[1].rows[0];"
             + "return price(drug,'80000') && price(law,'5850') && drug.cells[9].innerText.endsWith('当年相关专业收费）')"
+            + " && law.cells[11].innerText.includes('2025 · 法学') && law.cells[12].innerText.includes('2024 · 法学')"
+            + " && law.cells[11].innerText.includes('647 / 2614') && law.cells[12].innerText.includes('653 / 1958')"
             + " && area.scrollWidth>area.clientWidth && document.documentElement.scrollWidth<=innerWidth+1})()");
         checkpoint("grid prices 80000 and 5850 occupy one line inside their cells");
         click(screen, ".vs-switcher label:first-child input");
