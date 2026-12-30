@@ -871,15 +871,24 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
 }
 async function scaledReadings(failed,channel){
  // Host scaling affects Chromium's scroll grid independently of the emulated screen.
- for(const scale of [1,1.4,1.45]){
+ for(const scale of [1,1.25,1.4,1.45]){
    const browser=await chromium.launch({channel,args:['--force-device-scale-factor='+scale]});
    try{
-     for(const first of [2024,2025])for(const moveAfterFirst of scale===1?[false,true]:[false]){
-       const name='source-return-law-'+first+'-scale-'+Math.round(scale*100)+(moveAfterFirst?'-move':'');
+     const check=async(width,height,first,action,moveAfterFirst=false)=>{
+       const name='source-return-law-'+first+'-scale-'+Math.round(scale*100)+
+         (action==='wheel-prior'?'-wheel-prior':moveAfterFirst?'-move':'');
        try{
-         await run(browser,375,812,{},name,{origin:'law',first,action:'swipe-chosen',scale,moveAfterFirst});
-         console.log('PASS',base,375,{},name);
-       }catch(e){failed.push(e);console.error('FAIL',base,375,{},name,e)}
+         await run(browser,width,height,{},name,{origin:'law',first,action,scale,moveAfterFirst});
+         console.log('PASS',base,width,{},name);
+       }catch(e){failed.push(e);console.error('FAIL',base,width,{},name,e)}
+     };
+     if(scale===1.25||scale===1.45){
+       await check(320,568,2024,'wheel-prior');
+       await check(1280,820,2025,'wheel-prior');
+     }
+     if(scale!==1.25)for(const first of [2024,2025]){
+       await check(375,812,first,'swipe-chosen');
+       if(scale===1)await check(375,812,first,'swipe-chosen',true);
      }
    }finally{await browser.close()}
  }

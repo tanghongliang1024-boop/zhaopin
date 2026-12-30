@@ -230,10 +230,12 @@ function pendingHistory({origin,first,action,visible,selected:word,scale,moveAft
     // A scroll left over from opening the other card can end before the new wheel input.
     const previous=await pane.evaluate(n=>{
      const y=n.scrollTop;
-     n.scrollBy(0,y>10?-10:10);
-     return n.scrollTop-y;
+     // The top is exactly reachable even when ten CSS pixels land between device pixels.
+     n.scrollTo(0,0);
+     return {y,top:n.scrollTop};
     });
-    assert.equal(Math.abs(previous),10);
+    assert.ok(previous.y>10,'programmatic return must travel more than ten pixels');
+    assert.equal(previous.top,0);
     await page.waitForFunction(s=>s.types.includes('scroll')&&s.types.includes('scrollend'),events);
     const prior=await events.jsonValue();
     assert.ok(!prior.types.includes('wheel'));
