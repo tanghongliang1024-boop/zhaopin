@@ -400,6 +400,7 @@ public class OfflineJourneyTest {
             + "const r=e.getBoundingClientRect();return r.height>8 && [r.top+3,r.bottom-3].every(y=>"
             + "e.contains(document.elementFromPoint(r.left+r.width/2,y)))})");
         checkpoint("explicit search focuses visible count and first result, clear of navigation");
+        awaitPage(screen, "document.querySelector('.rec-card .rec-metrics [title=\"首选物理，再选化学\"] strong')?.innerText==='化'");
         click(screen, ".rec-card .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')?.innerText==='专业1'"
             + " && !document.querySelector('.md-save').disabled && document.querySelectorAll('.ad-entry').length===0");
@@ -575,9 +576,16 @@ public class OfflineJourneyTest {
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "lateMajor.restore();delete window.lateMajor", null));
         awaitPage(screen, "!window.lateMajor && !document.querySelector('.rec-fetch')");
+        awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "'),"
+            + "title=card?.querySelector('.rec-metrics [title]');"
+            + "return title?.title==='首选物理，再选不限' && title.querySelector('strong')?.innerText==='不限'"
+            + " && card.querySelector('.rec-major p')?.innerText==='首选物理，再选不限 · 计划 2 人'})()");
         click(screen, law + " .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
             + "?.closest('.md-card')?.innerText.includes('法学')");
+        awaitPage(screen, "(()=>{const item=document.querySelector('dialog.md-picker[open] .md-meta [title]');"
+            + "return item?.title==='首选物理，再选不限' && item.innerText==='选科要求 不限'})()");
+        checkpoint("subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker");
         click(screen, ".md-save");
         awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "');"
             + "return card?.querySelector('.rec-saved button')?.innerText==='查看志愿表'"

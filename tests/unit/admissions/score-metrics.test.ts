@@ -1,5 +1,5 @@
 import {indexMajorYears} from '../../../src/modules/admissions/domain/score-metrics.ts';
-import {shortSubject,subjectDescription} from '../../../src/modules/admissions/web/major-dialog';
+import {shortSubject,subjectDescription,subjectSummary} from '../../../src/modules/admissions/web/subject-display.ts';
 import {describe,expect,it} from 'vitest';
 import {majorYear} from '../../../src/modules/admissions/domain/major-selection.ts';
 import {recommend,type Fact} from '../../../src/modules/admissions/domain/simulation.ts';
@@ -160,6 +160,51 @@ describe('投档卡片和专业弹窗按首选、再选显示选科条件',()=>{
     const row={...plan,category,subjectRequirements};
     expect(shortSubject(row)).toBe(short);
     expect(subjectDescription(row)).toBe(long);
+  });
+});
+
+describe('跨视图选科摘要按同一计划解释，不改动选科原文',()=>{
+  for(const [category,subjectRequirements,short,full] of [
+    ['物理类','物理','不限','首选物理，再选不限'],
+    ['物理类','物理+化学','化','首选物理，再选化学'],
+    ['物理类','物理+化学+生物','化且生','首选物理，再选化学且生物'],
+    ['历史类','历史+政治','政','首选历史，再选政治'],
+    ['历史类','思想政治必选','政','首选历史，再选思想政治'],
+    ['物理类','思想政治必选','政','首选物理，再选思想政治'],
+    ['历史类','历史','不限','首选历史，再选不限'],
+    ['物理类','不提科目要求','不限','首选物理，再选不限'],
+    ['物理类','    ','待核','首选物理，再选待核'],
+    ['物理类',' 物理+化学 ','化','首选物理，再选化学'],
+    ['物理类','物理+','待核','首选物理，再选待核'],
+    ['综合改革','化学或生物','化学或生物','化学或生物']
+  ] as const)it(category+' '+JSON.stringify(subjectRequirements),()=>{
+    const input=Object.freeze({...plan,category,subjectRequirements});
+    expect(shortSubject(input)).toBe(short);
+    expect(subjectDescription(input)).toBe(full);
+    expect(input.subjectRequirements).toBe(subjectRequirements);
+  });
+  it('同组等价要求共用简写，不能用第一项代替混合要求或未核项',()=>{
+    const first={...plan,subjectRequirements:'物理+化学'};
+    const other={...plan,subjectRequirements:'物理,化学(2门科目考生均须选考方可报考)'};
+    expect(subjectSummary([first,other])).toEqual({subject:'化',requirement:'首选物理，再选化学'});
+    for(const extra of [{...plan,subjectRequirements:'物理'},{...plan,subjectRequirements:''},
+      {...plan,category:'历史类',subjectRequirements:'历史+化学'}]){
+      expect(subjectSummary([first,extra])).toEqual({subject:'详见各专业',requirement:''});
+      expect(subjectSummary([extra,first])).toEqual({subject:'详见各专业',requirement:''});
+    }
+    expect(subjectSummary([])).toEqual({subject:'待核',requirement:''});
+  });
+  it('要求选思想政治的不同写法可合并，不能合并到不限或缺项',()=>{
+    const politics={...plan,category:'历史类',subjectRequirements:'思想政治必选'};
+    const same={...politics,subjectRequirements:'思想政治,历史(2门科目考生均须选考方可报考)'};
+    expect(subjectSummary([politics,same])).toEqual({subject:'政',requirement:'首选历史，再选思想政治'});
+    for(const other of ['历史',''])expect(subjectSummary([politics,{...same,subjectRequirements:other}]))
+      .toEqual({subject:'详见各专业',requirement:''});
+  });
+  it('物理类没有选科字段时提示待核',()=>{
+    const item={...plan};delete item.subjectRequirements;
+    expect(shortSubject(item)).toBe('待核');
+    expect(subjectDescription(item)).toBe('首选物理，再选待核');
   });
 });
 

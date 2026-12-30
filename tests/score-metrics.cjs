@@ -32,8 +32,36 @@ async function check(host,level,year,seats,values){
  const expected=[seats,...values].map((v,i)=>labels[i]+v);
  assert.deepEqual(result,{texts:expected,visible:true,overflow:0},level+' '+year+' '+JSON.stringify(result));
 }
+async function subject(field,short,description){
+ assert.equal(await field.count(),1,description);
+ assert.ok(await field.isVisible(),description);
+ assert.equal((await field.innerText()).replace(/\s/g,''),'选科要求'+short);
+ assert.equal(await field.getAttribute('title'),description);
+ assert.equal(await field.getAttribute('aria-label'),description);
+}
+async function readRequirement(root,description,raw,touch,record){
+ const disclosure=root.locator('details').filter({has:root.page().getByText('查看计划与来源',{exact:true})});
+ const link=disclosure.locator('summary');
+ const toggle=()=>touch?link.tap():link.click();
+ await toggle();
+ const text=disclosure.getByText(description,{exact:true});
+ await text.waitFor();
+ const source=disclosure.getByText('选科原文 '+raw,{exact:true});
+ await source.waitFor();
+ await record();
+ for(const line of [text,source]){
+   const result=await line.evaluate(n=>{
+     const range=document.createRange();range.selectNodeContents(n);
+     const box=range.getBoundingClientRect();
+     const hit=[box.left+1,box.left+box.width/2,box.right-1].every(x=>n.contains(document.elementFromPoint(x,box.top+box.height/2)));
+     return {hit,visible:n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),over:n.scrollWidth>n.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
+   });
+   assert.deepEqual(result,{hit:true,visible:true,over:false},description+' '+await line.innerText()+' '+JSON.stringify(result));
+ }
+ await toggle();assert.equal(await disclosure.getAttribute('open'),null);
+}
 async function run(browser,width,height,patch={},scenario='standard'){
- const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'});
+ const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
  page.setDefaultTimeout(site?50000:6000);
  page.on('pageerror',e=>errors.push(e.message));
@@ -320,6 +348,12 @@ async function run(browser,width,height,patch={},scenario='standard'){
      if(p.subjects.includes('思想政治')){
        await check(cards.filter({hasText:'参考 103 组'}),'group',2026,'—',['566分','6642名','靠后4503名','566分','低34分']);
      }else assert.equal(await cards.filter({hasText:'参考 103 组'}).count(),0);
+     await ui431.priority(page,'专业');await search('中国共产党历史');
+     const xtu=cards.filter({hasText:'湘潭大学'});
+     if(p.subjects.includes('思想政治')){
+       await subject(xtu.locator('.rec-metrics span').filter({hasText:'选科要求'}),'政','首选历史，再选思想政治');
+       await readRequirement(xtu,'首选历史，再选思想政治','思想政治必选',width<760,()=>shot('subject-politics'));
+     }else assert.equal(await xtu.count(),0);
      return;
    }
    if(scenario==='sheet-ref'){
@@ -545,17 +579,24 @@ async function run(browser,width,height,patch={},scenario='standard'){
    if(p.score==='606'){
      await check(card,'group',2026,'2人',['606分','16047名','同位次','606分','同分']);return;
    }
-   await check(card,'group',2026,'2人',whu);await shot('group');
+   await check(card,'group',2026,'2人',whu);
+   const requirements=container=>container.filter({hasText:'选科要求'});
+   await subject(requirements(card.locator('.rec-group-facts b')),'化','首选物理，再选化学');
+   await subject(requirements(cards.filter({hasText:'107 组]'}).locator('.rec-group-facts b')),'不限','首选物理，再选不限');
+   await shot('group');
    const n=await cards.count();assert.ok(n>1);
    assert.equal(await cards.locator('.score-year[data-level="group"][data-year="2026"]').count(),n);
    await btn(card,'可填专业(1)').click();
    const dlg=page.getByRole('dialog',{name:'可填专业'});
    await check(dlg.locator('.md-card').filter({hasText:'药学'}),'major',2026,'2人',blank);
+   await subject(requirements(dlg.locator('.md-meta span')),'化','首选物理，再选化学');
    await dlg.getByRole('tab',{name:/107/}).click();
    const law=dlg.locator('.md-card').filter({hasText:'法学'});
    await check(law,'major',2026,'2人',blank);
    await check(law,'major',2025,'5人',law25);
-   await check(law,'major',2024,'5人',law24);await shot('law');
+   await check(law,'major',2024,'5人',law24);
+   await subject(requirements(dlg.locator('.md-meta span')),'不限','首选物理，再选不限');
+   await shot('law');
    const econ=dlg.locator('.md-card').filter({hasText:'数智经济'});
    await check(econ,'major',2024,'2人',['648分','2511名','靠前16365名','654分','高54分']);
    const big=dlg.locator('.md-card').filter({hasText:'大数据管理'});
@@ -574,9 +615,11 @@ async function run(browser,width,height,patch={},scenario='standard'){
    await check(special,'group',2026,'15人',['610分','14355名','靠前4521名','610分','高10分']);
    await check(special,'group',2025,'17人',['605分','13804名','靠前5072名','611分','高11分']);
    await check(special,'group',2024,'6人',['605分','12426名','靠前6450名','614分','高14分']);await shot('special');
+   await subject(special.locator('.rec-qualification'),'化且生','首选物理，再选化学且生物');
    await btn(special,'查看计划（5）').click();
    const psych=special.locator('.rec-special-major').filter({hasText:'精神医学'});
    await check(psych,'major',2026,'2人',blank);
+   assert.match(await psych.locator('strong').first().innerText(),/精神医学.*首选物理，再选化学且生物/);
    await check(psych,'major',2025,'2人',['618分','9205名','靠前9671名','624分','高24分']);
    await check(psych,'major',2024,'2人',['606分','12053名','靠前6823名','615分','高15分']);
    assert.equal(await btn(special,'加入志愿表').count(),0);
@@ -586,10 +629,31 @@ async function run(browser,width,height,patch={},scenario='standard'){
    await check(major,'major',2025,'5人',law25);
    await check(major,'major',2024,'5人',law24);
    await check(major,'major',2026,'2人',blank);await shot('major');
+   const lawRequirement='首选物理，再选不限',chemistry='首选物理，再选化学';
+   await subject(major.locator('.rec-metrics span').filter({hasText:'选科要求'}),'不限',lawRequirement);
+   assert.ok(await major.getByText(lawRequirement+' · 计划 2 人',{exact:true}).isVisible());
+   await readRequirement(major,lawRequirement,'物理',width<760,()=>shot('subject-major'));
+   await major.locator('.rf-add').click();
+   await subject(dlg.locator('.md-meta span').filter({hasText:'选科要求'}),'不限',lawRequirement);
+   await readRequirement(dlg.locator('.md-card').filter({hasText:'法学'}),lawRequirement,'物理',width<760,()=>shot('subject-picker'));
+   await ui431.savePick(page,1);
+   await btn(page.locator('.vs-nav'),'志愿表(1)').click();
+   const filled=page.locator('.vs-main .vs-row[data-index="1"]');
+   await btn(filled,'已填专业1').waitFor();
+   assert.match(await filled.innerText(),/武汉大学.*107/s);
+   await subject(filled.locator('.vs-facts span').filter({hasText:'选科要求'}),'不限',lawRequirement);
+   const expand=btn(filled,'已填专业1');
+   if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
+   await readRequirement(filled.locator('.vs-major').filter({hasText:'法学'}),lawRequirement,'物理',width<760,()=>shot('subject-sheet'));
+   await shot('subject-saved');
+   await btn(page.locator('.vs-nav'),'模拟填报').click();await field.waitFor();
+   await ui431.priority(page,'专业');
    await allMajors('软件工程');
    const software=cards.filter({hasText:'中南大学'}).filter({hasText:'107 组]'});
    await check(software,'major',2025,'27人',['635分','4716名','靠前14160名','641分','高41分']);
    await check(software,'major',2024,'27人',['638分','3912名','靠前14964名','645分','高45分']);
+   await subject(software.locator('.rec-metrics span').filter({hasText:'选科要求'}),'化',chemistry);
+   await readRequirement(software,chemistry,'物理+化学',width<760,()=>shot('subject-software'));
    await shot('software');
  }catch(e){await shot('failure');throw e}
  finally{await ctx.close();assert.deepEqual(errors,[]);assert.deepEqual(attempts,[])}

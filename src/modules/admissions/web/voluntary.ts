@@ -336,11 +336,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
     if(d){
       const item=d.item,p=item.plan;
       const count=p.groupCode?d.full.reduce((n,i)=>n+i.plan.planCount!,0):p.planCount;
-      const subjects=new Set(d.full.map(m=>m.plan.subjectRequirements));
       const metrics=el('div','vs-facts');
       metrics.append(metric(p.groupCode?String(p.year).slice(-2)+'年招生':'专业计划',number(count,'人')),metric('院校代码',item.line?.schoolCode||'—'),
-        metric('选科要求',p.groupCode&&subjects.size>1?'详见各专业':d.subject));
-      if(subjects.size===1){
+        metric('选科要求',d.subject));
+      if(d.requirement){
         const req=metrics.lastElementChild as HTMLElement;
         req.title=d.requirement;req.setAttribute('aria-label',req.title);
       }
