@@ -44,7 +44,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: mobile/tests
+          sparse-checkout: |
+            mobile/tests
+            .github/workflows
       - name: Run acceptance controls
         run: python3 -B mobile/tests/test_verify_update.py -v
       - name: Get verified candidate from this run
@@ -64,7 +66,7 @@ jobs:
             --write-out 'Previous public APK HTTP %{http_code}\n' \
             'https://github.com/tanghongliang1024-boop/zhaopin/releases/download/android-v4.1.32/gaojiu-v4.1.32.apk' \
             -o gaojiu-v4.1.32.apk
-          echo '98b82a9f99ab94034e5567470b9270f72ad17547364f9e160280f2726b81726e  gaojiu-v4.1.32.apk' | sha256sum --check --strict
+          echo '491c643d2381ff3545dee804377f677acca21b14bb3f305466f550be371a7b13  gaojiu-v4.1.32.apk' | sha256sum --check --strict
       - name: Match the release signing verification tools
         run: |
           if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then

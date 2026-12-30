@@ -6,6 +6,29 @@ from xml.etree import ElementTree
 from verify_update import login_ready, check_pair, select_emulator, verify_certificate, CERT, package_path
 
 
+class WorkflowBindings(unittest.TestCase):
+    def workflow(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        return (root / ".github/workflows/verify-signed-upgrade.yml").read_text(encoding="utf-8")
+
+    def test_draft_cache_and_public_checks_have_the_right_digests(self):
+        from verify_update import OLD, NEW
+        import re
+        data = self.workflow()
+        self.assertEqual(data.count("sha256sum --check --strict"), 3)
+        checks = re.findall(r"(?m)^\s*echo '([a-f0-9]{64})  (gaojiu-v[\d.]+\.apk)' \| sha256sum --check --strict$", data)
+        def line(build):
+            return build[2], "gaojiu-v" + build[0] + ".apk"
+        self.assertEqual(checks, [line(NEW), line(NEW), line(OLD)])
+        self.assertIn("/releases/download/android-v" + OLD[0] + "/" + line(OLD)[1] + "'", data)
+        self.assertIn("/releases/assets/969239826'", data)
+        self.assertEqual(data.count("path: .candidate/" + line(NEW)[1]), 2)
+
+    def test_ci_checkout_includes_the_workflow_under_test(self):
+        self.assertRegex(self.workflow(), r"sparse-checkout: \|\s+mobile/tests\s+\.github/workflows\s")
+
+
 class HierarchyObservation(unittest.TestCase):
     def test_only_killed_tool_with_same_foreground_process_may_use_another_observation(self):
         import subprocess
