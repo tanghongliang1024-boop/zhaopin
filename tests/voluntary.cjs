@@ -191,5 +191,6 @@ async function run(browser,width,height){
  try{
   for(const [w,h] of [[1280,820],[375,812],[320,640]])await run(browser,w,h);
   await require('./voluntary-keyboard.cjs')(browser);
+  await require('./voluntary-touch.cjs')(browser);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

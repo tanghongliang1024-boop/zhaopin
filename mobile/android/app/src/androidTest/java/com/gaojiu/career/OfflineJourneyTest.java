@@ -508,10 +508,15 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row').length===45"
             + " && document.querySelectorAll('.vs-reserve .vs-row').length===10"
             + " && document.querySelector('.vs-main .vs-row')?.innerText.includes('武汉大学中外合作 [213组]')");
-        click(screen, group + " .vs-expand");
+        // The first visit must be tappable without centerOf scrolling over a collision.
+        String count = group + " .vs-expand";
+        awaitPage(screen, "(()=>{const e=document.querySelector('" + count + "'),r=e.getBoundingClientRect();"
+                + "return [r.top+2,r.top+r.height/2,r.bottom-2].every(y=>e.contains(document.elementFromPoint(r.left+r.width/2,y)))})()");
+        touch(centerOf(screen, count, false));
         awaitPage(screen, "document.querySelectorAll('.vs-major').length===6"
             + " && document.querySelector('.vs-major')?.innerText.includes('078')"
             + " && document.querySelector('.vs-major')?.innerText.includes('80000')");
+        checkpoint("first group expanded by native touch without scrolling");
         click(screen, ".vs-major .vs-outline");
         awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1' && !document.querySelector('.md-reset').disabled");
         click(screen, ".md-reset");
@@ -588,6 +593,51 @@ public class OfflineJourneyTest {
         awaitPage(screen, "location.hash==='#admissions/plans?view=sheet' && "
             + "document.querySelector('.vs-main .vs-row[data-index=\"2\"]')?.innerText.includes('武汉大学 [107组]')");
         checkpoint("law 107: receipt top, center, bottom directly hittable after both prior years; touch opened second group");
+        exerciseRemovals(screen);
+    }
+
+    private void exerciseRemovals(ActivityScenario<MainActivity> screen) throws Exception {
+        String first = ".vs-main .vs-row[data-index=\"1\"]";
+        String second = ".vs-main .vs-row[data-index=\"2\"]";
+        String expand = second + " .vs-expand";
+        String modal = ".vs-dialog[open]";
+        String remove = second + " [aria-label=\"删除专业1\"]";
+        String law = "document.querySelector('" + second + " .vs-major')?.innerText.includes('法学')";
+        awaitPage(screen, "document.querySelector('" + expand + "')?.getAttribute('aria-expanded')==='false'");
+        click(screen, expand);
+        awaitPage(screen, law);
+        click(screen, remove);
+        awaitPage(screen, "document.querySelector('" + modal + "')?.innerText.includes('删除志愿2的法学')");
+        click(screen, modal + " footer button:first-child");
+        awaitPage(screen, "!document.querySelector('" + modal + "') && " + law);
+        click(screen, remove);
+        awaitPage(screen, "document.querySelector('" + modal + "')?.innerText.includes('删除志愿2的法学')");
+        click(screen, modal + " .vs-ok");
+        String single = "document.querySelectorAll('.vs-sheet .vs-expand').length===1"
+                + " && document.querySelector('" + first + "')?.innerText.includes('213组')"
+                + " && document.querySelector('" + second + "')?.classList.contains('vs-empty')";
+        awaitPage(screen, single);
+        reloadSheet(screen, single);
+        String deleteGroup = first + " [aria-label=\"删除志愿1\"]";
+        String description = "document.querySelector('" + modal + "')?.innerText.includes('武汉大学中外合作 [213组]')";
+        click(screen, deleteGroup);
+        awaitPage(screen, description);
+        click(screen, modal + " footer button:first-child");
+        awaitPage(screen, "!document.querySelector('" + modal + "') && " + single);
+        click(screen, deleteGroup);
+        awaitPage(screen, description);
+        click(screen, modal + " .vs-ok");
+        String empty = "document.querySelectorAll('.vs-main .vs-empty').length===45 && !document.querySelector('.vs-expand')";
+        awaitPage(screen, empty);
+        reloadSheet(screen, empty);
+        checkpoint("native cancel and delete major 107, retain 213, cancel and delete group 213, verified both reloads");
+    }
+
+    private void reloadSheet(ActivityScenario<MainActivity> screen, String predicate) throws Exception {
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "window.beforeSheetReload=true; location.reload()", null));
+        awaitPage(screen, "!window.beforeSheetReload && location.hash==='#admissions/plans?view=sheet'"
+                + " && performance.getEntriesByType('navigation')[0]?.type==='reload' && " + predicate);
     }
 
     // Intercept only the system chooser. The plugin, bridge and FileProvider
