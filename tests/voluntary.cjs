@@ -149,6 +149,10 @@ async function run(browser,width,height){
   assert.doesNotMatch(await prefix.innerText(),/606|16047/,'组线不得出现在专业录取栏');
   await tbl.locator('tbody').nth(1).getByText(/647\s*\/\s*2614/).waitFor();
   await checkWidth();await shot('08-grid');
+  const saved=await stored();
+  await require('./voluntary-grid.cjs')(page,tbl,shot);
+  assert.deepEqual(await stored(),saved,'查阅学费和各年专业位次不能改动志愿');
+  await checkWidth();
   await pickMode('精简模式');
   await btn(row(2),'移动志愿2').click();
   const move=page.getByRole('dialog',{name:'移动志愿'});

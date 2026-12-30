@@ -1,0 +1,77 @@
+'use strict';
+const assert=require('node:assert/strict');
+
+// A saved group spans six rows. On rows below the first one the four
+// group cells are not repeated, so locate fees relative to the three years.
+module.exports=async function checkColumns(page,table,shot){
+  const region=page.getByRole('region',{name:'左右滑动查看各年专业数据'}).first();
+  assert.equal(await region.getAttribute('tabindex'),'0');
+  const groups=table.locator('tbody'),first=groups.nth(0).locator('tr').first(),law=groups.nth(1).locator('tr').first();
+  const fee=row=>row.locator('td:nth-last-child(4)');
+  const amount=fee(first);
+  assert.equal(await amount.innerText(),'80000（前3年，第4年按新西兰奥克兰大学当年相关专业收费）');
+  assert.equal(await fee(law).innerText(),'5850');
+  assert.equal(await fee(groups.nth(1).locator('tr').nth(1)).innerText(),'4500');
+  assert.equal(await fee(groups.nth(0).locator('tr').nth(1)).innerText(),'—');
+  const dimensions=await table.evaluate(grid=>{
+    const clipped=[],values=[];
+    for(const cell of grid.querySelectorAll('th,td')){
+      const box=cell.getBoundingClientRect();
+      const it=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
+      for(let node=it.nextNode();node;node=it.nextNode()){
+        const range=new Range();range.selectNodeContents(node);
+        for(const r of range.getClientRects()){
+          if(r.left<box.left-1||r.right>box.right+1||r.top<box.top-1||r.bottom>box.bottom+1)clipped.push(node.data);
+        }
+        for(const m of node.data.matchAll(/\d{4,}/g)){
+          range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
+          const rects=Array.from(range.getClientRects());
+          values.push({number:m[0],lines:new Set(rects.map(r=>Math.round(r.top))).size,width:rects.reduce((n,r)=>n+r.width,0)});
+        }
+      }
+    }
+    const price=grid.tBodies[0].rows[0].querySelector('td:nth-last-child(4)');
+    const txt=new Range();txt.selectNodeContents(price);
+    return {clipped,values,lines:new Set(Array.from(txt.getClientRects(),r=>Math.round(r.top))).size,
+      priceWidth:price.getBoundingClientRect().width,scroll:grid.parentElement.scrollWidth-grid.parentElement.clientWidth};
+  });
+  for(const value of ['80000','5850','4500','2614','1958']){
+    assert.ok(dimensions.values.some(v=>v.number===value&&v.width>0),'应实际排版 '+value);
+  }
+  assert.deepEqual(dimensions.values.filter(v=>v.lines!==1||v.width<=0),[],'学费、年份和位次数字不可拆行');
+  assert.deepEqual(dimensions.clipped,[],'金额、说明和完整分年数据必须留在各自单元格内');
+  assert.ok(dimensions.lines>=2&&dimensions.lines<=5,'分段费用说明应横排并自然换行 '+dimensions.lines);
+  const {width}=page.viewportSize();
+  if(width>=1280)assert.equal(dimensions.scroll,0,'桌面端完整显示 13 列');
+  else assert.ok(dimensions.scroll>0,'窄屏应仅在表内横向浏览');
+  // Bring the row to the middle vertically. Check horizontal scrolling through real wheel input.
+  const center=async cell=>cell.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  const readable=async cell=>assert.equal(await cell.evaluate(el=>{
+    const box=el.getBoundingClientRect(),area=el.closest('[role=region]').getBoundingClientRect();
+    if(box.left<Math.max(0,area.left)-1||box.right>Math.min(innerWidth,area.right)+1||box.top<0||box.bottom>innerHeight)return false;
+    return [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint((box.left+box.right)/2,y)));
+  }),true,'目标格必须在屏幕和滚动区内，上下均无遮挡');
+  await center(amount);await readable(amount);await shot('08a-fee');
+  const recent=law.locator('td:nth-last-child(2)'),oldest=law.locator('td:last-child');
+  for(const [cell,pair,rank,equal,gap] of [[recent,'647/2614',16262,653,53],[oldest,'653/1958',16918,658,58]]){
+    const value=(await cell.innerText()).replace(/\s/g,'');
+    assert.ok(value.includes(pair+'比我位次靠前'+rank+'名等效分'+equal+'分等效分差高'+gap+'分'),value);
+  }
+  await center(fee(law));
+  const edge=async right=>{
+    const {x,y,width,height}=await region.boundingBox();
+    const top=Math.max(y,90),bottom=Math.min(y+height,page.viewportSize().height-80);
+    assert.ok(top<bottom);
+    await page.mouse.move(x+width/2,(top+bottom)/2);
+    await page.mouse.wheel((right?1:-1)*(dimensions.scroll+20),0);
+    await page.waitForFunction(right=>{
+      const scroller=document.querySelector('.vs-main [role=region]');
+      return right?scroller.scrollWidth-scroller.clientWidth-scroller.scrollLeft<=1:scroller.scrollLeft<=1;
+    },right);
+    assert.equal(await page.evaluate(()=>scrollX),0);
+  };
+  if(dimensions.scroll)await edge(true);
+  await readable(recent);await readable(oldest);await shot('08b-years');
+  if(dimensions.scroll)await edge(false);
+  await center(first.locator('td').nth(4));await readable(first.locator('td').nth(4));
+};
