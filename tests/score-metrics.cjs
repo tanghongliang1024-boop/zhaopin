@@ -176,7 +176,7 @@ async function schoolSubjects(page,dlg,title,rows,summary,touch,record){
  assert.ok(await dlg.isVisible());
 }
 async function run(browser,width,height,patch={},scenario='standard',delay){
- const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,isMobile:delay?.action.startsWith('swipe-')===true,reducedMotion:'reduce',serviceWorkers:'block'});
+ const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,isMobile:delay?.action.startsWith('swipe-')===true||delay?.action==='end-finger',reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
  page.setDefaultTimeout(site?50000:6000);
  page.on('pageerror',e=>errors.push(e.message));

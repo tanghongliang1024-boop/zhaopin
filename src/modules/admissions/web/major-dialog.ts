@@ -355,6 +355,7 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
+  let footerPosition:number|undefined;
   // An expanded source can still be in use after focus moves to its text or a link.
   // Keep the whole disclosure anchored, including a long note whose summary is off screen.
   let sourceInUse:HTMLDetailsElement|undefined;
@@ -383,6 +384,7 @@ export function openMajorDialog(o:Options){
   function activateControl(){
     if(restoring)return;
     followControl=true;
+    footerPosition=undefined;
     revealCurrent();
   }
   body.addEventListener('focusin',activateControl);
@@ -404,6 +406,23 @@ export function openMajorDialog(o:Options){
   // scores immediately but keep the card order until the native click has been delivered.
   let pressing:{id:number;target:HTMLElement}|undefined;
   let origin:HTMLElement|null|undefined,hover:HTMLElement|undefined,orderPending=false;
+  // The last line of a paragraph can remain on screen when its selected words have left.
+  // Use the actual text fragments. A backward drag can end above a still-visible selection.
+  function visibleSelection(range:Range){
+    const frame=body.getBoundingClientRect();
+    const root=range.commonAncestorContainer,walker=doc.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const fragment=range.cloneRange();
+    for(let node:Node|null=root;node;node=walker.nextNode()){
+      if(node.nodeType!==Node.TEXT_NODE||!range.intersectsNode(node))continue;
+      fragment.selectNodeContents(node);
+      if(node===range.startContainer)fragment.setStart(node,range.startOffset);
+      if(node===range.endContainer)fragment.setEnd(node,range.endOffset);
+      for(const r of fragment.getClientRects()){
+        if(r.width&&r.height&&r.bottom>frame.top&&r.top<frame.bottom&&r.right>frame.left&&r.left<frame.right)
+          return node.parentElement;
+      }
+    }
+  }
   function readingTarget(){
     if(pressing&&list.contains(pressing.target))return pressing.target;
     const selection=doc.getSelection();
@@ -411,7 +430,10 @@ export function openMajorDialog(o:Options){
     if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
       const node=selection.focusNode;
       selected=node instanceof Element?node:node?.parentElement??undefined;
-      if(selected&&visibleTop(selected)!==undefined)return selected;
+      for(let i=0;i<selection.rangeCount;i++){
+        const visible=visibleSelection(selection.getRangeAt(i));
+        if(visible)return visible;
+      }
     }
     if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
     // Keep off-screen selections intact when cards move, without displacing a visible source.
@@ -419,6 +441,8 @@ export function openMajorDialog(o:Options){
   }
   function readingSource(){
     if(followControl)return sourceInUse?.open&&list.contains(sourceInUse)?sourceInUse:undefined;
+    // A later year may push the header back into the panel without a user gesture.
+    if(footerPosition===body.scrollTop)return;
     // Scrolling back to an open source leaves focus on the last action in another card.
     // Prefer the disclosure nearest the middle of the panel, without moving focus to it.
     const frame=body.getBoundingClientRect(),middle=(frame.top+frame.bottom)/2;
@@ -468,7 +492,19 @@ export function openMajorDialog(o:Options){
   });
   list.addEventListener('pointerleave',stopHover);
   box.addEventListener('focusin',stopHover);
-  body.addEventListener('scroll',resumeOrder);
+  body.addEventListener('scroll',()=>{
+    // At the end of the list a reader may have passed the last disclosure entirely
+    // except for its trailing lines. Repeated End keys or trailing touchmoves at
+    // the same position do not mean the reader has gone back to the source.
+    const y=body.scrollTop;
+    if(y!==footerPosition){
+      footerPosition=undefined;
+      if(!followControl&&y>0&&y+body.clientHeight>=body.scrollHeight-1&&
+          ![...list.querySelectorAll('.md-proof details[open] summary')].some(s=>visibleTop(s)!==undefined))
+        footerPosition=y;
+    }
+    resumeOrder();
+  });
   doc.addEventListener('selectionchange',resumeOrder);
 
   function cardControl(event:Event){
@@ -508,6 +544,7 @@ export function openMajorDialog(o:Options){
   function populate(resetPosition=false){
     if(resetPosition){
       extraSpace.remove();
+      footerPosition=undefined;
       sourceInUse=undefined;
     }
     const y=body.scrollTop,wasPending=orderPending;

@@ -28,7 +28,16 @@ for(const origin of ['text','law'])add(desktop,origin,2024,'wheel-selection');
 for(const size of [mobile,[375,812],[640,360]]){
  for(const origin of ['text','law'])add(size,origin,2025,'swipe-near');
 }
-assert.equal(cases.length,66);
+const ranges=require('./major-source-ranges.cjs');
+cases.push(...ranges.cases);
+for(const size of [[320,640],[375,690]]){
+ add(size,'law',2024,'end-park');
+ add(size,'law',2025,'end-revisit');
+ add(size,'law',2024,'end-repeat-wheel');
+ add(size,'law',2025,'end-repeat-key');
+ add(size,'law',2025,'end-finger');
+}
+assert.equal(cases.length,92);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -304,7 +313,92 @@ function pendingHistory({origin,first,action}){
   assert.equal(await page.evaluate(()=>scrollY),bg);
   await shot('closed');
  }
+ async function endOfList(picker,row,shot){
+  const page=picker.page(),pane=picker.locator('.md-body'),summary=row.locator('.md-proof summary');
+  await summary.tap();
+  await row.locator('.rec-subject-original').waitFor();
+  const bg=await page.evaluate(()=>scrollY),b=await pane.boundingBox(),mid=b.y+b.height/2;
+  await page.mouse.move(b.x+b.width-5,mid);
+  const key=action.endsWith('-key');
+  async function move(delta,keyboard=false,repeat=false){
+   const turn=await pane.evaluateHandle((n,useKey)=>{
+    const v={input:false,moved:false,end:false};
+    n.addEventListener(useKey?'keydown':'wheel',e=>{
+     v.input=e.isTrusted&&(useKey?e.key==='End':e.deltaY!==0);
+    },{once:true,passive:true});
+    n.addEventListener('scroll',e=>{v.moved=e.isTrusted},{once:true});
+    n.addEventListener('scrollend',e=>{v.end=v.input&&e.isTrusted},{once:true});
+    return v;
+   },keyboard);
+   try{
+    if(keyboard)await page.keyboard.press('End');else await page.mouse.wheel(0,delta);
+    await page.waitForFunction((v)=>v.input,turn);
+    if(repeat){
+     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+     assert.equal((await turn.jsonValue()).moved,false,'repeat at list end must not change scrollTop');
+    }else await page.waitForFunction(v=>v.moved&&v.end,turn);
+   }finally{await turn.dispose()}
+  }
+  if(action==='end-finger'){
+   const cdp=await page.context().newCDPSession(page);
+   try{
+    const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:Math.floor(b.x+b.width-13),y}]:[]});
+    for(let stroke=0;stroke<5;stroke++){
+     const event=await pane.evaluateHandle(n=>{
+      const state={swipe:false,cancel:false,end:false,lift:false};
+      for(const [key,type] of [['swipe','touchmove'],['cancel','pointercancel'],['lift','touchend'],['end','scrollend']])
+       n.addEventListener(type,e=>{state[key]=e.isTrusted},{once:true,passive:true});
+      return state;
+     });
+     try{
+      const start=b.y+b.height-12;
+      await touch('touchStart',start);
+      for(let i=1;i<=14;i++)await touch('touchMove',start-(b.height-24)*(1-(1-i/14)**2));
+      await touch('touchEnd');
+      await page.waitForFunction(s=>s.swipe&&s.cancel&&s.lift&&s.end,event);
+     }finally{await event.dispose()}
+     if(await pane.evaluate(n=>n.scrollTop>=n.scrollHeight-n.clientHeight-1))break;
+    }
+   }finally{await cdp.detach()}
+  }else await move(9000,key);
+  // scrollHeight and clientHeight round independently. Measure the final edge directly.
+  const parked=await pane.evaluate(n=>({
+   y:n.scrollTop,max:n.scrollHeight-n.clientHeight,
+   gap:n.querySelector('.md-history').getBoundingClientRect().bottom+
+     parseFloat(getComputedStyle(n).paddingBottom)-n.getBoundingClientRect().bottom
+  }));
+  assert.ok(parked.y>0&&Math.abs(parked.gap)<1&&Math.abs(parked.max-parked.y)<=1,JSON.stringify(parked));
+  const header=await summary.boundingBox();
+  assert.ok(header.y+header.height<b.y,'title already scrolled off the top');
+  assert.ok(await row.locator('details').evaluate(n=>
+   n.getBoundingClientRect().bottom>n.closest('.md-body').getBoundingClientRect().top
+  ),'the trailing part of this source is still visible');
+  await shot('bottom');
+  if(action.startsWith('end-repeat-')){
+   await move(9000,key,true);
+   assert.equal(await pane.evaluate(n=>n.scrollTop),parked.y);
+  }
+  if(action!=='end-revisit'){
+   await release(picker,async year=>{
+    assert.equal(await pane.evaluate(n=>n.scrollTop),parked.y,'respect user scroll '+year);
+    assert.equal(await row.locator('.md-proof details[open]').count(),1);
+   });
+   await shot('loaded');
+  }
+  const current=await summary.boundingBox();
+  await move(Math.round(current.y+current.height/2-mid));
+  const rect=await summary.boundingBox(),point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  assert.ok(Math.abs(point.y-mid)<1);
+  if(action==='end-revisit')await intact(picker,row,summary,point,shot);
+  await page.touchscreen.tap(point.x,point.y);
+  await row.locator('details:not([open])').waitFor();
+  await resumed(picker,row);
+  assert.equal(await page.evaluate(()=>scrollY),bg);
+  await shot('done');
+ }
  async function reading(picker,row,touch,shot){
+  if(action.startsWith('end-'))return endOfList(picker,row,shot);
+  if(action.startsWith('range-'))return ranges.test({picker,row,action,shot,release,resumed});
   if(action==='swipe-near')return nudge(picker,row,shot);
   if(action.startsWith('wheel-')||action.startsWith('swipe-'))return revisit(picker,row,touch,shot);
   const page=picker.page(),source=row.locator('.md-proof details'),summary=source.locator('summary');
