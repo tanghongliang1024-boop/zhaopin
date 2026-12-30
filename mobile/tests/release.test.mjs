@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { parse } from 'parse5';
 
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
@@ -47,6 +48,31 @@ test('the distributed package upgrades the public 4.1.37 APK and matches its dow
   assert.ok(landing.includes('V' + version + ' 外测版'));
 });
 
+// Read the HTML tree that the browser builds. Comments, text and template
+// contents are inert. Relative URLs can name the same file in different ways.
+function checkChoices(html,expected,page){
+  const scripts=[];
+  const entry=new URL(page,'https://example.invalid/zhaopin/');
+  function visit(node){
+    const attrs=Object.fromEntries((node.attrs??[]).map(a=>[a.name,a.value]));
+    if(node.tagName==='base')assert.equal(attrs.href,undefined,'unexpected base URL');
+    if(node.tagName==='script'&&attrs.src){
+      const src=new URL(attrs.src,entry);
+      if(decodeURIComponent(src.pathname).endsWith('/choices.js')){
+        assert.equal(node.namespaceURI,'http://www.w3.org/1999/xhtml');
+        assert.equal(attrs.type,undefined,'choices must be a classic script');
+        assert.equal(attrs.nomodule,undefined,'choices must run in a modern browser');
+        assert.equal(attrs.async,undefined,'preserve script order');
+        assert.equal('defer' in attrs,page==='index.html','keep the entry loading strategy');
+        scripts.push(src.href);
+      }
+    }
+    for(const child of node.childNodes??[])visit(child);
+  }
+  visit(parse(html));
+  assert.deepEqual(scripts,[new URL(expected,entry).href],page+' must load the current choices bundle once');
+}
+
 test('both entries refresh the exam dialog script and style and keep the reviewed bundles', async () => {
   const index=await read('index.html');
   assert.equal(await read('dist/index.html'),index);
@@ -57,8 +83,15 @@ test('both entries refresh the exam dialog script and style and keep the reviewe
   for(const page of ['index.html','graduate.html']){
     const html=await read(page);
     assert.equal(await read('dist/'+page),html);
-    const scripts=[...html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["'](?:\.\/)?(choices\.js(?:[?#][^"']*)?)["']/gi)];
-    assert.deepEqual(scripts.map(m=>m[1]),[expectedChoices],page+' must use the current choices bundle');
+    checkChoices(html,expectedChoices,page);
+    const start=page==='index.html'?'<script defer':'<script';
+    const element=start+' src="./'+expectedChoices+'"></script>';
+    const inert=['<!--'+element+'-->','<template>'+element+'</template>','<textarea>'+element+'</textarea>'];
+    const repeated=['./choices.js','././choices.js?v=429','old/../choices.js','%63hoices.js','choic&#101;s.js']
+      .map(src=>element+start+' src='+src+'></script>');
+    for(const invalid of [...inert,...repeated]){
+      assert.throws(()=>checkChoices(invalid,expectedChoices,page),{code:'ERR_ASSERTION'});
+    }
   }
   for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css','438'],
     ['admissions.js','438'],['admissions.css',await tag('admissions.css')]]){
