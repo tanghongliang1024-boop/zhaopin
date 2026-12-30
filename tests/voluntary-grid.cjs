@@ -14,28 +14,31 @@ module.exports=async function checkColumns(page,table,shot){
   assert.equal(await fee(groups.nth(1).locator('tr').nth(1)).innerText(),'4500');
   assert.equal(await fee(groups.nth(0).locator('tr').nth(1)).innerText(),'—');
   const dimensions=await table.evaluate(grid=>{
-    const clipped=[],values=[];
+    const clipped=[],invisible=[],values=[];
     for(const cell of grid.querySelectorAll('th,td')){
       const box=cell.getBoundingClientRect();
       const it=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
       for(let node=it.nextNode();node;node=it.nextNode()){
         const range=new Range();range.selectNodeContents(node);
-        for(const r of range.getClientRects()){
+        const parent=node.parentElement;
+        const visible=parent.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+        const context=parent.classList.contains('vs-year-major');
+        const rects=Array.from(range.getClientRects());
+        if(!context&&node.data.trim()&&(!visible||!rects.some(r=>r.height>0&&r.width>0)))invisible.push(node.data);
+        for(const r of rects){
           if(r.left<box.left-1||r.right>box.right+1||r.top<box.top-1||r.bottom>box.bottom+1)clipped.push(node.data);
         }
         for(const m of node.data.matchAll(/\d{4,}/g)){
           range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
           const rects=Array.from(range.getClientRects());
-          const parent=node.parentElement;
           values.push({number:m[0],lineCount:new Set(rects.map(r=>Math.round(r.top))).size,
-            width:rects.reduce((n,r)=>n+r.width,0),context:parent.classList.contains('vs-year-major'),
-            visible:parent.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})});
+            width:rects.reduce((n,r)=>n+r.width,0),context,visible});
         }
       }
     }
     const price=grid.tBodies[0].rows[0].querySelector('td:nth-last-child(4)');
     const txt=new Range();txt.selectNodeContents(price);
-    return {clipped,values,lines:new Set(Array.from(txt.getClientRects(),r=>Math.round(r.top))).size,
+    return {clipped,invisible,values,lines:new Set(Array.from(txt.getClientRects(),r=>Math.round(r.top))).size,
       priceWidth:price.getBoundingClientRect().width,scroll:grid.parentElement.scrollWidth-grid.parentElement.clientWidth};
   });
   const captions=dimensions.values.filter(v=>v.context),normal=dimensions.values.filter(v=>!v.context);
@@ -48,6 +51,7 @@ module.exports=async function checkColumns(page,table,shot){
   assert.deepEqual(brokenNumbers(normal),[],'学费、年份和位次数字不可隐藏或拆行');
   if(dimensions.scroll)assert.deepEqual(brokenNumbers(captions),[],'横滑时年份不得隐藏或拆行');
   else assert.deepEqual(captions.filter(v=>v.lineCount||v.width||v.visible),[],'宽屏沿用表头，行内不能重复年份');
+  assert.deepEqual(dimensions.invisible,[],'非空表头及字段必须可读');
   assert.deepEqual(dimensions.clipped,[],'金额、说明和完整分年数据必须留在各自单元格内');
   assert.ok(dimensions.lines>=2&&dimensions.lines<=5,'分段费用说明应横排并自然换行 '+dimensions.lines);
   const broken=await table.evaluate(grid=>{
@@ -72,6 +76,9 @@ module.exports=async function checkColumns(page,table,shot){
   const hint=page.getByText('左右滑动表格，查看学费和各年专业数据。',{exact:true});
   assert.equal(await hint.isVisible(),dimensions.scroll>0,'有横向内容时应显示滑动提示');
   assert.deepEqual(broken,[],'表头应按词折行，位次和分差要保留单位');
+  assert.equal(await hint.count(),1);
+  assert.equal(await hint.evaluate(el=>el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})),
+    dimensions.scroll>0,'横滑提示必须实际可见');
   const {width}=page.viewportSize();
   const available=await region.evaluate(el=>el.clientWidth);
   assert.equal(dimensions.scroll,Math.max(0,1130-available),'表格以实际可用宽度判断横滑');
