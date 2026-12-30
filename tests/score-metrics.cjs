@@ -160,6 +160,22 @@ async function run(browser,width,height,patch={},scenario='standard'){
      };
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
+   if(scenario==='subject-note'){
+     await ui431.priority(page,'专业');
+     await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
+     await search('1108 104');
+     const more=btn(page,'显示更多');
+     await more.waitFor();
+     assert.equal(await cards.count(),6);await more.tap();
+     assert.equal(await cards.count(),9);
+     const major=cards.filter({hasText:'北京理工大学'}).filter({hasText:'理科试验班（理学与材料菁英班）'});
+     assert.equal(await major.getAttribute('data-plan'),'univ-4111010007-2026-18-10');
+     await readRequirement(major,'首选物理，再选化学','物理,化学(2门科目考生均须选考方可报考)',true,async()=>{
+       assert.equal((await major.locator('details[open] p').nth(2).innerText()).length,421);
+       await shot('long-text');
+     },true);
+     return;
+   }
    if(scenario==='subject-edge'){
      await search('绥化学院');
      const school=cards.filter({hasText:'绥化学院'});
@@ -756,6 +772,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
  const failed=[];
  try{
   for(const [width,height,patch,scenario] of [
+    [320,568,{},'subject-note'],[375,551,{},'subject-note'],[640,360,{},'subject-note'],
     [320,568,{},'subject-edge'],[375,812,{},'subject-edge'],[640,360,{},'subject-edge'],
     [375,812,{subjects:['历史','化学','生物'],rank:''},'hn-history'],
     [1280,820,{subjects:['历史','思想政治','地理'],rank:''},'hn-history'],
