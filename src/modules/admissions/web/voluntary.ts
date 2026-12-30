@@ -451,14 +451,17 @@ export function mount(host:HTMLElement,o:SheetOptions){
       let delta=host.getBoundingClientRect().top-edge;
       const first=body.querySelector('.vs-main .vs-row[data-index="1"] .vs-expand');
       if(first){
-        const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom);
+        const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
         delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
-        const cut=edge+delta;
-        const clipped=[switcher,actions,heading].map(el=>el.getBoundingClientRect())
-          .find(rect=>rect.top<cut-0.5&&rect.bottom>cut+0.5);
-        if(clipped)delta=clipped.bottom-edge;
       }
       view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+      if(first){
+        // Check the final position. Fractional text heights can put a control one pixel under the tabs.
+        const cut=tabs.getBoundingClientRect().bottom;
+        const clipped=[switcher,actions,heading].map(el=>el.getBoundingClientRect())
+          .find(rect=>rect.top<cut-0.5&&rect.bottom>cut+0.5);
+        if(clipped)view.scrollBy({top:Math.ceil(clipped.bottom-cut),behavior:'instant'});
+      }
       // Keep the established reverse keyboard path from row actions in short landscape views.
       if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
         ?.scrollIntoView({block:'nearest',behavior:'instant'});

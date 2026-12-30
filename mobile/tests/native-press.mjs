@@ -35,6 +35,25 @@ export function verifyNativePress(report){
       [name,'BUTTON',picker?'md-add':'',name==='touchstart'?null:'touch',true]);
     assert.deepEqual(after.events.map(event=>event.slice(0,5)),expected);
   }
+  // The second press must use the original point after the picker has closed.
+  const pairs=report.split(/\r?\n/).flatMap(line=>{
+    const m=/gaojiuCheckpoint=same coordinates: (.*)$/.exec(line);
+    return m?[JSON.parse(m[1])]:[];
+  });
+  assert.equal(pairs.length,1,'one same-coordinate checkpoint');
+  const [pair]=pairs;
+  assert.deepEqual(pair.map(e=>e.label),['save','graduate']);
+  const [first,second]=pair;
+  assert.deepEqual([first.x,first.y],[second.x,second.y]);
+  assert.ok(Number.isFinite(first.x)&&Number.isFinite(first.y)&&first.x>=0&&first.x<width&&first.y>=0&&first.y<height);
+  for(const click of pair){
+    assert.equal(click.trusted,true);
+    assert.ok(Array.isArray(click.down));
+    assert.deepEqual(click.down.slice(2),['touch',true]);
+    assert.ok(Number.isFinite(click.down[0])&&Number.isFinite(click.event)&&click.down[0]<=click.event);
+  }
+  assert.ok(second.down[0]>first.event,'two separate native presses');
+  assert.equal(second.prevented,true);
   return width;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

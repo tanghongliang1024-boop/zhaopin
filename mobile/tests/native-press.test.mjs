@@ -17,8 +17,14 @@ function fixture(width){
     return [['before release',press],['after release',after]];
   });
 }
-function log(rows){
-  return rows.map(([label,d])=>'INSTRUMENTATION_STATUS: gaojiuCheckpoint='+label+' '+JSON.stringify(d)).join('\r\n');
+function sameCoordinates(){
+  return [
+    {label:'save',down:[125,130,'touch',true],event:135,x:237,y:562,trusted:true,prevented:false},
+    {label:'graduate',down:[620,622,'touch',true],event:630,x:237,y:562,trusted:true,prevented:true}
+  ];
+}
+function log(rows,pairs=[sameCoordinates()]){
+  return [...pairs.map(pair=>['same coordinates:',pair]),...rows].map(([label,d])=>'INSTRUMENTATION_STATUS: gaojiuCheckpoint='+label+' '+JSON.stringify(d)).join('\r\n');
 }
 for(const width of [320,375]){
   test('checks two complete native gestures at width '+width,()=>{
@@ -54,6 +60,27 @@ for(const [name,change] of [
     const rows=fixture(320);
     change(rows);
     assert.throws(()=>verifyNativePress(log(rows)),assert.AssertionError);
+  });
+}
+
+for(const [name,change] of [
+  ['missing pair',pairs=>pairs.pop()],
+  ['duplicate pair',pairs=>pairs.push(sameCoordinates())],
+  ['late add click before save',([r])=>r.unshift({label:'BUTTON',event:120,x:160,y:383})],
+  ['wrong first click',([[a]])=>{a.label='BUTTON'}],
+  ['orphan click',([[a]])=>{delete a.down}],
+  ['untrusted save touch',([[a]])=>{a.down[3]=false}],
+  ['mouse instead of repeated touch',([[,b]])=>{b.down[2]='mouse'}],
+  ['reused down',([[a,b]])=>{b.down=a.down}],
+  ['wrong second target',([[,b]])=>{b.label='save'}],
+  ['different coordinate',([[,b]])=>{b.x--}],
+  ['untrusted second click',([[,b]])=>{b.trusted=false}],
+  ['not prevented',([[,b]])=>{b.prevented=false}]
+]){
+  test('rejects same-position trace with '+name,()=>{
+    const pairs=[sameCoordinates()];
+    change(pairs);
+    assert.throws(()=>verifyNativePress(log(fixture(320),pairs)),assert.AssertionError);
   });
 }
 

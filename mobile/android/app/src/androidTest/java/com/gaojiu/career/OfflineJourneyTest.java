@@ -454,24 +454,34 @@ public class OfflineJourneyTest {
             + "&&rows[2]==='24年招生5人最低分653分最低位次1958名比我位次靠前16918名等效分658分等效分差高58分'})()");
         checkpoint("WHU majors: 213 pharmacy no cutoff, 107 law actual 647/2614 and 653/1958 to 653 and 658");
         click(screen, ".md-add");
+        String picked = "document.querySelectorAll('.md-add[aria-pressed=true]').length===1"
+                + " && document.querySelector('.md-save')?.disabled===false";
+        awaitPage(screen, picked);
         click(screen, ".md-reset");
         awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
         click(screen, ".md-tab[data-group=\"213\"]");
+        awaitPage(screen, "document.querySelector('.md-tab[data-group=\"213\"][aria-selected=true]')"
+                + " && document.querySelectorAll('.md-add').length===1 && document.querySelector('.md-save').disabled");
         click(screen, ".md-add");
+        // Native ACTION_UP can return before WebView emits the preceding click.
+        // Arm the two-tap probe only after the exact new selection is reflected.
+        awaitPage(screen, picked + " && document.querySelector('.md-add[aria-pressed=true]')"
+                + "?.closest('.md-card')?.innerText.includes('药学(中外合作办学)')");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "window.repeatTap=[];window.addEventListener('pointerdown',function down(e){"
-            + "window.press=[Math.round(e.timeStamp),Math.round(performance.now()),e.pointerType];"
+            "window.repeatTap=[];window.press=undefined;window.addEventListener('pointerdown',function down(e){"
+            + "window.press=[Math.round(e.timeStamp),Math.round(performance.now()),e.pointerType,e.isTrusted];"
             + "if(window.repeatTap.length)window.removeEventListener('pointerdown',down,true);},true);"
             + "window.addEventListener('click',function tap(e){"
             + "const a=e.target.closest('a'); const label=e.target.closest('.md-save')?'save':"
             + "a?.pathname.endsWith('/graduate.html')?'graduate':e.target.tagName;"
-            + "const result={label,down:window.press,event:Math.round(e.timeStamp),"
+            + "const result={label,down:window.press,trusted:e.isTrusted,event:Math.round(e.timeStamp),"
             + "now:Math.round(performance.now()),detail:e.detail,x:e.clientX,y:e.clientY};"
             + "window.repeatTap.push(result);"
             + "const record=()=>sessionStorage.setItem('tapTrace',JSON.stringify(window.repeatTap));record();"
             + "if(window.repeatTap.length===2)window.removeEventListener('click',tap,true);"
             + "requestAnimationFrame(()=>{result.prevented=e.defaultPrevented;"
             + "result.frame=Math.round(performance.now());record();});},true)",null));
+        awaitPage(screen, "window.repeatTap?.length===0 && window.press===undefined");
         float[] savePoint = centerOf(screen, ".md-save");
         touch(savePoint);
         // Reuse the original coordinates after the dialog closes. A locator
