@@ -35,8 +35,8 @@ function screenHeight(width,test){
  return test==='lateHistoryLate'||continuedHistory.includes(test.slice(4))?360:640;
 }
 async function run(browser,width,test,fn){
- const hasTouch=test==='lateHistorySourceTouch'||test==='lateHistoryGroupTap'||(test==='lateHistorySourceDisplaced'&&width===320)||width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test);
- const ctx=await browser.newContext({hasTouch,viewport:{width,height:screenHeight(width,test)},serviceWorkers:'block',reducedMotion:'reduce'});
+ const hasTouch=(test.startsWith('explain')&&!['explainPointer','explainKeys','explainDrag','explainHoverSwap','explainPopupScroll','explainMajorKeys','explainSpecialKeys','explainShort','explainNoteWheel','explainPage','explainReadKeys','explainOuterKeys','explainApproach'].includes(test))||test==='lateHistorySourceTouch'||test==='lateHistoryGroupTap'||(test==='lateHistorySourceDisplaced'&&width===320)||width!==1280&&['choose','savedLate','savedOrder','savedTable'].includes(test);
+ const ctx=await browser.newContext({hasTouch,isMobile:test.startsWith('explain')&&hasTouch&&width<600,viewport:{width,height:screenHeight(width,test)},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(site?50000:4800);
  page.on('pageerror',e=>errors.push(e.message));
@@ -479,6 +479,7 @@ async function savedHistory({page,host,field,visit,mode,find,shot,picker},intent
  if(['stay','tab','tabReturn'].includes(intent))await has(page.locator('.vs-sheet'),/武汉大学.*107/);
 }
 const cases={
+ ...require('./score-help.cjs'),
  ...retries,
  async savedTable({page,host,field,visit,mode,find,picker,shot}){
   // Match the retained grid view in OfflineJourneyTest. Native CSV export runs only on Android.

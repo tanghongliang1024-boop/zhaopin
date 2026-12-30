@@ -297,11 +297,22 @@ async function spanCards({picker,row,shot,release,resumed,action}){
  await openSource(row.locator('.md-proof summary'));
  const start=row.locator('.md-proof details p').nth(2),end=last.locator('.rec-subject-original');
  const frame=await pane.boundingBox();
- await start.evaluate(n=>{
-  const p=n.closest('.md-body'),word=new Range(),i=n.textContent.indexOf('00700');
-  word.setStart(n.firstChild,i+2);word.setEnd(n.firstChild,i+3);
-  p.scrollBy({top:word.getBoundingClientRect().top-p.getBoundingClientRect().top-32,behavior:'instant'});
- });
+ // Center both endpoints. A drag within a few pixels of either edge
+ // invokes Chromium's native autoscroll before the real mouseup.
+ const scrolled=await start.evaluate((n,end)=>{
+  function center(p,text,index){
+   const node=p.firstChild,i=node.textContent.indexOf(text);
+   if(i<0)throw Error('missing selection endpoint '+text);
+   const word=new Range();
+   word.setStart(node,i+index);word.setEnd(node,i+index+1);
+   const r=word.getBoundingClientRect();
+   return r.top+r.height/2;
+  }
+  const panel=n.closest('.md-body'),frame=panel.getBoundingClientRect();
+  const middle=(center(n,'00700',2)+center(end,'物理',0))/2;
+  panel.scrollBy({top:middle-frame.top-frame.height/2,behavior:'instant'});
+  return panel.scrollTop;
+ },await end.elementHandle());
  const left=await letter(start,'00700',2),right=await letter(end,'物理');
  const backwards=action.endsWith('prev'),[a,z]=backwards?[right,left]:[left,right];
  if(action.includes('-shift-')){
@@ -314,6 +325,7 @@ async function spanCards({picker,row,shot,release,resumed,action}){
   await mouse.move(z.x,z.y,{steps:10});
   await mouse.up();
  }
+ assert.equal(await pane.evaluate(n=>n.scrollTop),scrolled,'拖选不得触发浏览器边缘自动滚动');
  const selected=await pane.evaluateHandle(n=>{
   const s=getSelection();
   return {a:s.anchorNode,z:s.focusNode,x:s.anchorOffset,y:s.focusOffset,
