@@ -317,6 +317,24 @@ export function mount(host:HTMLElement,o:SheetOptions){
     const staged=d.warning.match(/前\s*(\d+)\s*年[^。]*[，,](第.*?收费)/);
     return staged?d.extra.fee+'（前'+staged[1]+'年，'+staged[2]+'）':d.extra.fee;
   }
+  // Reserve the six metric columns, including a long rank difference.
+  // CSS draws the width samples only in an inaccessible, hidden grid.
+  // There is no score text to copy, index or read before the query succeeds.
+  function historyMask(notes:string[]){
+    const space=el('div','vs-year-mask');
+    space.setAttribute('aria-hidden','true');
+    for(const [label,value] of [
+      ['00文文文','0000文'],['文文文','000文'],['文文文文','000000文'],
+      ['文文文文','文文000000文'],['文文文','000文'],['文文文文','文000.0文']
+    ] as const){
+      const cell=el('span');
+      cell.dataset.label=label;cell.dataset.value=value;space.append(cell);
+    }
+    for(const note of notes){
+      const mask=el('small');mask.dataset.mask=note;space.append(mask);
+    }
+    return space;
+  }
   function majorRow(g:Unit,index:number){
     const row=el('div','vs-major'),entry=g.items[index];
     row.append(el('span','vs-major-index','专业'+(index+1)));
@@ -339,7 +357,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
         const p=d.item.plan;
         history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){
-          const line=el('div','vs-past',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year);
+          const slot=el('div','vs-past');
+          const line=el('div','vs-past-result',year+' 年暂无可核资料');
+          slot.append(historyMask(catalog?.historyNotes(p,year)??[]));
+          slot.append(line);history.append(slot);fillHistory(line,d,year);
         }
         info.append(history);
       }

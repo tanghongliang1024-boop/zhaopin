@@ -305,7 +305,9 @@ html:has(dialog.md-picker[open]){overflow:hidden}
 .ad-recommend .md-picker [data-tier=高风险]{--t:#d24e37;--soft:#ffefea}
 .ad-recommend .md-picker [data-tier=稳]{--t:#2c7acc;--soft:#e7f3ff}
 .ad-recommend .md-picker [data-tier=保]{--t:#15966f;--soft:#e2f6ef}
-.md-body{background:#f5f6f8;padding:10px var(--pad) 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c7cdd4 transparent}
+/* The picker already preserves the active card. Do not let the browser
+   follow the bottom status message after the last disclosure collapses. */
+.md-body{overflow-anchor:none;background:#f5f6f8;padding:10px var(--pad) 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c7cdd4 transparent}
 .md-body:focus-visible{outline-offset:-3px}
 .md-notice,.md-history{color:var(--muted);font-size:12px;line-height:1.55}
 .md-notice{padding-bottom:8px}

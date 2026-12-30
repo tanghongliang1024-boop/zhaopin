@@ -14,7 +14,7 @@ import {recommendationToolbar} from './recommendation-toolbar.ts';
 import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {schoolLines} from '../adapters/school-lines.ts';
 import {majorHelpKeys,scoreHelp} from './score-help.ts';
-import {majorHistoryScope,trendYear} from './score-row.ts';
+import {majorHistoryScope,rankWarning,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
 import {indexMajorYears,scoreYear,type ScoreYear} from '../domain/score-metrics.ts';
@@ -37,6 +37,7 @@ export type SheetCatalog={
   lookup:(entry:Entry)=>{item:Matched;current:ScoreYear;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
     warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:HistoryQueries<Packet>;
+  historyNotes:(plan:Fact,year:number)=>string[];
   reading:(plan:Fact,year:number,rows:Fact[])=>ReturnType<typeof majorYear>;
 };
 type Interrupted={scope:string[];selection:PendingSelection;fromList:boolean;version:string};
@@ -217,7 +218,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         space.append(slot);
         const note=comparisonSpace(plan,y);
         if(note&&size!=='compact')space.dataset.comparison=note;
-        if(size==='warning')space.dataset.warning='0000 年位次与适用的分段口径不符，暂停换算。';
+        if(size==='warning')space.dataset.warning=rankWarning('0000');
       }
       historyControl(history,y,slot,(data,active)=>{
         const line=render(data.records)??(plan||active?node('small',y+' 年暂无对应专业记录','rec-no-score rec-year-empty'):null);
@@ -1183,7 +1184,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const subjects=subjectSummary(item.plan.groupCode?full.map(row=>row.plan):[item.plan]);
         return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),...subjects,full,
           warning:[extra.notice||admissionWarning(item.plan),roundNote(item)].filter(Boolean).join(' '),sourceNote:asEntry(item).note,proof:()=>planProof(item)};
-      },history,reading});
+      },history,reading,historyNotes(plan,y){
+        const note=comparisonSpace(plan,y);
+        const masks=note?[note]:[];
+        // A rank conflict can coexist with a historical name change.
+        if(rowSize?.(plan,y)==='warning')masks.push(rankWarning('0000'));
+        return masks;
+      }});
       restoreInterrupted();
       return;
     }
