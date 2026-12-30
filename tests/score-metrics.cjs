@@ -39,7 +39,64 @@ async function subject(field,short,description){
  assert.equal(await field.getAttribute('title'),description);
  assert.equal(await field.getAttribute('aria-label'),description);
 }
-async function readRequirement(root,description,raw,touch,record,bottom=false){
+// Return from the text or first source link, then close at the original physical coordinate.
+// A second locator click could follow a moving control and mask a lost first press.
+async function closeReturned(disclosure,touch,origin,edge,record){
+ const page=disclosure.page(),summary=disclosure.locator('summary');
+ const press=async({x,y})=>touch?page.touchscreen.tap(x,y):page.mouse.click(x,y);
+ const background=await page.evaluate(()=>scrollY);
+ const point=locator=>locator.evaluate(n=>{
+   const r=n.getClientRects()[0],x=r.left+r.width/2,y=r.top+r.height/2;
+   if(!n.contains(document.elementFromPoint(x,y)))throw Error('unreachable '+n.tagName);
+   return {x,y};
+ });
+ const source=disclosure.locator('a[href]').first();
+ if(origin==='text')await press(await point(disclosure.locator('.rec-subject-original')));
+ if(!edge||origin==='link'){
+   await source.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
+   const at=await point(source);
+   if(origin==='link'){
+     // Exercise a real press without navigating to an external site.
+     const hit=await source.evaluateHandle(n=>{
+       const state={ok:false};
+       n.addEventListener('click',e=>{e.preventDefault();state.ok=e.isTrusted&&e.target===n},{once:true});
+       return state;
+     });
+     try{
+       await press(at);
+       assert.equal((await hit.jsonValue()).ok,true);
+       assert.ok(await source.evaluate(n=>n===document.activeElement));
+     }finally{await hit.dispose()}
+   }
+ }
+ const at=await summary.evaluate((n,edge)=>{
+   if(n===document.activeElement)throw Error('summary did not lose focus');
+   const panel=n.closest('.md-body'),frame=panel.getBoundingClientRect(),r=n.getBoundingClientRect();
+   const y=edge?frame.bottom-6-r.height/2:(frame.top+frame.bottom)/2;
+   panel.scrollBy({top:r.top+r.height/2-y,behavior:'instant'});
+   const box=n.getBoundingClientRect(),x=box.left+box.width/2,mid=box.top+box.height/2;
+   return {x,y:mid,hit:n.contains(document.elementFromPoint(x,mid)),error:Math.abs(y-mid)};
+ },edge);
+ assert.ok(at.hit&&at.error<1,JSON.stringify(at));
+ await record();
+ const events=await summary.evaluateHandle(n=>{
+   const seen=[];
+   for(const name of ['pointerdown','mousedown','mouseup','click']){
+     document.addEventListener(name,e=>{
+       seen.push([e.type,e.isTrusted&&n.contains(e.target),n.getBoundingClientRect().top]);
+     },{capture:true,once:true});
+   }
+   return seen;
+ });
+ try{
+   await press(at);
+   const seen=await events.jsonValue();
+   assert.deepEqual(seen.map(([name,hit])=>[name,hit]),['pointerdown','mousedown','mouseup','click'].map(name=>[name,true]),JSON.stringify(seen));
+   assert.ok(seen.every(([, ,y])=>Math.abs(y-seen[0][2])<1),JSON.stringify(seen));
+   assert.equal(await page.evaluate(()=>scrollY),background);
+ }finally{await events.dispose()}
+}
+async function readRequirement(root,description,raw,touch,record,bottom=false,close){
  const disclosure=root.locator('details').filter({has:root.page().getByText('查看计划与来源',{exact:true})});
  const link=disclosure.locator('summary');
  const toggle=()=>touch?link.tap():link.click();
@@ -86,7 +143,8 @@ async function readRequirement(root,description,raw,touch,record,bottom=false){
  }
  await record();
  const closed=await arm(false);
- await toggle();await finish(closed);
+ if(close)await close(disclosure);else await toggle();
+ await finish(closed);
  assert.equal(await disclosure.getAttribute('open'),null);
 }
 async function schoolSubjects(page,dlg,title,rows,summary,touch,record){
@@ -160,6 +218,30 @@ async function run(browser,width,height,patch={},scenario='standard'){
      };
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
+   if(scenario.startsWith('source-return')){
+     const law=scenario==='source-return-law',touch=width<760;
+     await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
+     await search(law?'4201 107':'1108 104');
+     const card=cards.filter({hasText:law?'武汉大学':'北京理工大学'});
+     await card.waitFor();
+     assert.equal(await card.count(),1);
+     const open=card.locator('.rec-expand');
+     if(touch)await open.tap();else await open.click();
+     const picker=page.getByRole('dialog',{name:'可填专业'});
+     const row=picker.locator('.md-card').filter({hasText:law?'法学':'理科试验班（理学与材料菁英班）'});
+     await row.waitFor();
+     await picker.locator('.md-history .rec-fetch').first().waitFor({state:'detached'});
+     const raw=law?'物理':'物理,化学(2门科目考生均须选考方可报考)';
+     for(const origin of law?['text']:['text','link']){
+       const edge=law||width>=760||origin==='link';
+       await readRequirement(row,law?'首选物理，再选不限':'首选物理，再选化学',raw,touch,async()=>{
+         if(!law)assert.equal((await row.locator('details[open] p').nth(2).innerText()).length,421);
+       },false,d=>closeReturned(d,touch,origin,edge,()=>shot(origin+'-before')));
+       assert.ok(await picker.isVisible());
+       await shot(origin+'-closed');
+     }
+     return;
+   }
    if(scenario==='subject-note'){
      await ui431.priority(page,'专业');
      await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
@@ -772,6 +854,9 @@ async function run(browser,width,height,patch={},scenario='standard'){
  const failed=[];
  try{
   for(const [width,height,patch,scenario] of [
+    [320,568,{},'source-return'],[375,551,{},'source-return'],[640,360,{},'source-return'],
+    [375,812,{},'source-return-tall'],[1280,820,{},'source-return'],
+    [320,568,{},'source-return-law'],[375,812,{},'source-return-law'],[640,360,{},'source-return-law'],[1280,820,{},'source-return-law'],
     [320,568,{},'subject-note'],[375,551,{},'subject-note'],[640,360,{},'subject-note'],
     [320,568,{},'subject-edge'],[375,812,{},'subject-edge'],[640,360,{},'subject-edge'],
     [375,812,{subjects:['历史','化学','生物'],rank:''},'hn-history'],

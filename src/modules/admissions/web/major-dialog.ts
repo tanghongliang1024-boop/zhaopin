@@ -359,6 +359,9 @@ export function openMajorDialog(o:Options){
   function revealCurrent(){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
+    // Focus can return between mousedown and mouseup. Leave the summary under the
+    // pointer until click. An opening disclosure is positioned by its toggle event.
+    if(pressing?.target===current&&current.matches('summary'))return;
     const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
     if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
     else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
