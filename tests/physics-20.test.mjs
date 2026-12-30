@@ -24,7 +24,7 @@ for(const province of ['湖南']){
     ['湖南第一师范学院','金融科技','物理类',kind,seats],id);
   }
   const run=(data,subjects)=>recommend({province,year:'2026',subjects,track:'新高考选科',score:'610'},data).items;
-  for(const subjects of [['物理','化学','生物'],['物理','地理','生物'],['历史','化学','生物']]){
+  for(const subjects of [['物理','化学','生物'],['物理','地理','生物'],['历史','化学','生物'],['化学','物理','生物'],['生物','化学','历史']]){
    const items=run(rows,subjects);
    for(const id of excluded.keys()){
     assert.equal(items.some(i=>i.plan.id===id),false,id+' 专项不能加入普通计划');
@@ -34,7 +34,7 @@ for(const province of ['湖南']){
     const hits=items.filter(i=>i.plan.id===id);
     assert.equal(major,title);
     assert.ok(ref.includes('2025-plan'));
-    const ok=subjects[0]==='物理'&&(subject==='首选物理，再选不限'||subjects.includes('化学'));
+    const ok=subjects.includes('物理')&&(subject==='首选物理，再选不限'||subjects.includes('化学'));
     assert.equal(hits.length,Number(ok),id);
     if(!ok)continue;
     const {plan,line,delta,kind}=hits[0];

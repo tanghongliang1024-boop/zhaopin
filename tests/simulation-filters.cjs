@@ -620,8 +620,9 @@ const cases={
   await p.getByRole('searchbox').fill('法学');await tick(p,'法学');await accept(p);
   const list=host.locator('.rf-remove');assert.equal(await list.count(),2);
   const text=await list.allInnerTexts();assert.deepEqual(text,['学科门类 法学','具体专业 法学']);
-  await has(total,/7 条计划/);await shot('distinct');await click(host,'移除 具体专业 法学');
-  await has(total,/18 条计划/);assert.equal(await list.count(),1);
+  // 湘南学院新增法学和社会工作，只有法学符合具体专业筛选。
+  await has(total,/共 8 所院校 · 1 个专业 · 8 条计划/);await shot('distinct');await click(host,'移除 具体专业 法学');
+  await has(total,/· 20 条计划/);assert.equal(await list.count(),1);
   await click(host,'重置');await select(host,'排序').selectOption('招生人数从高到低');
   const visible=host.locator('.rf-rank-status');await has(visible,/整组招生人数从高到低/);
   assert.ok(await visible.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
@@ -708,14 +709,16 @@ const cases={
   };
   const found=await plans(),broad=['scut-hn-26-023','scut-hn-26-024','scut-hn-26-047'];
   // 2026 湖南物理普通计划，绥化学院 3 人、哈理工 2 人、黑龙江科技大学 3 人。
-  const added=['univ-4123010236-2026-18-8','univ-4123010214-2026-18-10','univ-4123010219-2026-18-20'];
-  assert.equal(found.length,50);
-  assert.equal(new Set(found).size,50);
+  // 大连工业大学艺术与信息工程学院 2 人、湘南学院 71 人、广西民族大学 3 人。
+  const added=['univ-4123010236-2026-18-8','univ-4123010214-2026-18-10','univ-4123010219-2026-18-20',
+    'invschool-a93fcf715f091ab6-8','invschool-eab2e28847fa3bca-26','invschool-4a3bbb627fc4f03c-14'];
+  assert.equal(found.length,53);
+  assert.equal(new Set(found).size,53);
   for(const id of [...broad,...added])assert.ok(found.includes(id),id);
   assert.ok(!found.includes('univ-4123010214-2026-18-26'),'不混入哈理工 S5 双学士项目');
   const p=await open('就业');await role(p,'tab','职业库').click();await p.getByRole('searchbox').fill('软件');
   await tick(p,'软件开发');await role(p,'tab','行业方向').click();await tick(p,'软件和信息技术服务业');await shot('occupations');await accept(p);
-  await has(total,/47 条计划/);assert.deepEqual(await plans(),found.filter(id=>!broad.includes(id)));
+  await has(total,/50 条计划/);assert.deepEqual(await plans(),found.filter(id=>!broad.includes(id)));
   await q('临床医学');assert.equal(await cards.count(),0);
   const panel=await open('就业');await click(panel,'清空已选');await accept(panel);assert.ok(await cards.count());
  },
