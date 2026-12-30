@@ -108,11 +108,18 @@
 dialog.exam-dialog{box-sizing:border-box;width:min(680px,96vw);max-width:none;max-height:94dvh;border:0;border-radius:10px;padding:0;color:#292723;background:linear-gradient(#fff5ed,#fff 45%);box-shadow:0 16px 60px #23140030;margin:auto;overscroll-behavior:contain}
 .exam-dialog::backdrop{background:#17100b78}
 body:has(.exam-dialog[open]){overflow:hidden}
-#ad-profile-form.exam-info{display:grid;gap:18px;padding:22px 24px 24px;font-size:16px}
+#ad-profile-form.exam-info{
+  box-sizing:border-box;display:flex;flex-direction:column;max-height:94dvh;min-height:0;
+  gap:18px;padding:22px 24px 24px;font-size:16px;
+}
 .exam-info header,.exam-info footer,.ei-number{display:flex;align-items:center;gap:12px}
 .exam-info header{justify-content:space-between}
 .exam-info h2{font-size:18px;font-weight:500;margin:0}
-.exam-info button[data-exam-close]{background:none;color:#777;border:0;font-size:22px;padding:0 4px}
+.exam-info button[data-exam-close]{
+  display:grid;place-items:center;min-width:36px;min-height:36px;line-height:1;border-radius:8px;cursor:pointer;
+  background:none;color:#777;border:0;font-size:22px;padding:0 4px;
+}
+.exam-info button[data-exam-close]:focus-visible{outline:2px solid #d95709;outline-offset:1px}
 .ei-pair,.ei-chips,.exam-info .ad-subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 .ei-row{display:grid;align-items:center;grid-template-columns:92px minmax(0,1fr);gap:10px}
 .ei-chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -138,7 +145,7 @@ body:has(.exam-dialog[open]){overflow:hidden}
 .ei-more summary{cursor:pointer}
 .exam-info footer{justify-content:flex-end}
 .exam-info footer button{width:35%;background:#fff9f2;border:1px solid #ff7917;border-radius:8px;color:#dc5800;min-height:52px;font-size:16px;cursor:pointer}
-.exam-info footer .exam-start{background:linear-gradient(100deg,#ff9b46,#ff6700);color:white;padding:4px}
+.exam-info footer .exam-start{background:linear-gradient(100deg,#ff9b46,#ff6700);color:white;padding:4px;border-radius:8px}
 .exam-info footer .ei-save{background:none;border:0;font-size:13px;width:auto;color:#705442}
 .exam-info footer small{display:block;font-size:12px}
 .exam-picks article{background:#fff5e9;padding:10px;margin:5px 0}
@@ -154,7 +161,8 @@ body:has(.exam-dialog[open]){overflow:hidden}
 .exam-info .exam-range,.exam-info .exam-batch,.exam-info .ad-subject-hint,.exam-info .ei-more,.ei-error{margin-left:0}
 .exam-info footer{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .exam-info footer button{width:100%;font-size:14px}
-.exam-info footer .ei-save{grid-column:1/-1;min-height:24px}
+.exam-info footer .ei-save{grid-column:1/-1;min-height:36px}
+.exam-info footer .ei-custom[hidden]+.exam-start{grid-column:1/-1}
 }
 @media(max-width:310px){.ei-location-grade{grid-template-columns:minmax(0,1fr)}}
 .exam-info .ei-types input{width:1px;height:1px}
@@ -166,6 +174,48 @@ body:has(.exam-dialog[open]){overflow:hidden}
 .exam-info .ei-number input:focus-visible+span{outline:none}
 .exam-info .ei-number input:disabled+span{background:none}
 @media(max-width:650px){.exam-info .ei-chips span{font-size:14px;letter-spacing:0}}
+
+/* Keep the buttons outside the scrollable fields. Overlaying them on the
+   form would hide the focused select or the score immediately above them. */
+.exam-info header,.exam-info .ei-actions{flex:none;min-width:0}
+.exam-info .ei-actions{border-top:1px solid #f2e5dd}
+.exam-info .ei-fields{
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:inherit;
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  margin:-5px -10px;padding:5px 10px;scroll-padding-block:8px;
+}
+.exam-info .ei-actions .ei-error:not(:empty){
+  margin:0 0 6px;max-height:18dvh;overflow:auto;overflow-wrap:anywhere;
+}
+@media(max-height:740px){
+  #ad-profile-form.exam-info{padding:10px 14px 12px;gap:10px}
+  .exam-info .ad-subjects{gap:10px}
+  .exam-info .ei-types span{height:44px}
+  .exam-info .ei-types span:after{font-size:22px;line-height:1}
+  .exam-info .ei-fields{margin-inline:-12px;padding-inline:12px}
+  .exam-info .exam-batch,.exam-info .ad-subject-hint,.exam-info .ei-more{margin-top:-6px}
+}
+@media(min-width:500px) and (max-width:650px) and (max-height:480px){
+  .exam-info footer{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .exam-info footer .ei-save{grid-column:auto}
+  .exam-info footer:has(.ei-custom[hidden]) .ei-save{grid-column:1/-1}
+}
+.exam-info[data-stale] .ei-actions .ei-error{
+  max-height:none;overflow:visible;
+}
+.exam-info[data-stale] footer button:disabled{
+  cursor:not-allowed;color:#68635e;border-color:#dcd8d4;background:#f3f1ef;
+}
+@media(max-height:430px){
+  .exam-info[data-stale] footer{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .exam-info[data-stale] footer button:disabled{min-height:36px;padding:0 2px;font-size:13px}
+  .exam-info[data-stale] footer small{display:none}
+  .exam-info[data-stale] footer .ei-save{grid-column:auto}
+}
+@media(max-height:300px){
+  #ad-profile-form.exam-info{max-height:none}
+  .exam-info .ei-fields,.exam-info .ei-actions .ei-error:not(:empty){max-height:none;overflow:visible}
+}
 
 /* 模拟填报 · 查询和志愿诊断 */
 .ad-recommend .rec-popup{box-sizing:border-box;margin:auto;border:0;border-radius:14px;padding:22px;width:min(540px,94vw);max-height:85dvh;overscroll-behavior:contain;background:linear-gradient(#fff6ed,#fff 140px);color:#172d47;box-shadow:0 20px 60px #27314040}

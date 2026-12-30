@@ -152,7 +152,9 @@ async function run(browser,[width,height,start]){
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
-  try{for(const layout of layouts)try{await run(browser,layout)}catch(error){failed.push(error)}}
-  finally{await browser.close()}
+  try{
+    for(const layout of layouts)try{await run(browser,layout)}catch(error){failed.push(error)}
+    await require('./exam-actions.cjs')(browser,{site,evidence});
+  }finally{await browser.close()}
   if(failed.length)throw new AggregateError(failed,'所属年级 '+failed.length+' 个浏览器场景未通过');
 })().catch(err=>{console.error(err);process.exitCode=1});

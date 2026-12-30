@@ -325,12 +325,26 @@ public class OfflineJourneyTest {
         String referenceRank = "document.querySelector('#ad-profile-form [name=rank]')?.value==='18876' && "
             + "/2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)";
         awaitPage(screen, referenceRank);
-        click(screen, "#ad-profile-form .ei-save");
+        String examActions = "(()=>{const d=document.querySelector('dialog.exam-dialog[open]');"
+            + "if(!d||d.scrollTop!==0)return false;"
+            + "const clip=d.getBoundingClientRect();"
+            + "const buttons=['[data-exam-close]','.ei-save','.ei-custom','.exam-start'];"
+            + "return buttons.every(selector=>{"
+            + "const n=d.querySelector(selector);if(!n||n.disabled||n.hidden)return false;"
+            + "const r=n.getBoundingClientRect();"
+            + "return r.width>=36&&r.height>=36&&r.left>=Math.max(0,clip.left)"
+            + "&&r.right<=Math.min(innerWidth,clip.right)&&r.top>=Math.max(0,clip.top)"
+            + "&&r.bottom<=Math.min(innerHeight,clip.bottom)"
+            + "&&[5,r.height/2,r.height-5].every(y=>n.contains(document.elementFromPoint(r.x+r.width/2,r.y+y)));"
+            + "});})()";
+        awaitPage(screen, examActions);
+        touch(centerOf(screen, "#ad-profile-form .ei-save", false));
         awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().year==='2029'"
             + " && document.querySelector('.ad-profile')?.innerText.includes('2029 年高考')");
         awaitPage(screen, "document.querySelector('.ad-profile')?.innerText.includes('2026 年参考位次 18876 名')"
             + " && document.querySelector('.ad-recommend .rec-score')?.innerText.includes('2026 年参考同分位次 18384–18876')"
             + " && !document.querySelector('.rec-card') && GaojiuAdmissions.getProfile().rank===''");
+        checkpoint("exam actions: all four targets in view, native save without scrolling");
         checkpoint("2029 plan preview: shared 2026 reference interval 18384-18876, stored rank still empty");
         click(screen, ".ad-profile a");
         awaitPage(screen, field + "?.selectedOptions[0]?.label==='高一2029年高考' && " + field + ".value==='2029'");
@@ -359,9 +373,14 @@ public class OfflineJourneyTest {
         awaitPage(screen, rank + "?.value==='45' && " + rank + ".dataset.manual==='yes'"
             + " && /2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)");
         checkpoint("manual rank: real tap and native typing replaced 18876 with 45 through save and reopen");
+        awaitPage(screen, examActions);
+        touch(centerOf(screen, "#ad-profile-form .exam-start", false));
+        awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelector('#ad-create-plan')"
+            + " && !document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().rank==='45'"
+            + " && GaojiuAdmissions.getProfile().manualRank===true");
+        checkpoint("exam actions: native simulate after reopening manual rank, no automatic scrolling");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));
-        awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");
+            "Date.now=window.beforeGradeClock; delete window.beforeGradeClock", null));
     }
 
     private void exerciseFilters(ActivityScenario<MainActivity> screen) throws Exception {

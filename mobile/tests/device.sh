@@ -32,6 +32,8 @@ run_offline_suite() {
     grep -Fq 'OK (4 tests)' "$report"
     node mobile/tests/launch-state.mjs "$report"
     node mobile/tests/native-press.mjs "$report"
+    grep -Fq 'exam actions: all four targets in view, native save without scrolling' "$report"
+    grep -Fq 'exam actions: native simulate after reopening manual rank, no automatic scrolling' "$report"
     grep -Fq 'manual rank: real tap and native typing replaced 18876 with 45 through save and reopen' "$report"
     grep -Fq 'show more: real tap revealed WHU 107 law after delayed records' "$report"
     grep -Fq 'subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker' "$report"
