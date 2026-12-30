@@ -19,6 +19,7 @@ type Options={
   restoreFocus?:()=>void;
   host:HTMLElement;trigger:HTMLButtonElement;groups:MajorGroup[];selected:MajorGroup;profile:Candidate;
   reading:(plan:Fact,year:number,records?:Fact[])=>ReturnType<typeof majorYear>;roundNote:(item:Item)=>string;
+  comparisonSpace:(plan:Fact,year:number)=>string|undefined;
   score:number|null;stored:SelectionEntry[];readonly:string;conflicts:ReadonlySet<string>;
   asEntry:(i:Item)=>SelectionEntry;commit:(next:SelectionEntry[],selected:Item,scope:readonly SelectionEntry[])=>string;
   school:(item:Item)=>{province?:string;city?:string;ownership?:string;supervisor?:string;admissionsUrl?:string}|undefined;
@@ -355,6 +356,8 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
+  let idle:HTMLElement|undefined;
+  let waitingAt:number|undefined;
   let footerPosition:number|undefined;
   // An expanded source can still be in use after focus moves to its text or a link.
   // Keep the whole disclosure anchored, including a long note whose summary is off screen.
@@ -367,7 +370,7 @@ export function openMajorDialog(o:Options){
   }
   box.addEventListener('pointerdown',trackSource,true);
   box.addEventListener('focusin',trackSource,true);
-  releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined});
+  releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined;idle=undefined});
   function revealCurrent(refresh=false){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
@@ -452,12 +455,16 @@ export function openMajorDialog(o:Options){
     // Scrolling back to an open source leaves focus on the last action in another card.
     // Prefer the disclosure nearest the middle of the panel, without moving focus to it.
     const frame=body.getBoundingClientRect(),middle=(frame.top+frame.bottom)/2;
-    let nearest:HTMLDetailsElement|undefined,distance=Infinity;
+    let nearest:HTMLDetailsElement|undefined,distance=Infinity,heading=false;
     for(const source of list.querySelectorAll<HTMLDetailsElement>('.md-proof details[open]')){
       const r=source.getBoundingClientRect();
       if(r.bottom<=frame.top||r.top>=frame.bottom)continue;
       const gap=Math.max(0,r.top-middle,middle-r.bottom);
-      if(gap<distance){nearest=source;distance=gap}
+      const title=source.querySelector('summary');
+      const shown=!!title&&visibleTop(title)!==undefined;
+      if((shown&&!heading)||(shown===heading&&gap<distance)){
+        nearest=source;distance=gap;heading=shown;
+      }
     }
     return nearest;
   }
@@ -465,6 +472,26 @@ export function openMajorDialog(o:Options){
   function visibleTop(mark:Element){
     const r=mark.getBoundingClientRect(),frame=body.getBoundingClientRect();
     return r.bottom>frame.top&&r.top<frame.bottom?r.top:undefined;
+  }
+  // Even a clipped button can take a real tap. Check the new viewport on
+  // each response, including when the preceding response scrolled the list.
+  function visibleActions(){
+    const current=doc.activeElement;
+    const frame=body.getBoundingClientRect(),middle=(frame.top+frame.bottom)/2;
+    let closest:HTMLElement|undefined,distance=Infinity;
+    const cards=new Set<Element>();
+    // The next card's title and details can be tapped before its add button enters view.
+    // Closed details can report rects for links that cannot receive a click.
+    for(const el of list.querySelectorAll<HTMLElement>('button,summary,details[open] a')){
+      const r=el.getBoundingClientRect();
+      if(!r.width||!r.height||r.bottom<=frame.top||r.top>=frame.bottom)continue;
+      const card=el.closest('.md-card');
+      if(card)cards.add(card);
+      const gap=Math.abs((r.top+r.bottom)/2-middle);
+      if(gap<distance){closest=el;distance=gap}
+    }
+    if(current instanceof HTMLElement&&list.contains(current)&&visibleTop(current)!==undefined)closest=current;
+    return {closest,several:cards.size>1};
   }
   // A short filtered list cannot scroll far enough to counter a newly inserted year.
   // Give this panel just enough travel while the person is reading or holding a control.
@@ -485,6 +512,9 @@ export function openMajorDialog(o:Options){
   }
   function resumeOrder(){
     if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
+    if(waitingAt===body.scrollTop)return;
+    // Keep just enough scroll room to reach the saved point on a short list.
+    if(!orderPending&&idle&&held?.mark===idle&&held.scroll===body.scrollTop)return;
     const selection=listSelection(),mark=readingTarget(selection);
     if(mark&&visibleTop(mark)!==undefined)return;
     extraSpace.remove();
@@ -496,12 +526,15 @@ export function openMajorDialog(o:Options){
   }
   box.addEventListener('pointermove',event=>{
     if(event.pointerType!=='mouse'||event.buttons)return;
-    const item=event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null;
+    const item=event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span,button,summary,a'):null;
     hover=item&&list.contains(item)?item:undefined;
     if(!hover)resumeOrder();
   });
   list.addEventListener('pointerleave',stopHover);
-  box.addEventListener('focusin',stopHover);
+  box.addEventListener('focusin',()=>{
+    if(!restoring){idle=undefined;waitingAt=undefined}
+    stopHover();
+  });
   body.addEventListener('scroll',()=>{
     // At the end of the list a reader may have passed the last disclosure entirely
     // except for its trailing lines. Repeated End keys or trailing touchmoves at
@@ -523,7 +556,7 @@ export function openMajorDialog(o:Options){
   }
   box.addEventListener('pointerdown',event=>{
     if(!event.isPrimary)return;
-    hover=undefined;
+    hover=undefined;idle=undefined;waitingAt=undefined;
     origin=cardControl(event);
     const target=origin??(event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null);
     pressing=target&&list.contains(target)?{id:event.pointerId,target}:undefined;
@@ -542,6 +575,8 @@ export function openMajorDialog(o:Options){
     origin=undefined;pressing=undefined;resumeOrder();
   }
   box.addEventListener('click',event=>{
+    // Keyboard activation has no corresponding pointerdown.
+    if(!event.detail&&cardControl(event))waitingAt=undefined;
     // Never transfer a physical gesture to another major or its details, including a cancelled drag.
     if(event.detail&&origin!==undefined&&origin!==cardControl(event)){
       event.preventDefault();event.stopImmediatePropagation();finishClick();
@@ -551,15 +586,40 @@ export function openMajorDialog(o:Options){
   // A middle press ends with auxclick, without a subsequent primary click.
   box.addEventListener('auxclick',finishClick);
   box.addEventListener('contextmenu',finishClick);
-  function populate(resetPosition=false){
+  function syncPlaceholder(slot:HTMLElement){
+    const year=Number(slot.dataset.historyYear);
+    const state=failed.has(year)?'查询失败，可在列表末尾重试':history.has(year)?'暂无可核资料':'查询中…';
+    const label=year+' 年'+state;
+    const text=slot.firstElementChild;
+    if(!text)slot.append(el('span','',label));
+    else if(text.textContent!==label)text.textContent=label;
+  }
+  function populate(resetPosition=false,updated=false){
+    waitingAt=undefined;
     if(resetPosition){
+      idle=undefined;
       extraSpace.remove();
       footerPosition=undefined;
       sourceInUse=undefined;
     }
     const y=body.scrollTop,wasPending=orderPending;
     const focus=doc.activeElement,selection=resetPosition?null:listSelection();
-    const mark=resetPosition?undefined:readingTarget(selection);
+    // A previous choice or retry can retain focus after the viewport moves.
+    // Following it again would pull the next target away from the user's tap.
+    const leftControl=updated&&focus&&(status.contains(focus)||list.contains(focus))&&visibleTop(focus)===undefined;
+    if(leftControl)followControl=false;
+    // A preceding result can bring the tail of an old source back into the
+    // viewport. Unless the user moved, keep the same action for both years.
+    if(!updated||held?.scroll!==y||!idle||!list.contains(idle)||visibleTop(idle)===undefined)idle=undefined;
+    if(pressing||selection||hover?.matches(':hover'))idle=undefined;
+    const reading=resetPosition||idle?undefined:readingTarget(selection);
+    const adding=followControl&&focus instanceof HTMLElement&&list.contains(focus)&&focus.matches('.md-add');
+    const parked=footerPosition===y&&[...list.querySelectorAll('details[open]')].some(s=>visibleTop(s)!==undefined);
+    // Scrolling can preserve only one target. If several cards have tappable
+    // actions in view, leave their relative order intact until the user acts.
+    const actions=!resetPosition&&!reading&&(updated||adding)&&!parked?visibleActions():undefined;
+    idle??=actions?.closest;
+    const mark=reading??idle;
     const top=mark?visibleTop(mark):undefined;
     // Even a one-pixel move between arrivals establishes a new reading position.
     const wanted=held&&held.mark===mark&&held.actual===top&&held.scroll===y?held.wanted:top;
@@ -581,15 +641,37 @@ export function openMajorDialog(o:Options){
     const cards=data.map(({item,rows})=>{
       const card=rendered.get(item)||makeCard(item);
       const years=card.querySelector<HTMLElement>('.md-years')!;
+      // A reference note may arrive together with either missing year.
+      years.classList.toggle('md-reference',!!o.history&&rows[0]?.rank===null);
       const elements=rows.map(r=>{
         const line=scoreRow(doc,r,'major','md-year');
         const current=years.querySelector<HTMLElement>('[data-year="'+r.year+'"]');
         return current?.isEqualNode(line)?current:line;
       });
+      // Keep the action below each year in place, including when the older response wins.
+      if(o.history){
+        for(let y=item.plan.year-1;y>=Math.max(2024,item.plan.year-2);y--){
+          if(rows.some(row=>row.year===y))continue;
+          let slot=years.querySelector<HTMLElement>('[data-history-year="'+y+'"]');
+          if(!slot){
+            slot=el('div','md-await');
+            slot.dataset.historyYear=String(y);
+            const note=o.comparisonSpace(item.plan,y);
+            if(note)slot.dataset.comparison=note;
+          }
+          syncPlaceholder(slot);
+          elements.splice(item.plan.year-y,0,slot);
+        }
+      }
       arrange(years,elements,target);
       return card;
     });
-    orderPending=(top!==undefined||spansCards(selection))&&list.childElementCount===cards.length&&
+    // Home can leave the prior focus far below the viewport. Moving the
+    // first card in that case would take the reader away from the top.
+    const holdTop=leftControl&&y===0&&list.firstElementChild!==cards[0];
+    const holdActions=updated&&(actions?.several||holdTop);
+    const selecting=spansCards(selection);
+    orderPending=(!!holdActions||!!reading&&top!==undefined||selecting)&&list.childElementCount===cards.length&&
       cards.every(card=>card.parentNode===list)&&cards.some((card,i)=>list.children[i]!==card);
     if(!orderPending)arrange(list,cards,target);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
@@ -599,6 +681,8 @@ export function openMajorDialog(o:Options){
     if(mark&&wanted!==undefined&&list.contains(mark))holdPosition(mark,wanted);
     if(resetPosition&&wasPending)showStatus();
     else revealCurrent(!resetPosition);
+    // A multi-card selection has its own release event, even off screen.
+    if(holdActions&&orderPending&&!selecting)waitingAt=body.scrollTop;
   }
   const pending=new Set<number>();
   const message=el('span');
@@ -608,6 +692,7 @@ export function openMajorDialog(o:Options){
     for(const year of [...failed])o.history!.retry(year);
   });
   function showStatus(){
+    for(const slot of list.querySelectorAll<HTMLElement>('.md-await'))syncPlaceholder(slot);
     if(!status.contains(message))status.append(message);
     if(failed.size){
       message.textContent=[...failed].sort((a,b)=>b-a).join('、')+' 年查询失败。';
@@ -630,7 +715,7 @@ export function openMajorDialog(o:Options){
         loading(){pending.add(y);failed.delete(y);showStatus()},
         success(packet){
           if(!box.open)return;
-          pending.delete(y);history.set(y,packet.records);populate();showStatus();
+          pending.delete(y);history.set(y,packet.records);populate(false,true);showStatus();
         },
         error(){if(box.open){pending.delete(y);failed.add(y);showStatus()}}
       });

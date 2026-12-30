@@ -5,9 +5,7 @@ import {planSourceKeys} from './source-space.ts';
 import {revealSource} from './source-visibility.ts';
 import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
-import {bnuHistory} from '../adapters/bnu-history.ts';
-import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
-import {eolHistory} from '../adapters/eol-history.ts';
+import {layoutEntry,supplementalHistory,type NoteLayout} from '../adapters/major-layout.ts';
 import {resolveSchool} from '../adapters/school-filters.ts';
 import {relatedCareersByName} from '../../career-atlas-v4/related-careers.ts';
 import {allows,mandatory,tuition,programmeLookup,planTags,matchesSearch,rankPriority,orderMissingLast,professionalBand,type Facets} from '../domain/plan-filters.ts';
@@ -18,7 +16,6 @@ import {schoolLines} from '../adapters/school-lines.ts';
 import {majorHistoryScope,scoreRow,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
-import {csuHistory} from '../adapters/csu-history.ts';
 import {indexMajorYears,scoreYear,type ScoreYear} from '../domain/score-metrics.ts';
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
@@ -30,6 +27,7 @@ import {groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type P
 export {unitKey,sheetGroups,sheetRules,stepChoice,sheetScope,sheetMatches} from '../domain/voluntary.ts';
 import {majorAccess,changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {editManual,planLimit} from '../domain/major-selection.ts';
+declare const __MAJOR_LAYOUT__:NoteLayout;
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;level?:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Matched=ReturnType<typeof recommend>['items'][number];
@@ -115,12 +113,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       o.history!(String(y)).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
         const plans=result.items.map(item=>item.plan);
-        const hr=hrbeuHistory(plans,Number(y));
-        const bnu=bnuHistory(plans,Number(y));
-        const eol=eolHistory(profile.province,Number(y));
-        const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...bnu.records,...college.records(Number(y))],
-          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...bnu.sources,...college.sources]};
+        const supplement=supplementalHistory(profile.province,plans,Number(y),college);
+        return {...data,records:[...data.records,...supplement.records],sources:[...data.sources,...supplement.sources]};
       }),signal);
     const {category,range,score,conflict}=result;
     const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
@@ -146,6 +140,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!read){read=indexMajorYears(rows,points,myRank,score);indices.set(rows,read)}
       const result=read(p,y);
       years.set(y,result);readings.set(p,years);return result;
+    }
+    function comparisonSpace(p:Fact,y:number){
+      if(typeof __MAJOR_LAYOUT__!=='undefined')return layoutEntry(__MAJOR_LAYOUT__,packet.version,p,y);
     }
     const currentMajor=(p:Fact)=>reading(p,p.year);
     function roundNote(item:Matched){
@@ -687,7 +684,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,preselect,
         ...(list.contains(trigger)?{restoreFocus:()=>restoreResultFocus(trigger)}:{}),
         suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
-        reading,roundNote,
+        reading,roundNote,comparisonSpace,
         readonly:readOnlyReason,
         newPlan:createOnSave,commit:(next,selected,scope)=>{
           const active=asEntry(selected);
