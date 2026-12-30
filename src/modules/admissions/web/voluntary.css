@@ -106,6 +106,24 @@
 .vs-history{margin:8px 0}
 .vs-year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 10px;line-height:1.8;color:var(--vs-muted);font-size:13px}
 .vs-year b{font-weight:500;color:#212733}
+/* Reserve the score grid while each previous year is loading or being retried.
+   The slot grows normally if a record carries a separate comparison note. */
+.vs-major-info .vs-history{container:major-years / inline-size}
+.vs-past{
+  display:grid;align-content:center;min-height:max(36px,1.8em);font-size:13px;line-height:1.8;
+}
+.vs-past .history-retry{justify-self:start}
+@media(min-width:1041px){
+  @container major-years (width < 940px){
+    .vs-past{min-height:3.6em}
+  }
+}
+@media(max-width:1040px){
+  .vs-past{min-height:calc(3.6em + 16px)}
+}
+@media(max-width:760px){
+  .vs-past{font-size:12px;min-height:calc(5.4em + 19px)}
+}
 .vs-sheet .vs-adjust{font-size:14px;margin-top:8px}
 .vs-sheet .vs-reserve h2{margin-top:24px;font-size:18px}
 .vs-sheet .vs-grid{container:sheet-grid / inline-size;--vs-table-min:1130px}

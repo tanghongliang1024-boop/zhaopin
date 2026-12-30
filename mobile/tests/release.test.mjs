@@ -49,7 +49,7 @@ test('the distributed package upgrades the public 4.1.37 APK and matches its dow
 test('both entries refresh the exam dialog script and style and keep the reviewed bundles', async () => {
   const index=await read('index.html');
   assert.equal(await read('dist/index.html'),index);
-  for(const [bundle,version] of [['simulation.js','437'],['voluntary.js','435'],['admissions.js','438'],['admissions.css','438']]){
+  for(const [bundle,version] of [['simulation.js','437'],['voluntary.js','438'],['voluntary.css','438'],['admissions.js','438'],['admissions.css','438']]){
     const pattern=bundle.endsWith('.css')?/<link rel="stylesheet" href="\.\/([^"]+)"/g:/<script src="\.\/([^"]+)"/g;
     const links=[...index.matchAll(pattern)].map(m=>m[1]).filter(v=>v.split('?')[0]===bundle);
     assert.deepEqual(links,[bundle+'?v='+version]);
