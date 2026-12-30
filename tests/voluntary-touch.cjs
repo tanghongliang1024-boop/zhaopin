@@ -31,9 +31,15 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(site)return r.continue();
     return r.fulfill({path:file});
   });
+  let visit=0;
+  const visits=new Map();
+  if(out||site)page.on('request',req=>{
+    if(req.isNavigationRequest()&&req.frame()===page.mainFrame())visit++;
+    visits.set(req,visit);
+  });
   if(out||site)page.on('response',r=>{
     const url=r.url(),file=decodeURIComponent(url.slice(base.length).split(/[?#]/)[0])||'index.html';
-    const row={file,url,status:r.status()};responses.push(row);
+    const row={file,url,status:r.status(),visit:visits.get(r.request())};responses.push(row);
     reading.push((async()=>{
       assert.ok(url.startsWith(base)&&!r.fromServiceWorker()&&r.status()===200,url);
       row.sha256=digest(await r.body());
@@ -97,6 +103,10 @@ async function run(browser,width,height,pointer,entrance,remove){
       return {xy:[x,y],edges:[b.top,b.bottom],viewport:[innerWidth,innerHeight],
         header:document.querySelector('.vs-nav').getBoundingClientRect().bottom,
         sheet:document.querySelector('.vs-sheet').getBoundingClientRect().top,
+        tools:[...document.querySelectorAll('.vs-switcher label,.vs-actions button,.vs-heading')].map(item=>{
+          const r=item.getBoundingClientRect();
+          return [item.innerText,r.top,r.bottom];
+        }),
         points:[b.top+2,y,b.bottom-2].map(v=>{
           const top=document.elementFromPoint(x,v);
           return e.contains(top)?'hit':top?.innerText?.slice(0,12)||'miss';
@@ -107,6 +117,11 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.deepEqual(hit.viewport,[width,height]);
     assert.deepEqual(hit.points,['hit','hit','hit'],stage+' '+JSON.stringify(hit));
     if(height>=640)assert.ok(Math.abs(hit.header-hit.sheet)<=1,'高屏保留顶部摘要 '+JSON.stringify(hit));
+    assert.equal(hit.tools.length,8);
+    for(const [name,top,bottom] of hit.tools){
+      assert.ok(top>=hit.header-0.5||bottom<=hit.header+0.5,
+        name+' 不可被吸顶栏截断 '+JSON.stringify({top,bottom,header:hit.header}));
+    }
     await press(target,stage+' 已填专业1',hit.xy);
     assert.equal(page.url(),sheetURL);
     assert.equal(await target.getAttribute('aria-expanded'),'true');
@@ -187,6 +202,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await btn(row(1),'添加').waitFor();
       await stored('清空刷新',[]);
       assert.equal(await sheet.locator('.vs-expand').count(),0);
+      assert.equal(await sheet.locator('.vs-main .vs-empty').count(),45);
       assert.match(await sheet.locator('.vs-summary').innerText(),/0\s*\/\s*45/);
       await shot('empty');
     }
@@ -194,8 +210,18 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.deepEqual(errors,[]);
     if(out||site){
       const loads=remove?5:2;
-      for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js','admissions-db/manifest.json']){
-        assert.ok(responses.filter(r=>r.file===name&&r.sha256).length>=loads,key+' '+name);
+      assert.equal(visit,loads);
+      assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
+      for(let i=1;i<=loads;i++){
+        const files=responses.filter(r=>r.visit===i).map(r=>r.file);
+        for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
+          assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
+        }
+        // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
+        if(!remove||i<loads){
+          assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
+          assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
+        }
       }
     }
     console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
@@ -216,7 +242,7 @@ async function suite(browser){
   for(const args of [
     [320,568,'touch','nav',true],[320,640,'touch','receipt',true],[375,812,'touch','nav',true],
     [320,568,'mouse','nav'],[320,568,'touch','receipt'],[320,500,'touch','nav'],
-    [360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav']
+    [320,622,'touch','nav'],[360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav']
   ])await run(browser,...args);
 }
 module.exports=suite;

@@ -43,6 +43,21 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  try{
+   // A later choice or a reserve is not row 1. Opening the sheet must not jump over empty positions.
+   for(const [slot,reserve] of [[45,false],[10,true]]){
+     await check(browser,'empty-first-'+slot,{e1:{...law,sheetPosition:slot,reserve}},async({page,sheet,row,nav,shot})=>{
+       for(const stage of ['initial','reload']){
+         if(stage==='reload')await page.reload({waitUntil:'domcontentloaded'});
+         await btn(row(slot,reserve),'已填专业1').waitFor();
+         assert.equal(await btn(row(1),'添加').count(),1);
+         const rect=await sheet.boundingBox(),bar=await nav.boundingBox();
+         assert.ok(Math.abs(rect.y-bar.y-bar.height)<=1,'首位空缺时保留表首 '+JSON.stringify({rect,bar}));
+         await shot(stage);
+         await btn(row(slot,reserve),'已填专业1').click();
+         assert.match(await row(slot,reserve).locator('.vs-major').first().innerText(),/法学/);
+       }
+     },640,{},360);
+   }
    await check(browser,'200-adjust',{manual:{id:'manual',order:0,schoolId:'whu',majorId:'major-120108T',groupCode:'107',note:'手填资料'},e1:{...law,order:1}},async({page,sheet,row,dialog,book,shot})=>{
      await sheet.getByRole('radio',{name:'详细模式'}).check();
      const saved=row(1).locator('.vs-adjust'),dlg=dialog('可填专业'),sel=dlg.locator('.md-adjust select');

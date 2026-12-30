@@ -60,7 +60,11 @@ async function check(browser,width,height,hr){
   await button(card,'加入志愿表').click();await button(picker,'专业1').waitFor();
   await button(picker,'保存志愿').click();await button(page.locator('.rec-saved'),'查看志愿表').click();
   await sheet.getByRole('radio',{name:'精简模式'}).waitFor();
-  await reach('精简模式',15,height<500?'Shift+Tab':'Tab');assert.equal(await stop('ArrowRight'),'详细模式');
+  await reach('精简模式',15,height<500?'Shift+Tab':'Tab');
+  assert.deepEqual(stops.map(s=>s.name),height<500
+    ?['查看院校详情','修改表名称','导出','复制','新建','切换','精简模式']
+    :['模拟填报','定制方案','志愿表(1)','防掉档诊断','精简模式'],'进入志愿表后首段焦点顺序');
+  assert.equal(await stop('ArrowRight'),'详细模式');
   assert.ok(await sheet.getByRole('radio',{name:'详细模式'}).isChecked());
   await reach('修改专业',12);
   const next=['移动志愿1','互换志愿1','删除志愿1','已填专业1'];

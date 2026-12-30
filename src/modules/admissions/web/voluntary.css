@@ -238,9 +238,16 @@
   .vs-dialog footer{padding:6px 0 0}
 }
 
-@media(max-width:360px) {
+@media(max-width:360px), (max-width:760px) and (max-height:680px) {
   .vs-sheet .vs-info{gap:5px;margin:4px 0 6px}
   .vs-tip,.vs-warning{padding:5px 7px}
   .vs-warning{margin-top:6px}
   .vs-row{padding:9px 0}
+}
+@media(max-width:760px) and (max-height:680px){
+  .vs-summary{line-height:1.45}
+  .vs-sheet .vs-title p{margin-top:0;line-height:1.45}
+  .vs-labels{margin-top:4px}
+  .vs-content{margin-top:3px}
+  .vs-main .vs-row:first-child{padding-top:7px}
 }
