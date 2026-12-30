@@ -107,7 +107,8 @@
 .vs-year,.vs-year-mask{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 10px;line-height:1.8;color:var(--vs-muted);font-size:13px}
 .vs-year b,.vs-year-mask>span::after{font-weight:500;color:#212733}
 .vs-year,.vs-year-mask{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.vs-year>span>b,.vs-year-mask>span::after{display:inline-block;max-width:100%;vertical-align:top}
+/* A long rank delta can wrap after the direction, keeping the number with 名. */
+.vs-year>span>b,.vs-year-mask>span::after{display:inline-block;max-width:100%;vertical-align:top;text-wrap:balance}
 /* Let the same grid wrap under the user's font settings. em heights
    underestimate line boxes when the browser enforces a minimum font. */
 .vs-sheet .vs-history{container:score-years / inline-size}
@@ -227,9 +228,16 @@
   .vs-plans .vs-sheet button.vs-icon{width:35px}
   .vs-plans .vs-sheet .vs-actions button{font-size:13px;padding:0 3px}
 }
-@media(max-width:320px){
-  /* Make room for the account actions with large text and a classic scrollbar. */
-  body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
+/* Account actions and the selected identity can be wider than their guest
+   labels. Keep them available when the full navigation replaces the mobile bar. */
+body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
+@media(min-width:761px){
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{height:auto;min-height:72px;row-gap:0}
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .gj-global-nav{height:72px}
+}
+@media(min-width:761px) and (max-width:1040px){
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{padding-top:6px}
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .gj-global-nav{order:1;flex-basis:100%;height:42px;justify-content:space-between}
 }
 @media(max-height:480px){
   /* Leave room for two lines including the count and the bottom border. */

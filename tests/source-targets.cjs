@@ -62,6 +62,7 @@ async function groupChecks(host,stage,checks,pharmacy=false){
   if(pharmacy&&year==='2026')assert.deepEqual(values,['2人','606分','16047名','靠前2829名','606分','高6分']);
   checks.push({stage,values,...size});
   assert(size.width>0&&size.overflow===0,'group score width '+stage+' '+year);
+  assert.deepEqual(size.brokenAmounts,[],'keep group digits and unit on one line '+stage+' '+year);
   assert.deepEqual([size.escaped,size.split],[[],[]],'keep each group value with its unit '+stage+' '+year);
  }
 }
@@ -301,9 +302,10 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
      law?{2025:['647分','2614名','靠前16262名','653分','高53分'],2024:['653分','1958名','靠前16918名','658分','高58分']}:
      {2025:['639分','3975名','靠前14901名','645分','高45分'],2024:['645分','2862名','靠前16014名','651分','高51分']};
     assert.deepEqual((await figures(row)).slice(1),values[year]);
-    if(minimum||input){
+    if(first){
      const size=await measure(row);
-     layout.push(size);
+     if(minimum||input)layout.push(size);
+     assert.deepEqual(size.brokenAmounts,[],'keep major digits and unit on one line '+year);
      if(minimum)assert(size.font>=16,'browser text minimum must be effective');
      if(input==='wheel')assert(size.scrollbar>0,'use a real scrollbar');
      assert.equal(size.overflow,0,'no score or notice crosses the edge of its column');

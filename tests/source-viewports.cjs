@@ -90,13 +90,32 @@ async function measure(row){
      escaped.push(node.textContent);
    }
   }
-  const split=[];
+  const split=[],brokenAmounts=[];
+  // The direction can wrap. A long value still needs the number and unit
+  // together even when there isn't room for the whole phrase on one line.
+  function amountBreaks(b){
+   const amount=/[0-9]+(?:\.[0-9]+)?[名人分]$/.exec(b.textContent);
+   if(!amount)return false;
+   const ys=[],range=document.createRange(),walker=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
+   let pos=0;
+   for(let text=walker.nextNode();text;text=walker.nextNode()){
+    for(let i=0;i<text.length;i++,pos++){
+     if(pos<amount.index)continue;
+     range.setStart(text,i);range.setEnd(text,i+1);
+     const box=range.getBoundingClientRect();
+     if(!box.width||!box.height)return true;
+     ys.push(box.top+box.height/2);
+    }
+   }
+   return ys.length!==amount[0].length||Math.max(...ys)-Math.min(...ys)>1;
+  }
   for(const b of n.querySelectorAll(':scope > span > b')){
    const lines=fragments(b);
+   if(amountBreaks(b))brokenAmounts.push(b.textContent);
    if(lines.length>1&&lines.reduce((sum,r)=>sum+r.width,0)<=b.parentElement.clientWidth-1)split.push(b.textContent);
   }
   return {year:n.dataset.year,width:n.clientWidth,scrollbar:innerWidth-document.documentElement.clientWidth,
-   font:parseFloat(getComputedStyle(n).fontSize),escaped,split,
+   font:parseFloat(getComputedStyle(n).fontSize),escaped,split,brokenAmounts,
    overflow:[n,...n.children].filter(e=>e.scrollWidth>e.clientWidth+1).length};
  });
 }
