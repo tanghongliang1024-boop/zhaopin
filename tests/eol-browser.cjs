@@ -213,6 +213,12 @@ assert.equal(bjtu.length,1);
 data.push(...bjtu);
 assert.equal(new Set(data.map(x=>x.raw.id)).size,354);
 assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,354);
+data.push(...JSON.parse(fs.readFileSync('tests/data/bit-448.json')));
+assert.equal(new Set(data.map(x=>x.raw.id)).size,355);
+assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,355);
+data.push(...JSON.parse(fs.readFileSync('tests/data/cumt-448.json')));
+assert.equal(new Set(data.map(x=>x.raw.id)).size,356);
+assert.equal(new Set(data.map(x=>x.id+'/'+x.raw.year)).size,356);
 const seen=[];
 for(const province of ['湖南','湖北','江西'])for(const s of ['物理','历史']){
  const subset=data.filter(x=>x.raw.local_province_name===province&&x.raw.local_type_name===s+'类');
