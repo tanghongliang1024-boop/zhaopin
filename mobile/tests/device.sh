@@ -34,9 +34,12 @@ run_offline_suite() {
     node mobile/tests/native-press.mjs "$report"
     grep -Fq 'manual rank: real tap and native typing replaced 18876 with 45 through save and reopen' "$report"
     grep -Fq 'show more: real tap revealed WHU 107 law after delayed records' "$report"
+    grep -Fq 'subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker' "$report"
+    grep -Fq 'picker: first native tap closed WHU 107 law source after reading text and scrolling back' "$report"
     grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
     grep -Fq 'first group expanded by native touch without scrolling' "$report"
     grep -Fq 'grid prices 80000 and 5850 occupy one line inside their cells' "$report"
+    grep -Fq 'source: native bottom tap exposed WHU 107 law requirement and raw plan above navigation, then closed' "$report"
     grep -Fq 'native cancel and delete major 107, retain 213, cancel and delete group 213, verified both reloads' "$report"
 }
 run_offline_suite "$RUNNER_TEMP/gaojiu-android-test.txt"

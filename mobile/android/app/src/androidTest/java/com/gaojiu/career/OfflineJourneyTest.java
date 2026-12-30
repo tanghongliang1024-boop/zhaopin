@@ -400,6 +400,7 @@ public class OfflineJourneyTest {
             + "const r=e.getBoundingClientRect();return r.height>8 && [r.top+3,r.bottom-3].every(y=>"
             + "e.contains(document.elementFromPoint(r.left+r.width/2,y)))})");
         checkpoint("explicit search focuses visible count and first result, clear of navigation");
+        awaitPage(screen, "document.querySelector('.rec-card .rec-metrics [title=\"首选物理，再选化学\"] strong')?.innerText==='化'");
         click(screen, ".rec-card .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')?.innerText==='专业1'"
             + " && !document.querySelector('.md-save').disabled && document.querySelectorAll('.ad-entry').length===0");
@@ -575,9 +576,17 @@ public class OfflineJourneyTest {
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "lateMajor.restore();delete window.lateMajor", null));
         awaitPage(screen, "!window.lateMajor && !document.querySelector('.rec-fetch')");
+        awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "'),"
+            + "title=card?.querySelector('.rec-metrics [title]');"
+            + "return title?.title==='首选物理，再选不限' && title.querySelector('strong')?.innerText==='不限'"
+            + " && card.querySelector('.rec-major p')?.innerText==='首选物理，再选不限 · 计划 2 人'})()");
         click(screen, law + " .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
             + "?.closest('.md-card')?.innerText.includes('法学')");
+        awaitPage(screen, "(()=>{const item=document.querySelector('dialog.md-picker[open] .md-meta [title]');"
+            + "return item?.title==='首选物理，再选不限' && item.innerText==='选科要求 不限'})()");
+        checkpoint("subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker");
+        closePickerSourceAfterReading(screen);
         click(screen, ".md-save");
         awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "');"
             + "return card?.querySelector('.rec-saved button')?.innerText==='查看志愿表'"
@@ -617,6 +626,58 @@ public class OfflineJourneyTest {
         exerciseRemovals(screen);
     }
 
+    private void closePickerSourceAfterReading(ActivityScenario<MainActivity> screen) throws Exception {
+        String details = "dialog.md-picker[open] .md-card:has(.md-add[aria-pressed=\"true\"]) details";
+        String summary = details + " summary";
+        String raw = details + " .rec-subject-original";
+        String element = "document.querySelector('" + summary + "')";
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open] .md-history .rec-fetch')"
+                + " && " + element + "?.closest('.md-card').innerText.includes('法学')");
+        click(screen, summary);
+        awaitPage(screen, "(()=>{const s=" + element + ",d=s.parentElement,t=d.querySelector('.rec-subject-original');"
+                + "if(!d.open || t?.innerText.trim()!=='选科原文 物理')return false;"
+                + "const r=t.getBoundingClientRect();return t.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        touch(centerOf(screen, raw, false));
+        awaitPage(screen, element + "!==document.activeElement && " + element + ".parentElement.open");
+        // The single-major card may reach the top scroll limit before the summary reaches the bottom.
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "(()=>{const s=" + element + ",p=s.closest('.md-body');"
+                + "p.scrollBy({top:s.getBoundingClientRect().bottom-p.getBoundingClientRect().bottom+6,behavior:'instant'});"
+                + "s.addEventListener('click',e=>{if(e.isTrusted)s.dataset.returnClick='yes'},{once:true})})()", null));
+        awaitPage(screen, "(()=>{const s=" + element + ",p=s.closest('.md-body'),r=s.getBoundingClientRect(),"
+                + "a=s.parentElement.querySelector('a[href]'),b=a.getClientRects()[0];"
+                + "return s!==document.activeElement && s.parentElement.open"
+                + " && (Math.abs(r.bottom-p.getBoundingClientRect().bottom+6)<1 || p.scrollTop===0)"
+                + " && s.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))"
+                + " && !a.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))})()");
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, element + ".dataset.returnClick==='yes' && !" + element + ".parentElement.open");
+        checkpoint("picker: first native tap closed WHU 107 law source after reading text and scrolling back");
+    }
+
+    private void exerciseSourceAtBottom(ActivityScenario<MainActivity> screen, String group) throws Exception {
+        String summary = group + " .vs-major details summary";
+        String element = "document.querySelector('" + summary + "')";
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.scrollBy({top:" + element + ".getBoundingClientRect().bottom-innerHeight+65,behavior:'instant'})", null));
+        awaitPage(screen, "(()=>{const s=" + element + ",r=s.getBoundingClientRect();"
+                + "return !s.parentElement.open && Math.abs(r.bottom-innerHeight+65)<1"
+                + " && s.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        // A native tap, without an implicit scroll to the centre before or after opening.
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, "(()=>{const s=" + element + ",d=s.parentElement;"
+                + "if(!d.open)return false;"
+                + "return [s,...d.querySelectorAll('p')].slice(0,3).map(e=>e.innerText.trim()).join('|')"
+                + "==='查看计划与来源|首选物理，再选不限|选科原文 物理'"
+                + " && [s,...d.querySelectorAll('p')].slice(0,3).every(e=>{const range=document.createRange();"
+                + "range.selectNodeContents(e);const rects=[...range.getClientRects()];"
+                + "return rects.length>0 && rects.every(r=>r.width>0 && [r.left+1,r.left+r.width/2,r.right-1]"
+                + ".every(x=>e.contains(document.elementFromPoint(x,r.top+r.height/2))))})})()");
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, "!" + element + ".parentElement.open");
+        checkpoint("source: native bottom tap exposed WHU 107 law requirement and raw plan above navigation, then closed");
+    }
+
     private void exerciseRemovals(ActivityScenario<MainActivity> screen) throws Exception {
         String first = ".vs-main .vs-row[data-index=\"1\"]";
         String second = ".vs-main .vs-row[data-index=\"2\"]";
@@ -627,6 +688,7 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('" + expand + "')?.getAttribute('aria-expanded')==='false'");
         click(screen, expand);
         awaitPage(screen, law);
+        exerciseSourceAtBottom(screen, second);
         click(screen, remove);
         awaitPage(screen, "document.querySelector('" + modal + "')?.innerText.includes('删除志愿2的法学')");
         click(screen, modal + " footer button:first-child");

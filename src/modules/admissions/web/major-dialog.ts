@@ -1,6 +1,7 @@
+import {subjectDescription,subjectSummary} from './subject-display.ts';
 import type {HistoryQueries} from './history-queries.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
-import {revealSource} from './source-visibility.ts';
+import {followPlanSource,revealSource} from './source-visibility.ts';
 import {professionalBand} from '../domain/band.ts';
 import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
@@ -53,25 +54,6 @@ function arrange(parent:HTMLElement,items:HTMLElement[],target:Node|null){
 }
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
-}
-function remainingSubjects(p:Fact){
-  const first=p.category.slice(0,2),raw=p.subjectRequirements||'待核';
-  if(!['物理','历史'].includes(first))return raw;
-  if([first,first+'+不限','不限选考','不提科目要求','不需要选考科目'].includes(raw))return '不限';
-  if(first==='物理'&&['首选物理，再选化学','物化必选','物理,化学必选'].includes(raw))return '化学';
-  const value=raw.replace(/[(](?:[23]门科目(?:考生)?均须选考方可报考|1门科目考生必须选考方可报考)[)]$/,'');
-  const parts=value.split(/[+,]/);
-  if(parts.every(name=>['物理','历史','化学','生物','思想政治','政治','地理'].includes(name)))
-    return parts.filter(subject=>subject!==first).join('且')||'不限';
-  return raw.startsWith(first+'+')?raw.slice(3).replaceAll('+','且'):raw;
-}
-export function shortSubject(p:Fact){
-  return remainingSubjects(p).replace('化学','化').replace('生物','生')
-    .replace('思想政治','政').replace('政治','政').replace('地理','地');
-}
-export function subjectDescription(p:Fact){
-  const first=p.category.slice(0,2);
-  return (['物理','历史'].includes(first)?'首选'+first+'，再选':'')+remainingSubjects(p);
 }
 export function title(item:Item){
   const suffix=item.kind==='中外合作办学'?'中外合作':item.plan.admissionType?.includes('专项')?item.plan.admissionType.replace('计划',''):'';
@@ -166,6 +148,7 @@ export function openMajorDialog(o:Options){
   trigger.setAttribute('aria-expanded','true');
   let active=o.selected,scope:SelectionEntry[]=[],initial:string[]=[],positions:number[]=[],slots:(string|null)[]=[];
   let manual=new Set<string>();
+  let showPlanSubjects=false;
   let original:Adjustment='',others=0,limit=200,readonly='',saving=false,stale=false,touched=false;
   const buttons=new Map<string,HTMLButtonElement>();
   const history=new Map<number,Fact[]>(),failed=new Set<number>();
@@ -249,13 +232,16 @@ export function openMajorDialog(o:Options){
     prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
     box.append(prompt);prompt.onclose=()=>prompt.remove();prompt.showModal();
   }
+  function displayedPlans(group:MajorGroup){
+    return group.items[0]!.plan.groupCode&&group.all?group.all:group.items;
+  }
   function showSchool(analysis:boolean){
     const item=first(),p=plan(),school=o.school(item);
     const sub=popup(analysis?'院校分析':'院校详情');
     sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':item.line?.groupCode?'参考 '+item.line.groupCode+' 组':'未列组号')));
     if(!analysis){
       sub.append(el('p','',[school?.province,school?.city,school?.ownership,school?.supervisor].filter(Boolean).join(' / ')),
-        el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType,p.subjectRequirements].filter(Boolean).join(' · ')),
+        el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType].filter(Boolean).join(' · ')),
         link('院校招生官网',school?.admissionsUrl));
     }else{
       sub.append(el('p','','投档线 '+(item.line?item.line.minScore+' 分':'暂无')+' · 我的成绩 '+(o.score!==null?o.score+' 分':'待核')+
@@ -266,18 +252,29 @@ export function openMajorDialog(o:Options){
         sub.append(el('p','','演练分差 '+difference(item.referenceDelta)+'（我的分数减三年演练线，按此分档）'));
       const trend=o.compare(item);if(trend)sub.append(trend);
     }
-    sub.append(o.proof(item));
+    const rows=displayedPlans(active);
+    const {subject,requirement}=subjectSummary(rows.map(row=>row.plan));
+    sub.append(el('p','',(p.groupCode?'本组':'当前')+'匹配 '+rows.length+' 条计划 · 选科要求 '+(requirement||subject)));
+    for(const row of rows){
+      const plan=row.plan;
+      const section=el('section');
+      const proof=followPlanSource(o.proof(row),sub);
+      proof.querySelector('summary')?.setAttribute('aria-label','查看'+plan.majorName+'的计划与来源');
+      section.append(el('strong','',plan.majorName),
+        el('p','',subjectDescription(plan)+' · 计划 '+plan.planCount+' 人'),proof);
+      sub.append(section);
+    }
   }
   function showMajor(item:Item,topic:string){
     const sub=popup(topic),p=item.plan,info=o.major(item),extra=majorFacts(p);
-    sub.append(el('h4','',p.majorName),el('p','',[p.schoolName,p.admissionType,p.subjectRequirements,p.campus].filter(Boolean).join(' · ')));
+    sub.append(el('h4','',p.majorName),el('p','',[p.schoolName,p.admissionType,subjectDescription(p),p.campus].filter(Boolean).join(' · ')));
     if(topic==='专业优势'){
       sub.append(el('p','',[info?.discipline,info?.category,...(info?.keywords||[])].filter(Boolean).join(' / ')||'该方向暂无单列的优势评价。'),
         el('p','',p.text||'请结合学校公布的培养方案了解专业特点。'));
     }else{
       sub.append(el('p','',extra.notice||o.warning(p)||'暂未提取该专业的单项限制，请查阅当年招生章程。'));
     }
-    const proof=o.proof(item);
+    const proof=followPlanSource(o.proof(item),sub);
     if(topic==='章程解析'||topic==='专业详情')proof.setAttribute('open','');
     sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
@@ -308,8 +305,8 @@ export function openMajorDialog(o:Options){
     const tags=[item.kind==='中外合作办学'?'中外合作':'',...['色盲','色弱'].filter(tag=>limits?.includes(tag))].filter(Boolean);
     for(const text of tags)top.append(el('span','md-tag',text));
     main.append(top);
-    if(!p.groupCode||active.items.some(i=>i.plan.subjectRequirements!==p.subjectRequirements))
-      main.append(el('p','md-summary','选科要求 '+(p.subjectRequirements||'待核')));
+    if(showPlanSubjects)
+      main.append(el('p','md-summary','选科要求 '+subjectDescription(p)));
     if(item.trend?.reference!=null&&item.referenceDelta!==null)
       main.append(el('p','md-summary','按三年演练线分档 · 演练分差 '+difference(item.referenceDelta)));
     const description=[p.campus,p.text?.startsWith('含 ')?p.text.split('；')[0]:''].filter(Boolean).join(' · ');
@@ -362,6 +359,9 @@ export function openMajorDialog(o:Options){
   function revealCurrent(){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
+    // Focus can return between mousedown and mouseup. Leave the summary under the
+    // pointer until click. An opening disclosure is positioned by its toggle event.
+    if(pressing?.target===current&&current.matches('summary'))return;
     const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
     if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
     else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
@@ -547,17 +547,18 @@ export function openMajorDialog(o:Options){
     active=group;
     initialize();search.value='';buttons.clear();rendered.clear();
     const item=first(),p=plan();
-    const requirement=[...new Set(group.items.map(row=>shortSubject(row.plan)))];
     const seats=(items:Item[])=>items.reduce((n,i)=>n+i.plan.planCount!,0);
     const all=group.all||group.items;
+    const {subject,requirement}=subjectSummary(displayedPlans(group).map(row=>row.plan));
+    showPlanSubjects=!p.groupCode||!requirement;
     const summary=el('div','md-meta');
     const counts=p.groupCode?['招生人数 '+seats(all)]:['匹配计划合计 '+seats(group.items)];
     if(p.groupCode&&all.length>group.items.length)counts.push('当前匹配 '+seats(group.items)+' 人');
-    for(const text of ['院校代码 '+(item.line?.schoolCode||'—'),...counts,'选科要求 '+(requirement.length===1?requirement[0]:'详见专业')])
+    for(const text of ['院校代码 '+(item.line?.schoolCode||'—'),...counts,'选科要求 '+subject])
     {
       const field=el('span','',text);
-      if(text.startsWith('选科要求')&&requirement.length===1){
-        field.title=subjectDescription(p);field.setAttribute('aria-label',field.title);
+      if(text.startsWith('选科要求')&&requirement){
+        field.title=requirement;field.setAttribute('aria-label',field.title);
       }
       summary.append(field);
     }

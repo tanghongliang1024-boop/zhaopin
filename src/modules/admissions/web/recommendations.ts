@@ -23,7 +23,8 @@ import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
 
 import {directionDiscipline,majorFacts} from '../domain/major-facts.ts';
-import {openMajorDialog,title as groupTitle,shortSubject,subjectDescription,type PendingSelection,type MajorGroup} from './major-dialog.ts';
+import {openMajorDialog,title as groupTitle,type PendingSelection,type MajorGroup} from './major-dialog.ts';
+import {subjectSummary,subjectDescription} from './subject-display.ts';
 import {groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type Place} from '../domain/voluntary.ts';
 export {unitKey,sheetGroups,sheetRules,stepChoice,sheetScope,sheetMatches} from '../domain/voluntary.ts';
 import {majorAccess,changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
@@ -363,6 +364,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             const current=matches[0]?.metrics??scoreYear(row,row.year,row,points,points,myRank,score);
             li.append(groupYears(current,trend,seats),evidence(row));
             if(plans.length){
+              const qualification=node('p','','rec-qualification rec-basis');
+              showRequirement(qualification,subjectSummary(plans));
+              li.append(qualification);
               const panel=node('div','','rec-major');
               panel.hidden=true;
               const toggle=button('查看计划（'+plans.length+'）',()=>{
@@ -375,7 +379,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
                 if(result.specialTrend?.line===row)panel.append(compareYears(result.specialTrend));
                 for(const plan of plans){
                   const item=node('div','','rec-special-major');
-                  item.append(node('strong',[plan.majorName,plan.planCount+' 人',plan.subjectRequirements].join(' · ')),majorYears(plan),evidence(plan));
+                  item.append(node('strong',[plan.majorName,plan.planCount+' 人',subjectDescription(plan)].join(' · ')),majorYears(plan),evidence(plan));
                   panel.append(item);
                 }
               });
@@ -522,7 +526,8 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function planProof(item:Item){
       const {plan,line}=item;
       const proof=node('details');
-      proof.append(node('summary','查看计划与来源'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
+      proof.append(node('summary','查看计划与来源'),node('p',subjectDescription(plan)),
+        node('p','选科原文 '+(plan.subjectRequirements?.trim()||'待核'),'rec-subject-original'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
       if(plan.noticeUrl&&/^https:\/\//.test(plan.noticeUrl)){
         const requirementLink=doc.createElement('a');
         requirementLink.href=plan.noticeUrl;requirementLink.target='_blank';requirementLink.rel='noopener noreferrer';
@@ -587,10 +592,19 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         }
       });
     }
+    function showRequirement(field:HTMLElement,info:ReturnType<typeof subjectSummary>,stacked=false){
+      field.textContent='选科要求 ';
+      if(stacked)field.append(node('strong',info.subject));
+      else field.append(info.subject);
+      if(info.requirement){
+        field.title=info.requirement;
+        field.setAttribute('aria-label',info.requirement);
+      }
+    }
     function detail(item:Item){
       const {plan,line}=item;
       const part=node('div','','rec-major');
-      part.append(node('strong',plan.majorName),node('p',[plan.subjectRequirements,'计划 '+plan.planCount+' 人'].join(' · ')));
+      part.append(node('strong',plan.majorName),node('p',[subjectDescription(plan),'计划 '+plan.planCount+' 人'].join(' · ')));
       part.append(majorYears(plan));
       const note=roundNote(item);if(note)part.append(node('p',note,'rec-warning'));
       const extra=majorFacts(plan);
@@ -726,21 +740,21 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
       }
-      const requirements=[...new Set(rows.map(i=>i.plan.subjectRequirements))];
       if(mode==='院校'&&plan.groupCode){
         el.classList.add('rec-grouped');
         const facts=node('div','','rec-group-facts');
         const whole=byGroup.get(first)||rows;
         const sum=seats(whole);
-        const subjects=new Set(whole.map(i=>i.plan.subjectRequirements));
-        const subject=node('b','选科要求 '+(subjects.size===1?shortSubject(plan):'详见各专业'));
-        if(subjects.size===1){subject.title=subjectDescription(plan);subject.setAttribute('aria-label',subject.title)}
+        const subject=node('b');
+        showRequirement(subject,subjectSummary(whole.map(i=>i.plan)));
         facts.append(node('b',year.slice(-2)+'年招生 '+sum+'人'),node('b','院校代码 '+(line?.schoolCode||'—')),subject);
         el.append(facts);
         if(whole.length!==rows.length)metric('当前匹配计划',rows.reduce((n,i)=>n+i.plan.planCount!,0)+' 人');
       }else{
         metric('院校代号',line?.schoolCode||'待核');
-        metric('选科要求',requirements.length===1?requirements[0]!:'详见各专业');
+        const subject=node('span');
+        showRequirement(subject,subjectSummary(rows.map(i=>i.plan)),true);
+        metrics.append(subject);
       }
       const condition=admissionWarning(plan);
       const previewWarning=rows.length===1&&mode==='院校'&&condition?node('p',condition,'rec-warning'):null;
@@ -1148,7 +1162,9 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const item=match(entry);
         if(!item)return;
         const extra=majorFacts(item.plan);
-        return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),subject:shortSubject(item.plan),requirement:subjectDescription(item.plan),full:byGroup.get(item)!,
+        const full=byGroup.get(item)!;
+        const subjects=subjectSummary(item.plan.groupCode?full.map(row=>row.plan):[item.plan]);
+        return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),...subjects,full,
           warning:[extra.notice||admissionWarning(item.plan),roundNote(item)].filter(Boolean).join(' '),sourceNote:asEntry(item).note,proof:()=>planProof(item)};
       },history,reading});
       restoreInterrupted();
