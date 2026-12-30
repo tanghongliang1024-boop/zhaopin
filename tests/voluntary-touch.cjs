@@ -2,6 +2,7 @@
 // A narrow browser with a mouse cannot prove a tap. Record the pointer and its target,
 // and use viewport coordinates for the first count so locator scrolling cannot help.
 const {chromium}=require('playwright');
+const watchSheetResources=require('./voluntary-responses.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const site=process.env.SHEET_SITE,base=site||'http://sheet.test/',out=process.env.SHEET_EVIDENCE;
@@ -17,7 +18,7 @@ async function run(browser,width,height,pointer,entrance,remove){
   const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
     serviceWorkers:'block',reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[],reading=[];
+  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{
@@ -31,21 +32,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(site)return r.continue();
     return r.fulfill({path:file});
   });
-  let visit=0;
-  const visits=new Map();
-  if(out||site)page.on('request',req=>{
-    if(req.isNavigationRequest()&&req.frame()===page.mainFrame())visit++;
-    visits.set(req,visit);
-  });
-  if(out||site)page.on('response',r=>{
-    const url=r.url(),file=decodeURIComponent(url.slice(base.length).split(/[?#]/)[0])||'index.html';
-    const row={file,url,status:r.status(),visit:visits.get(r.request())};responses.push(row);
-    reading.push((async()=>{
-      assert.ok(url.startsWith(base)&&!r.fromServiceWorker()&&r.status()===200,url);
-      row.sha256=digest(await r.body());
-      assert.equal(row.sha256,digest(fs.readFileSync(path.join('dist',file))),file);
-    })().catch(e=>errors.push(e.message)));
-  });
+  const audit=out||site?watchSheetResources(page,{base,responses,errors,timeout:site?45000:9000}):null;
   await page.addInitScript(p=>{
     const k='gaojiu:admissions-profile:1';
     if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(p));
@@ -206,11 +193,11 @@ async function run(browser,width,height,pointer,entrance,remove){
       assert.match(await sheet.locator('.vs-summary').innerText(),/0\s*\/\s*45/);
       await shot('empty');
     }
-    await Promise.all(reading);
+    await audit?.finish([]);
     assert.deepEqual(errors,[]);
     if(out||site){
       const loads=remove?5:2;
-      assert.equal(visit,loads);
+      assert.equal(audit.visit,loads);
       assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
       for(let i=1;i<=loads;i++){
         const files=responses.filter(r=>r.visit===i).map(r=>r.file);
@@ -231,7 +218,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
     await ctx.close();
-    await Promise.all(reading);
+    await audit?.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
       JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
   }
