@@ -1,6 +1,7 @@
 import {historyQueries,type HistoryQueries} from './history-queries.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {planSourceKeys} from './source-space.ts';
 import {revealSource} from './source-visibility.ts';
 import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
@@ -74,6 +75,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   const controller=new AbortController();
   const {signal}=controller;
   const doc=host.ownerDocument;
+  const sourceSummary=planSourceKeys(doc,signal);
   // A reader can leave a focused result by scrolling, without causing a blur.
   // Preserve that choice through both an asynchronous sort and later history rows.
   let followed:HTMLElement|null=null,reattaching=false;
@@ -526,7 +528,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
     function planProof(item:Item){
       const {plan,line}=item;
       const proof=node('details');
-      proof.append(node('summary','查看计划与来源'),node('p',subjectDescription(plan)),
+      proof.append(sourceSummary(node('summary','查看计划与来源')),node('p',subjectDescription(plan)),
         node('p','选科原文 '+(plan.subjectRequirements?.trim()||'待核'),'rec-subject-original'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
       if(plan.noticeUrl&&/^https:\/\//.test(plan.noticeUrl)){
         const requirementLink=doc.createElement('a');
