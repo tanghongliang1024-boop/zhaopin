@@ -5,7 +5,7 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.31 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.32 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -13,8 +13,8 @@ test('the distributed package upgrades the public 4.1.31 APK and matches its dow
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 34, 'versionCode 34 upgrades 4.1.31 (code 33)');
-  assert.equal(version, '4.1.32');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 35, 'versionCode 35 upgrades 4.1.32 (code 34)');
+  assert.equal(version, '4.1.33');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.doesNotMatch(landing,/档案推荐|高考档案/);
@@ -26,6 +26,7 @@ test('the distributed package upgrades the public 4.1.31 APK and matches its dow
   assert.match(await read('mobile/README.md'),/湖南、湖北、江西普通类 2026/);
   assert.match(landing,/可填专业.*加入志愿表.*保存志愿.*志愿表/);
   assert.match(landing,/精简.*详细.*表格/);
+  assert.match(landing,/已填专业.*删除专业.*删除志愿/);
   assert.match(landing,/最低分.*最低位次.*比我位次.*等效分.*等效分差/);
   assert.match(landing,/专业组投档.*专业录取.*同分末位.*缺/);
   assert.match(landing,/院校优先.*专业优先.*筛选/);

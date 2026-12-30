@@ -35,6 +35,8 @@ run_offline_suite() {
     grep -Fq 'manual rank: real tap and native typing replaced 18876 with 45 through save and reopen' "$report"
     grep -Fq 'show more: real tap revealed WHU 107 law after delayed records' "$report"
     grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
+    grep -Fq 'first group expanded by native touch without scrolling' "$report"
+    grep -Fq 'native cancel and delete major 107, retain 213, cancel and delete group 213, verified both reloads' "$report"
 }
 run_offline_suite "$RUNNER_TEMP/gaojiu-android-test.txt"
 

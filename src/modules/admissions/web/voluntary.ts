@@ -442,9 +442,30 @@ export function mount(host:HTMLElement,o:SheetOptions){
     control.focus({preventScroll:true});control.scrollIntoView({block:'center'});
   }
   else{
-    host.previousElementSibling?.scrollIntoView({block:'start'});
-    const first=body.querySelector<HTMLElement>('.vs-row:not(.vs-empty) .vs-row-tools button');
-    if(first&&doc.defaultView!.innerHeight<500)first.scrollIntoView({block:'center'});
+    // Scrolling the count itself would also move Tab's starting point past the controls.
+    const tabs=host.previousElementSibling,view=doc.defaultView;
+    tabs?.scrollIntoView({block:'start',behavior:'instant'});
+    if(view&&tabs){
+      const edge=tabs.getBoundingClientRect().bottom;
+      // Sticky tabs may already be at the top while the old list is scrolled far down.
+      let delta=host.getBoundingClientRect().top-edge;
+      const first=body.querySelector('.vs-main .vs-row[data-index="1"] .vs-expand');
+      if(first){
+        const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
+        delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
+      }
+      view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+      if(first){
+        // Check the final position. Fractional text heights can put a control one pixel under the tabs.
+        const cut=tabs.getBoundingClientRect().bottom;
+        const clipped=[switcher,actions,heading].map(el=>el.getBoundingClientRect())
+          .find(rect=>rect.top<cut-0.5&&rect.bottom>cut+0.5);
+        if(clipped)view.scrollBy({top:Math.ceil(clipped.bottom-cut),behavior:'instant'});
+      }
+      // Keep the established reverse keyboard path from row actions in short landscape views.
+      if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
+        ?.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
   }
   function dispose(){
     alive=false;lifetime.abort();

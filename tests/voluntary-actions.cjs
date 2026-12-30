@@ -9,7 +9,7 @@ const law={id:'e1',order:0,schoolId:'whu',majorId:'',groupCode:'107',planId:'whu
 const pharmacy={...law,id:'e2',order:1,groupCode:'213',planId:'whu-whu-plan-18-2026-da39a3-74',planMajor:'药学(中外合作办学)'};
 const plan={id:'a',name:'测试志愿',year:'2026',province:'湖南',entries:{e1:law,e2:pharmacy},createdAt:'fixed',updatedAt:'fixed'};
 const btn=(p,name)=>p.getByRole('button',{name,exact:true});
-async function check(browser,title,entries,run,width=1280,overrides={},height=width===1280?820:700){
+async function check(browser,title,entries,run,width=1280,overrides={},height=width===1280?820:700,planName=plan.name){
  const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
@@ -22,7 +22,7 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
  await page.addInitScript(({key,profileKey,profile,plan})=>{
    if(!localStorage.getItem(profileKey))localStorage.setItem(profileKey,JSON.stringify(profile));
    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({activeId:'a',plans:{a:{...plan,province:profile.province}}}));
- },{key,profileKey,profile:{...profile,...overrides},plan:{...plan,entries}});
+ },{key,profileKey,profile:{...profile,...overrides},plan:{...plan,name:planName,entries}});
  const sheet=page.locator('.vs-sheet'),nav=page.locator('.vs-nav');
  const row=(i,spare=false)=>sheet.locator((spare?'.vs-reserve':'.vs-main')+' .vs-row[data-index="'+i+'"]');
  const book=()=>page.evaluate(k=>JSON.parse(GaojiuChoices.getItem(k)),key);
@@ -43,6 +43,48 @@ async function check(browser,title,entries,run,width=1280,overrides={},height=wi
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  try{
+   const mixed={e1:{...pharmacy,id:'e1',order:0,adjustment:'服从'},e2:{...law,id:'e2',order:1}};
+   for(const [width,height] of [[320,621],[320,581],[375,551],[375,511],[1280,360]]){
+     await check(browser,'edge-'+width+'-'+height,mixed,async({page,sheet,nav,row,shot})=>{
+       const controls=sheet.locator('.vs-switcher label,.vs-actions button,.vs-heading');
+       const boxes=await controls.evaluateAll(list=>list.map(e=>{
+         const r=e.getBoundingClientRect();
+         return [e.innerText,r.top,r.bottom];
+       }));
+       const bar=await nav.boundingBox(),edge=bar.y+bar.height;
+       assert.equal(boxes.length,8);
+       assert.match(await row(1).innerText(),/213组/);
+       assert.match(await row(2).innerText(),/107组/);
+       assert.equal(await sheet.locator('.vs-heading h1').innerText(),'综合测试模拟填报志愿总表');
+       await shot('first');
+       for(const [name,top,bottom] of boxes){
+         assert.ok(top>=edge-0.5||bottom<=edge+0.5,'滚动取整后仍需整行显示 '+JSON.stringify({width,height,name,top,bottom,edge}));
+       }
+       const count=btn(row(1),'已填专业1');
+       assert.ok(await count.evaluate(e=>{
+         const r=e.getBoundingClientRect();
+         return [r.top+2,r.top+r.height/2,r.bottom-2].every(y=>e.contains(document.elementFromPoint(r.left+r.width/2,y)));
+       }));
+       const r=await count.boundingBox();
+       await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+       assert.equal(await count.getAttribute('aria-expanded'),'true');
+     },width,{},height,'综合测试模拟填报志愿总表');
+   }
+   // A later choice or a reserve is not row 1. Opening the sheet must not jump over empty positions.
+   for(const [slot,reserve] of [[45,false],[10,true]]){
+     await check(browser,'empty-first-'+slot,{e1:{...law,sheetPosition:slot,reserve}},async({page,sheet,row,nav,shot})=>{
+       for(const stage of ['initial','reload']){
+         if(stage==='reload')await page.reload({waitUntil:'domcontentloaded'});
+         await btn(row(slot,reserve),'已填专业1').waitFor();
+         assert.equal(await btn(row(1),'添加').count(),1);
+         const rect=await sheet.boundingBox(),bar=await nav.boundingBox();
+         assert.ok(Math.abs(rect.y-bar.y-bar.height)<=1,'首位空缺时保留表首 '+JSON.stringify({rect,bar}));
+         await shot(stage);
+         await btn(row(slot,reserve),'已填专业1').click();
+         assert.match(await row(slot,reserve).locator('.vs-major').first().innerText(),/法学/);
+       }
+     },640,{},360);
+   }
    await check(browser,'200-adjust',{manual:{id:'manual',order:0,schoolId:'whu',majorId:'major-120108T',groupCode:'107',note:'手填资料'},e1:{...law,order:1}},async({page,sheet,row,dialog,book,shot})=>{
      await sheet.getByRole('radio',{name:'详细模式'}).check();
      const saved=row(1).locator('.vs-adjust'),dlg=dialog('可填专业'),sel=dlg.locator('.md-adjust select');
