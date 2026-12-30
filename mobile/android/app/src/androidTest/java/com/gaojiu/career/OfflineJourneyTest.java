@@ -586,6 +586,7 @@ public class OfflineJourneyTest {
         awaitPage(screen, "(()=>{const item=document.querySelector('dialog.md-picker[open] .md-meta [title]');"
             + "return item?.title==='首选物理，再选不限' && item.innerText==='选科要求 不限'})()");
         checkpoint("subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker");
+        closePickerSourceAfterReading(screen);
         click(screen, ".md-save");
         awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "');"
             + "return card?.querySelector('.rec-saved button')?.innerText==='查看志愿表'"
@@ -623,6 +624,35 @@ public class OfflineJourneyTest {
             + "document.querySelector('.vs-main .vs-row[data-index=\"2\"]')?.innerText.includes('武汉大学 [107组]')");
         checkpoint("law 107: receipt top, center, bottom directly hittable after both prior years; touch opened second group");
         exerciseRemovals(screen);
+    }
+
+    private void closePickerSourceAfterReading(ActivityScenario<MainActivity> screen) throws Exception {
+        String details = "dialog.md-picker[open] .md-card:has(.md-add[aria-pressed=\"true\"]) details";
+        String summary = details + " summary";
+        String raw = details + " .rec-subject-original";
+        String element = "document.querySelector('" + summary + "')";
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open] .md-history .rec-fetch')"
+                + " && " + element + "?.closest('.md-card').innerText.includes('法学')");
+        click(screen, summary);
+        awaitPage(screen, "(()=>{const s=" + element + ",d=s.parentElement,t=d.querySelector('.rec-subject-original');"
+                + "if(!d.open || t?.innerText.trim()!=='选科原文 物理')return false;"
+                + "const r=t.getBoundingClientRect();return t.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        touch(centerOf(screen, raw, false));
+        awaitPage(screen, element + "!==document.activeElement && " + element + ".parentElement.open");
+        // The single-major card may reach the top scroll limit before the summary reaches the bottom.
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                "(()=>{const s=" + element + ",p=s.closest('.md-body');"
+                + "p.scrollBy({top:s.getBoundingClientRect().bottom-p.getBoundingClientRect().bottom+6,behavior:'instant'});"
+                + "s.addEventListener('click',e=>{if(e.isTrusted)s.dataset.returnClick='yes'},{once:true})})()", null));
+        awaitPage(screen, "(()=>{const s=" + element + ",p=s.closest('.md-body'),r=s.getBoundingClientRect(),"
+                + "a=s.parentElement.querySelector('a[href]'),b=a.getClientRects()[0];"
+                + "return s!==document.activeElement && s.parentElement.open"
+                + " && (Math.abs(r.bottom-p.getBoundingClientRect().bottom+6)<1 || p.scrollTop===0)"
+                + " && s.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))"
+                + " && !a.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))})()");
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, element + ".dataset.returnClick==='yes' && !" + element + ".parentElement.open");
+        checkpoint("picker: first native tap closed WHU 107 law source after reading text and scrolling back");
     }
 
     private void exerciseSourceAtBottom(ActivityScenario<MainActivity> screen, String group) throws Exception {
