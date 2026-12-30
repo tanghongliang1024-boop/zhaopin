@@ -29,9 +29,21 @@ public class OfflineJourneyTest {
                 public void run() {
                     web.evaluateJavascript("Boolean(" + expression + ")", value -> {
                         // A rendered WebView can still be behind a system window on a cold start.
-                        if ("true".equals(value) && web.hasWindowFocus()) result.complete(true);
-                        else if (SystemClock.uptimeMillis() >= deadline) result.complete(false);
-                        else web.postOnAnimation(this);
+                        boolean ready = "true".equals(value);
+                        boolean focused = web.hasWindowFocus();
+                        if (ready && focused || SystemClock.uptimeMillis() >= deadline) {
+                            if ("window.GaojiuAccount".equals(expression)) {
+                                // Capture the same frame as the gate, before installing any account fixture.
+                                android.os.Bundle state = new android.os.Bundle();
+                                state.putString("gaojiuLaunch", "accountReady=" + ready + " windowFocus=" + focused
+                                    + " interactive=" + activity.getSystemService(android.os.PowerManager.class).isInteractive()
+                                    + " keyguardLocked=" + activity.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked());
+                                InstrumentationRegistry.getInstrumentation().sendStatus(2, state);
+                            }
+                            result.complete(ready && focused);
+                        } else {
+                            web.postOnAnimation(this);
+                        }
                     });
                 }
             };
@@ -87,11 +99,120 @@ public class OfflineJourneyTest {
     private void touch(float[] xy) {
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
-            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xy[0], xy[1], 0);
-            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-            try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
-            finally { event.recycle(); }
+            pointer(xy, start, action);
         }
+    }
+
+    private void pointer(float[] xy, long start, int action) {
+        MotionEvent.PointerProperties finger = new MotionEvent.PointerProperties();
+        finger.id = 0;
+        finger.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords pos = new MotionEvent.PointerCoords();
+        pos.x = xy[0];
+        pos.y = xy[1];
+        pos.pressure = action == MotionEvent.ACTION_UP ? 0f : 1f;
+        pos.size = 1f;
+        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1,
+            new MotionEvent.PointerProperties[]{finger}, new MotionEvent.PointerCoords[]{pos},
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+        try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
+        finally { event.recycle(); }
+    }
+
+    private String tapSnapshot(ActivityScenario<MainActivity> screen) throws Exception {
+        CompletableFuture<String> text = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=window.lateMajor,b=t?.button,r=b?.getBoundingClientRect();"
+            + "return {events:t?.events,armed:t?.armed,held:t?.held,records:document.querySelectorAll('.rec-fetch').length,touch:t?.touch,clicked:t?.clicked,"
+            + "x:t?.x,y:t?.y,pressedTop:t?.top,now:r?.top,connected:b?.isConnected,"
+            + "hit:b?.contains(document.elementFromPoint(t.x||0,t.y||0)),state:b?.getAttribute('aria-pressed'),"
+            + "picker:!!document.querySelector('.md-picker[open]'),width:innerWidth,height:innerHeight,"
+            + "years:[...document.querySelectorAll('.md-year')].map(e=>e.dataset.year),"
+            + "law2025:document.querySelector('.md-year[data-year=\"2025\"]')?.innerText.includes('2614名'),"
+            + "status:document.querySelector('.md-history')?.innerText.slice(-22)}})()", text::complete));
+        return text.get(5, TimeUnit.SECONDS);
+    }
+
+    // Gate delivery only. Use local release data, and release on a trusted WebView pointerdown.
+    private void delayHistory(ActivityScenario<MainActivity> screen, boolean both) throws Exception {
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const api=GaojiuAdmissionsFacts,read=api.recommendationData;"
+            + "const t=window.lateMajor={held:{}};const hold=new Promise(resolve=>t.release=resolve);"
+            + "api.recommendationData=async(...args)=>{const value=await read(...args);"
+            + "if(args[0]==='湖南'&&(" + (both ? "[2024,2025]" : "[2025]")
+            + ".includes(Number(args[1])))&&args[2]?.includes('admission')){t.held[args[1]]=true;await hold}"
+            + "return value};t.restore=()=>{api.recommendationData=read};GaojiuAdmissions.render()})()", null));
+        awaitPage(screen, "window.lateMajor && document.querySelector('[data-rec-search]')");
+    }
+
+    private void pressThroughHistory(ActivityScenario<MainActivity> screen, String selector,
+                                     String loaded, String expectation) throws Exception {
+        float[] point = centerOf(screen, selector);
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const t=lateMajor,b=document.querySelector('" + selector + "');t.button=b;"
+            + "t.events=[];const watch=new AbortController();for(const type of ['touchstart','pointerdown','pointerup','pointercancel','click'])"
+            + "window.addEventListener(type,e=>t.events.push([type,e.target.tagName,e.target.closest('button')?.className,"
+            + "e.pointerType,e.isTrusted,Math.round(e.clientX),Math.round(e.clientY)]),{capture:true,signal:watch.signal});"
+            + "b.addEventListener('pointerdown',e=>{t.touch=e.isTrusted&&e.pointerType==='touch';"
+            + "t.x=e.clientX;t.y=e.clientY;t.top=b.getBoundingClientRect().top;t.release()},{once:true});"
+            + "b.addEventListener('click',e=>{t.clicked=e.isTrusted;"
+            + "requestAnimationFrame(()=>{watch.abort();t.settled=true})},{once:true});t.armed=true})()", null));
+        awaitPage(screen, "lateMajor.armed===true && (()=>{const b=lateMajor.button,r=b.getBoundingClientRect();"
+            + "return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        checkpoint("target " + point[0] + "," + point[1] + " " + tapSnapshot(screen));
+        long down = SystemClock.uptimeMillis();
+        pointer(point, down, MotionEvent.ACTION_DOWN);
+        try {
+            awaitPage(screen, "lateMajor.touch===true");
+            checkpoint("trusted native press received " + tapSnapshot(screen));
+            awaitPage(screen, loaded);
+            checkpoint(expectation);
+            String held = tapSnapshot(screen);
+            checkpoint("before release " + held);
+            org.json.JSONObject state = new org.json.JSONObject(held);
+            assertTrue("press left " + selector + " " + held, state.getBoolean("hit")
+                && Math.abs(state.getDouble("now") - state.getDouble("pressedTop")) <= 1);
+        } finally {
+            pointer(point, down, MotionEvent.ACTION_UP);
+            checkpoint("native up " + tapSnapshot(screen));
+        }
+        // WebView can deliver click after ACTION_UP has returned. Keep both diagnostics.
+        awaitPage(screen, "lateMajor.clicked===true && lateMajor.settled===true");
+        checkpoint("after release " + tapSnapshot(screen));
+    }
+
+    private void exerciseLateMajorTap(ActivityScenario<MainActivity> screen) throws Exception {
+        delayHistory(screen, false);
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        click(screen, ".rec-expand[data-group=\"213\"]");
+        click(screen, ".md-tab[data-group=\"107\"]");
+        awaitPage(screen, "document.querySelectorAll('.md-card').length===4");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('.md-find input');q.value='法学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "lateMajor.held[2025] && document.querySelectorAll('.md-card').length===1"
+            + " && document.querySelector('.md-card strong')?.innerText==='法学'"
+            + " && document.querySelector('.md-year[data-year=\"2024\"]')?.innerText.includes('1958名')"
+            + " && !document.querySelector('.md-year[data-year=\"2025\"]')"
+            + " && document.querySelector('.md-add')?.getAttribute('aria-pressed')==='false'");
+        pressThroughHistory(screen, ".md-add", "document.querySelector('.md-year[data-year=\"2025\"]')"
+                + "?.innerText.includes('2614名') && document.querySelector('.md-history')"
+                + "?.innerText.includes('无确切记录显示')",
+            "WHU 107 law: 2024 rank 1958 then 2025 rank 2614 during a native touch");
+        awaitPage(screen, "lateMajor.clicked && document.querySelectorAll('.md-add[aria-pressed=true]').length===1"
+            + " && lateMajor.button.getAttribute('aria-pressed')==='true'"
+            + " && lateMajor.button.closest('.md-card').querySelector('strong').innerText==='法学'"
+            + " && !document.querySelector('.md-save').disabled");
+        checkpoint("WHU 107 law: native down and up retained the intended major after delayed history");
+        back();
+        click(screen, ".md-confirm .md-reset");
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open]') && !document.querySelector('.ad-entry')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{lateMajor.restore();delete window.lateMajor;const q=document.querySelector('[data-rec-search]');"
+            + "q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "!window.lateMajor && document.querySelector('[data-rec-search]')?.value===''");
     }
 
     private void back() {
@@ -182,8 +303,13 @@ public class OfflineJourneyTest {
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, field + "?.value==='2027' && Array.from(" + field + ".options,o=>o.label+'='+o.value).join('|')"
             + "==='高三2027年高考=2027|高二2028年高考=2028|高一2029年高考=2029|往届2026年高考=2026'");
+        awaitPage(screen, "(()=>{const e=" + field + ",r=e.getBoundingClientRect();"
+            + "return e===document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)})()");
+        checkpoint("grade selector ready, DOM contains the four complete cohort labels");
         click(screen, "#ad-profile-form select[name=year]");
+        // The native select window can appear a frame later than the WebView tap.
         androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("高一2029年高考"))
+            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
             .perform(androidx.test.espresso.action.ViewActions.click());
         awaitPage(screen, field + ".value==='2029' && document.querySelector('.exam-batch').innerText.includes('2029 年')");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -207,6 +333,28 @@ public class OfflineJourneyTest {
         awaitPage(screen, referenceRank + " && GaojiuAdmissions.getProfile().rank===''");
         checkpoint("estimated rank: 2029 cohort uses Hunan 2026 physics 600 -> 18876 before and after save");
         checkpoint("native grade picker: selected, saved and reopened grade 1, exam year 2029");
+        // A real tap on a filled estimate must let the user replace it without first clearing.
+        String rank = "document.querySelector('#ad-profile-form [name=rank]')";
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.nativeRanks=[];" + rank + ".addEventListener('input',e=>nativeRanks.push([e.isTrusted,e.target.value]))", null));
+        click(screen, "#ad-profile-form [name=rank]");
+        awaitPage(screen, rank + "===document.activeElement && nativeRanks.length===0");
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_4);
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_5);
+        awaitPage(screen, "nativeRanks.length>=2");
+        CompletableFuture<String> values = new CompletableFuture<>();
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "nativeRanks", values::complete));
+        org.junit.Assert.assertEquals("[[true,\"4\"],[true,\"45\"]]", values.get(5, TimeUnit.SECONDS));
+        awaitPage(screen, rank + ".value==='45' && " + rank + ".dataset.manual==='yes'");
+        androidx.test.espresso.Espresso.closeSoftKeyboard();
+        click(screen, "#ad-profile-form .ei-save");
+        awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().rank==='45'"
+            + " && GaojiuAdmissions.getProfile().manualRank===true");
+        click(screen, ".ad-profile a");
+        awaitPage(screen, rank + "?.value==='45' && " + rank + ".dataset.manual==='yes'"
+            + " && /2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)");
+        checkpoint("manual rank: real tap and native typing replaced 18876 with 45 through save and reopen");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));
         awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");
@@ -273,6 +421,7 @@ public class OfflineJourneyTest {
             + "examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876'}));"
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, "document.querySelector('[data-rec-search]')");
+        exerciseLateMajorTap(screen);
         exerciseFilters(screen);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
@@ -387,6 +536,7 @@ public class OfflineJourneyTest {
 
     private void exerciseSavedReceipt(ActivityScenario<MainActivity> screen) throws Exception {
         click(screen, ".rf-main .rf-clear");
+        delayHistory(screen, true);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const m=document.querySelector('[aria-label=\"推荐模式\"]');m.value='专业';"
             + "m.dispatchEvent(new Event('change',{bubbles:true}));"
@@ -395,8 +545,21 @@ public class OfflineJourneyTest {
         String law = ".rec-card[data-plan=\"whu-whu-plan-18-2026-da39a3-15\"]";
         awaitPage(screen, "document.querySelector('[aria-label=\"搜索范围\"]')?.value==='专业'"
             + " && document.querySelector('.rec-results > button')?.innerText==='显示更多'");
-        click(screen, ".rec-results > button");
-        awaitPage(screen, "document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
+        awaitPage(screen, "lateMajor.held[2024] && lateMajor.held[2025] && document.querySelector('.rec-fetch')"
+            + " && document.querySelectorAll('.rec-results > .rec-card').length===6 && !document.querySelector('" + law + "')");
+        pressThroughHistory(screen, ".rec-results > button", "!document.querySelector('.rec-fetch')"
+            + " && document.querySelectorAll('.rec-results > .rec-card').length===6",
+            "show more: 2024 and 2025 records delivered between native down and up");
+        // Keyword search includes related majors. 湘南学院's new law plan is the final result.
+        awaitPage(screen, "(()=>{const cards=Array.from(document.querySelectorAll('.rec-results > .rec-card'));"
+            + "const ids=cards.map(e=>e.dataset.plan);"
+            + "return ids.length===13 && ids.every(Boolean) && new Set(ids).size===13"
+            + " && cards[8].matches('" + law + "') && cards[8].innerText.includes('武汉大学')"
+            + " && ids[12]==='invschool-eab2e28847fa3bca-10' && cards[12].innerText.includes('湘南学院')})()");
+        checkpoint("show more: real tap revealed WHU 107 law after delayed records");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "lateMajor.restore();delete window.lateMajor", null));
+        awaitPage(screen, "!window.lateMajor && !document.querySelector('.rec-fetch')");
         click(screen, law + " .rf-add");
         awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add[aria-pressed=true]')"
             + "?.closest('.md-card')?.innerText.includes('法学')");

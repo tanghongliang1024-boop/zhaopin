@@ -28,6 +28,30 @@ async function tabTo(page,target){
  }
  assert.fail('按 Tab 未到达 '+target);
 }
+// Keep the original ranking assertions after the reader closes the displaced plan.
+async function pendingSource({page,host,cards,shot,activate}){
+ const id='univ-4153010673-2026-18-37';
+ const next=host.locator('article[data-plan="'+id+'"]');
+ const summary=next.locator('details[open] summary');
+ const element=await summary.elementHandle();
+ const order=()=>cards.evaluateAll(nodes=>nodes.map(row=>row.dataset.plan));
+ const before=await order();
+ assert.equal(before.length,18);assert.equal(before[7],id);
+ return async()=>{
+   const status=host.locator('.rf-rank-status[data-state="done"]');
+   assert.match(await status.innerText(),/收起来源后按上年位次更新排序/);
+   assert.deepEqual(await order(),before,'正在读取时原计划和相邻顺序不变');
+   assert.ok(await summary.evaluate((e,original)=>e===original,element),'保留当前来源节点');
+   const spot=await visible(summary,'上年位次返回后仍可收起原来源');
+   assert.match(await next.locator('details[open]').innerText(),/收起来源后按上年位次更新排序/);
+   await shot('reading-before-sort');
+   await activate(spot);
+   await next.waitFor({state:'detached'});
+   assert.doesNotMatch(await status.innerText(),/收起来源后/);
+   assert.equal(await cards.count(),18);
+   assert.equal(await host.locator('.rec-saved').count(),0);
+ };
+}
 async function exercise({which,page,host,cards,id,shot,picker,release,release24}){
  const press=key=>page.keyboard.press(key);
  const result=host.locator('article.rec-card[data-plan="'+id+'"]');
@@ -35,9 +59,10 @@ async function exercise({which,page,host,cards,id,shot,picker,release,release24}
  const history=page.getByRole('dialog',{name:'历年录取',exact:true});
  const reverse=which==='HistorySourceReverse'||which==='HistoryPickerProof';
  const short=which==='HistoryPickerShort';
- const deliver=async year=>{
+ const deliver=async(year,closeSource)=>{
    if(year===2025){
      release();await ranking('done');
+     if(closeSource)await closeSource();
      assert.notEqual(await cards.nth(6).getAttribute('data-plan'),id);
    }else{
      release24();
@@ -54,12 +79,16 @@ async function exercise({which,page,host,cards,id,shot,picker,release,release24}
    const next=host.locator('article[data-plan="univ-4153010673-2026-18-37"]');
    const spot=await visible(next.locator('summary'),'下一条计划');
    const {width}=page.viewportSize();
-   if(width===320)await page.touchscreen.tap(spot.x,spot.y);
-   else if(width===375)await page.mouse.click(spot.x,spot.y);
-   else await press('Space');
+   const activate=async point=>{
+     if(width===320)await page.touchscreen.tap(point.x,point.y);
+     else if(width===375)await page.mouse.click(point.x,point.y);
+     else await press('Space');
+   };
+   await activate(spot);
    assert.equal(await next.locator('details[open]').count(),1);
+   const closeSource=await pendingSource({page,host,cards,shot,activate});
    for(const year of stages){
-     await deliver(year);assert.equal(await next.count(),0);
+     await deliver(year,closeSource);assert.equal(await next.count(),0);
      await visible(host.locator('.rec-total'),'原计划移出后 '+year);
    }
    assert.equal(await host.locator('.rec-saved').count(),0);
@@ -225,4 +254,4 @@ async function group({which,page,field,cards,picker,shot,release,release24,held}
  await visible(launch,'返回原院校组');
  assert.equal(await page.locator('.rec-saved').count(),0);
 }
-module.exports={scenarios,exercise,group,visible,tabTo};
+module.exports={scenarios,exercise,group,visible,tabTo,pendingSource};

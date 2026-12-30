@@ -160,7 +160,8 @@ test('a public entrance chosen while an account is being restored stays open aft
 });
 
 test('FR-018 admissions query and cloud plan survive refresh and a growth visit',async({page})=>{
-  test.setTimeout(60000);await authenticate(page);
+  test.setTimeout(60000);
+  await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));await authenticate(page);
   await page.goto('/#admissions/data?province=湖南&type=plan&year=2026');await synced(page);
   const admissions=page.locator('#admissionsApp');
   await expect(admissions.getByRole('heading',{name:'招生数据查询',exact:true})).toBeVisible();
@@ -176,9 +177,29 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
   await form.locator('[name=province]').selectOption('湖南');await form.locator('[name=year]').selectOption('2027');await form.locator('[name=track]').selectOption('新高考选科');
  await page.locator('#ad-profile-form summary').click();
   for(const subject of ['物理','化学','生物'])await form.getByRole('checkbox',{name:subject,exact:true}).check();
-  await form.locator('[name=score]').fill('580');await form.locator('[name=rank]').fill('20000');
-  await form.getByRole('button',{name:'保存高考信息',exact:true}).click();await synced(page);
-  await page.goto('/#admissions/plans');
+  // A real response between focusing an empty rank and typing used to prepend 30013.
+  let unblock!:()=>void;
+  const gate=new Promise<void>(resolve=>{unblock=resolve});
+  const shard='**/admissions-db/province-43-rank-2026-01.json';
+  await page.route(shard,async route=>{await gate;await route.continue()},{times:1});
+  const rank=form.locator('[name=rank]');
+  try{
+    await Promise.all([page.waitForRequest(shard),form.locator('[name=score]').fill('580')]);
+    await rank.focus();await expect(rank).toHaveValue('');
+  }finally{unblock()}
+  await expect(rank).toHaveValue('30013');await expect(rank).toBeFocused();
+  await page.keyboard.insertText('20000');await expect(rank).toHaveValue('20000');
+  const key='gaojiu:admissions-profile:1';
+  const expected={province:'湖南',year:'2027',score:'580',rank:'20000',manualRank:true};
+  const answer=(op:string)=>page.waitForResponse(r=>{
+    if(new URL(r.url()).pathname!=='/api/journey/v4'||r.request().method()!=='POST')return false;
+    const data=r.request().postDataJSON();
+    return data.op===op&&(op!=='legacy.save'||data.key===key);
+  });
+  const [write]=await Promise.all([answer('legacy.save'),form.getByRole('button',{name:'保存高考信息',exact:true}).click()]);
+  expect(write.ok()).toBe(true);expect(write.request().postDataJSON().value).toMatchObject(expected);
+  const revision=(await write.json()).revision;expect(revision).toBeGreaterThan(0);
+  await expect(form).toBeHidden();await expect(page).toHaveURL(/#admissions\/plans$/);await synced(page);
   await admissions.locator('#ad-create-plan [name=name]').fill('系统回归合成志愿');
   await admissions.getByRole('button',{name:'新建方案',exact:true}).click();
   await admissions.locator('#ad-add-entry [name=schoolId]').selectOption({label:'湖南大学 · 湖南'});
@@ -189,7 +210,12 @@ test('FR-018 admissions query and cloud plan survive refresh and a growth visit'
   const downloaded=page.waitForEvent('download');await admissions.getByRole('button',{name:'导出草表 CSV',exact:true}).click();
   const artifact=await downloaded;const file=await artifact.path();expect(file).not.toBeNull();const csv=await readFile(file!,'utf8');expect(csv).toContain('湖南大学');expect(csv).toContain('电气工程及其自动化（普通本科 · 080601）');expect(csv).toContain("'=HYPERLINK");
   await page.goto('/#growth');await expect(page.locator('#growthApp').getByRole('heading',{name:'成长规划',exact:true})).toBeVisible();
-  await page.goto('/#admissions/plans');await page.reload();await synced(page);
+  await page.goto('/#admissions/plans');
+  const [read]=await Promise.all([answer('legacy.read'),page.reload()]);
+  expect(read.ok()).toBe(true);
+  const profiles=(await read.json()).choices.filter((row:{choice_key:string})=>row.choice_key===key);
+  expect(profiles).toHaveLength(1);expect(profiles[0]).toMatchObject({revision,value:expected});
+  await synced(page);
   await expect(admissions.locator('.ad-entry')).toHaveCount(1);await expect(admissions.locator('.ad-entry')).toContainText('湖南大学');
   await expect(admissions.locator('.ad-entry')).toContainText('电气工程及其自动化（普通本科 · 080601）');
   await expect(admissions.locator('#ad-rename-plan [name=name]')).toHaveValue('系统回归合成志愿');

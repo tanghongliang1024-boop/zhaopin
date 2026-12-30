@@ -1,6 +1,8 @@
 import {historyQueries,type HistoryQueries} from './history-queries.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {revealSource} from './source-visibility.ts';
+import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
 import {bnuHistory} from '../adapters/bnu-history.ts';
 import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
@@ -75,10 +77,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   // Preserve that choice through both an asynchronous sort and later history rows.
   let followed:HTMLElement|null=null,reattaching=false;
   let historyObserver:MutationObserver|undefined;
+  let resultInput:AbortController|undefined;
   const releasePosition=()=>{followed=null};
   releaseOnScrollIntent(doc,releasePosition,signal);
   doc.addEventListener('focusin',()=>{if(!reattaching)releasePosition()},{capture:true,signal});
   function stopWatching(){
+    resultInput?.abort();
+    resultInput=undefined;
     historyObserver?.disconnect();
     historyObserver=undefined;
     releasePosition();
@@ -716,7 +721,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       el.append(title,node('p',meta.join(' / '),'rec-meta'));
       if(referenceCode)el.append(node('p',(referenceCode==='Y02'?'艺术专业（不组织专业考试） · ':'')+
         '按辅助表对照省首投线，校方未列省组号。仅供参考，不参与组线分档。','rec-basis'));
-      if(filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
+      if(!deferredSources&&filters.sort===prior&&status.dataset.state==='done')el.append(priorLine(first));
       const metrics=node('div','','rec-metrics');
       function metric(label:string,value:string){
         const block=node('span',label);block.append(node('strong',value));metrics.append(block);
@@ -803,6 +808,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(plan.id)el.dataset.plan=plan.id;
       return el;
     }
+    let pendingRank=false;
+    let deferredSources:Set<HTMLDetailsElement>|undefined;
+    resultInput=new AbortController();
+    const pressing=trackResultPress(list,resultInput.signal,opening=>{
+      if(pendingRank)draw(true,opening);
+    });
     const prior='优先去年同位次可录取';
     let historyRows:Fact[]|undefined,historyState:'idle'|'loading'|'error'|'ready'='idle';
     function previous(item:Item){
@@ -843,7 +854,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           success(data){
             historyState='ready';historyRows=data.records;
             if(active()){
-              draw(true);
+              // Leave the pressed node in the tree through pointerup and click.
+              // The score rows update immediately. A new search supersedes the deferred reordering.
+              if(pressing()){
+                pendingRank=true;
+                priority();
+              }else draw(true);
               if(followed===status&&doc.activeElement===status)reveal(status);
             }
           },
@@ -910,11 +926,36 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if([r.top+3,r.bottom-3].some(y=>!target.contains(doc.elementFromPoint(r.left+r.width/2,y)))){
         target.scrollIntoView({block:'center',behavior:'instant'});
       }
+      revealSource(target);
     }
+    list.addEventListener('toggle',event=>{
+      if(event.target instanceof HTMLDetailsElement&&event.target.open&&followed&&event.target.contains(followed)){
+        revealSource(followed);
+      }
+    },true);
+    // Retain the ordered result set until a filter, search or rank update replaces it.
+    // Paging over it must not replace open disclosures or re-register earlier history requests.
+    let paging:{cards:Item[][];pool:Item[]};
     const more=button('显示更多',()=>{
       const start=limit;
       limit+=12;
-      draw();
+      // If a disclosure holds back the new order, the click still advances
+      // the currently visible order. Never consume a page without rendering it.
+      const alreadyRanked=pendingRank&&draw(true);
+      if(!alreadyRanked){
+        const {cards,pool}=paging;
+        const extra=cards.slice(start,limit).map(rows=>{
+          const el=card(rows,pool);
+          visible.set(rows[0]!,el);
+          if(notice&&filters.anchor&&el.dataset.plan===filters.anchor)el.append(notice);
+          return el;
+        });
+        more.before(...extra);
+        if(cards.length<=limit)more.remove();
+        filters.limit=limit;
+        watchHistory();
+        if(!reference)o.persist?.();
+      }
       // A save notice may precede the cards, so count recommendation rows only.
       const heading=list.querySelectorAll<HTMLElement>(':scope > .rec-card > h3')[start];
       if(heading){
@@ -955,13 +996,43 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!list.querySelector('.rec-fetch'))return;
       const observer=new MutationObserver(()=>{
         if(signal.aborted||!list.isConnected){observer.disconnect();return}
-        if(followed&&list.contains(followed)&&(followed===notice||followed===doc.activeElement))reveal(followed);
+        if(!pressing()&&followed&&list.contains(followed)&&(followed===notice||followed===doc.activeElement))reveal(followed);
         if(!list.querySelector('.rec-fetch'))observer.disconnect();
       });
       historyObserver=observer;
       observer.observe(list,{childList:true,subtree:true});
     }
-    function draw(reorder=false){
+    // A click reaches the document just before a summary's native toggle. Other
+    // sources may already be open when the ranking response finally arrives.
+    function stillReading(page:Item[][],opening?:HTMLDetailsElement){
+      const staying=new Set(page.map(rows=>rows[0]!));
+      const waiting=new Set<HTMLDetailsElement>();
+      for(const [item,el] of visible){
+        if(staying.has(item))continue;
+        if(opening&&el.contains(opening))waiting.add(opening);
+        for(const source of el.querySelectorAll<HTMLDetailsElement>('details[open]'))waiting.add(source);
+      }
+      if(!waiting.size)return false;
+      deferredSources=waiting;
+      const message='收起来源后按上年位次更新排序。';
+      status.textContent=message;
+      for(const source of waiting){
+        const note=node('small',message,'rec-no-score');
+        source.querySelector('summary')?.after(note);
+        function resume(){
+          if(source.open)return;
+          source.removeEventListener('toggle',resume);
+          note.remove();
+          waiting.delete(source);
+          // A new search or explicit filter supersedes the previous readers.
+          if(!waiting.size&&deferredSources===waiting&&list.contains(source)&&list.isConnected&&!signal.aborted)draw(true);
+        }
+        source.addEventListener('toggle',resume);
+      }
+      return true;
+    }
+    function draw(reorder=false,opening?:HTMLDetailsElement):boolean{
+      pendingRank=false;
       Object.assign(filters,{mode,band,limit});
       if(!reorder)refreshToolbar();
       priority();
@@ -985,13 +1056,17 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       counting.textContent=mode==='专业'?'按专业计划分档，缺少本年专业分标为待核。':'各档按院校名称去重，同一院校可能有不同组别。';
       const cards=mode==='院校'?schoolCards(filtered):filtered.map(i=>[i]);
       orderCards(cards);
+      const page=cards.slice(0,limit);
+      if(reorder&&stillReading(page,opening))return false;
+      deferredSources=undefined;
+      paging={cards,pool};
       // Ranking can finish after the acknowledgement is already on screen.
       // Keep one notice for this result set, even if its card leaves the first page.
       const firstRender=!!filters.returnTo;
       const active=doc.activeElement;
       const keep=reorder&&active instanceof HTMLElement&&list.contains(active)?active:null;
       const next=new Map<Item,HTMLElement>();
-      for(const rows of cards.slice(0,limit)){
+      for(const rows of page){
         const item=rows[0]!;
         const existing=reorder?visible.get(item):undefined;
         if(existing)existing.querySelector(':scope > .rec-meta')!.after(priorLine(item));
@@ -1026,6 +1101,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(reorder&&followed&&(followed===count||list.contains(followed)))reveal(followed);
       watchHistory();
       if(!reference)o.persist?.();
+      return true;
     }
     const byGroup=new Map<Item,Item[]>();
     for(const group of schoolCards(items))for(const item of group)byGroup.set(item,group);

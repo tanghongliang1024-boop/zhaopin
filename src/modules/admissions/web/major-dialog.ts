@@ -1,5 +1,6 @@
 import type {HistoryQueries} from './history-queries.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
+import {revealSource} from './source-visibility.ts';
 import {professionalBand} from '../domain/band.ts';
 import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
@@ -34,6 +35,22 @@ const iconPaths={
   plus:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v10M7 12h10',
   cross:'M5 5l14 14M5 19 19 5',right:'M9 5l7 7-7 7'
 };
+// Moving a node out of the document clears native selections and cancels a pending click.
+// Arrange siblings around the card (or year) currently in use, even if its rank changes.
+function arrange(parent:HTMLElement,items:HTMLElement[],target:Node|null){
+  const keep=new Set<Element>(items);
+  for(const old of [...parent.children])if(!keep.has(old))old.remove();
+  const index=items.findIndex(item=>item.parentNode===parent&&item.contains(target));
+  const pivot=index<0?items.length:index;
+  for(let i=pivot-1;i>=0;i--){
+    const item=items[i]!,next=items[i+1]??null;
+    if(item.parentNode!==parent||item.nextSibling!==next)parent.insertBefore(item,next);
+  }
+  for(let i=pivot+1;i<items.length;i++){
+    const previous=items[i-1]!,item=items[i]!;
+    if(previous.nextSibling!==item)previous.after(item);
+  }
+}
 function difference(value:number){
   return (value>0?'+':'')+Number(value.toFixed(1))+'分';
 }
@@ -184,12 +201,17 @@ export function openMajorDialog(o:Options){
       const pos=slots.indexOf(id);
       b.setAttribute('aria-pressed',String(pos>=0));
       b.disabled=stale||(pos<0&&n>=limit);
-      if(pos<0)b.replaceChildren(glyph('plus'),'加入志愿表');
-      else b.replaceChildren('专业'+(positions[pos]??(pos+others+1)));
+      if(pos<0){
+        if(!b.firstElementChild)b.replaceChildren(glyph('plus'),'加入志愿表');
+      }else{
+        const label='专业'+(positions[pos]??(pos+others+1));
+        if(b.textContent!==label)b.textContent=label;
+      }
     }
     if(!readonly&&n>=limit)count.textContent+=' · 已达上限';
   }
   function clear(){
+    doc.removeEventListener('selectionchange',resumeOrder);
     signal.removeEventListener('abort',dispose);
     trigger.setAttribute('aria-expanded','false');
     if(box.open)box.close();box.remove();
@@ -336,13 +358,14 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
-  releaseOnScrollIntent(body,()=>{followControl=false});
+  releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined});
   function revealCurrent(){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
     const frame=body.getBoundingClientRect(),r=current.getBoundingClientRect();
     if(r.top<frame.top)body.scrollTop+=Math.floor(r.top-frame.top);
     else if(r.bottom>frame.bottom)body.scrollTop+=Math.ceil(r.bottom-frame.bottom);
+    revealSource(current,body);
   }
   function activateControl(){
     if(restoring)return;
@@ -351,12 +374,106 @@ export function openMajorDialog(o:Options){
   }
   body.addEventListener('focusin',activateControl);
   body.addEventListener('click',activateControl);
+  list.addEventListener('toggle',event=>{
+    if(event.target instanceof HTMLDetailsElement&&event.target.open&&event.target.contains(doc.activeElement))revealCurrent();
+  },true);
   function retainFocus(target:HTMLElement){
     restoring=true;
     try{target.focus({preventScroll:true})}finally{restoring=false}
   }
+  // A delayed rank may move the pressed button beyond either scroll limit. Update the
+  // scores immediately but keep the card order until the native click has been delivered.
+  let pressing:{id:number;target:HTMLElement}|undefined;
+  let origin:HTMLElement|null|undefined,hover:HTMLElement|undefined,orderPending=false;
+  function readingTarget(){
+    if(pressing&&list.contains(pressing.target))return pressing.target;
+    const selection=doc.getSelection();
+    if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
+      const node=selection.focusNode;
+      return node instanceof Element?node:node?.parentElement;
+    }
+    if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
+  }
+  // A selection can remain after the user scrolls away. Never pull an off-screen mark back.
+  function visibleTop(mark:Element){
+    const r=mark.getBoundingClientRect(),frame=body.getBoundingClientRect();
+    return r.bottom>frame.top&&r.top<frame.bottom?r.top:undefined;
+  }
+  // A short filtered list cannot scroll far enough to counter a newly inserted year.
+  // Give this panel just enough travel while the person is reading or holding a control.
+  const extraSpace=el('div');
+  extraSpace.setAttribute('aria-hidden','true');
+  function holdPosition(mark:Element,top:number){
+    const y=Math.round(body.scrollTop+mark.getBoundingClientRect().top-top);
+    if(y>body.scrollHeight-body.clientHeight){
+      if(!extraSpace.isConnected)body.append(extraSpace);
+      const start=extraSpace.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
+      extraSpace.style.height=Math.ceil(y+body.clientHeight-start)+'px';
+    }
+    body.scrollTop=y;
+  }
+  function resumeOrder(){
+    if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
+    const mark=readingTarget();
+    if(mark&&visibleTop(mark)!==undefined)return;
+    extraSpace.remove();
+    if(orderPending){populate();showStatus()}
+  }
+  function stopHover(){
+    hover=undefined;
+    resumeOrder();
+  }
+  box.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse'||event.buttons)return;
+    const item=event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null;
+    hover=item&&list.contains(item)?item:undefined;
+    if(!hover)resumeOrder();
+  });
+  list.addEventListener('pointerleave',stopHover);
+  box.addEventListener('focusin',stopHover);
+  body.addEventListener('scroll',resumeOrder);
+  doc.addEventListener('selectionchange',resumeOrder);
+
+  function cardControl(event:Event){
+    const control=event.target instanceof Element?event.target.closest<HTMLElement>('button,summary,a'):null;
+    return control&&list.contains(control)?control:null;
+  }
+  box.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary)return;
+    hover=undefined;
+    origin=cardControl(event);
+    const target=origin??(event.target instanceof Element?event.target.closest<HTMLElement>('.md-year span'):null);
+    pressing=target&&list.contains(target)?{id:event.pointerId,target}:undefined;
+  },true);
+  function endPress(event:PointerEvent){
+    if(pressing?.id!==event.pointerId)return;
+    // Touch browsers hit-test the emulated click after pointerup. Do not sort in between.
+    if(event.type==='pointerup'&&origin&&!origin.matches(':disabled')&&
+        origin.contains(doc.elementFromPoint(event.clientX,event.clientY)))return;
+    pressing=undefined;
+    resumeOrder();
+  }
+  box.addEventListener('pointerup',endPress,true);
+  box.addEventListener('pointercancel',endPress,true);
+  function finishClick(){
+    origin=undefined;pressing=undefined;resumeOrder();
+  }
+  box.addEventListener('click',event=>{
+    // Never transfer a physical gesture to another major or its details, including a cancelled drag.
+    if(event.detail&&origin!==undefined&&origin!==cardControl(event)){
+      event.preventDefault();event.stopImmediatePropagation();finishClick();
+    }
+  },true);
+  box.addEventListener('click',finishClick);
+  // A middle press ends with auxclick, without a subsequent primary click.
+  box.addEventListener('auxclick',finishClick);
+  box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
-    const y=body.scrollTop;
+    if(resetPosition)extraSpace.remove();
+    const y=body.scrollTop,wasPending=orderPending;
+    const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
+    const top=mark?visibleTop(mark):undefined;
+    const target=mark??focus;
     const q=search.value.trim().toLowerCase();
     const data=active.items.filter(item=>item.plan.majorName!.toLowerCase().includes(q)).map(item=>{
       const rows=years(item),facts=majorFacts(item.plan);
@@ -370,16 +487,25 @@ export function openMajorDialog(o:Options){
     data.sort((a,b)=>Number(saved.has(b.item.plan.id!))-Number(saved.has(a.item.plan.id!))||a.key-b.key||a.code.localeCompare(b.code));
     const cards=data.map(({item,rows})=>{
       const card=rendered.get(item)||makeCard(item);
-      card.querySelector('.md-years')!.replaceChildren(...rows.map(r=>scoreRow(doc,r,'major','md-year')));
+      const years=card.querySelector<HTMLElement>('.md-years')!;
+      const elements=rows.map(r=>{
+        const line=scoreRow(doc,r,'major','md-year');
+        const current=years.querySelector<HTMLElement>('[data-year="'+r.year+'"]');
+        return current?.isEqualNode(line)?current:line;
+      });
+      arrange(years,elements,target);
       return card;
     });
-    const focus=doc.activeElement;
-    list.replaceChildren(...cards);
+    orderPending=top!==undefined&&list.childElementCount===cards.length&&
+      cards.every(card=>card.parentNode===list)&&cards.some((card,i)=>list.children[i]!==card);
+    if(!orderPending)arrange(list,cards,target);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
-    if(focus instanceof HTMLElement&&list.contains(focus))retainFocus(focus);
+    if(focus instanceof HTMLElement&&focus!==doc.activeElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
-    revealCurrent();
+    if(mark&&top!==undefined&&list.contains(mark))holdPosition(mark,top);
+    if(resetPosition&&wasPending)showStatus();
+    else revealCurrent();
   }
   const pending=new Set<number>();
   const message=el('span');
@@ -397,6 +523,7 @@ export function openMajorDialog(o:Options){
     }else{
       message.textContent=pending.size?'查询历年专业记录中…':
         majorHistoryScope+'历年校区、专业代码和选科可能变化。专业分与组线分开，未公布位次时参考同分末位，按位次折算等效分。无确切记录显示 —。';
+      if(orderPending)message.textContent+=' 结束当前操作后更新排序。';
       if(doc.activeElement===retry)retainFocus(status);
       retry.remove();
     }

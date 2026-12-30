@@ -8,10 +8,12 @@ on:
         type: boolean
         default: false
 jobs:
-  release-checks:
+  application-checks:
     runs-on: windows-latest
-    # The browser suite now includes over 230 simulation scenarios. Keep per-case timeouts unchanged.
-    timeout-minutes: 45
+    # Full run 52587521775 used 44 min before the extra 68 gesture checks. Keep per-case limits.
+    timeout-minutes: 60
+    outputs:
+      receipt: ${{ steps.run.outputs.receipt }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,10 +47,17 @@ jobs:
             Set-Acl -LiteralPath $testDirectory -AclObject $testAcl
             Write-Output "Prepared isolated test directory: $relativeTestPath"
           }
-      - if: ${{ !inputs.full }}
-        run: npm.cmd run check:release
-      - if: ${{ inputs.full }}
-        run: npm.cmd run check:release:full
+      - id: run
+        shell: pwsh
+        env:
+          RELEASE_PART: application
+        run: |
+          if ('${{ inputs.full }}' -eq 'true') {
+            npm.cmd run check:release:full
+          } else {
+            npm.cmd run check:release
+          }
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,3 +72,53 @@ jobs:
         with:
           name: test-failures
           path: test-results/
+  interaction-checks:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      receipt: ${{ steps.run.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm.cmd ci
+      - run: npx.cmd playwright install chrome
+      - id: run
+        shell: pwsh
+        env:
+          RELEASE_PART: interactions
+        run: |
+          if ('${{ inputs.full }}' -eq 'true') {
+            npm.cmd run check:release:full
+          } else {
+            npm.cmd run check:release
+          }
+          exit $LASTEXITCODE
+  release-checks:
+    needs: [application-checks, interaction-checks]
+    if: ${{ always() }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify both jobs for this commit, run and mode
+        shell: pwsh
+        env:
+          RELEASE_PART: verify
+          APPLICATION_RECEIPT: ${{ needs.application-checks.outputs.receipt }}
+          INTERACTIONS_RECEIPT: ${{ needs.interaction-checks.outputs.receipt }}
+        run: |
+          if ('${{ needs.application-checks.result }}' -ne 'success' -or '${{ needs.interaction-checks.result }}' -ne 'success') {
+            exit 1
+          }
+          if ('${{ inputs.full }}' -eq 'true') {
+            node scripts/test/release.mjs --full
+          } else {
+            node scripts/test/release.mjs
+          }
+          exit $LASTEXITCODE
