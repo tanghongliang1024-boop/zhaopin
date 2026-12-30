@@ -151,5 +151,6 @@ async function run(browser,viewport,entry,control,gesture){
     for(const action of gestures)await run(browser,{width,height},entry,control,action);
    }
   }
+  await require('./source-space.cjs')(browser,{base,profile,site,output});
  }finally{await browser.close()}
 })();
