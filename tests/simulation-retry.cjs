@@ -207,13 +207,21 @@ async function nested(env){
    assert.equal(attempts(2024),1);assert.equal(attempts(2025),3);await ready(host,card);
  });
 }
-async function sheetRetry({page,host,visit,mode,picker,shot},table,action){
+async function sheetRetry({page,host,visit,mode,picker,shot},table,action,reserve=false){
  await visit();await mode('专业');await btn(host,'显示更多').click();
  const card=host.locator('article.rec-card[data-plan="univ-4153010673-2026-18-36"]');
  await btn(card,'加入志愿表').click();await btn(picker,'专业1').waitFor();
  await btn(picker,'保存志愿').click();await btn(page.locator('.rec-saved'),'查看志愿表').click();
  const sheet=page.locator('.vs-sheet'),simple=sheet.getByRole('radio',{name:'精简模式'});
  await simple.waitFor();
+ if(reserve){
+   await btn(sheet,'移动志愿1').click();
+   const move=page.getByRole('dialog',{name:'移动志愿',exact:true});
+   await move.getByRole('combobox').selectOption({label:'备选区'});
+   await move.getByRole('spinbutton').fill('10');
+   await btn(move,'确定').click();await move.waitFor({state:'detached'});
+   await btn(sheet,'移动备选10').waitFor();
+ }
  const network=await intercept(page,'43',action?[2024,2025]:[2025]);
  try{
    await page.reload({waitUntil:'domcontentloaded'});await simple.waitFor();
@@ -222,8 +230,15 @@ async function sheetRetry({page,host,visit,mode,picker,shot},table,action){
      const expand=btn(sheet,'已填专业1');await expand.waitFor();
      if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
    }
-   const major=sheet.locator(table?'tbody tr':'.vs-major').filter({hasText:'生物育种科学'});
+   const area=sheet.locator(reserve?'.vs-reserve':'.vs-main');
+   const major=area.locator(table?'tbody tr':'.vs-major').filter({hasText:'生物育种科学'});
    await major.waitFor();
+   const checkedCell=async (cell,year)=>{
+     const caption=cell.getByText(year+' · 生物育种科学',{exact:true});
+     assert.equal(await caption.count(),1,'重试不能丢失年度和专业');
+     assert.equal(await caption.isVisible(),page.viewportSize().width<1280);
+     assert.ok(await cell.evaluate(td=>td.tagName==='TD'&&td===document.activeElement),'重试回到整格，包含年份与专业');
+   };
    if(action){
      const byYear=y=>table?major.locator('td').filter({hasText:yearRank(y).slice(0,-1)}):row(major,y);
      network.settle(2024,false);const retry=btn(major,'2024 年重试');
@@ -250,6 +265,7 @@ async function sheetRetry({page,host,visit,mode,picker,shot},table,action){
        assert.equal(await page.evaluate(()=>scrollY),0,'本年度恢复时不得滚回专业行');
        assert.ok(await isFocused(byYear(2024)),'专业行仍可继续键盘操作');
      }
+     if(table)await checkedCell(byYear(2024),2024);
      assert.match((await byYear(2024).innerText()).replace(/\s/g,''),/593.*16589.*靠前2287名.*604分.*高4分/);
      assert.match((await byYear(2025).innerText()).replace(/\s/g,''),/588.*20982.*靠后2106名.*595分.*低5分/);
      assert.equal(network.attempts(2025),1);assert.equal(network.attempts(2024),2);
@@ -263,6 +279,7 @@ async function sheetRetry({page,host,visit,mode,picker,shot},table,action){
    await network.activate(2025,3,'Space');network.settle(2025,true,3);
    const result=table?major.locator('td').filter({hasText:'20982'}):row(major,2025);
    await result.waitFor();await visible(result,'回到已保存专业的同一年');
+   if(table)await checkedCell(result,2025);
    assert.match((await result.innerText()).replace(/\s/g,''),table?
      /588\/20982.*靠后2106名.*595分.*低5分/:/588分.*20982名.*靠后2106名.*595分.*低5分/);
    assert.equal(network.attempts(2025),3);await shot('saved-recovered');
@@ -401,6 +418,7 @@ module.exports={
  retryHistoryTableStay:env=>sheetRetry(env,true,'stay'),
  retryHistorySheet:env=>sheetRetry(env,false),
  retryHistoryTable:env=>sheetRetry(env,true),
+ retryHistoryTableReserve:env=>sheetRetry(env,true,undefined,true),
  retryHistoryPicker:env=>pickerRetry(env,2025,'stay'),
  retryHistoryReverse:env=>pickerRetry(env,2024,'stay'),
  retryHistoryBoth:env=>pickerRetry(env,2025,'both'),

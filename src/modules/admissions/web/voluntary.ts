@@ -260,12 +260,12 @@ export function mount(host:HTMLElement,o:SheetOptions){
   }
   const lifetime=new AbortController();
   const transfer=historyFocus(body,{target:doc,signal:lifetime.signal});
-  function fillHistory(target:HTMLElement,d:Description,year:number,table:boolean){
+  function fillHistory(target:HTMLElement,d:Description,year:number,cell?:HTMLTableCellElement){
     if(!catalog||year<2024)return;
     historyControl(catalog.history,year,target,data=>{
       if(!alive)return null;
       const r=catalog.reading(d.item.plan,year,data.records);
-      if(table){fillScoreCell(doc,target,r);return target}
+      if(cell){fillScoreCell(doc,target,r);return cell}
       const line=scoreRow(doc,r,'major','vs-year');
       target.replaceChildren(line);
       return line;
@@ -298,7 +298,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
         const p=d.item.plan;
         history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){
-          const line=el('div','',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year,false);
+          const line=el('div','',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year);
         }
         info.append(history);
       }
@@ -402,7 +402,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
           if(entry)cell.append(el('span','vs-year-major',y+' · '+majorTitle(entry)));
           const value=el('div','','—');
           cell.append(value);
-          if(d&&y<d.item.plan.year)fillHistory(value,d,y,true);
+          if(d&&y<d.item.plan.year)fillHistory(value,d,y,cell);
           else if(d&&y===d.item.plan.year&&d.current.score!==null)fillScoreCell(doc,value,d.current);
           tr.append(cell);
         }
