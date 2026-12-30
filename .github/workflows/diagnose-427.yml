@@ -1,0 +1,27 @@
+name: Offline loading trace for 427
+on:
+  push:
+    branches: ['codex/diagnose-427-61fe81d']
+    paths: ['.github/workflows/diagnose-427.yml', 'scripts/test/*cold427.cjs']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm.cmd ci
+      - run: npx.cmd playwright install chrome
+      - run: node scripts/test/check-cold427.cjs
+      - name: Original rankHomeSuccess with no observer
+        if: always()
+        env:
+          FILTER_CASES: rankHomeSuccess
+        run: node tests/simulation-filters.cjs
