@@ -407,12 +407,29 @@ export function openMajorDialog(o:Options){
   function readingTarget(){
     if(pressing&&list.contains(pressing.target))return pressing.target;
     const selection=doc.getSelection();
+    let selected:Element|undefined;
     if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
       const node=selection.focusNode;
-      return node instanceof Element?node:node?.parentElement;
+      selected=node instanceof Element?node:node?.parentElement??undefined;
+      if(selected&&visibleTop(selected)!==undefined)return selected;
     }
     if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
-    if(sourceInUse?.open&&list.contains(sourceInUse))return sourceInUse;
+    // Keep off-screen selections intact when cards move, without displacing a visible source.
+    return readingSource()??selected;
+  }
+  function readingSource(){
+    if(followControl)return sourceInUse?.open&&list.contains(sourceInUse)?sourceInUse:undefined;
+    // Scrolling back to an open source leaves focus on the last action in another card.
+    // Prefer the disclosure nearest the middle of the panel, without moving focus to it.
+    const frame=body.getBoundingClientRect(),middle=(frame.top+frame.bottom)/2;
+    let nearest:HTMLDetailsElement|undefined,distance=Infinity;
+    for(const source of list.querySelectorAll<HTMLDetailsElement>('.md-proof details[open]')){
+      const r=source.getBoundingClientRect();
+      if(r.bottom<=frame.top||r.top>=frame.bottom)continue;
+      const gap=Math.max(0,r.top-middle,middle-r.bottom);
+      if(gap<distance){nearest=source;distance=gap}
+    }
+    return nearest;
   }
   // A selection can remain after the user scrolls away. Never pull an off-screen mark back.
   function visibleTop(mark:Element){

@@ -14,7 +14,21 @@ for(const size of [mobile,desktop]){
  add(size,'law',2025,'retry');
  for(const action of ['note','away','leave','filter','switch','keyboard'])add(size,'text',2024,action);
 }
-assert.equal(cases.length,38);
+for(const size of [mobile,[375,812],[640,360],desktop]){
+ for(const origin of ['text','law']){
+  add(size,origin,2024,'wheel-other');
+  add(size,origin,2025,'wheel-chosen');
+ }
+}
+for(const size of [mobile,[375,812]]){
+ add(size,'law',2025,'swipe-other');
+ add(size,'law',2024,'swipe-chosen');
+}
+for(const origin of ['text','law'])add(desktop,origin,2024,'wheel-selection');
+for(const size of [mobile,[375,812],[640,360]]){
+ for(const origin of ['text','law'])add(size,origin,2025,'swipe-near');
+}
+assert.equal(cases.length,66);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -121,19 +135,178 @@ function pendingHistory({origin,first,action}){
    await shot('loaded');
   }finally{await focus.dispose()}
  }
- async function resumed(picker,row){
+ async function resumed(picker,row,picked=false){
   const status=picker.locator('.md-history');
   await status.filter({hasNotText:'结束当前操作后更新排序'}).waitFor();
   assert.equal(await index(row),law?3:5);
-  assert.equal(await picker.locator('.md-add[aria-pressed=true]').count(),0);
-  assert.ok(await picker.getByRole('button',{name:'保存志愿',exact:true}).isDisabled());
+  assert.equal(await picker.locator('.md-add[aria-pressed=true]').count(),picked?1:0);
+  assert.equal(await picker.getByRole('button',{name:'保存志愿',exact:true}).isEnabled(),picked);
   const gap=await picker.locator('.md-body').evaluate(n=>{
    const end=n.querySelector('.md-history').getBoundingClientRect().bottom-n.getBoundingClientRect().top+n.scrollTop;
    return n.scrollHeight-Math.max(n.clientHeight,end+parseFloat(getComputedStyle(n).paddingBottom));
   });
   assert.ok(Math.abs(gap)<=2,'extra scroll space '+gap);
  }
+ async function revisit(picker,row,touch,shot){
+  const page=picker.page(),pane=picker.locator('.md-body'),summary=row.locator('.md-proof summary');
+  const otherName=law?'经济学类':'工业设计';
+  const other=picker.locator('.md-card').filter({has:picker.page().getByRole('button',{name:otherName,exact:true})});
+  const pick=action.endsWith('chosen'),finger=action.startsWith('swipe');
+  const next=other.locator(pick?'.md-add':'.md-proof summary');
+  const click=target=>touch?target.tap():target.click();
+  await click(summary);
+  await row.locator('.rec-subject-original').waitFor();
+  await click(next);
+  await other.locator(pick?'.md-add[aria-pressed=true]':'.md-proof details[open]').waitFor();
+  assert.equal(await picker.locator('.md-proof details[open]').count(),pick?1:2);
+  assert.ok(await next.evaluate(n=>n===document.activeElement));
+  const excerpt=other.locator('.rec-subject-original');
+  let selected;
+  if(action==='wheel-selection'){
+   const position=await excerpt.evaluate(n=>{
+    const text=n.firstChild,i=text.textContent.indexOf('物理'),range=new Range();
+    range.setStart(text,i);range.setEnd(text,i+1);
+    const r=range.getBoundingClientRect(),b=n.getBoundingClientRect();
+    return {x:r.left+r.width/2-b.left,y:r.top+r.height/2-b.top};
+   });
+   await excerpt.dblclick({position});
+   selected=await excerpt.evaluate(n=>{
+    const s=getSelection();
+    return n.contains(s.anchorNode)&&n.contains(s.focusNode)?s.toString():'';
+   });
+   assert.ok(selected.includes('物'),'selected part of a different plan');
+  }
+  const bg=await page.evaluate(()=>scrollY);
+  const b=await pane.boundingBox(),mid=b.y+b.height/2,x=Math.floor(b.x+b.width-(finger?13:5));
+  const delta=await summary.evaluate((n,y)=>{
+   const r=n.getBoundingClientRect();return Math.round(r.top+r.height/2-y);
+  },mid);
+  assert.ok(delta>75,'second action left the original reading area');
+  // Return only by scrolling. A locator click here would focus and reveal the first source.
+  const events=await pane.evaluateHandle(n=>{
+   const state={types:[],done:false};
+   for(const type of ['wheel','touchstart','touchmove','touchend','pointercancel','scroll','scrollend']){
+    n.addEventListener(type,e=>{
+     if(!e.isTrusted)return;
+     if(!state.types.includes(e.type))state.types.push(e.type);
+     if(e.type==='scroll')state.done=false;
+     if(e.type==='scrollend')state.done=true;
+    },{capture:true,passive:true});
+   }
+   return state;
+  });
+  try{
+   if(finger){
+    const cdp=await page.context().newCDPSession(page);
+    try{
+     const move=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x,y}]:[]});
+     const start=Math.floor(b.y+b.height-12);
+     // Lift after easing to a stop. Keep every touch point inside the panel.
+     for(let stroke=0;stroke<12;stroke++){
+      const current=await summary.boundingBox(),remaining=current.y+current.height/2-mid;
+      if(Math.abs(remaining)<30)break;
+      assert.ok(remaining>0,'swipe overshot the source '+remaining);
+      const travel=Math.round(Math.min(remaining+14,b.height-24)),steps=Math.max(9,Math.ceil(travel/18));
+      await events.evaluate(s=>{s.done=false;s.types=[]});
+      await move('touchStart',start);
+      for(let i=1;i<=steps;i++)await move('touchMove',start-travel*(1-(1-i/steps)**2));
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await move('touchEnd');
+      await page.waitForFunction(s=>s.done&&s.types.includes('touchmove'),events);
+     }
+    }finally{await cdp.detach()}
+   }else{
+    await page.mouse.move(x,mid);
+    await page.mouse.wheel(0,delta);
+   }
+   await page.waitForFunction(s=>s.done&&s.types.includes('scroll'),events);
+   const state=await events.jsonValue();
+   for(const name of finger?['touchstart','touchmove','touchend','pointercancel']:['wheel']){
+    assert.ok(state.types.includes(name),JSON.stringify(state));
+   }
+  }finally{await events.dispose()}
+  const rect=await summary.boundingBox();
+  const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  assert.ok(Math.abs(point.y-mid)<(finger?32:2),JSON.stringify({point,mid,delta}));
+  assert.ok(!await summary.evaluate(n=>n===document.activeElement));
+  const offscreen=async()=>{
+   if(!selected)return;
+   const data=await excerpt.evaluate(n=>{
+    const s=getSelection(),frame=n.closest('.md-body').getBoundingClientRect();
+    return [n.contains(s.anchorNode),n.contains(s.focusNode),s.toString(),n.getBoundingClientRect().bottom<=frame.top];
+   });
+   assert.deepEqual(data,[true,true,selected,true],'other selection stays outside the viewport');
+  };
+  await offscreen();
+  await shot('returned');
+  await intact(picker,row,summary,point,shot);
+  await offscreen();
+  const signal=await summary.evaluateHandle(n=>{
+   const state={events:[]};
+   for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{
+    state.events.push([e.type,e.isTrusted&&n.contains(e.target),e.pointerType]);
+   },{capture:true,once:true});
+   return state;
+  });
+  try{
+   if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
+   const type=touch?'touch':'mouse';
+   assert.deepEqual((await signal.jsonValue()).events,[['pointerdown',true,type],['click',true,type]]);
+  }finally{await signal.dispose()}
+  await row.locator('details:not([open])').waitFor();
+  await resumed(picker,row,pick);
+  assert.equal(await other.locator('.md-proof details[open]').count(),pick?0:1);
+  assert.equal(await other.locator('.md-add').getAttribute('aria-pressed'),String(pick));
+  assert.equal(await page.evaluate(()=>scrollY),bg);
+  await shot('closed');
+ }
+ async function nudge(picker,row,shot){
+  const page=picker.page(),summary=row.locator('.md-proof summary');
+  const pane=picker.locator('.md-body'),bg=await page.evaluate(()=>scrollY);
+  const state=await row.evaluateHandle(card=>{
+   const pane=card.closest('.md-body'),data={opened:false,ended:false,cancelled:false,clicked:false};
+   card.querySelector('details').addEventListener('toggle',()=>requestAnimationFrame(()=>{data.opened=true}),{once:true});
+   pane.addEventListener('touchmove',()=>{
+    pane.addEventListener('scrollend',e=>{data.ended=e.isTrusted},{once:true});
+   },{once:true,passive:true});
+   pane.addEventListener('pointercancel',e=>{data.cancelled=e.isTrusted},{once:true});
+   pane.addEventListener('click',()=>{if(data.opened)data.clicked=true});
+   return data;
+  });
+  try{
+   await summary.tap();
+   await page.waitForFunction(s=>s.opened,state);
+   const frame=await pane.boundingBox(),before=await summary.boundingBox();
+   const x=Math.floor(frame.x+frame.width-36),y=Math.floor(before.y-22);
+   assert.ok(await row.evaluate((n,p)=>{
+    const hit=document.elementFromPoint(p.x,p.y);
+    return n.contains(hit)&&!hit.closest('button,a,details');
+   },{x,y}),'swipe starts on the same card outside its source');
+   const cdp=await page.context().newCDPSession(page);
+   try{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(const step of [7,14,21,28,33,36,38,39]){
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+step}]});
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   }finally{await cdp.detach()}
+   await page.waitForFunction(s=>s.ended,state);
+   assert.deepEqual(await state.jsonValue(),{opened:true,ended:true,cancelled:true,clicked:false});
+   const r=await summary.boundingBox(),point={x:r.x+r.width/2,y:r.y+r.height/2};
+   assert.ok(r.y>before.y&&await summary.evaluate(n=>document.activeElement===n));
+   await shot('returned');
+   await intact(picker,row,summary,point,shot);
+   await page.touchscreen.tap(point.x,point.y);
+   await row.locator('details:not([open])').waitFor();
+   assert.equal((await state.jsonValue()).clicked,true);
+  }finally{await state.dispose()}
+  await resumed(picker,row);
+  assert.equal(await page.evaluate(()=>scrollY),bg);
+  await shot('closed');
+ }
  async function reading(picker,row,touch,shot){
+  if(action==='swipe-near')return nudge(picker,row,shot);
+  if(action.startsWith('wheel-')||action.startsWith('swipe-'))return revisit(picker,row,touch,shot);
   const page=picker.page(),source=row.locator('.md-proof details'),summary=source.locator('summary');
   if(touch)await summary.tap();else await summary.click();
   await source.locator('.rec-subject-original').waitFor();
