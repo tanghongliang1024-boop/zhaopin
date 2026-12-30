@@ -32,7 +32,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(site)return r.continue();
     return r.fulfill({path:file});
   });
-  const audit=out||site?watchSheetResources(page,{base,responses,errors,timeout:site?45000:9000}):null;
+  const audit=watchSheetResources(page,{base,responses,errors,timeout:site?45000:9000});
   await page.addInitScript(p=>{
     const k='gaojiu:admissions-profile:1';
     if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(p));
@@ -129,7 +129,10 @@ async function run(browser,width,height,pointer,entrance,remove){
       if(answer==='取消')assert.equal(await raw(),initial,'取消不能写入');
     }
   };
-  const reload=async()=>{
+  const manifest=JSON.parse(fs.readFileSync('dist/admissions-db/manifest.json','utf8'));
+  const verify=scope=>audit.finish(watchSheetResources.requiredFiles(manifest,scope));
+  const reload=async scope=>{
+    await verify(scope);
     await page.reload({waitUntil:'domcontentloaded'});
     await row(1).waitFor();
     assert.equal(page.url(),sheetURL);
@@ -151,7 +154,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
     await first('open');
-    await reload();
+    await reload('history');
     await first('reload');
     assert.deepEqual(await stored('刷新',one),[original]);
     if(remove){
@@ -171,7 +174,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await btn(row(2),'已填专业1').waitFor();
       const both=[...one,['107',data]];
       assert.deepEqual(await stored('仅删法学',both),[original,ids[2]]);
-      await reload();await first('after-major');
+      await reload('history');await first('after-major');
       assert.deepEqual(await stored('删专业刷新',both),[original,ids[2]]);
       await press(btn(row(2),'已填专业1'),'复查 107 剩余专业');
       assert.match(await row(2).locator('.vs-major').first().innerText(),/大数据管理与应用/);
@@ -179,13 +182,13 @@ async function run(browser,width,height,pointer,entrance,remove){
       await confirm(row(2),'删除志愿2','删除志愿',/删除志愿2的武汉大学.*107组.*已选的 1 个专业/,'group');
       await btn(row(2),'添加').waitFor();
       assert.deepEqual(await stored('删除 107',one),[original]);
-      await reload();await first('after-group');
+      await reload('current');await first('after-group');
       assert.deepEqual(await stored('删组刷新',one),[original]);
       await btn(row(2),'添加').waitFor();
       await confirm(row(1),'删除专业1','删除专业',/删除志愿1的药学.*中外合作办学/,'last');
       await btn(row(1),'添加').waitFor();
       await stored('清空',[]);
-      await reload();
+      await reload('current');
       await btn(row(1),'添加').waitFor();
       await stored('清空刷新',[]);
       assert.equal(await sheet.locator('.vs-expand').count(),0);
@@ -193,22 +196,20 @@ async function run(browser,width,height,pointer,entrance,remove){
       assert.match(await sheet.locator('.vs-summary').innerText(),/0\s*\/\s*45/);
       await shot('empty');
     }
-    await audit?.finish([]);
+    await verify(remove?'empty':'current');
     assert.deepEqual(errors,[]);
-    if(out||site){
-      const loads=remove?5:2;
-      assert.equal(audit.visit,loads);
-      assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
-      for(let i=1;i<=loads;i++){
-        const files=responses.filter(r=>r.visit===i).map(r=>r.file);
-        for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
-          assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
-        }
-        // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
-        if(!remove||i<loads){
-          assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
-          assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
-        }
+    const loads=remove?5:2;
+    assert.equal(audit.visit,loads);
+    assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
+    for(let i=1;i<=loads;i++){
+      const files=responses.filter(r=>r.visit===i).map(r=>r.file);
+      for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
+        assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
+      }
+      // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
+      if(!remove||i<loads){
+        assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
+        assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
       }
     }
     console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
@@ -218,7 +219,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
     await ctx.close();
-    await audit?.drain();
+    await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
       JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
   }

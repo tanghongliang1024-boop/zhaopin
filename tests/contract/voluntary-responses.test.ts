@@ -30,7 +30,7 @@ function fixture() {
   };
   const open = () => send('index.html',true).reply();
   open();
-  return {send,open,transfer,errors,responses};
+  return {page,send,open,transfer,errors,responses};
 }
 
 // A checkpoint in the promised chain, without a sleep or a network race.
@@ -69,8 +69,8 @@ describe('志愿表每次真实刷新前完成本页传输核验', () => {
   });
   it('读取期间请求增加，先到达的响应完成不能抢先放行',async()=>{
     const {send,transfer,responses}=fixture();
-    let release!: (b: Buffer)=>void;
-    send('voluntary.css').reply(()=>new Promise<Buffer>(resolve=>{release=resolve}));
+    let release!: (b: typeof css)=>void;
+    send('voluntary.css').reply(()=>new Promise<typeof css>(resolve=>{release=resolve}));
     const wait=observe(transfer.finish(required));
     await turn();
     expect(wait.state()).toBe('pending');
@@ -120,6 +120,30 @@ describe('志愿表每次真实刷新前完成本页传输核验', () => {
     first.reply();
     await done;
   });
+  it('必需文件的重复响应不能掩盖缺项，也不能重复计数',async()=>{
+    const {send,transfer}=fixture();
+    send('voluntary.css').reply();
+    send('voluntary.css').reply();
+    await expect(transfer.finish(required)).rejects.toThrow(/duplicate.*voluntary\.css/);
+  });
+  it('未读完的响应体到时应报错且不能记为有摘要',async()=>{
+    vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+    const {send,transfer,responses}=fixture();
+    let release!: (b: typeof css)=>void;
+    send('voluntary.css').reply(()=>new Promise<typeof css>(resolve=>{release=resolve}));
+    const rejected=expect(transfer.finish(required)).rejects.toThrow(/1.*voluntary\.css/);
+    await Promise.all([rejected,vi.advanceTimersByTimeAsync(1000)]);
+    expect(responses.find(row=>row.file==='voluntary.css')?.sha256).toBeUndefined();
+    release(css);
+    await transfer.drain();
+  });
+  it('未读完响应时关闭标签会立即中止，不等超时',async()=>{
+    const {send,transfer,page}=fixture();
+    send('voluntary.css');
+    const done=expect(transfer.finish(required)).rejects.toThrow(/closed.*visit 1/);
+    page.emit('close');
+    await done;
+  });
   it.each([
     ['出错状态码',()=>Promise.resolve(css),404,false],
     ['缓存来自 Service Worker',()=>Promise.resolve(css),200,true],
@@ -131,5 +155,29 @@ describe('志愿表每次真实刷新前完成本页传输核验', () => {
     await expect(transfer.finish(required)).rejects.toThrow();
     await transfer.drain();
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('每次查看志愿表所需的静态文件',()=>{
+  const files=(s:string)=>({file:s+'.json',year:Number(s.substring(0,4)),type:s.split('-')[1]});
+  const fixture={provinces:[
+    {province:'江西',files:[files('2026-plan-36')]},
+    {province:'湖南',files:['2026-plan-1','2026-plan-2','2026-rank','2026-admission',
+      '2026-rule','2025-plan','2025-admission','2025-rank','2024-plan','2024-admission','2024-rank','2023-plan'].map(files)}
+  ]};
+  const core=['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js'];
+  const current=[...core,'admissions-db/manifest.json','admissions-db/2026-plan-1.json',
+    'admissions-db/2026-plan-2.json','admissions-db/2026-rank.json','admissions-db/2026-admission.json'];
+  const full=[...current,...['2025-plan','2025-admission','2025-rank','2024-plan','2024-admission','2024-rank']
+    .map(f=>'admissions-db/'+f+'.json')];
+  const requiredFiles:(manifest:unknown,scope:string)=>string[] = load('../voluntary-responses.cjs').requiredFiles;
+  it.each([['history',full],['current',current],['empty',core]] as const)('%s 视图的清单与分片', (scope,expected)=>{
+    expect(requiredFiles(fixture,scope).sort()).toEqual([...expected].sort());
+  });
+  it('没有目标省、缺少历史年份或发生未知模式时拒绝验收',()=>{
+    expect(()=>requiredFiles({provinces:[]},'current')).toThrow(/湖南/);
+    expect(()=>requiredFiles(fixture,'typo')).toThrow(/scope/);
+    const incomplete={provinces:[{province:'湖南',files:fixture.provinces[1]!.files.filter(f=>f.file!=='2024-rank.json')}]};
+    expect(()=>requiredFiles(incomplete,'history')).toThrow(/2024.*rank/);
   });
 });
