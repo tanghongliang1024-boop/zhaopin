@@ -224,7 +224,7 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
    if(scenario.startsWith('source-return')){
      const law=scenario==='source-return-law'||delay?.origin==='law',touch=width<760;
      await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
-     const change=delay?.action==='switch';
+     const change=delay?.action==='switch'||delay?.action.endsWith('-switch');
      await search(law?'4201 107':change?'北京理工大学':'1108 104');
      const card=cards.filter({hasText:law?'武汉大学':'北京理工大学'})
        .filter({has:page.locator('.rec-expand[data-group="'+(law?'107':'104')+'"]')});

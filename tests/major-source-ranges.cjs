@@ -127,4 +127,245 @@ async function test({picker,row,action,shot,release,resumed}){
  assert.equal(await page.evaluate(()=>scrollY),bg);
  await shot('done');
 }
-module.exports={cases,test};
+// Same final major, same gesture, with and without a selection. The actual selected
+// glyphs can be above the panel even though a line in the paragraph remains visible.
+const footerCases=[];
+for(const [width,height,visible] of [[320,640,false],[375,640,false],[320,812,true],[375,740,true]]){
+ for(const selected of [false,true]){
+  const first=width===320?2025:2024;
+  const action='range-bottom-'+(selected?'word':'plain')+'-'+height;
+  footerCases.push([width,height,{},'source-return-text-'+first+'-'+action,
+    {origin:'text',first,action,visible,selected}]);
+ }
+}
+for(const width of [320,375])for(const via of ['key','finger']){
+ const first=width===320?2024:2025,action='range-bottom-'+via;
+ footerCases.push([width,640,{},'source-return-text-'+first+'-'+action,
+   {origin:'text',first,action,visible:false,selected:true}]);
+}
+async function swipeToEnd(pane){
+ const page=pane.page(),b=await pane.boundingBox();
+ const cdp=await page.context().newCDPSession(page);
+ try{
+  const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:Math.floor(b.x+b.width-13),y}]:[]});
+  for(let stroke=0;stroke<5;stroke++){
+   const event=await pane.evaluateHandle(n=>{
+    const state={swipe:false,cancel:false,end:false,lift:false};
+    for(const [key,type] of [['swipe','touchmove'],['cancel','pointercancel'],['lift','touchend'],['end','scrollend']])
+     n.addEventListener(type,e=>{state[key]=e.isTrusted},{once:true,passive:true});
+    return state;
+   });
+   try{
+    const start=b.y+b.height-12;
+    await touch('touchStart',start);
+    for(let i=1;i<=14;i++)await touch('touchMove',start-(b.height-24)*(1-(1-i/14)**2));
+    await touch('touchEnd');
+    await page.waitForFunction(s=>s.swipe&&s.cancel&&s.lift&&s.end,event);
+   }finally{await event.dispose()}
+   if(await pane.evaluate(n=>n.scrollTop>=n.scrollHeight-n.clientHeight-1))break;
+  }
+ }finally{await cdp.detach()}
+}
+async function atFooter({picker,row,shot,release,resumed,visible,selected,action}){
+ const page=picker.page(),mouse=page.mouse,pane=picker.locator('.md-body');
+ const last=picker.locator('.md-card').filter({has:page.getByRole('button',{name:'经济管理试验班（含数字化管理方向）',exact:true})});
+ const source=last.locator('.md-proof details'),title=source.locator('summary'),note=source.locator('p').nth(2);
+ const index=()=>last.evaluate(n=>Array.from(n.parentElement.children).indexOf(n));
+ assert.equal(await index(),8);
+ await title.tap();
+ await note.waitFor();
+ const first=await letter(note,'物理');
+ if(selected)await mouse.dblclick(first.x,first.y);else await mouse.click(first.x,first.y);
+ const checkText=()=>note.evaluate(n=>{
+  const s=getSelection(),frame=n.closest('.md-body').getBoundingClientRect(),p=n.getBoundingClientRect();
+  return {text:s.toString(),anchor:s.anchorNode===n.firstChild,focus:s.focusNode===n.firstChild,
+   start:s.anchorOffset,end:s.focusOffset,top:p.top-frame.top,tail:p.bottom-frame.top,
+   bottom:s.isCollapsed?null:s.getRangeAt(0).getBoundingClientRect().bottom-frame.top};
+ });
+ const b=await pane.boundingBox(),mid=b.y+b.height/2,bg=await page.evaluate(()=>scrollY);
+ await mouse.move(b.x+b.width-5,mid);
+ async function scroll(delta){
+  const moved=await pane.evaluateHandle(n=>{
+   const result={wheel:false,scroll:false,end:false};
+   for(const name of ['wheel','scroll','scrollend']){
+    n.addEventListener(name,e=>{result[name==='scrollend'?'end':name]=e.isTrusted},{once:true,passive:true});
+   }
+   return result;
+  });
+  try{
+   await mouse.wheel(0,delta);
+   await page.waitForFunction(r=>r.wheel&&r.scroll&&r.end,moved);
+  }finally{await moved.dispose()}
+ }
+ if(action.endsWith('-key')){
+  const moved=await pane.evaluateHandle(n=>{
+   const state={key:false,end:false};
+   n.addEventListener('keydown',e=>{state.key=e.key==='End'&&e.isTrusted},{once:true});
+   n.addEventListener('scrollend',e=>{state.end=e.isTrusted},{once:true});
+   return state;
+  });
+  try{
+   await page.keyboard.press('End');
+   await page.waitForFunction(s=>s.key&&s.end,moved);
+  }finally{await moved.dispose()}
+ }else if(action.endsWith('-finger')){
+  await swipeToEnd(pane);
+ }else await scroll(9000);
+ const parked=await pane.evaluate(n=>n.scrollTop),initial=await checkText();
+ assert.ok(await pane.evaluate(n=>n.scrollTop>0&&Math.abs(n.scrollHeight-n.clientHeight-n.scrollTop)<=1));
+ const h=await title.boundingBox();
+ assert.ok(h.y+h.height<b.y&&initial.tail>0,'offscreen heading, visible end of paragraph');
+ if(selected){
+  assert.ok(initial.anchor&&initial.focus&&initial.text.includes('物'));
+  assert.ok(visible?initial.bottom>0:initial.bottom<0,JSON.stringify(initial));
+ }else assert.equal(initial.text,'');
+ await shot('parked');
+ const keep=selected&&visible;
+ let sorted=false;
+ await release(picker,async year=>{
+  const current=await checkText();
+  assert.equal(current.text,initial.text);
+  if(selected){
+   assert.ok(current.anchor&&current.focus,'selection belongs to the same note');
+   assert.deepEqual([current.start,current.end],[initial.start,initial.end],'keep the exact selection');
+  }
+  if(keep)assert.ok(Math.abs(current.bottom-initial.bottom)<1,year+' keep visible words in place');
+  else assert.equal(await pane.evaluate(n=>n.scrollTop),parked,year+' leave the footer at its chosen offset');
+  if(year===2024&&!keep)sorted=true;
+  assert.equal(await index(),sorted?3:8);
+  assert.equal(await source.getAttribute('open'),'');
+ });
+ await shot('loaded');
+ if(keep)assert.match(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+ await scroll(-9000);
+ await resumed(picker,row);
+ assert.equal(await index(),3);
+ if(selected)assert.equal((await checkText()).text,initial.text);
+ const r=await title.boundingBox();
+ await scroll(Math.round(r.y+r.height/2-mid));
+ const rect=await title.boundingBox(),point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+ assert.ok(Math.abs(point.y-mid)<1&&await title.evaluate((n,p)=>n.contains(document.elementFromPoint(p.x,p.y)),point));
+ await page.touchscreen.tap(point.x,point.y);
+ await last.locator('details:not([open])').waitFor();
+ assert.equal(await page.evaluate(()=>scrollY),bg);
+ assert.equal(await picker.locator('.md-add[aria-pressed=true]').count(),0);
+ await shot('done');
+}
+const spanning=[];
+for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-narrow','drag-search',
+ 'drag-late-next','shift-late-prev','shift-late-sort','drag-late-switch']){
+ const first=method.startsWith('shift')?2024:2025,action='range-span-'+method;
+ spanning.push([1280,820,{},'source-return-text-'+first+'-'+action,{origin:'text',first,action}]);
+}
+
+async function spanCards({picker,row,shot,release,resumed,action}){
+ const page=picker.page(),pane=picker.locator('.md-body'),mouse=page.mouse;
+ const last=picker.locator('.md-card').filter({has:page.getByRole('button',{name:'经济管理试验班（含数字化管理方向）',exact:true})});
+ await last.locator('.md-proof summary').click();
+ await row.locator('.md-proof summary').click();
+ const start=row.locator('.md-proof details p').nth(2),end=last.locator('.rec-subject-original');
+ const frame=await pane.boundingBox();
+ await start.evaluate(n=>{
+  const p=n.closest('.md-body'),word=new Range(),i=n.textContent.indexOf('00700');
+  word.setStart(n.firstChild,i+2);word.setEnd(n.firstChild,i+3);
+  p.scrollBy({top:word.getBoundingClientRect().top-p.getBoundingClientRect().top-32,behavior:'instant'});
+ });
+ const left=await letter(start,'00700',2),right=await letter(end,'物理');
+ const backwards=action.endsWith('prev'),[a,z]=backwards?[right,left]:[left,right];
+ if(action.includes('-shift-')){
+  await mouse.click(a.x,a.y);
+  await page.keyboard.down('Shift');
+  try{await mouse.click(z.x,z.y)}finally{await page.keyboard.up('Shift')}
+ }else{
+  await mouse.move(a.x,a.y);await mouse.down();
+  await mouse.move(a.x+(backwards?-11:11),a.y,{steps:3});
+  await mouse.move(z.x,z.y,{steps:10});
+  await mouse.up();
+ }
+ const selected=await pane.evaluateHandle(n=>{
+  const s=getSelection();
+  return {a:s.anchorNode,z:s.focusNode,x:s.anchorOffset,y:s.focusOffset,
+    anchor:s.anchorNode?.parentElement.closest('.md-card'),focus:s.focusNode?.parentElement.closest('.md-card'),
+    text:s.toString(),panel:n,active:document.activeElement};
+ });
+ try{
+  assert.ok(await start.evaluate((p,s)=>p.contains(s.a),selected)===!backwards);
+  assert.ok(await end.evaluate((p,s)=>p.contains(s.a),selected)===backwards);
+  assert.ok(await end.evaluate((p,s)=>p.contains(s.z),selected)===!backwards);
+  assert.ok(await start.evaluate((p,s)=>p.contains(s.z),selected)===backwards);
+  assert.ok(await selected.evaluate(s=>s.anchor!==s.focus&&s.text.length>200));
+  await shot('selected');
+  await mouse.move(frame.x+frame.width-5,frame.y+frame.height/2);
+  const late=action.includes('-late-');
+  const leave=async()=>{
+   await mouse.wheel(0,-9000);
+   await page.waitForFunction(s=>s.panel.scrollTop===0,selected);
+  };
+  if(!late)await leave();
+  const stable=()=>selected.evaluate(s=>{
+   const selection=getSelection();
+   const r=selection.isCollapsed?null:selection.getRangeAt(0);
+   const cards=[...s.panel.querySelectorAll('.md-card')];
+   return {same:selection.anchorNode===s.a&&selection.focusNode===s.z&&
+     selection.anchorOffset===s.x&&selection.focusOffset===s.y,
+    focus:document.activeElement===s.active,
+    rows:cards.map((el,i)=>r?.intersectsNode(el)?i:-1).filter(i=>i>=0),
+    below:!!r&&r.getBoundingClientRect().top>s.panel.getBoundingClientRect().bottom,
+    y:s.panel.scrollTop};
+  });
+  const expected={same:true,focus:true,rows:[7,8],below:true,y:0};
+  const top=()=>selected.evaluate(()=>getSelection().getRangeAt(0).getBoundingClientRect().top);
+  const prior=await top();
+  if(late)assert.ok(prior>frame.y&&prior<frame.y+frame.height);
+  else assert.deepEqual(await stable(),expected);
+  await release(picker,async year=>{
+   const state=await stable();
+   if(late){
+    assert.ok(Math.abs(await top()-prior)<1,year+' first visible character');
+    const {y,...selection}=state;
+    assert.ok(y>0,'still reading the selected majors');
+    assert.deepEqual(selection,{same:true,focus:true,rows:[7,8],below:false});
+   }else assert.deepEqual(state,expected,year+' preserve both ends and keep the selected majors adjacent');
+   assert.equal(await pane.locator('details[open]').count(),2);
+  });
+  if(late){
+   await leave();
+   assert.deepEqual(await stable(),expected,'do not move the selected cards after scroll');
+  }
+  await shot('loaded');
+  assert.match(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+  if(action.endsWith('narrow')){
+   // Isolate a selectionchange without the implicit scroll of a navigation key.
+   await selected.evaluate(s=>getSelection().setBaseAndExtent(s.a,s.x,s.a,s.x+1));
+  }else if(action.endsWith('sort')){
+   const sort=picker.getByRole('combobox',{name:'排序',exact:true});
+   await sort.selectOption('最低位次');
+   assert.doesNotMatch(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+   assert.equal((await picker.locator('.md-name').first().innerText()).trim(),'工科试验班（徐特立英才班）');
+   await sort.selectOption('录取概率');
+  }else if(action.endsWith('switch')){
+   const tab=code=>picker.locator('[role=tab][data-group="'+code+'"]');
+   await tab(103).click();
+   assert.equal(await row.count(),0);
+   assert.equal(await picker.locator('.md-card').count(),2);
+   assert.doesNotMatch(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+   await tab(104).click();
+  }else if(action.endsWith('search')){
+   const field=picker.getByRole('searchbox');
+   await field.fill('工业设计');
+   assert.equal(await picker.locator('.md-card').count(),1);
+   assert.equal(await row.count(),0);
+   await field.fill('');
+  }else{
+   await pane.locator('.md-figures').first().click();
+   assert.ok(await page.evaluate(()=>getSelection().isCollapsed));
+  }
+  await resumed(picker,row);
+  assert.equal(await pane.evaluate(n=>n.scrollTop),0);
+  assert.equal(await last.evaluate(n=>[...n.parentElement.children].indexOf(n)),3);
+  if(action.endsWith('narrow'))assert.ok(await selected.evaluate(s=>
+   getSelection().anchorNode===s.a&&getSelection().anchorOffset===s.x&&getSelection().toString().length===1));
+  await shot('done');
+ }finally{await selected.dispose()}
+}
+module.exports={cases:[...cases,...footerCases,...spanning],test,atFooter,swipeToEnd,spanCards};

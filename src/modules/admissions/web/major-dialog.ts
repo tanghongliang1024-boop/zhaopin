@@ -423,21 +423,27 @@ export function openMajorDialog(o:Options){
       }
     }
   }
-  function readingTarget(){
-    if(pressing&&list.contains(pressing.target))return pressing.target;
+  function listSelection(){
     const selection=doc.getSelection();
-    let selected:Element|undefined;
-    if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
-      const node=selection.focusNode;
-      selected=node instanceof Element?node:node?.parentElement??undefined;
-      for(let i=0;i<selection.rangeCount;i++){
-        const visible=visibleSelection(selection.getRangeAt(i));
-        if(visible)return visible;
-      }
+    return selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)
+      ?selection:null;
+  }
+  // Moving either end of a selection across sibling cards changes what gets copied,
+  // even when the whole selection has been scrolled out of view.
+  function spansCards(selection:Selection|null){
+    if(selection)for(let i=0;i<selection.rangeCount;i++){
+      if(selection.getRangeAt(i).commonAncestorContainer===list)return true;
+    }
+    return false;
+  }
+  function readingTarget(selection=listSelection()){
+    if(pressing&&list.contains(pressing.target))return pressing.target;
+    if(selection)for(let i=0;i<selection.rangeCount;i++){
+      const visible=visibleSelection(selection.getRangeAt(i));
+      if(visible)return visible;
     }
     if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
-    // Keep off-screen selections intact when cards move, without displacing a visible source.
-    return readingSource()??selected;
+    return readingSource();
   }
   function readingSource(){
     if(followControl)return sourceInUse?.open&&list.contains(sourceInUse)?sourceInUse:undefined;
@@ -475,10 +481,10 @@ export function openMajorDialog(o:Options){
   }
   function resumeOrder(){
     if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
-    const mark=readingTarget();
+    const selection=listSelection(),mark=readingTarget(selection);
     if(mark&&visibleTop(mark)!==undefined)return;
     extraSpace.remove();
-    if(orderPending){populate();showStatus()}
+    if(orderPending&&!spansCards(selection)){populate();showStatus()}
   }
   function stopHover(){
     hover=undefined;
@@ -548,9 +554,12 @@ export function openMajorDialog(o:Options){
       sourceInUse=undefined;
     }
     const y=body.scrollTop,wasPending=orderPending;
-    const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
+    const focus=doc.activeElement,selection=resetPosition?null:listSelection();
+    const mark=resetPosition?undefined:readingTarget(selection);
     const top=mark?visibleTop(mark):undefined;
-    const target=mark??focus;
+    // Reorder around an off-screen selection so the browser keeps its original nodes.
+    // A selection spanning multiple cards can delay sorting without moving the viewport.
+    const target=mark??selection?.focusNode??focus;
     const q=search.value.trim().toLowerCase();
     const data=active.items.filter(item=>item.plan.majorName!.toLowerCase().includes(q)).map(item=>{
       const rows=years(item),facts=majorFacts(item.plan);
@@ -573,7 +582,7 @@ export function openMajorDialog(o:Options){
       arrange(years,elements,target);
       return card;
     });
-    orderPending=top!==undefined&&list.childElementCount===cards.length&&
+    orderPending=(top!==undefined||spansCards(selection))&&list.childElementCount===cards.length&&
       cards.every(card=>card.parentNode===list)&&cards.some((card,i)=>list.children[i]!==card);
     if(!orderPending)arrange(list,cards,target);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));

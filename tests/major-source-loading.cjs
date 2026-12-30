@@ -37,7 +37,7 @@ for(const size of [[320,640],[375,690]]){
  add(size,'law',2025,'end-repeat-key');
  add(size,'law',2025,'end-finger');
 }
-assert.equal(cases.length,92);
+assert.equal(cases.length,114);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -71,7 +71,7 @@ async function loaded(picker,law){
   assert.deepEqual(Object.fromEntries(rows),bit24);
  }
 }
-function pendingHistory({origin,first,action}){
+function pendingHistory({origin,first,action,visible,selected:word}){
  const gates=new Map([2024,2025].map(year=>[year,{...Promise.withResolvers(),requests:0}]));
  const law=origin==='law',retry=action==='retry';
  async function intercept(route){
@@ -339,29 +339,7 @@ function pendingHistory({origin,first,action}){
     }else await page.waitForFunction(v=>v.moved&&v.end,turn);
    }finally{await turn.dispose()}
   }
-  if(action==='end-finger'){
-   const cdp=await page.context().newCDPSession(page);
-   try{
-    const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:Math.floor(b.x+b.width-13),y}]:[]});
-    for(let stroke=0;stroke<5;stroke++){
-     const event=await pane.evaluateHandle(n=>{
-      const state={swipe:false,cancel:false,end:false,lift:false};
-      for(const [key,type] of [['swipe','touchmove'],['cancel','pointercancel'],['lift','touchend'],['end','scrollend']])
-       n.addEventListener(type,e=>{state[key]=e.isTrusted},{once:true,passive:true});
-      return state;
-     });
-     try{
-      const start=b.y+b.height-12;
-      await touch('touchStart',start);
-      for(let i=1;i<=14;i++)await touch('touchMove',start-(b.height-24)*(1-(1-i/14)**2));
-      await touch('touchEnd');
-      await page.waitForFunction(s=>s.swipe&&s.cancel&&s.lift&&s.end,event);
-     }finally{await event.dispose()}
-     if(await pane.evaluate(n=>n.scrollTop>=n.scrollHeight-n.clientHeight-1))break;
-    }
-   }finally{await cdp.detach()}
-  }else await move(9000,key);
-  // scrollHeight and clientHeight round independently. Measure the final edge directly.
+  if(action==='end-finger')await ranges.swipeToEnd(pane);else await move(9000,key);
   const parked=await pane.evaluate(n=>({
    y:n.scrollTop,max:n.scrollHeight-n.clientHeight,
    gap:n.querySelector('.md-history').getBoundingClientRect().bottom+
@@ -398,6 +376,8 @@ function pendingHistory({origin,first,action}){
  }
  async function reading(picker,row,touch,shot){
   if(action.startsWith('end-'))return endOfList(picker,row,shot);
+  if(action.startsWith('range-span-'))return ranges.spanCards({picker,row,shot,release,resumed,action});
+  if(action.startsWith('range-bottom-'))return ranges.atFooter({picker,row,shot,release,resumed,visible,selected:word,action});
   if(action.startsWith('range-'))return ranges.test({picker,row,action,shot,release,resumed});
   if(action==='swipe-near')return nudge(picker,row,shot);
   if(action.startsWith('wheel-')||action.startsWith('swipe-'))return revisit(picker,row,touch,shot);
