@@ -284,7 +284,7 @@ async function atFooter({picker,row,shot,release,resumed,visible,selected,action
  await shot('done');
 }
 const spanning=[];
-for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-narrow','drag-search',
+for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-narrow','drag-clear','drag-search',
  'drag-late-next','shift-late-prev','shift-late-sort','drag-late-switch']){
  const first=method.startsWith('shift')?2024:2025,action='range-span-'+method;
  spanning.push([1280,820,{},'source-return-text-'+first+'-'+action,{origin:'text',first,action}]);
@@ -369,6 +369,10 @@ async function spanCards({picker,row,shot,release,resumed,action}){
   if(action.endsWith('narrow')){
    // Isolate a selectionchange without the implicit scroll of a navigation key.
    await selected.evaluate(s=>getSelection().setBaseAndExtent(s.a,s.x,s.a,s.x+1));
+  }else if(action.endsWith('clear')){
+   // No click or focus change will nudge a stranded reorder in this case.
+   await selected.evaluate(()=>getSelection().removeAllRanges());
+   assert.equal(await page.evaluate(()=>getSelection().rangeCount),0);
   }else if(action.endsWith('sort')){
    const sort=picker.getByRole('combobox',{name:'排序',exact:true});
    await sort.selectOption('最低位次');

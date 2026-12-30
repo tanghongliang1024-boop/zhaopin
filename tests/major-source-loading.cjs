@@ -39,7 +39,8 @@ for(const size of [[320,640],[375,690]]){
 }
 add(mobile,'law',2024,'wheel-prior');
 add(desktop,'law',2025,'wheel-prior');
-assert.equal(cases.length,118);
+add([1240,605],'text',2024,'away');
+assert.equal(cases.length,120);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -431,7 +432,36 @@ function pendingHistory({origin,first,action,visible,selected:word,scale,moveAft
   };
   if(action==='away'){
    await away();
-   await release(picker,async()=>assert.equal(await pane.evaluate(n=>n.scrollTop),0));
+   const title='工科试验班（徐特立英才班）';
+   const target=picker.getByRole('button',{name:title,exact:true});
+   const t=await target.boundingBox(),point={x:t.x+t.width/2,y:t.y+t.height/2};
+   const hit=()=>target.evaluate((n,p)=>n.contains(document.elementFromPoint(p.x,p.y)),point);
+   const two=page.viewportSize().width===1280;
+   assert.equal(await hit(),two);
+   const first=picker.locator('.md-card').first().locator('.md-name');
+   assert.equal(await first.innerText(),'工业设计');
+   await release(picker,async()=>{
+    assert.equal(await pane.evaluate(n=>n.scrollTop),0);
+    if(two)assert.ok(await hit(),'second heading stays tappable when a different source is left open');
+   });
+   if(two){
+    assert.equal(await index(row),7);
+    assert.match(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+    await shot('before-details');
+    await page.mouse.click(point.x,point.y);
+    const view=page.getByRole('dialog',{name:'专业详情',exact:true});
+    assert.equal(await view.locator('h4').innerText(),title);
+    await shot('details');
+    assert.equal(await page.locator('.md-picker .md-body').evaluate(n=>n.scrollTop),0);
+    await page.keyboard.press('Escape');
+    await view.waitFor({state:'detached'});
+    assert.ok(await target.evaluate(n=>{
+     const r=n.getBoundingClientRect();
+     return document.activeElement===n&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'return to the same title after reordering');
+    await shot('back');
+    await away();
+   }
   }else{
    const note=action==='note';
    const target=note?source.locator('p').nth(2):summary;

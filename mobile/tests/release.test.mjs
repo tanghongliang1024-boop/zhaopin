@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 
 const root = new URL('../../', import.meta.url);
@@ -49,7 +50,10 @@ test('the distributed package upgrades the public 4.1.37 APK and matches its dow
 test('both entries refresh the exam dialog script and style and keep the reviewed bundles', async () => {
   const index=await read('index.html');
   assert.equal(await read('dist/index.html'),index);
-  for(const [bundle,version] of [['simulation.js','437'],['voluntary.js','438'],['voluntary.css','438'],['admissions.js','438'],['admissions.css','438']]){
+  // Hash the actual published LF bytes, including when the Windows checkout uses CRLF.
+  const tag=async name=>'438-'+createHash('sha256').update((await read('dist/'+name)).replaceAll('\r\n','\n')).digest('hex').slice(0,12);
+  for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css','438'],
+    ['admissions.js','438'],['admissions.css',await tag('admissions.css')]]){
     const pattern=bundle.endsWith('.css')?/<link rel="stylesheet" href="\.\/([^"]+)"/g:/<script src="\.\/([^"]+)"/g;
     const links=[...index.matchAll(pattern)].map(m=>m[1]).filter(v=>v.split('?')[0]===bundle);
     assert.deepEqual(links,[bundle+'?v='+version]);

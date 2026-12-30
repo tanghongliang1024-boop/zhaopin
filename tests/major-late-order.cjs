@@ -165,7 +165,7 @@ async function shortList(opts){
 }
 async function scenario(browser,options){
  const {width,height,group,action,scroll,early24,late}=options;
- const key=[width,group,action,scroll??late].join('-');
+ const key=[width,group,action,scroll??late,...options.compact?[height]:[]].join('-');
  const touch=action.startsWith('touch'),read=late!==undefined;
  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch&&width===1024,
   serviceWorkers:'block',reducedMotion:'reduce'});
@@ -197,7 +197,8 @@ async function scenario(browser,options){
   await picker.getByRole('tab',{name:new RegExp(group)}).click();
   const dialog=group==='317'?page.getByRole('dialog',{name:'查看专业'}):picker;
   const pane=dialog.locator('.md-body'),cards=dialog.locator('.md-card');
-  const plan=plans[group],major=group==='317'?'大数据管理与应用':read||options.single?'法学':plan.name;
+  const keyHome=action.startsWith('keyHome');
+  const plan=plans[group],major=group==='317'?'大数据管理与应用':read||options.single||keyHome?'法学':plan.name;
   const card=cards.filter({has:btn(page,major)});
   const add=card.locator('.md-add');
   const index=()=>card.evaluate(el=>Array.from(el.parentElement.children).indexOf(el));
@@ -229,11 +230,89 @@ async function scenario(browser,options){
    await info.click();
    assert.equal(await selectedText(),'','user has finished copying');
   };
-  if(options.single){
+  // Test the visible part of a button. Closed source links can have geometry
+  // without being reachable. Even a clipped heading can receive a tap.
+  const checkActions=async(expected)=>{
+   const active=await cards.evaluateAll(nodes=>nodes.filter(n=>{
+    const b=n.closest('.md-body').getBoundingClientRect();
+    return [...n.querySelectorAll('button,a,summary')].some(el=>{
+     const r=el.getBoundingClientRect(),t=Math.max(r.top,b.top),end=Math.min(r.bottom,b.bottom);
+     return t<end&&el.contains(document.elementFromPoint(r.x+r.width/2,(t+end)/2));
+    });
+   }).map(n=>n.querySelector('.md-name').innerText));
+   trace.push({active});
+   assert.deepEqual(active,expected??(options.compact?[major]:[major,'计算机类(国家网络安全学院)']));
+  };
+  const releaseOrder=async rank=>{
+   if(!options.compact){
+    assert.equal(await index(),0,'do not replace the next visible heading');
+    assert.match(await status.innerText(),/结束当前操作后更新排序/);
+    await dialog.getByRole('searchbox').click();
+   }else if(!scroll){
+    // After the first automatic scroll the previous action can be partly exposed.
+    // The second response may leave the other cards in the same order.
+    if(action==='copyAfter2024')assert.match(await status.innerText(),/结束当前操作后更新排序/);
+    await dialog.getByRole('searchbox').click();
+   }
+   assert.equal(await index(),rank,'apply the latest rank as soon as it is safe');
+   assert.doesNotMatch(await status.innerText(),/结束当前操作后更新排序/);
+  };
+  if(keyHome){
+   const control=action.endsWith('Add')?add:card.locator('summary').first();
+   for(let n=0;n<36&&!await control.evaluate(e=>e===document.activeElement);n++)await page.keyboard.press('Tab');
+   assert.ok(await control.evaluate(e=>e===document.activeElement));
+   assert.ok(await hit(control,await middle(control)));
+   const first=cards.first().locator('.md-name');
+   assert.equal(await first.innerText(),'大数据管理与应用');
+   await page.keyboard.press('Home');
+   await page.waitForFunction(()=>document.querySelector('.md-body').scrollTop===0);
+   const position=await middle(first);
+   assert.ok(await hit(first,position));
+   const years=options.first===2024?[2024,2025]:[2025,2024];
+   for(const y of years){
+    assert.equal(gates[y].n,1);
+    gates[y].release();await year(y).waitFor();
+    const state={year:y,top:await top(),first:await first.innerText(),focus:await control.evaluate(e=>e===document.activeElement)};
+    trace.push(state);await shot(String(y));
+    assert.deepEqual(state,{year:y,top:0,first:'大数据管理与应用',focus:true});
+    assert.ok(await hit(first,position));
+   }
+   await ready();
+   assert.match(await status.innerText(),/结束当前操作后更新排序/);
+   await dialog.getByRole('searchbox').click();
+   assert.equal(await first.innerText(),'经济学类');
+   assert.equal(await top(),0);
+   assert.doesNotMatch(await status.innerText(),/结束当前操作后更新排序/);
+   assert.ok(await btn(dialog,'保存志愿').isDisabled());
+  }else if(options.single){
    await shortList({page,ctx,action,dialog,card,cards,top,pane,year,ready,gates,hit,shot,trace,clearMark,major});
   }else if(action.startsWith('copy')){
    assert.equal(await index(),0);
-   if(action==='copyReady'){gates[2025].release();gates[2024].release();await ready();assert.equal(await index(),5)}
+   if(action==='copyReady'){
+    await checkActions();
+    gates[2025].release();gates[2024].release();await ready();
+    await releaseOrder(5);
+   }
+   if(action.startsWith('copyAfter')){
+    const first=Number(action.slice(-4));
+    assert.ok(first===2024||first===2025);
+    if(scroll)await wheel(scroll);
+    await checkActions();
+    const original=await middle(add);
+    assert.ok(await hit(add,original));
+    gates[first].release();await year(first).waitFor();
+    assert.equal(await index(),options.compact?(first===2024?2:5):0,'ranking with one year released');
+    assert.ok(await hit(add,original),'first update stays on the original action');
+    const button=await middle(add);
+    assert.ok(await hit(add,button));
+    if(options.compact&&scroll)await checkActions([major]);
+    if(options.compact&&!scroll&&first===2024)await checkActions(['计算机类(计算机学院)',major]);
+    gates[first===2024?2025:2024].release();await ready();
+    if(options.compact&&scroll)await checkActions([major]);
+    assert.equal(await index(),!options.compact?0:!scroll&&first===2024?2:5,'ranking without user input');
+    assert.ok(await hit(add,button),'unchanged idle action across both years');
+    await releaseOrder(5);
+   }
    const value=card.locator('.md-year[data-year="2026"] span b').first();
    await value.scrollIntoViewIfNeeded();
    assert.equal((await value.innerText()).trim(),'2人');
@@ -244,7 +323,7 @@ async function scenario(browser,options){
    const end=async()=>{await page.mouse.move(r.x+r.width-.1,y,{steps:7});await page.mouse.up()};
    if(action!=='copyHeld')await end();
    await shot('start');
-   if(action!=='copyReady'){
+   if(action!=='copyReady'&&!action.startsWith('copyAfter')){
     assert.ok(gates[2025].n>0);gates[2025].release();await year(2025).waitFor();
     gates[2024].release();await ready();
    }
@@ -253,7 +332,7 @@ async function scenario(browser,options){
    await shot('copied');
    assert.equal(await selectedText(),'2人','correct value only');
    assert.ok(await hit(value,{x:r.x+r.width/2,y}),'copy target remains visible');
-   if(action!=='copyReady'){
+   if(action!=='copyReady'&&!action.startsWith('copyAfter')){
     assert.equal(await index(),0);
     assert.match(await status.innerText(),/结束当前操作后更新排序/);
    }
@@ -319,11 +398,25 @@ async function scenario(browser,options){
     if(action==='search')assert.ok(await search.evaluate(el=>el===document.activeElement));
    }
   }else{
-   if(early24){gates[2024].release();await year(2024).waitFor()}
+   if(early24){
+    await checkActions();
+    gates[2024].release();await year(2024).waitFor();
+    await releaseOrder(2);
+   }
    assert.ok(gates[2025].n>0);
    if(!early24)assert.equal(await index(),plan.first);
    else assert.equal(await index(),2);
-   if(scroll)await wheel(scroll);
+   if(scroll){
+    // A previous year may already have sorted this card and kept its button
+    // on screen. Begin a fresh wheel gesture at the top of the current list.
+    const from=await top();
+    if(from)await wheel(-from);
+    assert.ok(Math.abs(await top())<2,'fresh scroll starts from list top');
+    const frame=await pane.boundingBox(),button=await middle(add);
+    const travel=Math.max(scroll,Math.round(button.y-frame.y-frame.height/2));
+    await wheel(travel);
+    assert.ok(await top()>=scroll-1,'cover the original scroll distance');
+   }
    const point=await middle(add),cdp=touch?await ctx.newCDPSession(page):null;
    const send=type=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchStart'?[point]:[]});
    assert.ok(await hit(add,point),'initial button reachable');
@@ -428,8 +521,29 @@ async function scenario(browser,options){
    auxiliary.push({width:768,height:1024,group:'317',action:button+'ProofCancelBoth',single:true,scroll:0});
   }
   assert.equal(auxiliary.length,4);
-  const run=process.argv[2]==='--single'?single:cases.concat(single,auxiliary);
-  assert.equal(run.length,process.argv[2]==='--single'?64:146);
+  const releases=[];
+  for(const [width,height] of [[1280,820],[1024,1366],[375,812]]){
+   for(const action of ['copyAfter2024','copyAfter2025'])releases.push({width,height,group:'108',scroll:0,action});
+  }
+  assert.equal(releases.length,6);
+  const compact=[];
+  for(const [width,height] of [[1280,605],[1024,681],[375,778]]){
+   for(const action of ['copyReady','copyAfter2024','copyAfter2025'])
+    compact.push({width,height,group:'108',scroll:0,action,compact:true});
+  }
+  assert.equal(compact.length,9);
+  const oneTarget=compact.filter(c=>c.action.startsWith('copyAfter')).map(c=>({...c,scroll:18}));
+  const returnHome=[];
+  for(const [width,height] of [[320,568],[375,667]])for(const first of [2024,2025]){
+   for(const op of ['Add','Proof'])returnHome.push({width,height,group:'107',action:'keyHome'+first+op,first,scroll:0});
+  }
+  assert.equal(oneTarget.length,6);
+  assert.equal(returnHome.length,8);
+  const run=process.argv[2]==='--single'?single:cases.concat(single,auxiliary,releases,compact,oneTarget,returnHome);
+  assert.equal(run.length,process.argv[2]==='--single'?64:175);
   for(const c of run)await scenario(browser,c);
+  if(process.argv[2]!=='--single'){
+   await require('./major-late.cjs')(browser,{output:output&&path.join(output,'picker')});
+  }
  }finally{await browser.close()}
 })();

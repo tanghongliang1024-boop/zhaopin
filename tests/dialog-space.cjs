@@ -93,6 +93,8 @@ async function run(browser,viewport,entry,control,gesture){
    await page.waitForFunction(()=>document.querySelector('.md-picker[open] .md-body').scrollTop===0);
    assert.equal(visible(await view('departure')),false);
   }
+  const heading=dialog.locator('.md-name').first();
+  if(leave)assert.equal(await heading.innerText(),'大数据管理与应用');
   const rounds=gesture==='reverse'?[2025,2024]:[2024,2025];
   const held=[];
   for(const year of rounds){
@@ -102,6 +104,7 @@ async function run(browser,viewport,entry,control,gesture){
    await rank.waitFor();
    assert.equal((await rank.innerText()).trim(),year===2024?'1958名':'2614名');
    held.push(await view('year'+year));await shot(String(year));
+   if(leave)assert.equal(await heading.innerText(),'大数据管理与应用','hold the current card while Space is down');
   }
   if(hold)await page.keyboard.up('Space');
   const done=await view('up');await shot('up');
@@ -114,7 +117,14 @@ async function run(browser,viewport,entry,control,gesture){
   if(cancel){
    assert.ok(held.every(r=>!r.focus));assert.equal(done.focus,false);
   }else if(leave){
-   assert.ok(held.every(r=>!visible(r)&&r.scroll===0),'an explicit Home must not be undone');
+   assert.ok(held.every(r=>!visible(r)&&r.scroll===0&&r.pressed&&r.focus),'an explicit Home must not be undone');
+   assert.ok(visible(done),'the original keyboard target is reachable again after keyup');
+   if(proof){
+    await page.keyboard.press('Enter');
+    await law.locator('details:not([open])').waitFor();
+   }
+   await dialog.locator('.md-history').filter({hasNotText:'结束当前操作后更新排序'}).waitFor();
+   assert.equal(await heading.innerText(),'经济学类');
   }else{
    assert.ok(held.every(r=>visible(r)&&(!hold||r.pressed)&&!r.events.some(e=>e[0]==='click')),
     'focused action must stay visible and active until release');
