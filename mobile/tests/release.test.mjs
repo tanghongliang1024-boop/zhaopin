@@ -52,6 +52,14 @@ test('both entries refresh the exam dialog script and style and keep the reviewe
   assert.equal(await read('dist/index.html'),index);
   // Hash the actual published LF bytes, including when the Windows checkout uses CRLF.
   const tag=async name=>'438-'+createHash('sha256').update((await read('dist/'+name)).replaceAll('\r\n','\n')).digest('hex').slice(0,12);
+  const expectedChoices='choices.js?v='+await tag('choices.js');
+  assert.equal(await read('choices.js'),await read('dist/choices.js'));
+  for(const page of ['index.html','graduate.html']){
+    const html=await read(page);
+    assert.equal(await read('dist/'+page),html);
+    const scripts=[...html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["'](?:\.\/)?(choices\.js(?:[?#][^"']*)?)["']/gi)];
+    assert.deepEqual(scripts.map(m=>m[1]),[expectedChoices],page+' must use the current choices bundle');
+  }
   for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css','438'],
     ['admissions.js','438'],['admissions.css',await tag('admissions.css')]]){
     const pattern=bundle.endsWith('.css')?/<link rel="stylesheet" href="\.\/([^"]+)"/g:/<script src="\.\/([^"]+)"/g;

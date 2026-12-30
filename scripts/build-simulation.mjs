@@ -1,4 +1,5 @@
 import {buildSync} from 'esbuild';
+import {execFileSync} from 'node:child_process';
 import {copyFileSync,readFileSync} from 'node:fs';
 import {measureYear} from '../src/modules/admissions/adapters/major-layout.ts';
 
@@ -37,3 +38,6 @@ copyFileSync('simulation.js','dist/simulation.js');
 buildSync({entryPoints:['src/modules/admissions/web/voluntary.ts'],bundle:true,minify:true,charset:'utf8',format:'iife',globalName:'GaojiuVoluntary',target:'es2020',outfile:'voluntary.js'});
 copyFileSync('src/modules/admissions/web/voluntary.css','voluntary.css');
 for(const file of ['voluntary.js','voluntary.css'])copyFileSync(file,'dist/'+file);
+// Choice reconciliation also imports the admissions domain. Its minified
+// names can change even when the updated exports are removed by tree shaking.
+execFileSync(process.execPath,['scripts/build/choices.mjs'],{stdio:'inherit'});
