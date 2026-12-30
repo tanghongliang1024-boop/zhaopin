@@ -319,5 +319,6 @@ async function reachable(b){
       },{width,height});
     }
     await require('./source-targets.cjs')(browser,{output:process.env.TARGET_EVIDENCE});
+    await require('./sheet-counts.cjs')({output:process.env.COUNT_EVIDENCE});
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

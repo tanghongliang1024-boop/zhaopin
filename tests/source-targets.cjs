@@ -48,6 +48,23 @@ const centre=(locator,aim)=>locator.evaluate((node,aim)=>{
   panel:node.closest('.md-body')?.scrollTop,selected:document.querySelectorAll('.md-add[aria-pressed=true]').length,
   opened:node.closest('details')?.open,events:window.__targetLog};
 },aim);
+// Narrative and comparison use the same six fields at group and major level.
+// Measure the saved group itself, including a backup outside the main list.
+async function groupChecks(host,stage,checks,pharmacy=false){
+ const rows=host.locator('.vs-year[data-level=group]');
+ const years=await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.year));
+ assert.equal(years.filter(y=>y==='2026').length,1,'current group score row');
+ assert.equal(new Set(years).size,years.length);
+ for(const [i,year] of years.entries()){
+  const row=rows.nth(i),values=await figures(row),size=await measure(row);
+  assert(await row.isVisible());
+  assert.equal(values.length,6);
+  if(pharmacy&&year==='2026')assert.deepEqual(values,['2人','606分','16047名','靠前2829名','606分','高6分']);
+  checks.push({stage,values,...size});
+  assert(size.width>0&&size.overflow===0,'group score width '+stage+' '+year);
+  assert.deepEqual([size.escaped,size.split],[[],[]],'keep each group value with its unit '+stage+' '+year);
+ }
+}
 async function detail(page,title,all=false,finger=false){
  const view=page.locator('.vs-sheet');
  if(!await view.isVisible())await page.locator('.vs-nav').getByRole('button',{name:'志愿表(1)',exact:true}).click();
@@ -88,7 +105,7 @@ async function openPicker(page,law,blank){
 }
 // The backup list has its own ten positions. A hidden section still has
 // ten rows in the DOM, so check its accessible region and the actual taps.
-async function spareFlow(page,slot,touch,states,shot,requests,gates,order){
+async function spareFlow(page,slot,touch,states,shot,requests,gates,order,groups){
  const populated=slot===10;
  const mode=text=>page.getByRole('radio',{name:text,exact:true}).check();
  const sheet=page.locator('.vs-sheet');
@@ -138,6 +155,7 @@ async function spareFlow(page,slot,touch,states,shot,requests,gates,order){
  await aimAt(add,'compact');await mode('详细模式');
  if(populated){
   const owner=await detail(page,entry.planMajor);
+  await groupChecks(sheet.locator('.vs-main'),'detail',groups);
   for(const y of order)await owner.getByText(y+' 年查询中…',{exact:true}).waitFor();
  }
  await region();
@@ -177,6 +195,7 @@ async function spareFlow(page,slot,touch,states,shot,requests,gates,order){
    await tapAt(expand,dest,stage+'-expand');
   }
   await row.locator('.vs-major-info h4').waitFor();
+  await groupChecks(row,stage,groups,true);
   assert.equal(await row.locator('.vs-major-info h4').innerText(),'药学(中外合作办学)');
   await mode('表格模式');await region(true);
   const title=spare.getByRole('cell',{name:'药学(中外合作办学)',exact:true});
@@ -194,7 +213,7 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
  const book=action==='firstLaw'?lawBook:warning?conflict:all?six:slot===1?{...plan,entries:{}}:plan;
  const law=action==='law'||action==='firstLaw',source=first||action==='again'||action==='holdSource',held=action.startsWith('hold');
  const title=warning?guet.planMajor:law?'法学':first?entry.planMajor:'药学(中外合作办学)';
- const gestures=[],layout=[],errors=[],states=[],requests=[],gates=new Map(order.map(y=>[y,Promise.withResolvers()]));
+ const gestures=[],layout=[],groups=[],errors=[],states=[],requests=[],gates=new Map(order.map(y=>[y,Promise.withResolvers()]));
  const store=blank?[]:[{name:'gaojiu:admissions-profile:1',value:JSON.stringify(low?{...profile,score:'400',rank:'221240'}:profile)}];
  if(first||slot)store.push({name:'gaojiu:admissions-plans:1',value:JSON.stringify({activeId:'a',plans:{a:book}})});
  const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,serviceWorkers:'block',
@@ -223,7 +242,7 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
   await page.clock.setFixedTime(new Date('2026-12-31T02:00:00Z'));
   await page.goto(base+'#admissions/'+(blank?'profile':first||slot?'plans?view=sheet':'plans'),{waitUntil:'domcontentloaded'});
   if(slot){
-   await spareFlow(page,slot,touch,states,shot,requests,gates,order);
+   await spareFlow(page,slot,touch,states,shot,requests,gates,order,groups);
    assert.deepEqual(errors,[]);console.log('PASS',name);return;
   }
   const dialog=first?null:await openPicker(page,law,blank);
@@ -232,6 +251,7 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
   for(const y of order)await card.getByText(y+' 年查询中…',{exact:true}).waitFor();
   await frames(page);
   if(first){
+   await groupChecks(page.locator('.vs-main'),'detail',groups);
    if(warning){
     assert.equal(await card.locator('.vs-year .rec-warning').count(),0);
     assert.doesNotMatch(await card.innerText(),/591分|593分|暂停换算/);
@@ -328,6 +348,7 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
     for(const stage of ['saved','reopened']){
      if(stage==='reopened')await page.reload({waitUntil:'domcontentloaded'});
      await detail(page,title);
+     await groupChecks(page.locator('.vs-main'),stage,groups,!law);
      const rows=await entries(page);
      assert.deepEqual(rows,[[law?'107':'213','whu-whu-plan-18-2026-da39a3-'+(law?'15':'74'),title,'whu']]);
      states.push({stage,rows});await shot(stage);
@@ -339,7 +360,7 @@ async function run(browser,{site,output,minimum=false},[width,height,action='fir
  }catch(e){await reportFailure(name,e,states,()=>shot('failed'))}
  finally{
   for(const gate of gates.values())gate.resolve();
-  if(output)fs.writeFileSync(path.join(output,name+'.json'),JSON.stringify({base,name,states,errors,requests,layout,gestures}));
+  if(output)fs.writeFileSync(path.join(output,name+'.json'),JSON.stringify({base,name,states,errors,requests,layout,gestures,groups}));
   await ctx.close();
  }
 }
