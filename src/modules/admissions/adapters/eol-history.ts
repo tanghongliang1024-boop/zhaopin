@@ -1,6 +1,8 @@
 import type {Fact} from '../domain/simulation.ts';
 // 匹配字段沿用目标计划口径，原批次与选科见 sourceLocator。
 const records:Fact[]=[
+  {"id":"gkspecialscore20252740054","sourceId":"eol-gkspecialscore20252740054","referencePlanId":"pubroot-cumt-cumt-2026-湖北-39","year":2025,"province":"湖北","category":"物理类","schoolName":"中国矿业大学","majorName":"土木工程(中外合作办学)","admissionType":"中外合作办学","minScore":565,"minRank":33488,"groupCode":"06","sourceLocator":"本科批 （06） 首选物理，再选化学 · 土木工程（公办）（江苏）（中外合作办学）（澳大利亚格里菲斯大学合办，只招收填报此类专业志愿的考生）（中外合作） · gkspecialscore20252740054 · 第3条","type":"admission","level":"major"},
+  {"id":"gkspecialscore20252307294","sourceId":"eol-gkspecialscore20252307294","referencePlanId":"univ-4111010007-2026-14-17","year":2025,"province":"江西","category":"物理类","schoolName":"北京理工大学","majorName":"车辆工程(中外合作办学)（珠海校区）","admissionType":"中外合作办学","minScore":614,"minRank":4995,"groupCode":"504","sourceLocator":"本科批 （504） 首选物理，再选化学 · 车辆工程（中外合作办学）（办学地点：珠海校区）（中外合作） · gkspecialscore20252307294 · 第16条","type":"admission","level":"major"},
   {"id":"gkspecialscore20252643874","sourceId":"eol-gkspecialscore20252643874","referencePlanId":"pubroot-bjtu-bjtu-2026-湖南-7","year":2025,"province":"湖南","category":"物理类","schoolName":"北京交通大学","majorName":"理科试验班","admissionType":"普通类","minScore":623,"minRank":7713,"groupCode":"107","sourceLocator":"本科批 （107） 首选物理，再选化学 · 理科试验班（包含专业:信息与计算科学、统计学、数据科学、数学与应用数学（拔尖班）、系统科学与工程（智能交通系统拔尖班）、应用物理学（黄昆英才班）、纳米材料与技术（智能材料）、工程力学） · gkspecialscore20252643874 · 第5条","type":"admission","level":"major"},
   {"id":"gkspecialscore20252302469","sourceId":"eol-gkspecialscore20252302469","referencePlanId":"cnu-2026-3d49500391-43-6","year":2025,"province":"湖南","category":"历史类","schoolName":"首都师范大学","majorName":"法学","admissionType":"普通类","minScore":591,"minRank":3340,"groupCode":"108","sourceLocator":"本科批 （108） 首选历史，再选不限 · 法学 · gkspecialscore20252302469 · 第8条","type":"admission","level":"major"},
   {"id":"gkspecialscore20252302471","sourceId":"eol-gkspecialscore20252302471","referencePlanId":"cnu-2026-3d49500391-43-1","year":2025,"province":"湖南","category":"历史类","schoolName":"首都师范大学","majorName":"中国语言文学类","admissionType":"普通类","minScore":590,"minRank":3479,"groupCode":"108","sourceLocator":"本科批 （108） 首选历史，再选不限 · 中国语言文学类 · gkspecialscore20252302471 · 第9条","type":"admission","level":"major"},
@@ -324,6 +326,8 @@ const records:Fact[]=[
   {"id":"gkspecialscore20252317215","sourceId":"eol-gkspecialscore20252317215","referencePlanId":"univ-4111010032-2026-14-31","year":2025,"province":"江西","category":"历史类","schoolName":"北京语言大学","majorName":"国际经济与贸易(中外合作办学)","admissionType":"中外合作办学","minScore":553,"minRank":11667,"groupCode":"103","sourceLocator":"本科批 （103） 首选历史，再选不限 · 国际经济与贸易（中外合作办学）（国际语言产业管理）（办学地点：海南国际学院）（中外合作） · gkspecialscore20252317215 · 第2条","type":"admission","level":"major"}
 ];
 const urls=[
+  "https://api.zjzw.cn/web/api/?school_id=110&year=2025&local_province_id=42&size=20&page=1&uri=apidata%2Fapi%2Fgk%2Fscore%2Fspecial",
+  "https://api.zjzw.cn/web/api/?school_id=143&year=2025&local_province_id=36&size=20&page=1&uri=apidata%2Fapi%2Fgk%2Fscore%2Fspecial",
   "https://api.zjzw.cn/web/api/?school_id=38&year=2025&local_province_id=43&size=20&page=1&uri=apidata%2Fapi%2Fgk%2Fscore%2Fspecial",
   "https://api.zjzw.cn/web/api/?school_id=589&year=2025&local_province_id=43&size=20&page=1&uri=apidata%2Fapi%2Fgk%2Fscore%2Fspecial",
   "https://api.zjzw.cn/web/api/?school_id=589&year=2025&local_province_id=43&size=20&page=1&uri=apidata%2Fapi%2Fgk%2Fscore%2Fspecial",
