@@ -550,8 +550,12 @@ public class OfflineJourneyTest {
         pressThroughHistory(screen, ".rec-results > button", "!document.querySelector('.rec-fetch')"
             + " && document.querySelectorAll('.rec-results > .rec-card').length===6",
             "show more: 2024 and 2025 records delivered between native down and up");
-        awaitPage(screen, "document.querySelectorAll('.rec-results > .rec-card').length===12"
-            + " && document.querySelector('" + law + "')?.innerText.includes('武汉大学')");
+        // Keyword search includes related majors. 湘南学院's new law plan is the final result.
+        awaitPage(screen, "(()=>{const cards=Array.from(document.querySelectorAll('.rec-results > .rec-card'));"
+            + "const ids=cards.map(e=>e.dataset.plan);"
+            + "return ids.length===13 && ids.every(Boolean) && new Set(ids).size===13"
+            + " && cards[8].matches('" + law + "') && cards[8].innerText.includes('武汉大学')"
+            + " && ids[12]==='invschool-eab2e28847fa3bca-10' && cards[12].innerText.includes('湘南学院')})()");
         checkpoint("show more: real tap revealed WHU 107 law after delayed records");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "lateMajor.restore();delete window.lateMajor", null));

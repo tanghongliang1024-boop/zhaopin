@@ -6,6 +6,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const dest=process.env.RESULT_EVIDENCE;
 const base='http://result-press.test/';
 const law='whu-whu-plan-18-2026-da39a3-15';
+// 专业优先的“法学”关键字包含相关方向。#413 的湘南学院法学在两种顺序下都为第 13 项。
+const xiangnanLaw='invschool-eab2e28847fa3bca-10';
+const lawCount=13;
+async function verifyLawResults(cards,ranked){
+ const ids=await cards.evaluateAll(es=>es.map(el=>el.dataset.plan));
+ assert.equal(ids.length,lawCount,'all keyword results after 显示更多');
+ assert.equal(new Set(ids).size,lawCount,'every visible plan is distinct');
+ assert.ok(ids.every(Boolean),'no missing plan identifiers');
+ assert.equal(ids[ranked?10:8],law,'WHU 107 law is eleventh by prior rank or ninth by default');
+ assert.equal(ids.at(-1),xiangnanLaw,'湘南学院法学 in the last position');
+}
 const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',
  subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
 const button=(where,name)=>where.getByRole('button',{name,exact:true});
@@ -326,7 +337,7 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
    await more.waitFor();
    assert.equal(await more.innerText(),'显示更多');
    assert.equal(await count.count(),6);
-   if(action!=='more'){await more.click();await card.waitFor();assert.equal(await count.count(),12)}
+   if(action!=='more'){await more.click();await card.waitFor();await verifyLawResults(count,false)}
    if(fast){
      await expectHeading(count,6);
      assert.equal(await count.nth(8).getAttribute('data-plan'),law);
@@ -408,9 +419,13 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
      assert.equal(clicks.length,timing==='cancel'?0:1);
      if(timing!=='cancel')assert.ok(end.events.some(e=>e.type==='keyup'&&e.hit&&e.trusted));
    }
-   if(end.cards===12)assert.equal(await count.nth(prior?10:8).getAttribute('data-plan'),law,
-     'the actual target must be eleventh by prior rank or ninth in the default order');
-   if(timing==='cancel'||timing==='leave'||timing==='home'){
+   const cancelled=timing==='cancel'||timing==='leave'||timing==='home';
+   if(action==='more'&&cancelled)assert.equal(end.cards,6);
+   else{
+     assert.equal(end.cards,lawCount);
+     await verifyLawResults(count,prior);
+   }
+   if(cancelled){
      if(timing==='leave')assert.ok(!during.hit&&Math.abs(during.top-down.top)>250,'a reranked card may move in either direction');
      if(timing==='home')assert.ok(!during.hit&&during.scrollY===0&&end.scrollY===0,'respect a deliberate return to the top');
      assert.ok(!end.events.some(e=>e.type==='click'&&e.hit),'no click on cancelled press');
@@ -421,7 +436,7 @@ async function scenario(browser,{width,touch,prior,action,timing,sourceId,keyboa
      if(depart)assert.ok(during.attached&&!during.hit&&during.scrollY===0);
      else assert.ok(during.attached&&during.hit&&Math.abs(during.top-down.top)<=1,'late results displaced a press');
      if(action==='more'){
-       assert.equal(end.cards,12);
+       assert.equal(end.cards,lawCount);
        assert.equal(await card.count(),1);
        await expectHeading(count,6);
      }else if(action==='source'){
