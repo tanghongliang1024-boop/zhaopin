@@ -470,14 +470,18 @@ export function openMajorDialog(o:Options){
   // Give this panel just enough travel while the person is reading or holding a control.
   const extraSpace=el('div');
   extraSpace.setAttribute('aria-hidden','true');
-  function holdPosition(mark:Element,top:number){
-    const y=Math.round(body.scrollTop+mark.getBoundingClientRect().top-top);
+  // Keep the requested coordinate while the same mark is stationary. Browser scroll
+  // offsets snap to device pixels, so reusing the rounded result accumulates drift.
+  let held:{mark:Element;wanted:number;actual:number;scroll:number}|undefined;
+  function holdPosition(mark:Element,wanted:number){
+    const y=body.scrollTop+mark.getBoundingClientRect().top-wanted;
     if(y>body.scrollHeight-body.clientHeight){
       if(!extraSpace.isConnected)body.append(extraSpace);
       const start=extraSpace.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
       extraSpace.style.height=Math.ceil(y+body.clientHeight-start)+'px';
     }
     body.scrollTop=y;
+    held={mark,wanted,actual:mark.getBoundingClientRect().top,scroll:body.scrollTop};
   }
   function resumeOrder(){
     if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
@@ -557,6 +561,9 @@ export function openMajorDialog(o:Options){
     const focus=doc.activeElement,selection=resetPosition?null:listSelection();
     const mark=resetPosition?undefined:readingTarget(selection);
     const top=mark?visibleTop(mark):undefined;
+    // Even a one-pixel move between arrivals establishes a new reading position.
+    const wanted=held&&held.mark===mark&&held.actual===top&&held.scroll===y?held.wanted:top;
+    held=undefined;
     // Reorder around an off-screen selection so the browser keeps its original nodes.
     // A selection spanning multiple cards can delay sorting without moving the viewport.
     const target=mark??selection?.focusNode??focus;
@@ -589,7 +596,7 @@ export function openMajorDialog(o:Options){
     if(focus instanceof HTMLElement&&focus!==doc.activeElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
-    if(mark&&top!==undefined&&list.contains(mark))holdPosition(mark,top);
+    if(mark&&wanted!==undefined&&list.contains(mark))holdPosition(mark,wanted);
     if(resetPosition&&wasPending)showStatus();
     else revealCurrent(!resetPosition);
   }

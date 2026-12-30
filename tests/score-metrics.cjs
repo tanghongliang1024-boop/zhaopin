@@ -176,7 +176,7 @@ async function schoolSubjects(page,dlg,title,rows,summary,touch,record){
  assert.ok(await dlg.isVisible());
 }
 async function run(browser,width,height,patch={},scenario='standard',delay){
- const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,isMobile:delay?.action.startsWith('swipe-')===true||delay?.action==='end-finger',reducedMotion:'reduce',serviceWorkers:'block'});
+ const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:delay?.scale,hasTouch:width<760,isMobile:delay?.action.startsWith('swipe-')===true||delay?.action==='end-finger',reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
  page.setDefaultTimeout(site?50000:6000);
  page.on('pageerror',e=>errors.push(e.message));
@@ -236,6 +236,11 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
      const row=picker.locator('.md-card').filter({hasText:law?'法学':'理科试验班（理学与材料菁英班）'});
      await row.waitFor();
      if(held){
+       if(delay.scale){
+         const actual=await page.evaluate(()=>[devicePixelRatio,innerWidth,innerHeight]);
+         assert.ok(Math.abs(actual[0]-delay.scale)<.001,JSON.stringify(actual));
+         assert.equal(actual[1],width);assert.equal(actual[2],height);
+       }
        await held.pending(picker);
        if(!['close','retry'].includes(delay.action)){
          await held.reading(picker,row,touch,shot);
@@ -864,8 +869,24 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
  }catch(e){await shot('failure');throw e}
  finally{held?.dispose();await ctx.close();assert.deepEqual(errors,[]);assert.deepEqual(attempts,[])}
 }
+async function scaledReadings(failed,channel){
+ // Host scaling affects Chromium's scroll grid independently of the emulated screen.
+ for(const scale of [1,1.4,1.45]){
+   const browser=await chromium.launch({channel,args:['--force-device-scale-factor='+scale]});
+   try{
+     for(const first of [2024,2025])for(const moveAfterFirst of scale===1?[false,true]:[false]){
+       const name='source-return-law-'+first+'-scale-'+Math.round(scale*100)+(moveAfterFirst?'-move':'');
+       try{
+         await run(browser,375,812,{},name,{origin:'law',first,action:'swipe-chosen',scale,moveAfterFirst});
+         console.log('PASS',base,375,{},name);
+       }catch(e){failed.push(e);console.error('FAIL',base,375,{},name,e)}
+     }
+   }finally{await browser.close()}
+ }
+}
 (async()=>{
- const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+ const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined);
+ const browser=await chromium.launch({channel});
  const failed=[];
  try{
   for(const [width,height,patch,scenario,delay] of [
@@ -893,6 +914,7 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
     try{await run(browser,width,height,patch,scenario,delay);console.log('PASS',base,width,patch,scenario||'standard')}
     catch(e){failed.push(e);console.error('FAIL',base,width,patch,scenario||'standard',e)}
   }
-  assert.equal(failed.length,0);
  }finally{await browser.close()}
+ await scaledReadings(failed,channel);
+ assert.equal(failed.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1});

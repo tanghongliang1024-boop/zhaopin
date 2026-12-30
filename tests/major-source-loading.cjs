@@ -37,7 +37,9 @@ for(const size of [[320,640],[375,690]]){
  add(size,'law',2025,'end-repeat-key');
  add(size,'law',2025,'end-finger');
 }
-assert.equal(cases.length,114);
+add(mobile,'law',2024,'wheel-prior');
+add(desktop,'law',2025,'wheel-prior');
+assert.equal(cases.length,116);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -71,7 +73,7 @@ async function loaded(picker,law){
   assert.deepEqual(Object.fromEntries(rows),bit24);
  }
 }
-function pendingHistory({origin,first,action,visible,selected:word}){
+function pendingHistory({origin,first,action,visible,selected:word,scale,moveAfterFirst}){
  const gates=new Map([2024,2025].map(year=>[year,{...Promise.withResolvers(),requests:0}]));
  const law=origin==='law',retry=action==='retry';
  async function intercept(route){
@@ -121,7 +123,7 @@ function pendingHistory({origin,first,action,visible,selected:word}){
  }
  const index=row=>row.evaluate(n=>Array.from(n.parentElement.children).indexOf(n));
  async function intact(picker,row,control,point,shot){
-  const top=(await control.boundingBox()).y;
+  let top=(await control.boundingBox()).y;
   const focus=await control.page().evaluateHandle(()=>document.activeElement);
   const before=await index(row);
   assert.equal(before,law?3:7);
@@ -131,10 +133,22 @@ function pendingHistory({origin,first,action,visible,selected:word}){
    await release(picker,async year=>{
     const now=(await control.boundingBox()).y;
     assert.ok(Math.abs(now-top)<1,year+' shifted '+origin+' from '+top+' to '+now);
+    // A stationary reader should see at most the nearest physical pixel rounding.
+    if(scale)assert.ok(Math.abs(now-top)*scale<=.52,year+' accumulated offset at '+scale+' from '+top+' to '+now);
     assert.ok(await at(point),'unchanged physical target '+year);
     assert.ok(await focus.evaluate(n=>document.activeElement===n),'same focus '+year);
     assert.equal(await row.locator('.md-proof details[open]').count(),1);
     assert.equal(await index(row),before);
+    if(year===first&&moveAfterFirst){
+     // A deliberate scroll between the two arrivals must take priority over the old location.
+     const moved=await control.evaluate(n=>{
+      const pane=n.closest('.md-body');
+      pane.scrollBy(0,-1);
+      return n.getBoundingClientRect().top;
+     });
+     assert.equal(moved,now+1);
+     top=moved;
+    }
    });
    if(law){
     for(const [y,rank]of [[2024,'1958名'],[2025,'2614名']]){
@@ -187,24 +201,45 @@ function pendingHistory({origin,first,action,visible,selected:word}){
   }
   const bg=await page.evaluate(()=>scrollY);
   const b=await pane.boundingBox(),mid=b.y+b.height/2,x=Math.floor(b.x+b.width-(finger?13:5));
-  const delta=await summary.evaluate((n,y)=>{
+  const distance=()=>summary.evaluate((n,y)=>{
    const r=n.getBoundingClientRect();return Math.round(r.top+r.height/2-y);
   },mid);
+  let delta=await distance();
   assert.ok(delta>75,'second action left the original reading area');
   // Return only by scrolling. A locator click here would focus and reveal the first source.
   const events=await pane.evaluateHandle(n=>{
    const state={types:[],done:false};
+   let input=null,scrolled=false;
    for(const type of ['wheel','touchstart','touchmove','touchend','pointercancel','scroll','scrollend']){
     n.addEventListener(type,e=>{
      if(!e.isTrusted)return;
      if(!state.types.includes(e.type))state.types.push(e.type);
-     if(e.type==='scroll')state.done=false;
-     if(e.type==='scrollend')state.done=true;
+     if(e.type==='wheel'||e.type==='touchstart'){
+       input=e;scrolled=false;state.done=false;
+     }
+     if(!input||e.target!==n||e.timeStamp<input.timeStamp)return;
+     if(e.type==='scroll'){scrolled=true;state.done=false}
+     if(e.type==='scrollend'&&scrolled&&
+        (input.type==='wheel'||state.types.includes('touchend')))state.done=true;
     },{capture:true,passive:true});
    }
    return state;
   });
   try{
+   if(action==='wheel-prior'){
+    // A scroll left over from opening the other card can end before the new wheel input.
+    const previous=await pane.evaluate(n=>{
+     const y=n.scrollTop;
+     n.scrollBy(0,y>10?-10:10);
+     return n.scrollTop-y;
+    });
+    assert.equal(Math.abs(previous),10);
+    await page.waitForFunction(s=>s.types.includes('scroll')&&s.types.includes('scrollend'),events);
+    const prior=await events.jsonValue();
+    assert.ok(!prior.types.includes('wheel'));
+    assert.equal(prior.done,false,'a prior programmatic scroll cannot complete this wheel gesture');
+    delta=await distance();
+   }
    if(finger){
     const cdp=await page.context().newCDPSession(page);
     try{
