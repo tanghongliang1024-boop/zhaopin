@@ -197,23 +197,6 @@ async function run(browser,width,height,pointer,entrance,remove){
       await shot('empty');
     }
     await verify(remove?'empty':'current');
-    assert.deepEqual(errors,[]);
-    const loads=remove?5:2;
-    assert.equal(audit.visit,loads);
-    assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
-    for(let i=1;i<=loads;i++){
-      const files=responses.filter(r=>r.visit===i).map(r=>r.file);
-      for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
-        assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
-      }
-      // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
-      if(!remove||i<loads){
-        assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
-        assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
-      }
-    }
-    console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
-      'stored states',states.length,'removal',!!remove,base);
   }catch(e){
     await shot('failure');
     throw new Error(key+' '+e.message,{cause:e});
@@ -223,6 +206,25 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
       JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
   }
+  // Closing the context can surface a late request, a page error or an unread response.
+  // Preserve the raw record first. Only a fully closed, clean visit may report success.
+  assert.deepEqual(errors,[]);
+  const loads=remove?5:2;
+  assert.equal(audit.visit,loads);
+  assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
+  for(let i=1;i<=loads;i++){
+    const files=responses.filter(r=>r.visit===i).map(r=>r.file);
+    for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
+      assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
+    }
+    // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
+    if(!remove||i<loads){
+      assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
+      assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
+    }
+  }
+  console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
+    'stored states',states.length,'removal',!!remove,base);
 }
 
 async function suite(browser){
