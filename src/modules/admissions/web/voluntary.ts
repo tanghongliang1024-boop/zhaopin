@@ -1,3 +1,4 @@
+import {releaseOnScrollIntent} from './scroll-intent.ts';
 import {followPlanSource} from './source-visibility.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {majorHistoryScope,fillScoreCell,scoreRow,trendYear} from './score-row.ts';
@@ -6,6 +7,44 @@ import type {SelectionEntry as Entry} from '../domain/major-selection.ts';
 import type {SheetCatalog} from './recommendations.ts';
 import type {Plan,SheetAction} from '../application/manage-sheets.ts';
 export {manageSheets} from '../application/manage-sheets.ts';
+
+// A reference note can wrap over several lines beyond the reserved score grid.
+// Preserve the current control's screen position, never a saved scroll offset.
+function keepSheetSource(surface:HTMLElement,signal:AbortSignal){
+  const doc=surface.ownerDocument;
+  let mark:HTMLElement|undefined,contact:{x:number;y:number}|undefined;
+  const stop=()=>{mark=undefined;contact=undefined};
+  releaseOnScrollIntent(doc,stop,signal);
+  function track(e:Event){
+    const item=e.target instanceof Element?e.target.closest<HTMLElement>('summary,a'):null;
+    if(!item?.closest('.vs-major details')){stop();return}
+    // A pointer can reach a tiny edge even when the centre is under the sticky bar.
+    // Mousedown may focus the same element before its pointerup.
+    if(e.type==='pointerdown'&&e instanceof PointerEvent)contact={x:e.clientX,y:e.clientY};
+    else if(item!==mark||e.type==='click')contact=undefined;
+    mark=item;
+  }
+  for(const type of ['focusin','click','pointerdown'])surface.addEventListener(type,track,{signal});
+  surface.addEventListener('focusout',e=>{if(e.target===mark)stop()},{signal});
+  for(const type of ['pointercancel','visibilitychange'])doc.addEventListener(type,stop,{signal});
+  doc.defaultView?.addEventListener('blur',stop,{signal});
+  signal.addEventListener('abort',stop,{once:true});
+  return (slot:HTMLElement,line:HTMLElement)=>{
+    const node=mark;
+    if(!node||!surface.contains(node)||!(slot.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)){
+      slot.replaceChildren(line);return;
+    }
+    // A wrapped link may start behind the sticky navigation.
+    const box=node.getBoundingClientRect();
+    const hit=(x:number,y:number)=>node.contains(doc.elementFromPoint(x,y));
+    const visible=contact?hit(contact.x,contact.y):Array.from(node.getClientRects()).some(r=>
+      hit(r.left+r.width/2,r.top+r.height/2));
+    slot.replaceChildren(line);
+    if(!visible)return;
+    const top=node.getBoundingClientRect().top-box.top;
+    if(top)doc.scrollingElement?.scrollBy({top,behavior:'instant'});
+  };
+}
 
 const paths={
   pen:'M4 15 16 3l5 5L9 20l-6 1 1-6Zm9-9 5 5M13 21h8',
@@ -260,6 +299,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     return n==null?'—':n+unit;
   }
   const lifetime=new AbortController();
+  const replaceYear=keepSheetSource(body,lifetime.signal);
   const transfer=historyFocus(body,{target:doc,signal:lifetime.signal});
   function fillHistory(target:HTMLElement,d:Description,year:number,cell?:HTMLTableCellElement){
     if(!catalog||year<2024)return;
@@ -268,7 +308,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
       const r=catalog.reading(d.item.plan,year,data.records);
       if(cell){fillScoreCell(doc,target,r);return cell}
       const line=scoreRow(doc,r,'major','vs-year');
-      target.replaceChildren(line);
+      replaceYear(target,line);
       return line;
     },transfer);
   }
@@ -299,7 +339,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
         const p=d.item.plan;
         history.append(scoreRow(doc,d.current,'major','vs-year'));
         for(const year of years.slice(1)){
-          const line=el('div','',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year);
+          const line=el('div','vs-past',year+' 年暂无可核资料');history.append(line);fillHistory(line,d,year);
         }
         info.append(history);
       }
