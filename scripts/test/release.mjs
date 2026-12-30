@@ -27,7 +27,7 @@ const steps=[
   ['--test','tests/recommend.test.mjs'],
   ['tests/score-metrics.cjs'],
   ['--test','tests/eol-686.test.mjs','tests/eol-155.test.mjs','tests/eol-230.test.mjs',
-    'tests/physics-217.test.mjs','tests/physics-20.test.mjs'],
+    'tests/physics-217.test.mjs','tests/physics-20.test.mjs','tests/portal-56.test.mjs'],
   ['tests/eol-browser.cjs'],
   ['tests/simulation-filters.cjs'],
   ['tests/simulation-viewport.cjs'],
