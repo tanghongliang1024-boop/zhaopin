@@ -598,6 +598,17 @@ public class OfflineJourneyTest {
             + "return check(groups[0],'01','武汉大学中外合作 [213组]','078','药学(中外合作办学)')"
             + " && check(groups[1],'02','武汉大学 [107组]','034','法学')})()");
         checkpoint("after direct touch, grid retained both groups and exact majors 213/078 and 107/034");
+        awaitPage(screen, "(()=>{const grid=document.querySelector('.vs-main table'),area=grid.parentElement;"
+            + "const price=(row,value)=>{const td=row.cells[9],text=td.firstChild,r=new Range();"
+            + "if(!text?.data?.startsWith(value))return false;"
+            + "r.setStart(text,0);r.setEnd(text,value.length);const lines=r.getClientRects(),box=td.getBoundingClientRect();"
+            + "return lines.length===1 && lines[0].width>0 && lines[0].left>=box.left && lines[0].right<=box.right};"
+            + "const drug=grid.tBodies[0].rows[0],law=grid.tBodies[1].rows[0];"
+            + "return price(drug,'80000') && price(law,'5850') && drug.cells[9].innerText.endsWith('当年相关专业收费）')"
+            + " && law.cells[11].innerText.includes('2025 · 法学') && law.cells[12].innerText.includes('2024 · 法学')"
+            + " && law.cells[11].innerText.includes('647 / 2614') && law.cells[12].innerText.includes('653 / 1958')"
+            + " && area.scrollWidth>area.clientWidth && document.documentElement.scrollWidth<=innerWidth+1})()");
+        checkpoint("grid prices 80000 and 5850 occupy one line inside their cells");
         click(screen, ".vs-switcher label:first-child input");
         awaitPage(screen, "document.querySelector('.vs-switcher input:checked')?.value==='精简模式'");
         awaitPage(screen, "location.hash==='#admissions/plans?view=sheet' && "
