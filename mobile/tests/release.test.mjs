@@ -5,7 +5,7 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.34 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.35 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -13,8 +13,8 @@ test('the distributed package upgrades the public 4.1.34 APK and matches its dow
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 37, 'versionCode 37 upgrades 4.1.34 (code 36)');
-  assert.equal(version, '4.1.35');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 38, 'versionCode 38 upgrades 4.1.35 (code 37)');
+  assert.equal(version, '4.1.36');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.doesNotMatch(landing,/档案推荐|高考档案/);
@@ -27,7 +27,7 @@ test('the distributed package upgrades the public 4.1.34 APK and matches its dow
   assert.match(landing,/可填专业.*加入志愿表.*保存志愿.*志愿表/);
   assert.match(landing,/精简.*详细.*表格/);
   assert.match(landing,/选科要求.*首选物理.*再选不限.*查看计划与来源.*原文/);
-  assert.match(await read('mobile/README.md'),/4\.1\.35.*versionCode 37.*4\.1\.34/);
+  assert.match(await read('mobile/README.md'),/4\.1\.36.*versionCode 38.*4\.1\.35/);
   assert.match(landing,/表格模式.*学费.*左右滑动.*各年/);
   assert.match(landing,/已填专业.*删除专业.*删除志愿/);
   assert.match(landing,/最低分.*最低位次.*比我位次.*等效分.*等效分差/);
@@ -35,6 +35,7 @@ test('the distributed package upgrades the public 4.1.34 APK and matches its dow
   assert.match(landing,/院校优先.*专业优先.*筛选/);
   assert.match(landing,/专业最低分.*待核.*保存志愿/);
   assert.match(landing,/历年.*选中的文字.*加入志愿表/);
+  assert.match(landing,/历年.*查看计划与来源.*阅读位置.*收起/);
   assert.equal(lock.version, version);
   assert.equal(lock.packages[''].version, version);
   assert.ok(landing.includes('href="' + releases + '/download/android-v' + version + '/gaojiu-v' + version + '.apk"'));
@@ -42,12 +43,12 @@ test('the distributed package upgrades the public 4.1.34 APK and matches its dow
   assert.ok(landing.includes('V' + version + ' 外测版'));
 });
 
-test('both entries request the new subject display scripts and carry the same two bundles', async () => {
+test('both entries request the source reading fix and carry the same two bundles', async () => {
   const index=await read('index.html');
   assert.equal(await read('dist/index.html'),index);
   for(const bundle of ['simulation.js','voluntary.js']){
     const links=[...index.matchAll(/<script src="\.\/([^"]+)"/g)].map(m=>m[1]).filter(v=>v.split('?')[0]===bundle);
-    assert.deepEqual(links,[bundle+'?v=435']);
+    assert.deepEqual(links,[bundle+'?v='+(bundle==='simulation.js'?'436':'435')]);
     assert.equal(await read(bundle),await read('dist/'+bundle));
   }
 });

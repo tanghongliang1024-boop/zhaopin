@@ -355,10 +355,24 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
+  let footerPosition:number|undefined;
+  // An expanded source can still be in use after focus moves to its text or a link.
+  // Keep the whole disclosure anchored, including a long note whose summary is off screen.
+  let sourceInUse:HTMLDetailsElement|undefined;
+  function trackSource(event:Event){
+    const node=event.target;
+    if(!(node instanceof Element)||node===body)return;
+    const source=node.closest<HTMLDetailsElement>('.md-proof details');
+    sourceInUse=source&&list.contains(source)?source:undefined;
+  }
+  box.addEventListener('pointerdown',trackSource,true);
+  box.addEventListener('focusin',trackSource,true);
   releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined});
-  function revealCurrent(){
+  function revealCurrent(refresh=false){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
+    // Loading history must not scroll back to a link the reader has already passed.
+    if(refresh&&sourceInUse?.open&&sourceInUse.contains(current))return;
     // Focus can return between mousedown and mouseup. Leave the summary under the
     // pointer until click. An opening disclosure is positioned by its toggle event.
     if(pressing?.target===current&&current.matches('summary'))return;
@@ -370,12 +384,19 @@ export function openMajorDialog(o:Options){
   function activateControl(){
     if(restoring)return;
     followControl=true;
+    footerPosition=undefined;
     revealCurrent();
   }
   body.addEventListener('focusin',activateControl);
   body.addEventListener('click',activateControl);
   list.addEventListener('toggle',event=>{
-    if(event.target instanceof HTMLDetailsElement&&event.target.open&&event.target.contains(doc.activeElement))revealCurrent();
+    if(!(event.target instanceof HTMLDetailsElement))return;
+    if(event.target.open){
+      if(event.target.contains(doc.activeElement))revealCurrent();
+    }else if(event.target===sourceInUse){
+      sourceInUse=undefined;
+      resumeOrder();
+    }
   },true);
   function retainFocus(target:HTMLElement){
     restoring=true;
@@ -385,14 +406,60 @@ export function openMajorDialog(o:Options){
   // scores immediately but keep the card order until the native click has been delivered.
   let pressing:{id:number;target:HTMLElement}|undefined;
   let origin:HTMLElement|null|undefined,hover:HTMLElement|undefined,orderPending=false;
-  function readingTarget(){
-    if(pressing&&list.contains(pressing.target))return pressing.target;
+  // The last line of a paragraph can remain on screen when its selected words have left.
+  // Use the actual text fragments. A backward drag can end above a still-visible selection.
+  function visibleSelection(range:Range){
+    const frame=body.getBoundingClientRect();
+    const root=range.commonAncestorContainer,walker=doc.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const fragment=range.cloneRange();
+    for(let node:Node|null=root;node;node=walker.nextNode()){
+      if(node.nodeType!==Node.TEXT_NODE||!range.intersectsNode(node))continue;
+      fragment.selectNodeContents(node);
+      if(node===range.startContainer)fragment.setStart(node,range.startOffset);
+      if(node===range.endContainer)fragment.setEnd(node,range.endOffset);
+      for(const r of fragment.getClientRects()){
+        if(r.width&&r.height&&r.bottom>frame.top&&r.top<frame.bottom&&r.right>frame.left&&r.left<frame.right)
+          return node.parentElement;
+      }
+    }
+  }
+  function listSelection(){
     const selection=doc.getSelection();
-    if(selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)){
-      const node=selection.focusNode;
-      return node instanceof Element?node:node?.parentElement;
+    return selection&&!selection.isCollapsed&&list.contains(selection.anchorNode)&&list.contains(selection.focusNode)
+      ?selection:null;
+  }
+  // Moving either end of a selection across sibling cards changes what gets copied,
+  // even when the whole selection has been scrolled out of view.
+  function spansCards(selection:Selection|null){
+    if(selection)for(let i=0;i<selection.rangeCount;i++){
+      if(selection.getRangeAt(i).commonAncestorContainer===list)return true;
+    }
+    return false;
+  }
+  function readingTarget(selection=listSelection()){
+    if(pressing&&list.contains(pressing.target))return pressing.target;
+    if(selection)for(let i=0;i<selection.rangeCount;i++){
+      const visible=visibleSelection(selection.getRangeAt(i));
+      if(visible)return visible;
     }
     if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
+    return readingSource();
+  }
+  function readingSource(){
+    if(followControl)return sourceInUse?.open&&list.contains(sourceInUse)?sourceInUse:undefined;
+    // A later year may push the header back into the panel without a user gesture.
+    if(footerPosition===body.scrollTop)return;
+    // Scrolling back to an open source leaves focus on the last action in another card.
+    // Prefer the disclosure nearest the middle of the panel, without moving focus to it.
+    const frame=body.getBoundingClientRect(),middle=(frame.top+frame.bottom)/2;
+    let nearest:HTMLDetailsElement|undefined,distance=Infinity;
+    for(const source of list.querySelectorAll<HTMLDetailsElement>('.md-proof details[open]')){
+      const r=source.getBoundingClientRect();
+      if(r.bottom<=frame.top||r.top>=frame.bottom)continue;
+      const gap=Math.max(0,r.top-middle,middle-r.bottom);
+      if(gap<distance){nearest=source;distance=gap}
+    }
+    return nearest;
   }
   // A selection can remain after the user scrolls away. Never pull an off-screen mark back.
   function visibleTop(mark:Element){
@@ -403,21 +470,25 @@ export function openMajorDialog(o:Options){
   // Give this panel just enough travel while the person is reading or holding a control.
   const extraSpace=el('div');
   extraSpace.setAttribute('aria-hidden','true');
-  function holdPosition(mark:Element,top:number){
-    const y=Math.round(body.scrollTop+mark.getBoundingClientRect().top-top);
+  // Keep the requested coordinate while the same mark is stationary. Browser scroll
+  // offsets snap to device pixels, so reusing the rounded result accumulates drift.
+  let held:{mark:Element;wanted:number;actual:number;scroll:number}|undefined;
+  function holdPosition(mark:Element,wanted:number){
+    const y=body.scrollTop+mark.getBoundingClientRect().top-wanted;
     if(y>body.scrollHeight-body.clientHeight){
       if(!extraSpace.isConnected)body.append(extraSpace);
       const start=extraSpace.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
       extraSpace.style.height=Math.ceil(y+body.clientHeight-start)+'px';
     }
     body.scrollTop=y;
+    held={mark,wanted,actual:mark.getBoundingClientRect().top,scroll:body.scrollTop};
   }
   function resumeOrder(){
     if(pressing||!box.open||(!orderPending&&!extraSpace.isConnected))return;
-    const mark=readingTarget();
+    const selection=listSelection(),mark=readingTarget(selection);
     if(mark&&visibleTop(mark)!==undefined)return;
     extraSpace.remove();
-    if(orderPending){populate();showStatus()}
+    if(orderPending&&!spansCards(selection)){populate();showStatus()}
   }
   function stopHover(){
     hover=undefined;
@@ -431,7 +502,19 @@ export function openMajorDialog(o:Options){
   });
   list.addEventListener('pointerleave',stopHover);
   box.addEventListener('focusin',stopHover);
-  body.addEventListener('scroll',resumeOrder);
+  body.addEventListener('scroll',()=>{
+    // At the end of the list a reader may have passed the last disclosure entirely
+    // except for its trailing lines. Repeated End keys or trailing touchmoves at
+    // the same position do not mean the reader has gone back to the source.
+    const y=body.scrollTop;
+    if(y!==footerPosition){
+      footerPosition=undefined;
+      if(!followControl&&y>0&&y+body.clientHeight>=body.scrollHeight-1&&
+          ![...list.querySelectorAll('.md-proof details[open] summary')].some(s=>visibleTop(s)!==undefined))
+        footerPosition=y;
+    }
+    resumeOrder();
+  });
   doc.addEventListener('selectionchange',resumeOrder);
 
   function cardControl(event:Event){
@@ -469,11 +552,21 @@ export function openMajorDialog(o:Options){
   box.addEventListener('auxclick',finishClick);
   box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
-    if(resetPosition)extraSpace.remove();
+    if(resetPosition){
+      extraSpace.remove();
+      footerPosition=undefined;
+      sourceInUse=undefined;
+    }
     const y=body.scrollTop,wasPending=orderPending;
-    const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
+    const focus=doc.activeElement,selection=resetPosition?null:listSelection();
+    const mark=resetPosition?undefined:readingTarget(selection);
     const top=mark?visibleTop(mark):undefined;
-    const target=mark??focus;
+    // Even a one-pixel move between arrivals establishes a new reading position.
+    const wanted=held&&held.mark===mark&&held.actual===top&&held.scroll===y?held.wanted:top;
+    held=undefined;
+    // Reorder around an off-screen selection so the browser keeps its original nodes.
+    // A selection spanning multiple cards can delay sorting without moving the viewport.
+    const target=mark??selection?.focusNode??focus;
     const q=search.value.trim().toLowerCase();
     const data=active.items.filter(item=>item.plan.majorName!.toLowerCase().includes(q)).map(item=>{
       const rows=years(item),facts=majorFacts(item.plan);
@@ -496,16 +589,16 @@ export function openMajorDialog(o:Options){
       arrange(years,elements,target);
       return card;
     });
-    orderPending=top!==undefined&&list.childElementCount===cards.length&&
+    orderPending=(top!==undefined||spansCards(selection))&&list.childElementCount===cards.length&&
       cards.every(card=>card.parentNode===list)&&cards.some((card,i)=>list.children[i]!==card);
     if(!orderPending)arrange(list,cards,target);
     if(!cards.length)list.append(el('p','md-empty','暂无数据'));
     if(focus instanceof HTMLElement&&focus!==doc.activeElement&&list.contains(focus))retainFocus(focus);
     body.scrollTop=resetPosition?0:y;
     update();
-    if(mark&&top!==undefined&&list.contains(mark))holdPosition(mark,top);
+    if(mark&&wanted!==undefined&&list.contains(mark))holdPosition(mark,wanted);
     if(resetPosition&&wasPending)showStatus();
-    else revealCurrent();
+    else revealCurrent(!resetPosition);
   }
   const pending=new Set<number>();
   const message=el('span');
@@ -527,7 +620,7 @@ export function openMajorDialog(o:Options){
       if(doc.activeElement===retry)retainFocus(status);
       retry.remove();
     }
-    revealCurrent();
+    revealCurrent(true);
   }
   function loadYears(){
     const source=o.history;
