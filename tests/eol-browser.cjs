@@ -26,6 +26,29 @@ for(const [code,rank,values] of [
 ]){
  for(const [n,value] of Object.entries(values))historicalExamples.set('univ-4123010217-2026-'+code+'-'+n,[rank,value]);
 }
+// Look up the raw 2026 provincial bands directly. This oracle neither imports
+// the recommendation engine nor uses the scores or rank rendered by the app.
+const charts=new Map();
+function fiveCells(raw){
+ const province=raw.local_province_name,track=raw.local_type_name;
+ const code=({'湖南':43,'湖北':42,'江西':36})[province];
+ assert.ok(code&&['物理类','历史类'].includes(track),raw.id);
+ if(!charts.has(code)){
+  const file='admissions-db/province-'+code+'-rank-2026-01.json';
+  charts.set(code,JSON.parse(fs.readFileSync(file,'utf8')).records);
+ }
+ const rows=charts.get(code).filter(r=>r.type==='rank'&&r.province===province&&
+   r.category===track&&r.year===2026&&r.batch==='普通高考'&&!r.isRange&&Number.isInteger(r.score));
+ const rank=Number(raw.min_section);
+ const mine=rows.filter(r=>r.score===600);
+ const band=rows.filter(r=>r.cumulative-r.count<rank&&rank<=r.cumulative);
+ assert.equal(mine.length,1,raw.id+' 600 分必须对应唯一的同科类位次');
+ assert.equal(band.length,1,raw.id+' 专业位次必须落到唯一的分数行');
+ const gap=rank-mine[0].cumulative,score=band[0].score;
+ return ['最低分'+raw.min+'分','最低位次'+rank+'名',
+  '比我位次'+(gap===0?'同位次':(gap<0?'靠前':'靠后')+Math.abs(gap)+'名'),
+  '等效分'+score+'分','等效分差'+(score===600?'同分':(score>600?'高':'低')+Math.abs(score-600)+'分')];
+}
 async function renamedHistory(page,width,search){
  const shot=async name=>{
   if(!evidence)return;
@@ -131,6 +154,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
   assert.equal(await row.count(),1,'一个专业年份只列一次 '+id);
   const lines=await row.allInnerTexts()
   assert(lines.some(l=>l.replace(/\s/g,'').includes(r.min+'分最低位次'+r.min_section+'名')),r.id+JSON.stringify(lines))
+  const cells=await row.locator(':scope > span').allInnerTexts();
+  assert.deepEqual(cells.slice(1).map(text=>text.replace(/\s/g,'')),fiveCells(r),r.id+' 五项录取指标');
   if(score||official||beijing){
     const [reference,equivalent]=historicalExamples.get(id);
     const text=lines[0].replace(/\s/g,'');
