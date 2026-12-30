@@ -2,6 +2,7 @@
 // A narrow browser with a mouse cannot prove a tap. Record the pointer and its target,
 // and use viewport coordinates for the first count so locator scrolling cannot help.
 const {chromium}=require('playwright');
+const watchSheetResources=require('./voluntary-responses.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const site=process.env.SHEET_SITE,base=site||'http://sheet.test/',out=process.env.SHEET_EVIDENCE;
@@ -17,7 +18,7 @@ async function run(browser,width,height,pointer,entrance,remove){
   const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
     serviceWorkers:'block',reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[],reading=[];
+  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{
@@ -31,21 +32,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(site)return r.continue();
     return r.fulfill({path:file});
   });
-  let visit=0;
-  const visits=new Map();
-  if(out||site)page.on('request',req=>{
-    if(req.isNavigationRequest()&&req.frame()===page.mainFrame())visit++;
-    visits.set(req,visit);
-  });
-  if(out||site)page.on('response',r=>{
-    const url=r.url(),file=decodeURIComponent(url.slice(base.length).split(/[?#]/)[0])||'index.html';
-    const row={file,url,status:r.status(),visit:visits.get(r.request())};responses.push(row);
-    reading.push((async()=>{
-      assert.ok(url.startsWith(base)&&!r.fromServiceWorker()&&r.status()===200,url);
-      row.sha256=digest(await r.body());
-      assert.equal(row.sha256,digest(fs.readFileSync(path.join('dist',file))),file);
-    })().catch(e=>errors.push(e.message)));
-  });
+  const audit=watchSheetResources(page,{base,responses,errors,timeout:site?45000:9000});
   await page.addInitScript(p=>{
     const k='gaojiu:admissions-profile:1';
     if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(p));
@@ -142,7 +129,10 @@ async function run(browser,width,height,pointer,entrance,remove){
       if(answer==='取消')assert.equal(await raw(),initial,'取消不能写入');
     }
   };
-  const reload=async()=>{
+  const manifest=JSON.parse(fs.readFileSync('dist/admissions-db/manifest.json','utf8'));
+  const verify=scope=>audit.finish(watchSheetResources.requiredFiles(manifest,scope));
+  const reload=async scope=>{
+    await verify(scope);
     await page.reload({waitUntil:'domcontentloaded'});
     await row(1).waitFor();
     assert.equal(page.url(),sheetURL);
@@ -164,7 +154,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
     await first('open');
-    await reload();
+    await reload('history');
     await first('reload');
     assert.deepEqual(await stored('刷新',one),[original]);
     if(remove){
@@ -184,7 +174,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await btn(row(2),'已填专业1').waitFor();
       const both=[...one,['107',data]];
       assert.deepEqual(await stored('仅删法学',both),[original,ids[2]]);
-      await reload();await first('after-major');
+      await reload('history');await first('after-major');
       assert.deepEqual(await stored('删专业刷新',both),[original,ids[2]]);
       await press(btn(row(2),'已填专业1'),'复查 107 剩余专业');
       assert.match(await row(2).locator('.vs-major').first().innerText(),/大数据管理与应用/);
@@ -192,13 +182,13 @@ async function run(browser,width,height,pointer,entrance,remove){
       await confirm(row(2),'删除志愿2','删除志愿',/删除志愿2的武汉大学.*107组.*已选的 1 个专业/,'group');
       await btn(row(2),'添加').waitFor();
       assert.deepEqual(await stored('删除 107',one),[original]);
-      await reload();await first('after-group');
+      await reload('current');await first('after-group');
       assert.deepEqual(await stored('删组刷新',one),[original]);
       await btn(row(2),'添加').waitFor();
       await confirm(row(1),'删除专业1','删除专业',/删除志愿1的药学.*中外合作办学/,'last');
       await btn(row(1),'添加').waitFor();
       await stored('清空',[]);
-      await reload();
+      await reload('current');
       await btn(row(1),'添加').waitFor();
       await stored('清空刷新',[]);
       assert.equal(await sheet.locator('.vs-expand').count(),0);
@@ -206,35 +196,35 @@ async function run(browser,width,height,pointer,entrance,remove){
       assert.match(await sheet.locator('.vs-summary').innerText(),/0\s*\/\s*45/);
       await shot('empty');
     }
-    await Promise.all(reading);
-    assert.deepEqual(errors,[]);
-    if(out||site){
-      const loads=remove?5:2;
-      assert.equal(visit,loads);
-      assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
-      for(let i=1;i<=loads;i++){
-        const files=responses.filter(r=>r.visit===i).map(r=>r.file);
-        for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
-          assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
-        }
-        // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
-        if(!remove||i<loads){
-          assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
-          assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
-        }
-      }
-    }
-    console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
-      'stored states',states.length,'removal',!!remove,base);
+    await verify(remove?'empty':'current');
   }catch(e){
     await shot('failure');
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
     await ctx.close();
-    await Promise.all(reading);
+    await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
       JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
   }
+  // Closing the context can surface a late request, a page error or an unread response.
+  // Preserve the raw record first. Only a fully closed, clean visit may report success.
+  assert.deepEqual(errors,[]);
+  const loads=remove?5:2;
+  assert.equal(audit.visit,loads);
+  assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
+  for(let i=1;i<=loads;i++){
+    const files=responses.filter(r=>r.visit===i).map(r=>r.file);
+    for(const name of ['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js']){
+      assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
+    }
+    // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
+    if(!remove||i<loads){
+      assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
+      assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
+    }
+  }
+  console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
+    'stored states',states.length,'removal',!!remove,base);
 }
 
 async function suite(browser){
