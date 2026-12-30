@@ -1,5 +1,6 @@
 'use strict';
 const delayed=require('./major-source-loading.cjs');
+const titles=require('./major-title-layout.cjs');
 const ui431=require('./recommendation-controls.cjs');
 // Independent UI expectations from the public filing, college and rank tables in score-metrics-430.md.
 const assert=require('node:assert/strict');
@@ -221,8 +222,17 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
      };
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
+   if(scenario.startsWith('title-band-')){
+     await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
+     await search('4201 213');
+     await cards.locator('.rec-expand[data-group="213"]').tap();
+     const picker=page.getByRole('dialog',{name:'可填专业'});
+     await picker.locator('.md-history > span[aria-live="polite"]').filter({hasText:/^同省同科类.*无确切记录显示/}).waitFor();
+     await titles.examine(picker,false,true,shot,scenario.split('-').at(-1));
+     return;
+   }
    if(scenario.startsWith('source-return')){
-     const law=scenario==='source-return-law'||delay?.origin==='law',touch=width<760;
+     const law=scenario==='source-return-law'||scenario==='source-return-names-law'||delay?.origin==='law',touch=width<760;
      await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
      const change=delay?.action==='switch'||delay?.action.endsWith('-switch');
      await search(law?'4201 107':change?'北京理工大学':'1108 104');
@@ -247,6 +257,7 @@ async function run(browser,width,height,patch={},scenario='standard',delay){
          return;
        }
      }else await delayed.loaded(picker,law);
+     if(scenario.startsWith('source-return-names')){await titles.examine(picker,law,touch,shot);return}
      const raw=law?'物理':'物理,化学(2门科目考生均须选考方可报考)';
      for(const origin of law?['text']:delay?[delay.origin]:['text','link']){
        const edge=law||width>=760||origin==='link';
@@ -899,7 +910,7 @@ async function scaledReadings(failed,channel){
  const failed=[];
  try{
   for(const [width,height,patch,scenario,delay] of [
-    ...delayed.cases,
+    ...delayed.cases,...titles.cases,
     [320,568,{},'source-return'],[375,551,{},'source-return'],[640,360,{},'source-return'],
     [375,812,{},'source-return-tall'],[1280,820,{},'source-return'],
     [320,568,{},'source-return-law'],[375,812,{},'source-return-law'],[640,360,{},'source-return-law'],[1280,820,{},'source-return-law'],
