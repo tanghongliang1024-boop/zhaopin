@@ -144,10 +144,14 @@ async function run(browser,width,height){
    assert.ok(held>0,'未拦截指定年份的专业录取请求');
    assert.match(await law.innerText(),new RegExp(heldYear+' 年查询中'));
    console.log('ORDER',width,early,'visible before',heldYear);
-   release();
   }
-  // Each year completes independently. A result for a different plan or a group line cannot satisfy this wait.
-  await Promise.all([2025,2024].map(year=>yearRow(year).waitFor()));
+  const waitForYear=year=>{
+   const visible=yearRow(year).waitFor();
+   // Keep the late response blocked unless the test actually starts waiting for it.
+   if(year===heldYear)release();
+   return visible;
+  };
+  await Promise.all([2025,2024].map(waitForYear));
   assert.equal(await yearRow(2024).getByText('1958名',{exact:true}).count(),1);
   assert.match(await law.innerText(),/25年招生\s*5人.*最低分\s*647分.*最低位次\s*2614名.*24年招生\s*5人.*最低分\s*653分.*1958名/s);
   const rows=await law.locator('.vs-year').evaluateAll(lines=>lines.map(r=>[...r.children].map(c=>c.innerText.replace(/\s/g,''))));
