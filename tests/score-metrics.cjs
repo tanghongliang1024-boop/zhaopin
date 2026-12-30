@@ -1,4 +1,5 @@
 'use strict';
+const delayed=require('./major-source-loading.cjs');
 const ui431=require('./recommendation-controls.cjs');
 // Independent UI expectations from the public filing, college and rank tables in score-metrics-430.md.
 const assert=require('node:assert/strict');
@@ -78,7 +79,7 @@ async function closeReturned(disclosure,touch,origin,edge,record){
    return {x,y:mid,hit:n.contains(document.elementFromPoint(x,mid)),error:Math.abs(y-mid)};
  },edge);
  assert.ok(at.hit&&at.error<1,JSON.stringify(at));
- await record();
+ await record(summary,at);
  const events=await summary.evaluateHandle(n=>{
    const seen=[];
    for(const name of ['pointerdown','mousedown','mouseup','click']){
@@ -174,15 +175,17 @@ async function schoolSubjects(page,dlg,title,rows,summary,touch,record){
  await press(btn(school,'关闭'));await school.waitFor({state:'detached'});
  assert.ok(await dlg.isVisible());
 }
-async function run(browser,width,height,patch={},scenario='standard'){
+async function run(browser,width,height,patch={},scenario='standard',delay){
  const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[],attempts=[],p={...profile,...patch};
  page.setDefaultTimeout(site?50000:6000);
  page.on('pageerror',e=>errors.push(e.message));
  page.on('response',r=>{if(r.status()>=400)errors.push([new URL(r.url()).pathname,r.status()])});
- await page.route('**/*',r=>{
+ const held=delay&&delayed.pendingHistory(delay);
+ await page.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url());
    if(!u.href.startsWith(base)||!['GET','HEAD'].includes(req.method())){attempts.push(req.method()+' '+u.origin);return r.abort()}
+   if(held&&await held.intercept(r))return;
    if(site)return r.continue();
    const file=path.join(width===1280?'.':'dist',u.pathname.slice(1)||'index.html');
    return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
@@ -219,7 +222,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
    if(scenario.startsWith('source-return')){
-     const law=scenario==='source-return-law',touch=width<760;
+     const law=scenario==='source-return-law'||delay?.origin==='law',touch=width<760;
      await page.getByRole('combobox',{name:'搜索范围',exact:true}).selectOption('院校');
      await search(law?'4201 107':'1108 104');
      const card=cards.filter({hasText:law?'武汉大学':'北京理工大学'});
@@ -230,13 +233,23 @@ async function run(browser,width,height,patch={},scenario='standard'){
      const picker=page.getByRole('dialog',{name:'可填专业'});
      const row=picker.locator('.md-card').filter({hasText:law?'法学':'理科试验班（理学与材料菁英班）'});
      await row.waitFor();
-     await picker.locator('.md-history .rec-fetch').first().waitFor({state:'detached'});
+     if(held){
+       await held.pending(picker);
+       if(!['close','retry'].includes(delay.action)){
+         await held.reading(picker,row,touch,shot);
+         return;
+       }
+     }else await delayed.loaded(picker,law);
      const raw=law?'物理':'物理,化学(2门科目考生均须选考方可报考)';
-     for(const origin of law?['text']:['text','link']){
+     for(const origin of law?['text']:delay?[delay.origin]:['text','link']){
        const edge=law||width>=760||origin==='link';
        await readRequirement(row,law?'首选物理，再选不限':'首选物理，再选化学',raw,touch,async()=>{
          if(!law)assert.equal((await row.locator('details[open] p').nth(2).innerText()).length,421);
-       },false,d=>closeReturned(d,touch,origin,edge,()=>shot(origin+'-before')));
+       },false,d=>closeReturned(d,touch,origin,edge,async(summary,at)=>{
+         await shot(origin+'-before');
+         if(held)await held.intact(picker,row,summary,at,shot);
+       }));
+       if(held)await held.resumed(picker,row);
        assert.ok(await picker.isVisible());
        await shot(origin+'-closed');
      }
@@ -847,13 +860,14 @@ async function run(browser,width,height,patch={},scenario='standard'){
    await readRequirement(software,chemistry,'物理+化学',width<760,()=>shot('subject-software'));
    await shot('software');
  }catch(e){await shot('failure');throw e}
- finally{await ctx.close();assert.deepEqual(errors,[]);assert.deepEqual(attempts,[])}
+ finally{held?.dispose();await ctx.close();assert.deepEqual(errors,[]);assert.deepEqual(attempts,[])}
 }
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
  const failed=[];
  try{
-  for(const [width,height,patch,scenario] of [
+  for(const [width,height,patch,scenario,delay] of [
+    ...delayed.cases,
     [320,568,{},'source-return'],[375,551,{},'source-return'],[640,360,{},'source-return'],
     [375,812,{},'source-return-tall'],[1280,820,{},'source-return'],
     [320,568,{},'source-return-law'],[375,812,{},'source-return-law'],[640,360,{},'source-return-law'],[1280,820,{},'source-return-law'],
@@ -874,8 +888,8 @@ async function run(browser,width,height,patch={},scenario='standard'){
     [375,812,{subjects:['物理','化学','思想政治']},'hn-physics'],[1280,800,{subjects:['物理','生物','地理']},'hn-physics'],[375,812,{},'direction'],[320,640,{},'conflict'],[375,812,{},'rounds'],[375,812,{},'cugb'],[1280,820,{},'qau'],[320,640,{},'qau'],[1280,820,{}],[375,812,{}],[320,640,{}],[1280,820,{rank:'18500'}],
     [375,812,{score:'606',rank:'16047'}],[320,640,{score:'610',rank:'14355'}],[375,812,{year:'2029',rank:''}],[375,812,{province:'江西',rank:''}],
     [375,812,{province:'湖北',rank:''}],[1280,820,{province:'湖北',subjects:['历史','化学','生物'],rank:''}]]){
-    try{await run(browser,width,height,patch,scenario);console.log('PASS',base,width,patch,scenario||'standard')}
-    catch(e){failed.push(e);console.error('FAIL',base,width,patch,e)}
+    try{await run(browser,width,height,patch,scenario,delay);console.log('PASS',base,width,patch,scenario||'standard')}
+    catch(e){failed.push(e);console.error('FAIL',base,width,patch,scenario||'standard',e)}
   }
   assert.equal(failed.length,0);
  }finally{await browser.close()}

@@ -422,6 +422,7 @@ public class OfflineJourneyTest {
             + "examType:'普通类',batch:'本科批',track:'新高考选科',subjects:['物理','化学','生物'],score:'600',rank:'18876'}));"
             + "GaojiuAdmissions.render()", null));
         awaitPage(screen, "document.querySelector('[data-rec-search]')");
+        exerciseDelayedSource(screen);
         exerciseLateMajorTap(screen);
         exerciseFilters(screen);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -586,7 +587,8 @@ public class OfflineJourneyTest {
         awaitPage(screen, "(()=>{const item=document.querySelector('dialog.md-picker[open] .md-meta [title]');"
             + "return item?.title==='首选物理，再选不限' && item.innerText==='选科要求 不限'})()");
         checkpoint("subjects: WHU 213 chemistry and 107 law unrestricted after physics, list and picker");
-        closePickerSourceAfterReading(screen);
+        closePickerSourceAfterReading(screen,
+            "dialog.md-picker[open] .md-card:has(.md-add[aria-pressed=\"true\"]) details", false);
         click(screen, ".md-save");
         awaitPage(screen, "(()=>{const card=document.querySelector('" + law + "');"
             + "return card?.querySelector('.rec-saved button')?.innerText==='查看志愿表'"
@@ -626,13 +628,37 @@ public class OfflineJourneyTest {
         exerciseRemovals(screen);
     }
 
-    private void closePickerSourceAfterReading(ActivityScenario<MainActivity> screen) throws Exception {
-        String details = "dialog.md-picker[open] .md-card:has(.md-add[aria-pressed=\"true\"]) details";
+    private void exerciseDelayedSource(ActivityScenario<MainActivity> screen) throws Exception {
+        delayHistory(screen, true);
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        click(screen, ".rec-expand[data-group=\"213\"]");
+        click(screen, ".md-tab[data-group=\"107\"]");
+        awaitPage(screen, "lateMajor.held[2024] && lateMajor.held[2025] && document.querySelectorAll('.md-card').length===4"
+            + " && document.querySelector('.md-history')?.innerText.includes('查询历年专业记录中')"
+            + " && !document.querySelector('.md-year:not([data-year=\"2026\"])')");
+        closePickerSourceAfterReading(screen, "dialog.md-picker[open] .md-card:last-child details", true);
+        awaitPage(screen, "document.querySelector('.md-save').disabled && !document.querySelector('.md-add[aria-pressed=true]')");
+        checkpoint("picker: same native tap position closed WHU 107 law after both withheld years arrived");
+        back();
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open]') && !document.querySelector('.ad-entry')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "lateMajor.restore();delete window.lateMajor", null));
+        awaitPage(screen, "!window.lateMajor");
+    }
+
+    private void closePickerSourceAfterReading(ActivityScenario<MainActivity> screen, String details,
+                                               boolean delayed) throws Exception {
         String summary = details + " summary";
         String raw = details + " .rec-subject-original";
         String element = "document.querySelector('" + summary + "')";
-        awaitPage(screen, "!document.querySelector('dialog.md-picker[open] .md-history .rec-fetch')"
-                + " && " + element + "?.closest('.md-card').innerText.includes('法学')");
+        String complete = "document.querySelector('dialog.md-picker[open] .md-history > span[aria-live]')"
+                + "?.innerText.includes('无确切记录显示') && " + element
+                + "?.closest('.md-card').querySelector('.md-year[data-year=\"2025\"]')?.innerText.includes('2614名')"
+                + " && " + element + "?.closest('.md-card').querySelector('.md-year[data-year=\"2024\"]')?.innerText.includes('1958名')";
+        awaitPage(screen, element + "?.closest('.md-card').querySelector('strong')?.innerText==='法学'");
+        if (!delayed) awaitPage(screen, complete);
         click(screen, summary);
         awaitPage(screen, "(()=>{const s=" + element + ",d=s.parentElement,t=d.querySelector('.rec-subject-original');"
                 + "if(!d.open || t?.innerText.trim()!=='选科原文 物理')return false;"
@@ -650,9 +676,17 @@ public class OfflineJourneyTest {
                 + " && (Math.abs(r.bottom-p.getBoundingClientRect().bottom+6)<1 || p.scrollTop===0)"
                 + " && s.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))"
                 + " && !a.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))})()");
-        touch(centerOf(screen, summary, false));
+        float[] original = centerOf(screen, summary, false);
+        if (delayed) {
+            screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript("lateMajor.release()", null));
+            awaitPage(screen, complete);
+            float[] arrived = centerOf(screen, summary, false);
+            assertTrue("delayed source shifted from " + original[1] + " to " + arrived[1],
+                Math.abs(arrived[0]-original[0])<=1 && Math.abs(arrived[1]-original[1])<=1);
+        }
+        touch(original);
         awaitPage(screen, element + ".dataset.returnClick==='yes' && !" + element + ".parentElement.open");
-        checkpoint("picker: first native tap closed WHU 107 law source after reading text and scrolling back");
+        if (!delayed) checkpoint("picker: first native tap closed WHU 107 law source after reading text and scrolling back");
     }
 
     private void exerciseSourceAtBottom(ActivityScenario<MainActivity> screen, String group) throws Exception {
