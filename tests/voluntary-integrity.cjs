@@ -513,13 +513,13 @@ for(const [score,rank,reserve,gaps] of [
             const range=new Range();
             range.selectNodeContents(value);
             const box=td.getBoundingClientRect();
-            const rects=[...range.getClientRects()];
-            const last=rects.at(-1);
+            const shown=value.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&range.getClientRects().length>0;
             // A line break between label and comparison is fine, never inside the number or its unit.
             const tail=value.firstChild;
             range.setStart(tail,tail.data.search(/\d/));
             const rect=range.getBoundingClientRect();
-            if(range.getClientRects().length!==1||rect.width<=0||!last||rect.left<box.left||rect.right>box.right)lines.push(values.at(-1));
+            if(!shown||range.getClientRects().length!==1||rect.width<=0||rect.left<box.left||rect.right>box.right||
+              rect.top<box.top||rect.bottom>box.bottom)lines.push(values.at(-1));
           }
         }
         return {values,lines,overflow:el.scrollWidth>el.clientWidth,outerOverflow:document.documentElement.scrollWidth>innerWidth+1};

@@ -73,8 +73,10 @@ module.exports=async function checkColumns(page,table,shot){
   assert.equal(await hint.isVisible(),dimensions.scroll>0,'有横向内容时应显示滑动提示');
   assert.deepEqual(broken,[],'表头应按词折行，位次和分差要保留单位');
   const {width}=page.viewportSize();
+  const available=await region.evaluate(el=>el.clientWidth);
+  assert.equal(dimensions.scroll,Math.max(0,1130-available),'表格以实际可用宽度判断横滑');
   if(width>=1280)assert.equal(dimensions.scroll,0,'桌面端完整显示 13 列');
-  else assert.ok(dimensions.scroll>0,'窄屏应仅在表内横向浏览');
+  if(width<=375)assert.ok(dimensions.scroll>0,'窄屏应仅在表内横向浏览');
   // Bring the row to the middle vertically. Check horizontal scrolling through real wheel input.
   const center=async cell=>cell.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
   const readable=async cell=>assert.equal(await cell.evaluate(el=>{
