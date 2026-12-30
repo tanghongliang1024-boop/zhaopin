@@ -355,10 +355,23 @@ export function openMajorDialog(o:Options){
   // Historical rows can change both card height and the order of majors within one group.
   // Limit corrections to this scroll panel so the underlying page and child dialogs stay put.
   let restoring=false,followControl=false;
+  // An expanded source can still be in use after focus moves to its text or a link.
+  // Keep the whole disclosure anchored, including a long note whose summary is off screen.
+  let sourceInUse:HTMLDetailsElement|undefined;
+  function trackSource(event:Event){
+    const node=event.target;
+    if(!(node instanceof Element)||node===body)return;
+    const source=node.closest<HTMLDetailsElement>('.md-proof details');
+    sourceInUse=source&&list.contains(source)?source:undefined;
+  }
+  box.addEventListener('pointerdown',trackSource,true);
+  box.addEventListener('focusin',trackSource,true);
   releaseOnScrollIntent(body,()=>{followControl=false;hover=undefined});
-  function revealCurrent(){
+  function revealCurrent(refresh=false){
     const current=doc.activeElement;
     if(!followControl||!(current instanceof HTMLElement)||(!list.contains(current)&&!status.contains(current)))return;
+    // Loading history must not scroll back to a link the reader has already passed.
+    if(refresh&&sourceInUse?.open&&sourceInUse.contains(current))return;
     // Focus can return between mousedown and mouseup. Leave the summary under the
     // pointer until click. An opening disclosure is positioned by its toggle event.
     if(pressing?.target===current&&current.matches('summary'))return;
@@ -375,7 +388,13 @@ export function openMajorDialog(o:Options){
   body.addEventListener('focusin',activateControl);
   body.addEventListener('click',activateControl);
   list.addEventListener('toggle',event=>{
-    if(event.target instanceof HTMLDetailsElement&&event.target.open&&event.target.contains(doc.activeElement))revealCurrent();
+    if(!(event.target instanceof HTMLDetailsElement))return;
+    if(event.target.open){
+      if(event.target.contains(doc.activeElement))revealCurrent();
+    }else if(event.target===sourceInUse){
+      sourceInUse=undefined;
+      resumeOrder();
+    }
   },true);
   function retainFocus(target:HTMLElement){
     restoring=true;
@@ -393,6 +412,7 @@ export function openMajorDialog(o:Options){
       return node instanceof Element?node:node?.parentElement;
     }
     if(hover&&list.contains(hover)&&hover.matches(':hover'))return hover;
+    if(sourceInUse?.open&&list.contains(sourceInUse))return sourceInUse;
   }
   // A selection can remain after the user scrolls away. Never pull an off-screen mark back.
   function visibleTop(mark:Element){
@@ -469,7 +489,10 @@ export function openMajorDialog(o:Options){
   box.addEventListener('auxclick',finishClick);
   box.addEventListener('contextmenu',finishClick);
   function populate(resetPosition=false){
-    if(resetPosition)extraSpace.remove();
+    if(resetPosition){
+      extraSpace.remove();
+      sourceInUse=undefined;
+    }
     const y=body.scrollTop,wasPending=orderPending;
     const focus=doc.activeElement,mark=resetPosition?undefined:readingTarget();
     const top=mark?visibleTop(mark):undefined;
@@ -505,7 +528,7 @@ export function openMajorDialog(o:Options){
     update();
     if(mark&&top!==undefined&&list.contains(mark))holdPosition(mark,top);
     if(resetPosition&&wasPending)showStatus();
-    else revealCurrent();
+    else revealCurrent(!resetPosition);
   }
   const pending=new Set<number>();
   const message=el('span');
@@ -527,7 +550,7 @@ export function openMajorDialog(o:Options){
       if(doc.activeElement===retry)retainFocus(status);
       retry.remove();
     }
-    revealCurrent();
+    revealCurrent(true);
   }
   function loadYears(){
     const source=o.history;

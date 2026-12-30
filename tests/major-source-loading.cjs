@@ -172,10 +172,15 @@ function pendingHistory({origin,first,action}){
     await search.fill('');
     assert.equal(await pane.evaluate(n=>n.scrollTop),0);
    }else if(action==='switch'){
-    const tab=picker.getByRole('tab').filter({hasNotText:'[104]'}).first();
-    await tab.click();
+    const tab=group=>picker.locator('[role="tab"][data-group="'+group+'"]');
+    assert.equal(await tab('104').getAttribute('aria-selected'),'true');
+    await tab('103').click();
+    assert.equal(await tab('103').getAttribute('aria-selected'),'true');
     assert.equal(await row.count(),0);
-    await picker.locator('[role="tab"][data-group="104"]').click();
+    assert.equal(await picker.locator('.md-card').count(),2);
+    await picker.getByRole('button',{name:'工科试验班（卓越班）',exact:true}).waitFor();
+    await tab('104').click();
+    assert.equal(await tab('104').getAttribute('aria-selected'),'true');
     assert.equal(await pane.evaluate(n=>n.scrollTop),0);
    }else await away();
   }
