@@ -149,13 +149,31 @@ async function run(browser,width,height,patch={},scenario='standard'){
   const plan=page.locator('article.rec-card[data-plan="'+id+'"]').filter({hasText:r.name});
   for(let n=0;n<30&&!await plan.count()&&await btn(page,'显示更多').count();n++)await btn(page,'显示更多').click();
   assert.equal(await plan.count(),1,id+' 目标计划唯一');
-  const row=plan.locator('.score-year[data-level="major"][data-year="'+r.year+'"]').filter({hasText:'掌上高考'});
+  const annual=plan.locator('.score-year[data-level="major"][data-year="'+r.year+'"]');
+  const row=annual.filter({hasText:'掌上高考'});
   await row.first().waitFor({timeout:site?50000:6000}).catch(async e=>{console.log(r.name,await cards.filter({hasText:r.name}).allInnerTexts());throw e})
   assert.equal(await row.count(),1,'一个专业年份只列一次 '+id);
   const lines=await row.allInnerTexts()
   assert(lines.some(l=>l.replace(/\s/g,'').includes(r.min+'分最低位次'+r.min_section+'名')),r.id+JSON.stringify(lines))
-  const cells=await row.locator(':scope > span').allInnerTexts();
-  assert.deepEqual(cells.slice(1).map(text=>text.replace(/\s/g,'')),fiveCells(r),r.id+' 五项录取指标');
+  // Count before filtering by source. A second, conflicting row can otherwise
+  // survive if it has an unrelated credit or no credit at all.
+  assert.equal(await annual.count(),1,r.id+' 同一专业年份只能显示一行');
+  const shown=await row.evaluate(el=>{
+    const visible=node=>{
+      if(!node||!node.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
+      const rect=node.getBoundingClientRect();
+      return rect.width>0&&rect.height>0;
+    };
+    const cells=Array.from(el.querySelectorAll(':scope > span')).slice(1);
+    return {
+      source:visible(el)&&Array.from(el.children).some(child=>
+        visible(child)&&child.innerText.includes('掌上高考')),
+      values:cells.map(cell=>visible(cell)&&visible(cell.querySelector('b'))?
+        cell.innerText.replace(/\s/g,''):null)
+    };
+  });
+  assert.equal(shown.source,true,r.id+' 应显示专业年度来源');
+  assert.deepEqual(shown.values,fiveCells(r),r.id+' 五项录取指标');
   if(score||official||beijing){
     const [reference,equivalent]=historicalExamples.get(id);
     const text=lines[0].replace(/\s/g,'');
