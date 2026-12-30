@@ -73,27 +73,6 @@ module.exports=async function checkColumns(page,table,shot){
     if(box.left<Math.max(0,area.left)-1||box.right>Math.min(innerWidth,area.right)+1||box.top<0||box.bottom>innerHeight)return false;
     return [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint((box.left+box.right)/2,y)));
   }),true,'目标格必须在屏幕和滚动区内，上下均无遮挡');
-  if(dimensions.scroll){
-    // Unlike wheel input, this checks that a swipe starting on the grid pans the
-    // table. Do not use a locator action to scroll the hidden cell into view.
-    const session=await page.context().newCDPSession(page);
-    const [x,y]=await region.evaluate(el=>{
-      el.addEventListener('touchstart',ev=>{if(ev.isTrusted)el.dataset.swipe='yes'},{once:true,passive:true});
-      const b=el.getBoundingClientRect(),top=Math.max(90,b.top),bottom=Math.min(innerHeight-80,b.bottom);
-      return [Math.floor(b.right-30),Math.floor((top+bottom)/2)];
-    });
-    const touch=(type,dx)=>session.send('Input.dispatchTouchEvent',{
-      type,touchPoints:type==='touchEnd'?[]:[{x:x-dx,y}]
-    });
-    try{
-      await touch('touchStart',0);
-      for(const dx of [36,72,108,144])await touch('touchMove',dx);
-      await touch('touchEnd',144);
-      await page.waitForFunction(()=>document.querySelector('.vs-main [role=region]').scrollLeft>32);
-      assert.equal(await region.getAttribute('data-swipe'),'yes','表内应收到可信触屏滑动');
-      assert.equal(await page.evaluate(()=>scrollX),0);
-    }finally{await session.detach()}
-  }
   await center(amount);await readable(amount);await shot('08a-fee');
   const recent=law.locator('td:nth-last-child(2)'),oldest=law.locator('td:last-child');
   for(const [cell,pair,rank,equal,gap] of [[recent,'647/2614',16262,653,53],[oldest,'653/1958',16918,658,58]]){
@@ -105,10 +84,17 @@ module.exports=async function checkColumns(page,table,shot){
     const {x,y,width,height}=await region.boundingBox();
     const top=Math.max(y,90),bottom=Math.min(y+height,page.viewportSize().height-80);
     assert.ok(top<bottom);
-    await page.mouse.move(x+width/2,(top+bottom)/2);
+    const point=[x+width/2,(top+bottom)/2];
+    await region.evaluate((el,[x,y])=>{
+      if(!el.contains(document.elementFromPoint(x,y)))throw Error('滚轮起点未落在表格');
+      delete el.dataset.wheel;
+      el.addEventListener('wheel',ev=>{if(ev.isTrusted)el.dataset.wheel=String(Math.sign(ev.deltaX))},{once:true,passive:true});
+    },point);
+    await page.mouse.move(...point);
     await page.mouse.wheel((right?1:-1)*(dimensions.scroll+20),0);
     await page.waitForFunction(right=>{
       const scroller=document.querySelector('.vs-main [role=region]');
+      if(scroller.dataset.wheel!==(right?'1':'-1'))return false;
       return right?scroller.scrollWidth-scroller.clientWidth-scroller.scrollLeft<=1:scroller.scrollLeft<=1;
     },right);
     assert.equal(await page.evaluate(()=>scrollX),0);
@@ -116,5 +102,57 @@ module.exports=async function checkColumns(page,table,shot){
   if(dimensions.scroll)await edge(true);
   await readable(recent);await readable(oldest);await shot('08b-years');
   if(dimensions.scroll)await edge(false);
+  const school=first.locator('td').nth(2);
+  await center(school);await readable(school);
+  if(dimensions.scroll){
+    // Unlike wheel input, this checks that a swipe starting on the grid pans the
+    // table. Do not use a locator action to scroll the hidden cell into view.
+    const session=await page.context().newCDPSession(page);
+    const [x,y]=await region.evaluate(el=>{
+      const b=el.getBoundingClientRect(),top=Math.max(90,b.top),bottom=Math.min(innerHeight-80,b.bottom);
+      const x=Math.floor(b.right-30),y=Math.floor((top+bottom)/2);
+      if(top>=bottom||el.scrollLeft>1||!el.contains(document.elementFromPoint(x,y)))throw Error('滑动必须从表格内可见的左端开始');
+      el.addEventListener('touchstart',ev=>{if(ev.isTrusted)el.dataset.swipe='yes'},{once:true,passive:true});
+      el.addEventListener('scrollend',()=>{el.dataset.panEnded='yes'},{once:true});
+      return [x,y];
+    });
+    const touch=(type,dx)=>session.send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'?[]:[{x:x-dx,y}]
+    });
+    try{
+      await touch('touchStart',0);
+      for(const dx of [36,72,108,144])await touch('touchMove',dx);
+      await touch('touchEnd',144);
+      await page.waitForFunction(()=>{
+        const el=document.querySelector('.vs-main [role=region]');
+        return el.scrollLeft>32&&el.dataset.panEnded==='yes';
+      });
+      assert.equal(await region.getAttribute('data-swipe'),'yes','表内应收到可信触屏滑动');
+      assert.equal(await page.evaluate(()=>scrollX),0);
+    }finally{await session.detach()}
+  }
   await center(first.locator('td').nth(4));await readable(first.locator('td').nth(4));
+  for(const [row,name] of [[first,'药学(中外合作办学)'],[law,'法学'],[groups.nth(1).locator('tr').nth(1),'大数据管理与应用']]){
+    for(const [i,year] of [2026,2025,2024].entries()){
+      const cell=row.locator('td:nth-last-child('+(3-i)+')');
+      const note=cell.getByText(year+' · '+name,{exact:true});
+      assert.equal(await note.isVisible(),dimensions.scroll>0,'横滑后仍能判断年份与专业 '+year+' '+name);
+      if(dimensions.scroll){
+        assert.ok(await note.evaluate(el=>{
+          const box=el.getBoundingClientRect(),parent=el.closest('td').getBoundingClientRect();
+          return box.width>0&&box.height>0&&box.left>=parent.left&&box.right<=parent.right&&box.top>=parent.top&&box.bottom<=parent.bottom;
+        }));
+      }
+    }
+  }
+  const empty=groups.nth(0).locator('tr').nth(1);
+  assert.deepEqual((await empty.locator('td:nth-last-child(-n+3)').allTextContents()),['—','—','—']);
+  if(dimensions.scroll){
+    await center(fee(law));await edge(true);
+    for(const cell of [recent,oldest]){
+      await readable(cell);
+      await readable(cell.getByText(/202[45] · 法学/));
+    }
+    await shot('08c-context');
+  }
 };

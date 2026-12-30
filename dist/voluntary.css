@@ -108,16 +108,22 @@
 .vs-year b{font-weight:500;color:#212733}
 .vs-sheet .vs-adjust{font-size:14px;margin-top:8px}
 .vs-sheet .vs-reserve h2{margin-top:24px;font-size:18px}
+.vs-sheet .vs-grid{container:sheet-grid / inline-size;--vs-table-min:1130px}
+.vs-sheet .vs-swipe{display:none}
+@container sheet-grid (width < 1132px){
+  .vs-sheet .vs-swipe{display:block;margin:10px 0 0;color:#42516e;font-size:13px}
+}
 .vs-scroll{width:100%;overflow:auto;border:1px solid #e4e6eb;border-radius:6px;margin-top:12px}
-.vs-sheet table{border-collapse:collapse;width:100%;min-width:1130px;table-layout:fixed;font-size:13px;line-height:1.45}
+.vs-sheet table{border-collapse:collapse;width:100%;min-width:var(--vs-table-min);table-layout:fixed;font-size:13px;line-height:1.45}
 .vs-sheet :is(td,th){padding:7px 5px;text-align:center;border-right:1px solid #e9ebee;border-bottom:1px solid #e9ebee;white-space:pre-line;color:#242936;background:#fff}
-.vs-sheet th{background:#fff2e5;font-weight:600}
-.vs-sheet th:nth-child(1){width:43px}
-.vs-sheet th:is(:nth-child(2),:nth-child(5),:nth-child(8),:nth-child(9)){width:58px}
-.vs-sheet th:is(:nth-child(3),:nth-child(6)){width:113px}
-.vs-sheet th:is(:nth-child(4),:nth-child(7)){width:54px}
-.vs-sheet th:nth-child(10){width:150px}
-.vs-sheet th:nth-child(n+11){width:123px}
+.vs-sheet th{background:#fff2e5;font-weight:600;text-wrap:balance}
+.vs-sheet th:nth-child(1){width:42px}
+.vs-sheet th:is(:nth-child(2),:nth-child(5),:nth-child(8)){width:55px;padding-inline:9px}
+.vs-sheet th:is(:nth-child(3),:nth-child(6)){width:116px}
+.vs-sheet th:is(:nth-child(4),:nth-child(7)){width:45px}
+.vs-sheet th:nth-child(9){width:50px}
+.vs-sheet th:nth-child(10){width:144px}
+.vs-sheet th:nth-child(n+11){width:135px}
 /* The fee precedes three years, including on rows under a merged group. */
 .vs-sheet td:nth-last-child(4){word-break:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .vs-sheet .vs-scroll td small{display:block;white-space:normal;overflow-wrap:anywhere;margin-top:3px;font-size:12px;color:#505c72}

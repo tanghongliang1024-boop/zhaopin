@@ -405,7 +405,9 @@ export function mount(host:HTMLElement,o:SheetOptions){
       }
       grid.append(rows);
     }
-    return region;
+    const frame=el('div','vs-grid');
+    frame.append(el('p','vs-swipe','左右滑动表格，查看学费和各年专业数据。'),region);
+    return frame;
   }
   function section(reserve:boolean){
     const units=reserve?spares:primary;
