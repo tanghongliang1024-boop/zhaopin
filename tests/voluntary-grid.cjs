@@ -41,6 +41,28 @@ module.exports=async function checkColumns(page,table,shot){
   assert.deepEqual(dimensions.values.filter(v=>v.lines!==1||v.width<=0),[],'学费、年份和位次数字不可拆行');
   assert.deepEqual(dimensions.clipped,[],'金额、说明和完整分年数据必须留在各自单元格内');
   assert.ok(dimensions.lines>=2&&dimensions.lines<=5,'分段费用说明应横排并自然换行 '+dimensions.lines);
+  const broken=await table.evaluate(grid=>{
+    const trouble=[];
+    for(const cell of grid.querySelectorAll('th,.vs-score-value')){
+      const text=cell.firstChild,word=text.data;
+      const pair=/^(招生代码|专业代码|招生人数)$/.test(word);
+      const end=pair?word:word.match(/\d+[名分]$/)?.[0];
+      if(!end)continue;
+      const range=new Range();
+      const runs=[];
+      for(let i=word.length-end.length;i<word.length;i++){
+        range.setStart(text,i);range.setEnd(text,i+1);
+        const rect=range.getBoundingClientRect(),prev=runs.at(-1);
+        if(prev&&Math.abs(prev.y-rect.y)<3)prev.value+=word[i];
+        else runs.push({value:word[i],y:rect.y});
+      }
+      if(runs.length>1&&(!pair||runs.some(r=>r.value.length!==2)))trouble.push(runs.map(r=>r.value));
+    }
+    return trouble;
+  });
+  const hint=page.getByText('左右滑动表格，查看学费和各年专业数据。',{exact:true});
+  assert.equal(await hint.isVisible(),dimensions.scroll>0,'有横向内容时应显示滑动提示');
+  assert.deepEqual(broken,[],'表头应按词折行，位次和分差要保留单位');
   const {width}=page.viewportSize();
   if(width>=1280)assert.equal(dimensions.scroll,0,'桌面端完整显示 13 列');
   else assert.ok(dimensions.scroll>0,'窄屏应仅在表内横向浏览');
@@ -51,6 +73,27 @@ module.exports=async function checkColumns(page,table,shot){
     if(box.left<Math.max(0,area.left)-1||box.right>Math.min(innerWidth,area.right)+1||box.top<0||box.bottom>innerHeight)return false;
     return [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint((box.left+box.right)/2,y)));
   }),true,'目标格必须在屏幕和滚动区内，上下均无遮挡');
+  if(dimensions.scroll){
+    // Unlike wheel input, this checks that a swipe starting on the grid pans the
+    // table. Do not use a locator action to scroll the hidden cell into view.
+    const session=await page.context().newCDPSession(page);
+    const [x,y]=await region.evaluate(el=>{
+      el.addEventListener('touchstart',ev=>{if(ev.isTrusted)el.dataset.swipe='yes'},{once:true,passive:true});
+      const b=el.getBoundingClientRect(),top=Math.max(90,b.top),bottom=Math.min(innerHeight-80,b.bottom);
+      return [Math.floor(b.right-30),Math.floor((top+bottom)/2)];
+    });
+    const touch=(type,dx)=>session.send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'?[]:[{x:x-dx,y}]
+    });
+    try{
+      await touch('touchStart',0);
+      for(const dx of [36,72,108,144])await touch('touchMove',dx);
+      await touch('touchEnd',144);
+      await page.waitForFunction(()=>document.querySelector('.vs-main [role=region]').scrollLeft>32);
+      assert.equal(await region.getAttribute('data-swipe'),'yes','表内应收到可信触屏滑动');
+      assert.equal(await page.evaluate(()=>scrollX),0);
+    }finally{await session.detach()}
+  }
   await center(amount);await readable(amount);await shot('08a-fee');
   const recent=law.locator('td:nth-last-child(2)'),oldest=law.locator('td:last-child');
   for(const [cell,pair,rank,equal,gap] of [[recent,'647/2614',16262,653,53],[oldest,'653/1958',16918,658,58]]){

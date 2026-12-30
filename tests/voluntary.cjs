@@ -16,7 +16,7 @@ const visible=async (locator,reason)=>{
   assert.ok(hit.ok,reason+' '+JSON.stringify(hit));
 };
 async function run(browser,width,height){
- const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
+ const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage(),base=site||'http://sheet.test/',errors=[],attempts=[];
  page.setDefaultTimeout(site?45000:8000);
  page.on('pageerror',e=>errors.push(e.message));
