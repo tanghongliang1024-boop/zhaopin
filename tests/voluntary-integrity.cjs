@@ -486,6 +486,58 @@ for(const [what,width] of [['entry',1280],['plan',320]]){
     assert.equal(await notice.count(),0);assert.deepEqual(await book(),after);
   },{plan:{...plan,entries:{e2:pharmacy}}});
 }
+// Six digits exercise the wrap just before the rank unit. The first row
+// owns four merged cells, the second has none. Repeat with the group in reserve.
+for(const [score,rank,reserve,gaps] of [
+  ['500','103749',false,[101135,101791,100652,101019]],
+  ['450','166333',true,[163719,164375,163236,163603]]
+]){
+  const e1={...law,sheetPosition:1,reserve};
+  const e3={...e1,id:'e3',order:1,planId:'whu-whu-plan-18-2026-da39a3-16',planMajor:'大数据管理与应用'};
+  test('grid-six-'+score,320,async({page,sheet,shot})=>{
+    await sheet.getByRole('radio',{name:'表格模式'}).check();
+    const area=sheet.locator(reserve?'.vs-reserve':'.vs-main');
+    const region=area.getByRole('region',{name:'左右滑动查看各年专业数据'});
+    await region.getByText(/647\s*\/\s*2614/).waitFor();
+    await region.getByText(/653\s*\/\s*1958/).waitFor();
+    const issues=[];
+    for(const width of [320,375,1273,1274,1279,1280,1291,1292]){
+      await page.setViewportSize({width,height:820});
+      const layout=await region.evaluate(el=>{
+        const rows=[...el.querySelectorAll('tbody tr')].slice(0,2);
+        const lines=[],values=[];
+        for(const row of rows){
+          for(const td of row.querySelectorAll('td:nth-last-child(-n+2)')){
+            const value=td.querySelector('.vs-score-value');
+            values.push(value.innerText.replace(/\s/g,''));
+            const range=new Range();
+            range.selectNodeContents(value);
+            const box=td.getBoundingClientRect();
+            const rects=[...range.getClientRects()];
+            const last=rects.at(-1);
+            // A line break between label and comparison is fine, never inside the number or its unit.
+            const tail=value.firstChild;
+            range.setStart(tail,tail.data.search(/\d/));
+            const rect=range.getBoundingClientRect();
+            if(range.getClientRects().length!==1||rect.width<=0||!last||rect.left<box.left||rect.right>box.right)lines.push(values.at(-1));
+          }
+        }
+        return {values,lines,overflow:el.scrollWidth>el.clientWidth,outerOverflow:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      assert.deepEqual(layout.values,gaps.map(n=>'比我位次靠前'+n+'名'));
+      assert.equal(layout.overflow,width<1274,'表格横滚边界 '+width);
+      assert.equal(layout.outerOverflow,false);
+      assert.equal(await area.getByText('左右滑动表格，查看学费和各年专业数据。',{exact:true}).isVisible(),layout.overflow);
+      assert.equal(await region.getByText('2025 · 法学',{exact:true}).isVisible(),layout.overflow);
+      if(layout.lines.length)issues.push([width,layout.lines]);
+      if(width===320||width===1280){
+        await region.getByText(/647\s*\/\s*2614/).evaluate(el=>el.scrollIntoView({block:'center',inline:'end'}));
+        await shot('years-'+width);
+      }
+    }
+    assert.deepEqual(issues,[],'六位位次差和名必须同行');
+  },{sheet:true,profile:{score,rank},plan:{...plan,entries:{e1,e3}}});
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{
