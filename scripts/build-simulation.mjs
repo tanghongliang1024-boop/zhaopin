@@ -8,25 +8,26 @@ import {measureYear} from '../src/modules/admissions/adapters/major-layout.ts';
 function noteLayout(){
   const base='dist/admissions-db/';
   const {version,provinces}=JSON.parse(readFileSync(base+'manifest.json','utf8'));
-  const notes={};
+  const notes={},sizes={};
   for(const {files} of provinces){
     const byYear=new Map();
     for(const {type,year,file,records} of files){
-      if(type!=='plan'&&type!=='admission')continue;
-      if(!/^province-\d+-(plan|admission)-\d+-\d+\.json$/.test(file))throw Error(file);
+      if(type!=='plan'&&type!=='admission'&&type!=='rank')continue;
+      if(!/^province-\d+-(plan|admission|rank)-\d+-\d+\.json$/.test(file))throw Error(file);
       const rows=JSON.parse(readFileSync(base+file,'utf8')).records;
       if(rows.length!==records)throw Error(file);
       if(!byYear.has(year))byYear.set(year,[]);
-      for(const row of rows)if(row.level==='major')byYear.get(year).push(row);
+      for(const row of rows)byYear.get(year).push(row);
     }
     for(const [year,rows] of byYear){
       const plans=rows.filter(r=>r.type==='plan');
+      const groups=rows.filter(r=>r.level==='group'&&r.type==='admission');
       for(let y=year-1;y>=Math.max(2024,year-2);y--)
-        Object.assign(notes,measureYear(plans,byYear.get(y)??[],y));
+        Object.assign(notes,measureYear(plans,byYear.get(y)??[],y,sizes,groups));
     }
   }
   console.log('Historical note layouts',version,Object.keys(notes).length);
-  return {version,notes};
+  return {version,notes,sizes};
 }
 buildSync({entryPoints:['src/bootstrap/exam-info.ts'],bundle:true,minify:true,charset:'utf8',format:'iife',globalName:'GaojiuExamYears',target:'es2020',outfile:'exam-years.js'});
 copyFileSync('exam-years.js','dist/exam-years.js');

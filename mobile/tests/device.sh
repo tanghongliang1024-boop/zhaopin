@@ -41,6 +41,7 @@ run_offline_suite() {
     grep -Fq 'picker: same native tap position closed WHU 107 law after both withheld years arrived' "$report"
     grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
     grep -Fq 'BIT 104: nine clear major titles and native arrow tap opened the intended major without selecting it' "$report"
+    grep -Fq 'score notes: trusted WHU 213 minimum, equivalent and original picker taps opened unselected 078' "$report"
     grep -Fq 'first group expanded by native touch without scrolling' "$report"
     grep -Fq 'grid prices 80000 and 5850 occupy one line inside their cells' "$report"
     grep -Fq 'source: native bottom tap exposed WHU 107 law requirement and raw plan above navigation, then closed' "$report"

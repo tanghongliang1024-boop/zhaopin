@@ -836,3 +836,86 @@ html:has(.rf-panel[open]){overflow:hidden}
   .ad.vs-preview .rf-tools .rf-main .rf-sort.rf-on{grid-row:4;grid-column:1/4}
   .ad.vs-preview .rf-tools .rf-main:has(.rf-sort.rf-on) .rf-clear{grid-row:4;grid-column:4}
 }
+
+/* Keep the help control with its label, and direction with its value. */
+.ad-recommend .rec-card .rec-year button.rec-score-help,
+.ad-recommend .rec-popup .rec-year button.rec-score-help{
+  appearance:none;display:inline-flex;align-items:center;justify-content:flex-start;gap:3px;
+  margin:0;padding:0;min-height:24px;min-width:0;max-width:100%;width:auto;height:auto;
+  border:0;border-radius:3px;background:transparent;color:#596b82;
+  font:inherit;white-space:nowrap;cursor:help;vertical-align:baseline;box-shadow:none
+}
+.ad-recommend .rec-year .rec-score-help::after{
+  content:"?";display:grid;place-items:center;box-sizing:border-box;
+  width:13px;height:13px;border:1px solid currentColor;border-radius:50%;font:600 10px/1 Arial;color:#75869c
+}
+.ad-recommend .rec-year .rec-score-help:is([aria-expanded=true],:focus-visible)::after{
+  background:#c54e08;border-color:#c54e08;color:white
+}
+.ad-recommend .rec-year .rec-score-help:focus-visible{outline:2px solid #c54e08;outline-offset:1px}
+.ad-recommend .rec-year b[data-direction]::after{
+  content:"";display:inline-block;margin-left:3px;vertical-align:1px;width:10px;height:9px;
+  background:#dd4c20;clip-path:polygon(0 79%,34% 41%,50% 59%,80% 18%,59% 18%,59% 3%,100% 3%,100% 46%,86% 46%,86% 29%,51% 81%,34% 64%,9% 91%)
+}
+.ad-recommend .rec-year b[data-direction=down]::after{background:#087b67;transform:scaleY(-1)}
+.rec-score-tip{
+  position:fixed;inset:auto;z-index:1500;box-sizing:border-box;margin:0;
+  width:min(286px,calc(100vw - 12px));max-width:none;overflow:auto;
+  padding:10px 13px;border:1px solid #e0e5eb;border-radius:8px;
+  color:#374c66;background:white;box-shadow:0 5px 18px #152b4626;
+  font-size:13px;line-height:1.65;font-weight:400;text-align:left;white-space:normal;text-wrap:pretty
+}
+.rec-score-tip>strong{display:block;font-size:14px;color:#122d50;margin-bottom:2px}
+.ad-recommend .rec-year-keys:focus-visible::after{
+  content:"← → 分数说明" / "";font-size:12px;color:#394f72;white-space:nowrap;margin-left:8px
+}
+
+/* Waiting, retry and resolved rows share the same tracks, even if the
+   older year arrives first. A missing record needs only one compact line. */
+.ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space){
+  grid-template-rows:minmax(24px,auto)
+}
+.ad-recommend .rec-year-space{
+  display:grid;row-gap:3px;font-size:13px;line-height:1.8;font-variant-numeric:tabular-nums
+}
+.ad-recommend .rec-year-empty{display:flex;align-items:center;box-sizing:content-box;min-height:24px}
+.ad-recommend .rec-year-space>.rec-fetch{grid-column:1/-1;grid-row:1/-1;align-self:center}
+.ad-recommend .rec-major .rec-years .rec-fetch button.history-retry{
+  display:inline-block;box-sizing:border-box;margin:0;padding:0 10px;min-height:24px;line-height:1.55;font-size:13px
+}
+.ad-recommend .rec-year-space::before,.ad-recommend .rec-year-space::after{
+  visibility:hidden;pointer-events:none;grid-column:1/-1
+}
+.ad-recommend .rec-year-space[data-comparison]::before{content:attr(data-comparison);font-size:smaller}
+.ad-recommend .rec-year-space[data-warning]::after{content:attr(data-warning);font-size:14px}
+.ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space,.rec-year-empty)+*{margin-top:2px}
+@container (max-width:835px){
+  .ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space){
+    grid-template-rows:repeat(2,minmax(24px,auto));row-gap:2px
+  }
+  .ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space,.rec-year-empty)+*{
+    border-top:1px solid #e8ecf2;margin-top:6px;padding-top:6px
+  }
+}
+@container (max-width:550px){
+  .ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space){
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(24px,auto));font-size:12px
+  }
+  .ad-recommend .rec-major .rec-year>span{justify-content:space-between;gap:0 4px}
+}
+@container (max-width:335px){
+  .ad-recommend .rec-major .rec-years>:is(.rec-year,.rec-year-space){
+    --help-track:minmax(calc(24px + 13px * 1.55),auto);
+    grid-template-rows:var(--help-track) minmax(calc(25px * 1.55),auto) var(--help-track);gap:5px 10px
+  }
+  .ad-recommend .rec-major .rec-year>span{flex-direction:column;line-height:1.55}
+  .ad-recommend .rec-major .rec-year b{font-size:13px}
+}
+.rec-score-tip.rec-score-compact{
+  width:min(390px,calc(100vw - 12px));font-size:12px;line-height:1.42;padding:4px 7px
+}
+.rec-score-tip.rec-score-compact>strong{display:inline;margin:0 6px 0 0;font-size:13px}
+.rec-score-tip[data-paging]>strong::before{
+  content:"PgUp / PgDn 翻页";display:block;white-space:nowrap;
+  color:#394f72;font-size:12px;line-height:1.4;font-weight:400
+}
