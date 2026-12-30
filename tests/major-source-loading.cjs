@@ -39,7 +39,7 @@ for(const size of [[320,640],[375,690]]){
 }
 add(mobile,'law',2024,'wheel-prior');
 add(desktop,'law',2025,'wheel-prior');
-assert.equal(cases.length,116);
+assert.equal(cases.length,118);
 assert.equal(new Set(cases.map(([w,,,key])=>w+'-'+key)).size,cases.length);
 
 // An absent spinner is not proof that either year has arrived. The picker reports completion
@@ -176,10 +176,10 @@ function pendingHistory({origin,first,action,visible,selected:word,scale,moveAft
   const other=picker.locator('.md-card').filter({has:picker.page().getByRole('button',{name:otherName,exact:true})});
   const pick=action.endsWith('chosen'),finger=action.startsWith('swipe');
   const next=other.locator(pick?'.md-add':'.md-proof summary');
-  const click=target=>touch?target.tap():target.click();
-  await click(summary);
+  await ranges.openSource(summary,touch);
   await row.locator('.rec-subject-original').waitFor();
-  await click(next);
+  if(!pick)await ranges.openSource(next,touch);
+  else if(touch)await next.tap();else await next.click();
   await other.locator(pick?'.md-add[aria-pressed=true]':'.md-proof details[open]').waitFor();
   assert.equal(await picker.locator('.md-proof details[open]').count(),pick?1:2);
   assert.ok(await next.evaluate(n=>n===document.activeElement));
@@ -352,7 +352,7 @@ function pendingHistory({origin,first,action,visible,selected:word,scale,moveAft
  }
  async function endOfList(picker,row,shot){
   const page=picker.page(),pane=picker.locator('.md-body'),summary=row.locator('.md-proof summary');
-  await summary.tap();
+  await ranges.openSource(summary,true);
   await row.locator('.rec-subject-original').waitFor();
   const bg=await page.evaluate(()=>scrollY),b=await pane.boundingBox(),mid=b.y+b.height/2;
   await page.mouse.move(b.x+b.width-5,mid);
@@ -419,7 +419,7 @@ function pendingHistory({origin,first,action,visible,selected:word,scale,moveAft
   if(action==='swipe-near')return nudge(picker,row,shot);
   if(action.startsWith('wheel-')||action.startsWith('swipe-'))return revisit(picker,row,touch,shot);
   const page=picker.page(),source=row.locator('.md-proof details'),summary=source.locator('summary');
-  if(touch)await summary.tap();else await summary.click();
+  await ranges.openSource(summary,touch);
   await source.locator('.rec-subject-original').waitFor();
   const pane=picker.locator('.md-body');
   const away=async()=>{

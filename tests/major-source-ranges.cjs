@@ -11,6 +11,24 @@ for(const [width,height] of [[1280,820],[1440,900]]){
  }
 }
 
+// Visibility alone does not mean the dialog has positioned this disclosure.
+// Arm before the trusted click, then let the same disclosure finish its toggle listeners.
+async function openSource(summary,touch=false){
+ const state=await summary.evaluateHandle(n=>{
+  const d=n.closest('details');
+  if(!d||d.open)throw Error('expected a closed plan source');
+  const result={ready:false};
+  d.addEventListener('toggle',e=>{
+   if(e.isTrusted&&e.target===d&&e.newState==='open')
+    requestAnimationFrame(()=>{result.ready=d.open&&d.isConnected});
+  },{once:true});
+  return result;
+ });
+ try{
+  if(touch)await summary.tap();else await summary.click();
+  await summary.page().waitForFunction(s=>s.ready,state);
+ }finally{await state.dispose()}
+}
 async function letter(paragraph,word,offset=0){
  return paragraph.evaluate((p,{word,offset})=>{
   const n=p.firstChild,i=n.textContent.indexOf(word);
@@ -27,9 +45,9 @@ async function test({picker,row,action,shot,release,resumed}){
  const pane=picker.locator('.md-body'),page=picker.page(),mouse=page.mouse;
  const economy=picker.locator('.md-card').filter({has:page.getByRole('button',{name:'经济管理试验班（含数字化管理方向）',exact:true})});
  const target=economy.locator('.md-proof summary');
- await target.click();
+ await openSource(target);
  const source=row.locator('.md-proof details');
- await source.locator('summary').click();
+ await openSource(source.locator('summary'));
  const previous=source.locator('.rec-subject-original'),note=source.locator('p').nth(2);
  assert.equal((await note.innerText()).length,421);
  await note.evaluate(p=>p.scrollIntoView({block:'center',behavior:'instant'}));
@@ -143,6 +161,12 @@ for(const width of [320,375])for(const via of ['key','finger']){
  footerCases.push([width,640,{},'source-return-text-'+first+'-'+action,
    {origin:'text',first,action,visible:false,selected:true}]);
 }
+// With the summary at the lower edge, open can be true before toggle moves the first word into view.
+for(const [width,height,first,visible] of [[320,812,2024,true],[375,640,2025,false]]){
+ const action='range-bottom-edge';
+ footerCases.push([width,height,{},'source-return-text-'+first+'-'+action,
+   {origin:'text',first,action,visible,selected:true}]);
+}
 async function swipeToEnd(pane){
  const page=pane.page(),b=await pane.boundingBox();
  const cdp=await page.context().newCDPSession(page);
@@ -172,7 +196,15 @@ async function atFooter({picker,row,shot,release,resumed,visible,selected,action
  const source=last.locator('.md-proof details'),title=source.locator('summary'),note=source.locator('p').nth(2);
  const index=()=>last.evaluate(n=>Array.from(n.parentElement.children).indexOf(n));
  assert.equal(await index(),8);
- await title.tap();
+ if(action==='range-bottom-edge'){
+  const gap=await title.evaluate(n=>{
+   const panel=n.closest('.md-body'),edge=panel.getBoundingClientRect().bottom-4;
+   panel.scrollBy({top:n.getBoundingClientRect().bottom-edge,behavior:'instant'});
+   return edge-n.getBoundingClientRect().bottom;
+  });
+  assert.ok(Math.abs(gap)<1,'place the source next to the fixed controls');
+ }
+ await openSource(title,true);
  await note.waitFor();
  const first=await letter(note,'物理');
  if(selected)await mouse.dblclick(first.x,first.y);else await mouse.click(first.x,first.y);
@@ -261,8 +293,8 @@ for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-na
 async function spanCards({picker,row,shot,release,resumed,action}){
  const page=picker.page(),pane=picker.locator('.md-body'),mouse=page.mouse;
  const last=picker.locator('.md-card').filter({has:page.getByRole('button',{name:'经济管理试验班（含数字化管理方向）',exact:true})});
- await last.locator('.md-proof summary').click();
- await row.locator('.md-proof summary').click();
+ await openSource(last.locator('.md-proof summary'));
+ await openSource(row.locator('.md-proof summary'));
  const start=row.locator('.md-proof details p').nth(2),end=last.locator('.rec-subject-original');
  const frame=await pane.boundingBox();
  await start.evaluate(n=>{
@@ -368,4 +400,4 @@ async function spanCards({picker,row,shot,release,resumed,action}){
   await shot('done');
  }finally{await selected.dispose()}
 }
-module.exports={cases:[...cases,...footerCases,...spanning],test,atFooter,swipeToEnd,spanCards};
+module.exports={cases:[...cases,...footerCases,...spanning],test,atFooter,swipeToEnd,spanCards,openSource};
