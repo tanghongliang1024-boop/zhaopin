@@ -77,6 +77,10 @@ public class OfflineJourneyTest {
 
     private float[] centerOf(ActivityScenario<MainActivity> screen, String selector, boolean scroll) throws Exception {
         String visible = "Array.from(document.querySelectorAll('" + selector + "')).find(e => e.getClientRects().length)";
+        return centerOfElement(screen, visible, scroll);
+    }
+
+    private float[] centerOfElement(ActivityScenario<MainActivity> screen, String visible, boolean scroll) throws Exception {
         awaitPage(screen, visible);
         CompletableFuture<float[]> point = new CompletableFuture<>();
         screen.onActivity(activity -> {
@@ -415,6 +419,38 @@ public class OfflineJourneyTest {
         checkpoint("filters: Back cancels, Wuhan + 985, school 4201 group 213 in major mode, preselect and discard before saving");
     }
 
+    private void exerciseLongTitle(ActivityScenario<MainActivity> screen) throws Exception {
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{const q=document.querySelector('[data-rec-search]');q.value='1108 104';"
+            + "q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
+        awaitPage(screen, "document.querySelectorAll('.rec-expand[data-group=\"104\"]').length===1"
+            + " && document.querySelector('.rec-card')?.innerText.includes('北京理工大学')");
+        click(screen, ".rec-expand[data-group=\"104\"]");
+        awaitPage(screen, "document.querySelectorAll('.md-card').length===9"
+            + " && document.querySelectorAll('.md-year[data-year=\"2024\"]').length===8"
+            + " && document.querySelector('.md-history')?.innerText.includes('无确切记录显示')");
+        String name = "工科试验班（智能制造与智能车辆菁英班）";
+        String button = "[...document.querySelectorAll('.md-name')].find(b=>b.innerText.trim()==='" + name + "')";
+        awaitPage(screen, button);
+        float[] arrow = centerOfElement(screen, button + ".querySelector('svg')", true);
+        // A WebView can redirect a tap to a nearby button even when a badge covers the arrow.
+        awaitPage(screen, "(()=>{const b=" + button + ",r=b.querySelector('svg').getBoundingClientRect();"
+            + "return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))"
+            + " && [...document.querySelectorAll('.md-card')].every(card=>{"
+            + "const badge=card.querySelector('.md-band').getBoundingClientRect();"
+            + "return [...card.querySelectorAll('.md-name,.md-tag')].every(el=>{"
+            + "const a=el.getBoundingClientRect();return a.width>0 && a.height>0 && badge.width>0 && badge.height>0"
+            + " && (a.right<=badge.left||a.left>=badge.right||a.bottom<=badge.top||a.top>=badge.bottom)})})})()");
+        touch(arrow);
+        awaitPage(screen, "document.querySelector('dialog.rec-popup[open][aria-label=\"专业详情\"] h4')?.innerText==='" + name + "'");
+        click(screen, "dialog.rec-popup[open] header button");
+        awaitPage(screen, "!document.querySelector('dialog.rec-popup[open]') && document.querySelector('.md-save').disabled"
+            + " && !document.querySelector('.md-add[aria-pressed=\"true\"]')");
+        click(screen, ".md-close");
+        awaitPage(screen, "!document.querySelector('dialog.md-picker[open]')");
+        checkpoint("BIT 104: nine clear major titles and native arrow tap opened the intended major without selecting it");
+    }
+
     private void exerciseMajorDialog(ActivityScenario<MainActivity> screen) throws Exception {
         // Isolated account and local data. Drive the actual release WebView with touch and Back.
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -425,6 +461,7 @@ public class OfflineJourneyTest {
         exerciseDelayedSource(screen);
         exerciseLateMajorTap(screen);
         exerciseFilters(screen);
+        exerciseLongTitle(screen);
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
             "(()=>{const q=document.querySelector('[data-rec-search]');q.value='武汉大学';q.dispatchEvent(new Event('input',{bubbles:true}))})()", null));
         String open = ".rec-expand[data-group=\"213\"]";
