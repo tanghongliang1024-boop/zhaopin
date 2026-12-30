@@ -27,6 +27,15 @@ async function run(browser,width,height){
   const file=path.join(width===1280?'.':'dist',url.pathname.slice(1)||'index.html');
   return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
  });
+ // Exercise both completion orders using local plan data only. Public requests stay untouched.
+ const heldYear=!site&&!evidence?(width===375?2025:width===320?2024:0):0;
+ let release,held=0;
+ if(heldYear){
+  const pending=new Promise(resolve=>{release=resolve});
+  await page.route('**/province-43-admission-'+heldYear+'-01.json*',async route=>{
+   held++;await pending;await route.fallback();
+  });
+ }
  await page.addInitScript(p=>{if(!localStorage.getItem('gaojiu:admissions-profile:1'))localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p))},profile);
  const shot=async label=>{
   if(evidence){fs.mkdirSync(evidence,{recursive:true});await page.screenshot({path:path.join(evidence,width+'-'+label+'.png')})}
@@ -128,7 +137,18 @@ async function run(browser,width,height){
   const detail=row(2);
   if(await btn(detail,'已填专业2').getAttribute('aria-expanded')!=='true')await btn(detail,'已填专业2').click();
   const law=detail.locator('.vs-major').filter({hasText:'法学'});
-  await law.getByText(/1958/).first().waitFor();
+  const yearRow=year=>law.locator('.vs-year[data-level="major"][data-year="'+year+'"]');
+  if(heldYear){
+   const early=heldYear===2025?2024:2025;
+   await yearRow(early).waitFor();
+   assert.ok(held>0,'未拦截指定年份的专业录取请求');
+   assert.match(await law.innerText(),new RegExp(heldYear+' 年查询中'));
+   console.log('ORDER',width,early,'visible before',heldYear);
+   release();
+  }
+  // Each year completes independently. A result for a different plan or a group line cannot satisfy this wait.
+  await Promise.all([2025,2024].map(year=>yearRow(year).waitFor()));
+  assert.equal(await yearRow(2024).getByText('1958名',{exact:true}).count(),1);
   assert.match(await law.innerText(),/25年招生\s*5人.*最低分\s*647分.*最低位次\s*2614名.*24年招生\s*5人.*最低分\s*653分.*1958名/s);
   const rows=await law.locator('.vs-year').evaluateAll(lines=>lines.map(r=>[...r.children].map(c=>c.innerText.replace(/\s/g,''))));
   assert.deepEqual(rows,[
@@ -188,7 +208,7 @@ async function run(browser,width,height){
   assert.deepEqual(errors,[]);assert.deepEqual(attempts.filter(([m])=>m!=='GET'&&m!=='HEAD'),[]);
   console.log('PASS',base,width,height,'加入→保存→志愿表，45+10/6，3 视图，历史，组及组内移动，刷新编辑删除返回');
  }catch(e){await shot('failed');console.error('FAIL',width,errors,e.stack);process.exitCode=1}
- finally{await ctx.close()}
+ finally{release?.();await ctx.close()}
 }
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
