@@ -1,7 +1,7 @@
 import {subjectDescription,subjectSummary} from './subject-display.ts';
 import type {HistoryQueries} from './history-queries.ts';
 import {releaseOnScrollIntent} from './scroll-intent.ts';
-import {revealSource} from './source-visibility.ts';
+import {followPlanSource,revealSource} from './source-visibility.ts';
 import {professionalBand} from '../domain/band.ts';
 import {majorHistoryScope,scoreRow} from './score-row.ts';
 import {type Fact,type Candidate,type recommend} from '../domain/simulation.ts';
@@ -232,13 +232,16 @@ export function openMajorDialog(o:Options){
     prompt.append(el('h3','','提示'),el('p','',stale?'是否放弃本页修改并刷新？':index+'已经修改，是否保存？'),el('small','',stale?'其他页面已更新，无法覆盖新方案。':'取消将放弃本组未保存的修改。'),actions);
     box.append(prompt);prompt.onclose=()=>prompt.remove();prompt.showModal();
   }
+  function displayedPlans(group:MajorGroup){
+    return group.items[0]!.plan.groupCode&&group.all?group.all:group.items;
+  }
   function showSchool(analysis:boolean){
     const item=first(),p=plan(),school=o.school(item);
     const sub=popup(analysis?'院校分析':'院校详情');
     sub.append(el('h4','',title(item)+' · '+(p.groupCode?p.groupCode+' 组':item.line?.groupCode?'参考 '+item.line.groupCode+' 组':'未列组号')));
     if(!analysis){
       sub.append(el('p','',[school?.province,school?.city,school?.ownership,school?.supervisor].filter(Boolean).join(' / ')),
-        el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType,subjectDescription(p)].filter(Boolean).join(' · ')),
+        el('p','',[p.province,p.year+' 年',p.category,p.batch,p.admissionType].filter(Boolean).join(' · ')),
         link('院校招生官网',school?.admissionsUrl));
     }else{
       sub.append(el('p','','投档线 '+(item.line?item.line.minScore+' 分':'暂无')+' · 我的成绩 '+(o.score!==null?o.score+' 分':'待核')+
@@ -249,7 +252,18 @@ export function openMajorDialog(o:Options){
         sub.append(el('p','','演练分差 '+difference(item.referenceDelta)+'（我的分数减三年演练线，按此分档）'));
       const trend=o.compare(item);if(trend)sub.append(trend);
     }
-    sub.append(o.proof(item));
+    const rows=displayedPlans(active);
+    const {subject,requirement}=subjectSummary(rows.map(row=>row.plan));
+    sub.append(el('p','',(p.groupCode?'本组':'当前')+'匹配 '+rows.length+' 条计划 · 选科要求 '+(requirement||subject)));
+    for(const row of rows){
+      const plan=row.plan;
+      const section=el('section');
+      const proof=followPlanSource(o.proof(row),sub);
+      proof.querySelector('summary')?.setAttribute('aria-label','查看'+plan.majorName+'的计划与来源');
+      section.append(el('strong','',plan.majorName),
+        el('p','',subjectDescription(plan)+' · 计划 '+plan.planCount+' 人'),proof);
+      sub.append(section);
+    }
   }
   function showMajor(item:Item,topic:string){
     const sub=popup(topic),p=item.plan,info=o.major(item),extra=majorFacts(p);
@@ -260,7 +274,7 @@ export function openMajorDialog(o:Options){
     }else{
       sub.append(el('p','',extra.notice||o.warning(p)||'暂未提取该专业的单项限制，请查阅当年招生章程。'));
     }
-    const proof=o.proof(item);
+    const proof=followPlanSource(o.proof(item),sub);
     if(topic==='章程解析'||topic==='专业详情')proof.setAttribute('open','');
     sub.append(proof,link('招生官网',o.school(item)?.admissionsUrl));
   }
@@ -532,7 +546,7 @@ export function openMajorDialog(o:Options){
     const item=first(),p=plan();
     const seats=(items:Item[])=>items.reduce((n,i)=>n+i.plan.planCount!,0);
     const all=group.all||group.items;
-    const {subject,requirement}=subjectSummary((p.groupCode?all:group.items).map(row=>row.plan));
+    const {subject,requirement}=subjectSummary(displayedPlans(group).map(row=>row.plan));
     showPlanSubjects=!p.groupCode||!requirement;
     const summary=el('div','md-meta');
     const counts=p.groupCode?['招生人数 '+seats(all)]:['匹配计划合计 '+seats(group.items)];

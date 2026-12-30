@@ -39,26 +39,82 @@ async function subject(field,short,description){
  assert.equal(await field.getAttribute('title'),description);
  assert.equal(await field.getAttribute('aria-label'),description);
 }
-async function readRequirement(root,description,raw,touch,record){
+async function readRequirement(root,description,raw,touch,record,bottom=false){
  const disclosure=root.locator('details').filter({has:root.page().getByText('查看计划与来源',{exact:true})});
  const link=disclosure.locator('summary');
  const toggle=()=>touch?link.tap():link.click();
- await toggle();
+ // The open attribute is set before the browser dispatches toggle and repositions a disclosure.
+ const arm=open=>disclosure.evaluateHandle((n,expected)=>{
+   if(n.open===expected)throw Error('计划来源初始状态不符');
+   const state={ready:false};
+   const complete=event=>{
+     if(event.target!==n||n.open!==expected||event.newState!==(expected?'open':'closed'))return;
+     n.removeEventListener('toggle',complete);
+     requestAnimationFrame(()=>{state.ready=n.open===expected});
+   };
+   n.addEventListener('toggle',complete);
+   return state;
+ },open);
+ const finish=async state=>{
+   try{await link.page().waitForFunction(s=>s.ready,state)}
+   finally{await state.dispose()}
+ };
+ const opened=await arm(true);
+ if(bottom){
+   const edge=await link.evaluate(n=>{
+     const target=innerHeight-65;
+     window.scrollBy({top:n.getBoundingClientRect().bottom-target,behavior:'instant'});
+     const rect=n.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+     return {x,y,diff:Math.abs(rect.bottom-target),hit:n.contains(document.elementFromPoint(x,y))};
+   });
+   assert.ok(touch&&edge.hit&&edge.diff<1,JSON.stringify(edge));
+   await link.page().touchscreen.tap(edge.x,edge.y);
+ }else await toggle();
+ await finish(opened);
  const text=disclosure.getByText(description,{exact:true});
  await text.waitFor();
  const source=disclosure.getByText('选科原文 '+raw,{exact:true});
  await source.waitFor();
- await record();
- for(const line of [text,source]){
+ for(const line of [link,text,source]){
    const result=await line.evaluate(n=>{
      const range=document.createRange();range.selectNodeContents(n);
-     const box=range.getBoundingClientRect();
-     const hit=[box.left+1,box.left+box.width/2,box.right-1].every(x=>n.contains(document.elementFromPoint(x,box.top+box.height/2)));
+     const boxes=Array.from(range.getClientRects()).filter(r=>r.width>0);
+     const hit=boxes.length>0&&boxes.every(box=>[box.left+1,box.left+box.width/2,box.right-1].every(x=>n.contains(document.elementFromPoint(x,box.top+box.height/2))));
      return {hit,visible:n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),over:n.scrollWidth>n.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
    });
    assert.deepEqual(result,{hit:true,visible:true,over:false},description+' '+await line.innerText()+' '+JSON.stringify(result));
  }
- await toggle();assert.equal(await disclosure.getAttribute('open'),null);
+ await record();
+ const closed=await arm(false);
+ await toggle();await finish(closed);
+ assert.equal(await disclosure.getAttribute('open'),null);
+}
+async function schoolSubjects(page,dlg,title,rows,summary,touch,record){
+ const press=control=>touch?control.tap():control.click();
+ await press(btn(dlg,title));
+ const school=page.getByRole('dialog',{name:title,exact:true});
+ await school.waitFor();
+ const header=school.locator(':scope > p');
+ const info=(await header.allInnerTexts()).join(' ');
+ if(rows.length>1)assert.doesNotMatch(info,/首选物理，再选不限|首选物理，再选化学/,title+' 不能借首个专业的要求');
+ assert.ok(info.includes('选科要求 '+summary),title+' '+info);
+ const parts=school.locator('section').filter({has:page.getByText('查看计划与来源',{exact:true})});
+ assert.equal(await parts.count(),rows.length);
+ await record('scope');
+ for(const [name,count,full,raw,source] of rows){
+   const part=parts.filter({has:page.getByText(name,{exact:true})});
+   assert.equal(await part.count(),1,title+' '+name);
+   assert.ok(await part.getByText(full+' · 计划 '+count+' 人',{exact:true}).isVisible());
+   const control=part.locator('summary');
+   assert.equal(await control.count(),1);
+   assert.equal(await control.getAttribute('aria-label'),'查看'+name+'的计划与来源');
+   await readRequirement(part,full,raw,touch,async()=>{
+     assert.match(await part.locator('details').innerText(),source);
+     await record(name);
+   });
+ }
+ await press(btn(school,'关闭'));await school.waitFor({state:'detached'});
+ assert.ok(await dlg.isVisible());
 }
 async function run(browser,width,height,patch={},scenario='standard'){
  const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<760,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -104,6 +160,23 @@ async function run(browser,width,height,patch={},scenario='standard'){
      };
      await verify();await shot('table');await page.reload();await verify();await shot('reloaded');
    };
+   if(scenario==='subject-edge'){
+     await search('绥化学院');
+     const school=cards.filter({hasText:'绥化学院'});
+     await btn(school,'可填专业(5)').tap();
+     const picker=page.getByRole('dialog',{name:'可填专业'});
+     const name='数学与应用数学（师范类）';
+     const math=picker.locator('.md-card').filter({hasText:name});
+     await btn(math,'加入志愿表').tap();
+     await ui431.savePick(page,1);
+     await btn(page.locator('.vs-nav'),'志愿表(1)').tap();
+     const first=page.locator('.vs-main .vs-row[data-index="1"]');
+     const expand=btn(first,'已填专业1');
+     if(await expand.getAttribute('aria-expanded')!=='true')await expand.tap();
+     const major=first.locator('.vs-major').filter({hasText:name});
+     await readRequirement(major,'首选物理，再选化学','物理,化学(2门科目考生均须选考方可报考)',true,()=>shot('bottom-long'),true);
+     return;
+   }
    if(scenario==='closest'){
      await ui431.priority(page,'专业');
      await page.locator('[data-band="全部"]').click();
@@ -590,6 +663,9 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const dlg=page.getByRole('dialog',{name:'可填专业'});
    await check(dlg.locator('.md-card').filter({hasText:'药学'}),'major',2026,'2人',blank);
    await subject(requirements(dlg.locator('.md-meta span')),'化','首选物理，再选化学');
+   await schoolSubjects(page,dlg,'院校详情',[
+     ['药学(中外合作办学)',2,'首选物理，再选化学','物理+化学',/武汉大学/]
+   ],'首选物理，再选化学',width<760,name=>shot('school-213-'+name));
    await dlg.getByRole('tab',{name:/107/}).click();
    const law=dlg.locator('.md-card').filter({hasText:'法学'});
    await check(law,'major',2026,'2人',blank);
@@ -606,6 +682,21 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const past=page.getByRole('dialog',{name:'历年录取'});
    await check(past,'major',2025,'5人',law25);await check(past,'major',2024,'5人',law24);
    await btn(past,'关闭').click();await btn(dlg,'关闭').click();
+   await search('绥化学院');
+   const mixed=cards.filter({hasText:'绥化学院'});
+   await btn(mixed,'可填专业(5)').click();
+   assert.match(await dlg.locator('.md-meta').innerText(),/选科要求\s*详见各专业/);
+   const chem='物理,化学(2门科目考生均须选考方可报考)';
+   const rows=[
+     ['财务管理',2,'首选物理，再选不限','不提科目要求',/校方专业代码 120204.*第 4 条/s],
+     ['数学与应用数学（师范类）',3,'首选物理，再选化学',chem,/校方专业代码 070101.*第 5 条/s],
+     ['电气工程及其自动化',3,'首选物理，再选化学',chem,/校方专业代码 080601.*第 6 条/s],
+     ['电子信息工程',3,'首选物理，再选化学',chem,/校方专业代码 080701.*第 7 条/s],
+     ['计算机科学与技术',3,'首选物理，再选化学',chem,/校方专业代码 080901.*第 8 条/s]
+   ];
+   for(const title of ['院校详情','院校分析'])
+     await schoolSubjects(page,dlg,title,rows,'详见各专业',width<760,name=>shot('mixed-'+title+'-'+name));
+   await btn(dlg,'关闭').click();
    await search('华南理工大学');
    await check(cards.filter({hasText:'216 组]'}),'group',2026,'5人',whu);
    await btn(page,'投档线查询').click();
@@ -633,6 +724,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
    await subject(major.locator('.rec-metrics span').filter({hasText:'选科要求'}),'不限',lawRequirement);
    assert.ok(await major.getByText(lawRequirement+' · 计划 2 人',{exact:true}).isVisible());
    await readRequirement(major,lawRequirement,'物理',width<760,()=>shot('subject-major'));
+   if(width<760)await readRequirement(major,lawRequirement,'物理',true,()=>shot('subject-major-bottom'),true);
    await major.locator('.rf-add').click();
    await subject(dlg.locator('.md-meta span').filter({hasText:'选科要求'}),'不限',lawRequirement);
    await readRequirement(dlg.locator('.md-card').filter({hasText:'法学'}),lawRequirement,'物理',width<760,()=>shot('subject-picker'));
@@ -645,6 +737,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
    const expand=btn(filled,'已填专业1');
    if(await expand.getAttribute('aria-expanded')!=='true')await expand.click();
    await readRequirement(filled.locator('.vs-major').filter({hasText:'法学'}),lawRequirement,'物理',width<760,()=>shot('subject-sheet'));
+   if(width<760)await readRequirement(filled.locator('.vs-major').filter({hasText:'法学'}),lawRequirement,'物理',true,()=>shot('subject-sheet-bottom'),true);
    await shot('subject-saved');
    await btn(page.locator('.vs-nav'),'模拟填报').click();await field.waitFor();
    await ui431.priority(page,'专业');
@@ -663,6 +756,7 @@ async function run(browser,width,height,patch={},scenario='standard'){
  const failed=[];
  try{
   for(const [width,height,patch,scenario] of [
+    [320,568,{},'subject-edge'],[375,812,{},'subject-edge'],[640,360,{},'subject-edge'],
     [375,812,{subjects:['历史','化学','生物'],rank:''},'hn-history'],
     [1280,820,{subjects:['历史','思想政治','地理'],rank:''},'hn-history'],
     [375,812,{subjects:['历史','思想政治','地理'],rank:''},'sheet-ref'],[320,640,{},'campus'],[375,812,{province:'江西',rank:'',subjects:['历史','思想政治','地理']},'blcu'],

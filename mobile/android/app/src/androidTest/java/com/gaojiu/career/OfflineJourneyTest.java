@@ -625,6 +625,29 @@ public class OfflineJourneyTest {
         exerciseRemovals(screen);
     }
 
+    private void exerciseSourceAtBottom(ActivityScenario<MainActivity> screen, String group) throws Exception {
+        String summary = group + " .vs-major details summary";
+        String element = "document.querySelector('" + summary + "')";
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "window.scrollBy({top:" + element + ".getBoundingClientRect().bottom-innerHeight+65,behavior:'instant'})", null));
+        awaitPage(screen, "(()=>{const s=" + element + ",r=s.getBoundingClientRect();"
+                + "return !s.parentElement.open && Math.abs(r.bottom-innerHeight+65)<1"
+                + " && s.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()");
+        // A native tap, without an implicit scroll to the centre before or after opening.
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, "(()=>{const s=" + element + ",d=s.parentElement;"
+                + "if(!d.open)return false;"
+                + "return [s,...d.querySelectorAll('p')].slice(0,3).map(e=>e.innerText.trim()).join('|')"
+                + "==='查看计划与来源|首选物理，再选不限|选科原文 物理'"
+                + " && [s,...d.querySelectorAll('p')].slice(0,3).every(e=>{const range=document.createRange();"
+                + "range.selectNodeContents(e);const rects=[...range.getClientRects()];"
+                + "return rects.length>0 && rects.every(r=>r.width>0 && [r.left+1,r.left+r.width/2,r.right-1]"
+                + ".every(x=>e.contains(document.elementFromPoint(x,r.top+r.height/2))))})})()");
+        touch(centerOf(screen, summary, false));
+        awaitPage(screen, "!" + element + ".parentElement.open");
+        checkpoint("source: native bottom tap exposed WHU 107 law requirement and raw plan above navigation, then closed");
+    }
+
     private void exerciseRemovals(ActivityScenario<MainActivity> screen) throws Exception {
         String first = ".vs-main .vs-row[data-index=\"1\"]";
         String second = ".vs-main .vs-row[data-index=\"2\"]";
@@ -635,6 +658,7 @@ public class OfflineJourneyTest {
         awaitPage(screen, "document.querySelector('" + expand + "')?.getAttribute('aria-expanded')==='false'");
         click(screen, expand);
         awaitPage(screen, law);
+        exerciseSourceAtBottom(screen, second);
         click(screen, remove);
         awaitPage(screen, "document.querySelector('" + modal + "')?.innerText.includes('删除志愿2的法学')");
         click(screen, modal + " footer button:first-child");

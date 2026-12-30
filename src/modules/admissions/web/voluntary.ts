@@ -1,3 +1,4 @@
+import {followPlanSource} from './source-visibility.ts';
 import {historyControl,historyFocus} from './history-control.ts';
 import {majorHistoryScope,fillScoreCell,scoreRow,trendYear} from './score-row.ts';
 import {groupAdjustment,groupBand,sheetRules,sheetGroups,changeSheet,unitKey,type Unit,type SheetProfile,type SheetCommand,type Place} from '../domain/voluntary.ts';
@@ -302,7 +303,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
         }
         info.append(history);
       }
-      info.append(d.proof());
+      info.append(followPlanSource(d.proof()));
     }else info.append(el('p','vs-hint',entry.planId?'原计划待核对':'手填意向 · 未核对招生计划'));
     if(entry.note&&entry.note!==d?.sourceNote)info.append(el('p','vs-note',entry.note));
     const tools=el('div','vs-row-tools');

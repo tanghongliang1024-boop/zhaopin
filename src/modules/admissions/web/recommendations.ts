@@ -527,7 +527,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const {plan,line}=item;
       const proof=node('details');
       proof.append(node('summary','查看计划与来源'),node('p',subjectDescription(plan)),
-        node('p','选科原文 '+(plan.subjectRequirements?.trim()||'待核')),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
+        node('p','选科原文 '+(plan.subjectRequirements?.trim()||'待核'),'rec-subject-original'),node('p',plan.text||plan.admissionType||'招生类型待核'),evidence(plan));
       if(plan.noticeUrl&&/^https:\/\//.test(plan.noticeUrl)){
         const requirementLink=doc.createElement('a');
         requirementLink.href=plan.noticeUrl;requirementLink.target='_blank';requirementLink.rel='noopener noreferrer';

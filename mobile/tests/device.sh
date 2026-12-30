@@ -38,6 +38,7 @@ run_offline_suite() {
     grep -Fq 'WHU 107 law: native down and up retained the intended major after delayed history' "$report"
     grep -Fq 'first group expanded by native touch without scrolling' "$report"
     grep -Fq 'grid prices 80000 and 5850 occupy one line inside their cells' "$report"
+    grep -Fq 'source: native bottom tap exposed WHU 107 law requirement and raw plan above navigation, then closed' "$report"
     grep -Fq 'native cancel and delete major 107, retain 213, cancel and delete group 213, verified both reloads' "$report"
 }
 run_offline_suite "$RUNNER_TEMP/gaojiu-android-test.txt"
