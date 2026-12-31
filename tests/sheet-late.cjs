@@ -211,6 +211,12 @@ async function run(browser,{site,output},[width,height,first,action]){
   const edge=atEdge?await pressEdge(page,edgeLink?card.locator('details a[href]').nth(1):info,
    action.endsWith('Touch'),edgeLink,shot):null;
   if(edge)states.push({stage:'down',point:edge.point,edge:edge.down});
+  // A known comparison now fits its reserved height. Enlarge only the
+  // second incoming note to exercise real growth after focus or scroll
+  // changes. The first year still renders with untouched production styles.
+  const enlarge=remark&&action!=='remark';
+  if(enlarge)await page.addStyleTag({content:
+   '.vs-major-info .vs-year[data-year="'+order[1]+'"] .rec-comparison{font-size:2.5em}'});
   const start=states.length;
   for(const year of order){
    const gate=failures?waitAgain[year]:pair[year];
@@ -227,6 +233,18 @@ async function run(browser,{site,output},[width,height,first,action]){
    if(first===year)assert((await card.innerText()).includes(order[1]+' 年查询中'));
    await observe(String(year),edge?.point??before);
    if(edge)states.at(-1).edge=await edge.inspect();
+  }
+  if(enlarge){
+   const [natural,large]=states.slice(start);
+   const height=s=>s.size.slice(-2).reduce((sum,h)=>sum+h,0);
+   assert(Math.abs(height(natural)-height(before))<=1,'normal year fits before the tap');
+   assert(height(large)>height(natural)+10,'enlarged note must actually wrap or grow');
+   if(released){
+    assert.equal(natural.scroll,released.scroll,'first year keeps the page in place');
+    assert(Math.abs(natural.y-released.y)<=1,'normal year did not move the reading position');
+   }else{
+    assert(large.scroll>natural.scroll+10,'keep the active point through real text growth');
+   }
   }
   if(edge){
    const finish=await edge.release();

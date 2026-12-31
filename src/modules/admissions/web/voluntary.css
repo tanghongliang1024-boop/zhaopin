@@ -104,25 +104,31 @@
 .vs-major details a{color:#25619f}
 .vs-sheet .vs-hint,.vs-sheet .vs-note{color:#68717e;font-size:13px;margin-top:6px}
 .vs-history{margin:8px 0}
-.vs-year{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 10px;line-height:1.8;color:var(--vs-muted);font-size:13px}
-.vs-year b{font-weight:500;color:#212733}
-/* Reserve the score grid while each previous year is loading or being retried.
-   The slot grows normally if a record carries a separate comparison note. */
-.vs-major-info .vs-history{container:major-years / inline-size}
-.vs-past{
-  display:grid;align-content:center;min-height:max(36px,1.8em);font-size:13px;line-height:1.8;
-}
+.vs-year,.vs-year-mask{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px 10px;line-height:1.8;color:var(--vs-muted);font-size:13px}
+.vs-year b,.vs-year-mask>span::after{font-weight:500;color:#212733}
+.vs-year,.vs-year-mask{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* A long rank delta can wrap after the direction, keeping the number with 名. */
+.vs-year>span>b,.vs-year-mask>span::after{display:inline-block;max-width:100%;vertical-align:top;text-wrap:balance}
+/* Let the same grid wrap under the user's font settings. em heights
+   underestimate line boxes when the browser enforces a minimum font. */
+.vs-sheet .vs-history{container:score-years / inline-size}
+/* A centered loading message moves as it is replaced, even if its
+   outer row is stable. Do not anchor the page to that message. */
+.vs-past{overflow-anchor:none;display:grid;min-height:36px;font-size:13px;line-height:1.8}
+.vs-past>:is(.vs-past-result,.vs-year-mask){grid-area:1/1;align-content:center;min-width:0}
+.vs-past-result{display:grid}
+.vs-year-mask{visibility:hidden;pointer-events:none;user-select:none}
+.vs-year-mask>span::before{content:attr(data-label) " "}
+.vs-year-mask>span::after{content:attr(data-value)}
+.vs-year-mask>small{grid-column:1/-1}
+.vs-year-mask>small::before{content:attr(data-mask)}
 .vs-past .history-retry{justify-self:start}
-@media(min-width:1041px){
-  @container major-years (width < 940px){
-    .vs-past{min-height:3.6em}
-  }
-}
-@media(max-width:1040px){
-  .vs-past{min-height:calc(3.6em + 16px)}
-}
 @media(max-width:760px){
-  .vs-past{font-size:12px;min-height:calc(5.4em + 19px)}
+  .vs-past{font-size:12px}
+  @container score-years (width < 280px){
+    .vs-year>span:is(:nth-child(3),:nth-child(4)) b,
+    .vs-year-mask>span:is(:nth-child(3),:nth-child(4))::after{display:block}
+  }
 }
 .vs-sheet .vs-adjust{font-size:14px;margin-top:8px}
 .vs-sheet .vs-reserve h2{margin-top:24px;font-size:18px}
@@ -159,7 +165,7 @@
 .vs-plans .vs-dialog footer button{min-width:93px;min-height:40px;border-color:#e0e0e0}
 .vs-plans .vs-dialog footer button.vs-ok{color:white;background:var(--vs-orange);border-color:var(--vs-orange)}
 @media(max-width:1040px){
-  .vs-year{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dashed #e9e3de;padding:6px 0}
+  .vs-year,.vs-year-mask{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dashed #e9e3de;padding:6px 0}
   .vs-labels span{flex-direction:column;gap:0}
   .vs-sheet .vs-info{gap:14px}
 }
@@ -207,13 +213,14 @@
   .vs-major-info{grid-column:1/-1;grid-row:2;padding-bottom:7px;font-size:13px}
   .vs-major-info h4{font-size:15px}
   .vs-major .vs-row-tools{grid-column:2;grid-row:1}
-  .vs-sheet .vs-year{grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px;gap:3px}
+  .vs-sheet :is(.vs-year,.vs-year-mask){grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px;gap:3px}
   .vs-sheet .vs-history{width:100%}
   .vs-sheet .vs-hint{font-size:12px}
   .vs-empty{padding:10px 0;justify-content:space-between}
 }
 @media(max-width:520px){
-  .ad.vs-plans .vs-nav>button{font-size:13px;flex:1 1 auto}
+  .ad.vs-plans .vs-nav>button{font-size:13px;flex:1 1 auto;white-space:normal;text-wrap:balance;flex-wrap:wrap;align-content:center;line-height:1}
+  .ad.vs-plans .vs-nav>button span{white-space:nowrap}
   .vs-plans .ad-recommend .rec-card>.rec-expand{width:100%}
 }
 @media(max-width:360px){
@@ -221,8 +228,20 @@
   .vs-plans .vs-sheet button.vs-icon{width:35px}
   .vs-plans .vs-sheet .vs-actions button{font-size:13px;padding:0 3px}
 }
+/* Account actions and the selected identity can be wider than their guest
+   labels. Keep them available when the full navigation replaces the mobile bar. */
+body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
+@media(min-width:761px){
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{height:auto;min-height:72px;row-gap:0}
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .gj-global-nav{height:72px}
+}
+@media(min-width:761px) and (max-width:1040px){
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{padding-top:6px}
+  body:has(#admissionsApp:not([hidden]) .vs-nav) .gj-global-nav{order:1;flex-basis:100%;height:42px;justify-content:space-between}
+}
 @media(max-height:480px){
-  .ad.vs-plans{--vs-nav:36px}
+  /* Leave room for two lines including the count and the bottom border. */
+  .ad.vs-plans{--vs-nav:40px}
   .vs-sheet .vs-feedback:not(:empty){font-size:12px;padding:1px 8px}
 }
 /* 院校专业组的摘要和弹窗使用同一口径。 */

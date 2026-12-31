@@ -318,5 +318,7 @@ async function reachable(b){
         await edit.click();await dlg.waitFor();assert.equal(await dlg.locator('.md-add[aria-pressed=true]').count(),2);
       },{width,height});
     }
+    await require('./source-targets.cjs')(browser,{output:process.env.TARGET_EVIDENCE});
+    await require('./sheet-counts.cjs')({output:process.env.COUNT_EVIDENCE});
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
