@@ -28,7 +28,7 @@ adb install "$test_apk"
 # The preflight above excludes existing installations.
 run_offline_suite() {
     local report="$1"
-    adb shell am instrument -w -r com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
+    adb shell am instrument -w -r -e class com.gaojiu.career.OfflineJourneyTest com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
     grep -Fq 'OK (4 tests)' "$report"
     node mobile/tests/launch-state.mjs "$report"
     node mobile/tests/native-press.mjs "$report"
@@ -63,3 +63,14 @@ adb shell wm size 375x860
 adb shell wm size
 run_offline_suite "$RUNNER_TEMP/gaojiu-android-test-375.txt"
 grep -Fq '"width":375' "$RUNNER_TEMP/gaojiu-android-test-375.txt"
+
+# Supplemental 960-wide, release WebView, on this fresh CI emulator only.
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+[[ "$(adb shell pm clear com.gaojiu.career | tr -d '\r')" == 'Success' ]]
+adb shell wm size 960x680
+adb shell wm size
+adb shell dumpsys webviewupdate | grep -F 'Current WebView package'
+extra="$RUNNER_TEMP/gaojiu-android-sheet-source.txt"
+adb shell am instrument -w -r -e class com.gaojiu.career.NativeSheetProbeTest com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$extra"
+grep -Fq 'OK (1 test)' "$extra"
+grep -Fq 'sheet670 four trusted native taps stayed on source' "$extra"
