@@ -545,5 +545,6 @@ for(const [score,rank,reserve,gaps] of [
     const selected=tests.filter(t=>filter.test(t.name));
     assert.ok(selected.length>0,'未选择任何志愿流程用例');
     for(const t of selected)await run(browser,t);
+    if(!process.env.FLOW_ONLY)await require('./sheet-late.cjs')(browser);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

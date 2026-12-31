@@ -128,6 +128,19 @@ function eligible(plan:Fact,lines:Fact[],subjects:string[]){
   if(raw==='物理,化学,生物(3门科目考生均须选考方可报考)')return subjects.includes('化学')&&subjects.includes('生物');
   return matches(raw,subjects);
 }
+// Apply exactly the same current-year group proof before measuring a
+// historical row offline or including the plan in an interactive result.
+export function scopedPlan(plan:Fact,lines:Fact[]){
+  const needsBatch=plan.province==='湖南'&&plan.batch===undefined&&plan.educationLevel==='普通本科'&&
+    plan.admissionType==='普通'&&/^\d{3}$/.test(plan.groupCode||'');
+  if(plan.groupLineId===undefined&&!needsBatch)return plan;
+  const scoped=lines.filter(r=>r.type==='admission'&&r.year===plan.year&&
+    r.province===plan.province&&r.category===plan.category);
+  if(plan.groupLineId!==undefined)return checkedGroup(plan,scoped);
+  const proof=groupLine(plan,scoped);
+  if(proof?.batch!=='本科批'||proof.groupName!==`第${plan.groupCode}组`)return plan;
+  return {...plan,batch:proof.batch,admissionType:'普通类'};
+}
 export function recommend(p: Candidate, rows: Fact[]) {
   const valid = grouped(p.province,p.track) && Array.isArray(p.subjects) && !subjectError(p.province,p.track,p.subjects);
   const category = valid ? (p.subjects.includes('物理')?'物理类':'历史类') : '';
@@ -142,14 +155,7 @@ export function recommend(p: Candidate, rows: Fact[]) {
   const lines = scoped.filter(r=>r.type==='admission');
   const comparisons=new Map<Fact,ScoreYear>();
   // 校方只列普通本科时，批次须由同省、年、科类、学校和专业组的首投记录补证。
-  const plans = scoped.filter(r=>r.type==='plan').map(plan=>{
-    if(plan.groupLineId!==undefined)return checkedGroup(plan,lines);
-    if (plan.province!=='湖南' || plan.batch!==undefined || plan.educationLevel!=='普通本科'
-      || plan.admissionType!=='普通' || !/^\d{3}$/.test(plan.groupCode||'')) return plan;
-    const proof=groupLine(plan,lines);
-    if (proof?.batch!=='本科批' || proof.groupName!==`第${plan.groupCode}组`) return plan;
-    return {...plan,batch:proof.batch,admissionType:'普通类'};
-  });
+  const plans = scoped.filter(r=>r.type==='plan').map(plan=>scopedPlan(plan,lines));
   const items = plans.filter((r):r is Fact=>r!==undefined).filter(r=>r.level==='major' && r.schoolName && r.majorName
     && ['本科批（普通）','本科普通批','本科批','本科'].includes(r.batch||'')
     && Number.isInteger(r.planCount) && r.planCount!>0 && eligible(r,lines,p.subjects))

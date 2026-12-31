@@ -222,7 +222,27 @@ async function group({which,page,field,cards,picker,shot,release,release24,held}
    if(choose)await page.keyboard.press('Enter');
  }
  if(choose)assert.equal(await target.innerText(),'专业1');
- await visible(target,'院校优先 109 组');
+ if(page.viewportSize().width===1240){
+   const pane=picker.locator('.md-body'),frame=await pane.boundingBox(),r=await target.boundingBox();
+   const dy=Math.round(r.y+r.height/2-frame.y-(choose?frame.height-46:42));
+   const end=await pane.evaluate(n=>n.scrollTop)+dy;
+   await page.mouse.move(frame.x+3,frame.y+16);
+   await page.mouse.wheel(0,dy);
+   await page.waitForFunction(y=>Math.abs(document.querySelector('.md-body').scrollTop-y)<1,end);
+ }
+ const initial=await visible(target,'院校优先 109 组');
+ // An open child can cover the picker. Identify the underlying geometry before opening it.
+ const activeCards=await picker.locator('.md-card').evaluateAll(cards=>cards.filter(c=>{
+   const b=c.closest('.md-body').getBoundingClientRect();
+   return [...c.querySelectorAll('button,summary,a')].some(el=>{
+     const r=el.getBoundingClientRect();
+     return r.top>=b.top&&r.bottom<=b.bottom&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   });
+ }).map(c=>c.querySelector('.md-name').innerText));
+ const multiple=page.viewportSize().width!==1240;
+ assert.equal(activeCards.length,!multiple?1:tap&&page.viewportSize().width===1280?3:2);
+ assert.equal(before.indexOf(name),choose?11:13);
+ assert.ok(activeCards.includes(name));
  const history=page.getByRole('dialog',{name:'历年录取',exact:true});
  if(nested){await page.keyboard.press('Enter');await history.waitFor()}
  assert.ok(held(),'确实阻塞两个年度的真实请求');
@@ -230,7 +250,7 @@ async function group({which,page,field,cards,picker,shot,release,release24,held}
  for(const year of [2025,2024]){
    if(year===2025){
      release();await major.locator('.score-year[data-year="2025"]').waitFor();
-     assert.notEqual((await names()).indexOf(name),before.indexOf(name),'该专业实际换位');
+     if(!multiple)assert.notEqual((await names()).indexOf(name),before.indexOf(name),'该专业实际换位');
      const line=(await major.locator('.score-year[data-year="2025"]').innerText()).replace(/\s/g,'');
      assert.ok(line.includes(choose?'最低位次1566名比我位次靠前17310名等效分662分等效分差高62分':'最低位次2346名比我位次靠前16530名等效分655分等效分差高55分'),line);
    }else{
@@ -240,11 +260,28 @@ async function group({which,page,field,cards,picker,shot,release,release24,held}
    if(nested)assert.ok(await history.evaluate(e=>e.contains(document.activeElement)),'二级弹窗内保留焦点');
    else await visible(target,year+' 年整组重排');
    if(choose)assert.equal(await target.innerText(),'专业1');
+   if(multiple){
+     assert.deepEqual(await names(),before,'两张卡仍可操作时不交换位置');
+     const r=await target.boundingBox();
+     assert(Math.abs(r.y+r.height/2-initial.y)<1,'原操作点保持稳定');
+     if(!nested)assert(await target.evaluate((n,p)=>n.contains(document.elementFromPoint(p.x,p.y)),initial));
+     if(year===2024)assert.match(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
+   }
+ }
+ if(multiple&&!nested){
+   // Reach the same card's source, then return across the completed reorder.
+   await page.keyboard.press(choose?'Shift+Tab':'Tab');
+   await visible(major.locator('summary'),'重新排序时来源仍是原专业');
+   await page.keyboard.press(choose?'Tab':'Shift+Tab');
+   await visible(target,'重新排序后回到同一专业原控件');
  }
  if(nested){
    await page.keyboard.press('Escape');await history.waitFor({state:'detached'});
    await visible(target,'关闭历年录取后仍能操作');
  }
+ assert.notEqual((await names()).indexOf(name),before.indexOf(name),'结束操作后该专业实际换位');
+ assert.equal((await names()).indexOf(name),choose?8:7);
+ assert.doesNotMatch(await picker.locator('.md-history').innerText(),/结束当前操作后更新排序/);
  await shot('group-settled');
  if(!choose){await tabTo(page,major.locator('.md-add'));await page.keyboard.press('Enter')}
  assert.equal(await btn(picker,'专业1').count(),1);

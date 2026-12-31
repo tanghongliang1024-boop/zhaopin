@@ -325,12 +325,26 @@ public class OfflineJourneyTest {
         String referenceRank = "document.querySelector('#ad-profile-form [name=rank]')?.value==='18876' && "
             + "/2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)";
         awaitPage(screen, referenceRank);
-        click(screen, "#ad-profile-form .ei-save");
+        String examActions = "(()=>{const d=document.querySelector('dialog.exam-dialog[open]');"
+            + "if(!d||d.scrollTop!==0)return false;"
+            + "const clip=d.getBoundingClientRect();"
+            + "const buttons=['[data-exam-close]','.ei-save','.ei-custom','.exam-start'];"
+            + "return buttons.every(selector=>{"
+            + "const n=d.querySelector(selector);if(!n||n.disabled||n.hidden)return false;"
+            + "const r=n.getBoundingClientRect();"
+            + "return r.width>=36&&r.height>=36&&r.left>=Math.max(0,clip.left)"
+            + "&&r.right<=Math.min(innerWidth,clip.right)&&r.top>=Math.max(0,clip.top)"
+            + "&&r.bottom<=Math.min(innerHeight,clip.bottom)"
+            + "&&[5,r.height/2,r.height-5].every(y=>n.contains(document.elementFromPoint(r.x+r.width/2,r.y+y)));"
+            + "});})()";
+        awaitPage(screen, examActions);
+        touch(centerOf(screen, "#ad-profile-form .ei-save", false));
         awaitPage(screen, "!document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().year==='2029'"
             + " && document.querySelector('.ad-profile')?.innerText.includes('2029 年高考')");
         awaitPage(screen, "document.querySelector('.ad-profile')?.innerText.includes('2026 年参考位次 18876 名')"
             + " && document.querySelector('.ad-recommend .rec-score')?.innerText.includes('2026 年参考同分位次 18384–18876')"
             + " && !document.querySelector('.rec-card') && GaojiuAdmissions.getProfile().rank===''");
+        checkpoint("exam actions: all four targets in view, native save without scrolling");
         checkpoint("2029 plan preview: shared 2026 reference interval 18384-18876, stored rank still empty");
         click(screen, ".ad-profile a");
         awaitPage(screen, field + "?.selectedOptions[0]?.label==='高一2029年高考' && " + field + ".value==='2029'");
@@ -359,9 +373,14 @@ public class OfflineJourneyTest {
         awaitPage(screen, rank + "?.value==='45' && " + rank + ".dataset.manual==='yes'"
             + " && /2026 年.*18384.*18876/.test(document.querySelector('.exam-range')?.innerText)");
         checkpoint("manual rank: real tap and native typing replaced 18876 with 45 through save and reopen");
+        awaitPage(screen, examActions);
+        touch(centerOf(screen, "#ad-profile-form .exam-start", false));
+        awaitPage(screen, "location.hash==='#admissions/plans' && document.querySelector('#ad-create-plan')"
+            + " && !document.querySelector('dialog.exam-dialog[open]') && GaojiuAdmissions.getProfile().rank==='45'"
+            + " && GaojiuAdmissions.getProfile().manualRank===true");
+        checkpoint("exam actions: native simulate after reopening manual rank, no automatic scrolling");
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
-            "Date.now=window.beforeGradeClock; delete window.beforeGradeClock; location.hash='admissions/plans'", null));
-        awaitPage(screen, "document.querySelector('#ad-create-plan') && !document.querySelector('dialog.exam-dialog[open]')");
+            "Date.now=window.beforeGradeClock; delete window.beforeGradeClock", null));
     }
 
     private void exerciseFilters(ActivityScenario<MainActivity> screen) throws Exception {
@@ -451,6 +470,47 @@ public class OfflineJourneyTest {
         checkpoint("BIT 104: nine clear major titles and native arrow tap opened the intended major without selecting it");
     }
 
+    private void openFromScoreNotes(ActivityScenario<MainActivity> screen, String card) throws Exception {
+        // Record all three spots once. Re-querying their centres between taps can conceal a layout shift.
+        String arm = "(()=>{const c=" + card + ",g=c?.querySelector('.rec-year[data-year=\"2026\"][data-level=group]');"
+            + "const a=[...g.querySelectorAll('.rec-score-help'),c.querySelector('.rec-expand')];"
+            + "if(a.length!==3||a[0].textContent!=='最低分'||a[1].textContent!=='等效分')return;"
+            + "a[1].scrollIntoView({block:'center',behavior:'instant'});"
+            + "const shown=s=>s.display!=='none'&&s.visibility==='visible'&&Number(s.opacity)===1;"
+            + "const visible=(e,b)=>shown(getComputedStyle(e))&&b.width>=46&&b.height>=23.9"
+            + "&&b.top>=0&&b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight"
+            + "&&e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));"
+            + "const icon=e=>{const s=getComputedStyle(e,'::after');return shown(s)&&s.content==='\"?\"'"
+            + "&&parseFloat(s.width)>=10&&parseFloat(s.height)>=10&&e.scrollWidth<=e.clientWidth+1};"
+            + "const events=[],hits=a.map((e,i)=>{const b=e.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
+            + "for(const k of ['pointerdown','click'])e.addEventListener(k,v=>events.push([i,k,v.isTrusted,k==='click'||v.pointerType==='touch']),{once:true});"
+            + "return ()=>{const p=e.getBoundingClientRect();return Math.abs(p.left+p.width/2-x)<1&&Math.abs(p.top+p.height/2-y)<1"
+            + "&&visible(e,p)&&(i===2||icon(e))}});"
+            + "window.whuNotes={a,events,ready:()=>hits.every(hit=>hit()),count:n=>events.length===2*n"
+            + "&&events.every(([i,k,t,f],j)=>i===Math.floor(j/2)&&k===(j%2?'click':'pointerdown')&&t&&f),"
+            + "read:i=>{const t=document.querySelector('[role=tooltip]');return t&&document.querySelectorAll('[role=tooltip]').length===1"
+            + "&&visible(t,t.getBoundingClientRect())&&t.id&&t.id===a[i].getAttribute('aria-describedby')&&a[i].getAttribute('aria-expanded')==='true'"
+            + "&&a[1-i].getAttribute('aria-expanded')==='false'?t.innerText.replace(/\\s/g,''):''}}})()";
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(arm, null));
+        awaitPage(screen, "window.whuNotes?.ready() && whuNotes.count(0)");
+        float[] minimum = centerOfElement(screen, "whuNotes.a[0]", false);
+        float[] equivalent = centerOfElement(screen, "whuNotes.a[1]", false);
+        float[] picker = centerOfElement(screen, "whuNotes.a[2]", false);
+        touch(minimum);
+        awaitPage(screen, "whuNotes.count(1) && whuNotes.ready()"
+            + " && /2026年专业组投档最低分.*606分.*16047名.*18876名.*靠前2829名/.test(whuNotes.read(0))");
+        touch(equivalent);
+        awaitPage(screen, "whuNotes.count(2) && whuNotes.ready()"
+            + " && /2026年专业组投档等效分.*2026年湖南物理类.*16047名.*606分.*600分高6分/.test(whuNotes.read(1))");
+        touch(picker);
+        awaitPage(screen, "whuNotes.count(3) && !document.querySelector('[role=tooltip]')"
+            + " && !document.querySelector('.md-add[aria-pressed=true]')"
+            + " && document.querySelector('dialog.md-picker[open] .md-card')?.innerText.includes('药学(中外合作办学)')"
+            + " && document.querySelector('dialog.md-picker[open] .md-card')?.innerText.includes('078')");
+        screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript("delete window.whuNotes", null));
+        checkpoint("score notes: trusted WHU 213 minimum, equivalent and original picker taps opened unselected 078");
+    }
+
     private void exerciseMajorDialog(ActivityScenario<MainActivity> screen) throws Exception {
         // Isolated account and local data. Drive the actual release WebView with touch and Back.
         screen.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
@@ -470,7 +530,7 @@ public class OfflineJourneyTest {
         awaitPage(screen, metricsCard + "?.querySelector('.score-year[data-level=group]')?.innerText.replace(/\\s/g,'')"
             + "==='26年招生2人最低分606分最低位次16047名比我位次靠前2829名等效分606分等效分差高6分'");
         checkpoint("WHU 213 group: 606, 16047, ahead 2829, 606, above 6");
-        click(screen, open);
+        openFromScoreNotes(screen, metricsCard);
         awaitPage(screen, modal + "?.innerText.includes('药学(中外合作办学)') && " + modal
             + ".innerText.includes('078') && document.querySelector('.md-save').disabled");
         awaitPage(screen, modal + "?.querySelector('.score-year[data-level=major]')?.innerText.replace(/\\s/g,'')"

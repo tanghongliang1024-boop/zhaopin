@@ -5,9 +5,7 @@ import {planSourceKeys} from './source-space.ts';
 import {revealSource} from './source-visibility.ts';
 import {trackResultPress} from './result-press.ts';
 import type {scoreRank} from '../application/score-rank.ts';
-import {bnuHistory} from '../adapters/bnu-history.ts';
-import {hrbeuHistory} from '../adapters/hrbeu-history.ts';
-import {eolHistory} from '../adapters/eol-history.ts';
+import {historySizes,layoutEntry,supplementalHistory,type NoteLayout} from '../adapters/major-layout.ts';
 import {resolveSchool} from '../adapters/school-filters.ts';
 import {relatedCareersByName} from '../../career-atlas-v4/related-careers.ts';
 import {allows,mandatory,tuition,programmeLookup,planTags,matchesSearch,rankPriority,orderMissingLast,professionalBand,type Facets} from '../domain/plan-filters.ts';
@@ -15,10 +13,10 @@ import {bands,scopeOf,queryOf,type Filters} from './recommendation-state.ts';
 import {recommendationToolbar} from './recommendation-toolbar.ts';
 import {firstWithoutScore,sameScoreHistory,specialPlans,majorHistory,filingReferences,shortlist, recommend, schoolGroups, duplicate, type Candidate, type Fact} from '../domain/simulation';
 import {schoolLines} from '../adapters/school-lines.ts';
-import {majorHistoryScope,scoreRow,trendYear} from './score-row.ts';
+import {majorHelpKeys,scoreHelp} from './score-help.ts';
+import {majorHistoryScope,rankWarning,trendYear} from './score-row.ts';
 import {referenceGroups,artsSource,extraFiling,lateSource} from '../adapters/hn-history-groups.ts';
 import {collegeObservations} from '../adapters/college-observations.ts';
-import {csuHistory} from '../adapters/csu-history.ts';
 import {indexMajorYears,scoreYear,type ScoreYear} from '../domain/score-metrics.ts';
 import type {Trend} from '../domain/hn-trend.ts';
 export * from '../domain/simulation';
@@ -30,6 +28,7 @@ import {groupBand,unitKey,sheetGroups,sheetRules,assignSlot,keepPositions,type P
 export {unitKey,sheetGroups,sheetRules,stepChoice,sheetScope,sheetMatches} from '../domain/voluntary.ts';
 import {majorAccess,changedPlan,conflictedUnits,planLimit,majorYear,type SelectionEntry as Entry} from '../domain/major-selection.ts';
 export {editManual,planLimit} from '../domain/major-selection.ts';
+declare const __MAJOR_LAYOUT__:NoteLayout;
 type Directory={code?:string;admissionsUrl?:string;id:string;name:string;level?:string;levelLabel?:string;province?:string;city?:string;supervisor?:string;ownership?:string;discipline?:string;category?:string;keywords?:string[]};
 type Packet={records:Fact[];sources:{id:string;title:string;url:string}[];version:string};
 type Matched=ReturnType<typeof recommend>['items'][number];
@@ -38,6 +37,7 @@ export type SheetCatalog={
   lookup:(entry:Entry)=>{item:Matched;current:ScoreYear;full:Matched[];name:string;subject:string;requirement:string;extra:ReturnType<typeof majorFacts>;
     warning:string;sourceNote:string;proof:()=>HTMLElement}|undefined;
   history:HistoryQueries<Packet>;
+  historyNotes:(plan:Fact,year:number)=>string[];
   reading:(plan:Fact,year:number,rows:Fact[])=>ReturnType<typeof majorYear>;
 };
 type Interrupted={scope:string[];selection:PendingSelection;fromList:boolean;version:string};
@@ -76,6 +76,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
   const {signal}=controller;
   const doc=host.ownerDocument;
   const sourceSummary=planSourceKeys(doc,signal);
+  const explainRows=scoreHelp(host,signal);
   // A reader can leave a focused result by scrolling, without causing a blur.
   // Preserve that choice through both an asynchronous sort and later history rows.
   let followed:HTMLElement|null=null,reattaching=false;
@@ -115,15 +116,12 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       o.history!(String(y)).then(data=>{
         if(data.version!==packet.version)throw Error('历史与当前资料版本不一致');
         const plans=result.items.map(item=>item.plan);
-        const hr=hrbeuHistory(plans,Number(y));
-        const bnu=bnuHistory(plans,Number(y));
-        const eol=eolHistory(profile.province,Number(y));
-        const extra=csuHistory(profile.province,Number(y));
-        return {...data,records:[...data.records,...extra.records,...eol.records,...hr.records,...bnu.records,...college.records(Number(y))],
-          sources:[...data.sources,...extra.sources,...eol.sources,...hr.sources,...bnu.sources,...college.sources]};
+        const supplement=supplementalHistory(profile.province,plans,Number(y),college);
+        return {...data,records:[...data.records,...supplement.records],sources:[...data.sources,...supplement.sources]};
       }),signal);
     const {category,range,score,conflict}=result;
     const myRank=conflict?null:profile.rank?Number(profile.rank):range?.[1]??null;
+    const resultRow=explainRows({province:profile.province,category,year,score,myRank});
     const published=college.records(Number(year));
     const byPlan=new Map(published.map(r=>[r.referencePlanId,r]));
     const points=packet.records.filter(r=>r.type==='rank'||r.type==='admission'&&r.level==='major').concat(published);
@@ -146,6 +144,11 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       if(!read){read=indexMajorYears(rows,points,myRank,score);indices.set(rows,read)}
       const result=read(p,y);
       years.set(y,result);readings.set(p,years);return result;
+    }
+    const rowSize=typeof __MAJOR_LAYOUT__==='undefined'?undefined:
+      historySizes(__MAJOR_LAYOUT__,packet.version,packet.records);
+    function comparisonSpace(p:Fact,y:number){
+      if(typeof __MAJOR_LAYOUT__!=='undefined')return layoutEntry(__MAJOR_LAYOUT__,packet.version,p,y);
     }
     const currentMajor=(p:Fact)=>reading(p,p.year);
     function roundNote(item:Matched){
@@ -200,16 +203,26 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const rows=node('div','','rec-years');
       rows.setAttribute('aria-label','专业组投档');
       const values=trend?trend.rows.map(trendYear):[{...current,seats}];
-      for(const value of values)rows.append(scoreRow(doc,value,'group','rec-year'));
+      for(const value of values)rows.append(resultRow(value,'group'));
       if(current.score===null)rows.append(node('small','暂无唯一匹配的专业组投档线','rec-no-score'));
       else if(current.rank===null)rows.append(node('small','暂无可核对的精确位次','rec-no-score'));
       return rows;
     }
-    function yearLine(y:number,render:(rows:Fact[])=>HTMLElement|null){
+    function yearLine(y:number,render:(rows:Fact[])=>HTMLElement|null,plan?:Fact){
       const slot=node('div','','rec-fetch');
+      // Reserve the layout only. The published data must still arrive, pass
+      // version checks and match this plan before displaying any reading.
+      const size=plan&&rowSize?.(plan,y);
+      const space=plan?node('div','',size==='compact'?'rec-year-empty':'rec-year-space'):slot;
+      if(plan){
+        space.append(slot);
+        const note=comparisonSpace(plan,y);
+        if(note&&size!=='compact')space.dataset.comparison=note;
+        if(size==='warning')space.dataset.warning=rankWarning('0000');
+      }
       historyControl(history,y,slot,(data,active)=>{
-        const line=render(data.records)??(active?node('small',y+' 年暂无对应专业记录','rec-no-score'):null);
-        if(line)slot.replaceWith(line);else slot.remove();
+        const line=render(data.records)??(plan||active?node('small',y+' 年暂无对应专业记录','rec-no-score rec-year-empty'):null);
+        if(line)space.replaceWith(line);else space.remove();
         return line;
       },(from,to)=>{
         // Replacing a focused retry is a continuation of the same action, not new navigation.
@@ -217,7 +230,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         try{to.focus({preventScroll:true})}finally{reattaching=false}
         if(followed===from){followed=to;reveal(to)}
       });
-      return slot;
+      return space;
     }
     function schoolHistory(rows:Item[]){
       const plans=rows.map(i=>i.plan);
@@ -240,7 +253,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
           link.textContent=line.year+' 原表 ↗';link.title=line.sourceLocator||label;
           link.setAttribute('aria-label',link.title+' · 访问校方原表');
           heading.append(link);
-          const render=(records:Fact[])=>scoreRow(doc,scoreYear(plan,line.year,line,records,points,myRank,score),'school','rec-year');
+          const render=(records:Fact[])=>resultRow(scoreYear(plan,line.year,line,records,points,myRank,score),'school');
           if(line.year===plan.year){part.append(render(points));continue}
           if(!o.history)continue;
           part.append(yearLine(line.year,render));
@@ -253,22 +266,22 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const examples=plans.filter(p=>currentMajor(p).score!==null).slice(0,2);
         for(const p of examples){
           const sample=node('section','','rec-major-sample rec-years');
-          sample.append(node('strong','专业录取 · '+p.majorName),scoreRow(doc,currentMajor(p),'major','rec-year'));
+          sample.append(node('strong','专业录取 · '+p.majorName),resultRow(currentMajor(p),'major'));
           block.append(sample);
         }
       }
       return block;
     }
-    function majorYears(p:Fact){
+    function majorYears(p:Fact,inline=false){
       const rows=node('div','','rec-years');
       rows.setAttribute('aria-label','专业录取');
-      rows.append(scoreRow(doc,currentMajor(p),'major','rec-year'));
+      rows.append(resultRow(currentMajor(p),'major',inline));
       if(!o.history)return rows;
       for(let y=p.year-1;y>=Math.max(2024,p.year-2);y--){
         rows.append(yearLine(y,records=>{
           const r=reading(p,y,records);
-          return r.seats!==null||r.score!==null?scoreRow(doc,r,'major','rec-year'):null;
-        }));
+          return r.seats!==null||r.score!==null?resultRow(r,'major',inline):null;
+        },p));
       }
       return rows;
     }
@@ -578,7 +591,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
             const matches=majorHistory(old.records,plan,target);
             const metrics=reading(plan,target,old.records);
             section.textContent=matches.length>1?target+' 年 · 多条记录，未合并':matches.length?'':target+' 年 · 暂无对应记录';
-            const line=scoreRow(doc,metrics,'major','rec-year');
+            const line=resultRow(metrics,'major');
             section.append(line);
             for(const row of matches){
               const source=old.sources.find(s=>s.id===row.sourceId);
@@ -607,14 +620,17 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       const {plan,line}=item;
       const part=node('div','','rec-major');
       part.append(node('strong',plan.majorName),node('p',[subjectDescription(plan),'计划 '+plan.planCount+' 人'].join(' · ')));
-      part.append(majorYears(plan));
+      const years=majorYears(plan,true);
+      part.append(years);
       const note=roundNote(item);if(note)part.append(node('p',note,'rec-warning'));
       const extra=majorFacts(plan);
       const requirement=extra.notice||admissionWarning(plan);
       if(extra.code||extra.fee||extra.duration)part.append(node('p','专业代码 '+(extra.code||'—')+
         (extra.auxiliary?'（辅助表）':'')+' · 学费/学制 '+(extra.fee||'—')+' / '+(extra.duration||'—')+(extra.durationRef?'（学制参考）':'')));
       if(requirement)part.append(node('p',requirement,'rec-warning'));
-      part.append(planProof(item));
+      const proof=planProof(item);
+      majorHelpKeys(proof.querySelector('summary')!,years);
+      part.append(proof);
       const old=historyButton(item);if(old)part.append(old);
       if(canAdd||createOnSave){
         const entry=asEntry(item);
@@ -687,7 +703,7 @@ export function mountRecommendations(host:HTMLElement,o:Options){
       openMajorDialog({host,trigger,groups,selected,profile,stored:o.entries,asEntry,score,conflicts,resume,preselect,
         ...(list.contains(trigger)?{restoreFocus:()=>restoreResultFocus(trigger)}:{}),
         suspend:selection=>o.suspend?.({selection,fromList,scope:own.map(planKey),version:packet.version}),
-        reading,roundNote,
+        reading,roundNote,comparisonSpace,
         readonly:readOnlyReason,
         newPlan:createOnSave,commit:(next,selected,scope)=>{
           const active=asEntry(selected);
@@ -1168,7 +1184,13 @@ export function mountRecommendations(host:HTMLElement,o:Options){
         const subjects=subjectSummary(item.plan.groupCode?full.map(row=>row.plan):[item.plan]);
         return {item,current:currentMajor(item.plan),extra,name:groupTitle(item),...subjects,full,
           warning:[extra.notice||admissionWarning(item.plan),roundNote(item)].filter(Boolean).join(' '),sourceNote:asEntry(item).note,proof:()=>planProof(item)};
-      },history,reading});
+      },history,reading,historyNotes(plan,y){
+        const note=comparisonSpace(plan,y);
+        const masks=note?[note]:[];
+        // A rank conflict can coexist with a historical name change.
+        if(rowSize?.(plan,y)==='warning')masks.push(rankWarning('0000'));
+        return masks;
+      }});
       restoreInterrupted();
       return;
     }

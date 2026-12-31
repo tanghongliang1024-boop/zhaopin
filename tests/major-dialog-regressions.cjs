@@ -264,10 +264,19 @@ async function reachable(b){
         };
       });
       await open('武汉大学','107');
-      await dlg.getByText(/2025 年查询失败/).waitFor();
+      const status=dlg.locator('.md-history');
+      await status.getByText(/2025 年查询失败/).waitFor();
+      const states=y=>dlg.locator('.md-card .md-await[data-history-year="'+y+'"]');
+      assert.equal(await dlg.locator('.md-card').count(),4);
+      assert.deepEqual(await states(2025).allTextContents(),Array(4).fill('2025 年查询失败，可在列表末尾重试'));
+      assert.deepEqual(await states(2024).allTextContents(),Array(4).fill('2024 年查询中…'));
       await dlg.locator('.md-card').filter({hasText:'法学'}).locator('.md-add').click();
       await dlg.getByRole('button',{name:'重试'}).click();
-      await dlg.locator('.md-card').filter({hasText:'法学'}).getByText(/2614名/).first().waitFor();
+      const law=dlg.locator('.md-card').filter({hasText:'法学'});
+      await law.locator('.md-year[data-year="2025"]').getByText(/2614名/).waitFor();
+      assert.equal(await law.locator('.md-add').getAttribute('aria-pressed'),'true');
+      assert.equal(await dlg.getByText(/2025 年查询失败/).count(),0);
+      assert.equal(await status.getByRole('button',{name:'重试'}).count(),0);
       assert.equal(await dlg.getByRole('button',{name:'专业1',exact:true}).count(),1);
       await dlg.getByRole('tab',{name:/213/}).click();
       await page.evaluate(()=>window.deliverHistory());
@@ -309,5 +318,7 @@ async function reachable(b){
         await edit.click();await dlg.waitFor();assert.equal(await dlg.locator('.md-add[aria-pressed=true]').count(),2);
       },{width,height});
     }
+    await require('./source-targets.cjs')(browser,{output:process.env.TARGET_EVIDENCE});
+    await require('./sheet-counts.cjs')({output:process.env.COUNT_EVIDENCE});
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

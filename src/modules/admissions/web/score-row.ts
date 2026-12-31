@@ -19,6 +19,9 @@ function scoreCells(s:ScoreYear,gap:string){
     ['等效分',amount(s.equivalent,'分')],['等效分差',signed(s.delta,'高','低','同分','分')]
   ] as const;
 }
+export function rankWarning(year:number|'0000'){
+  return year+' 年位次与适用的分段口径不符，暂停换算。';
+}
 function appendNotes(doc:Document,row:HTMLElement,s:ScoreYear){
   if(s.comparisonNote){
     const note=doc.createElement('small');
@@ -31,7 +34,7 @@ function appendNotes(doc:Document,row:HTMLElement,s:ScoreYear){
   if(s.rankConflict){
     const note=doc.createElement('small');
     note.className='rec-warning';
-    note.textContent=s.year+' 年位次与适用的分段口径不符，暂停换算。';
+    note.textContent=rankWarning(s.year);
     note.style.gridColumn='1 / -1';
     row.append(note);
   }

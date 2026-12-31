@@ -253,7 +253,7 @@
     const chips=list=>'<div class="ei-chips">'+list.map(v=>'<label><input type="checkbox" name="subjects" value="'+v+'"'+(selected.includes(v)?' checked':'')+'><span>'+(v==='思想政治'?'政治':v)+'</span></label>').join('')+'</div>';
     return '<dialog class="exam-dialog" aria-labelledby="ei-title"><form id="ad-profile-form" class="exam-info">'+
       '<header><h2 id="ei-title">请填写您的高考信息</h2><button type="button" aria-label="关闭" data-exam-close>×</button></header>'+
-      '<div class="ei-pair ei-types">'+['普通类','艺术类'].map(v=>'<label><input type="radio" name="examType" value="'+v+'"'+((p.examType||'普通类')===v?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'+
+      '<div class="ei-fields"><div class="ei-pair ei-types">'+['普通类','艺术类'].map(v=>'<label><input type="radio" name="examType" value="'+v+'"'+((p.examType||'普通类')===v?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'+
       '<div class="ei-pair ei-location-grade">'+fields('考试地区',select('province','考试地区',[['','请选择'],...provinces.map(v=>[v,v])],p.province))+
       fields('所属年级',select('year','所属年级',grades,p.year||grades[0][0]))+'</div>'+
       '<div class="ei-art">'+fields('专业类别','<select aria-label="专业类别"><option>美术与设计类</option></select>')+'</div>'+
@@ -267,9 +267,9 @@
       '<details class="ei-more"><summary>选科方式与成绩状态</summary><div class="ei-pair">'+
       fields('选科方式',select('track','选科方式',['新高考选科','尚未确定','文科','理科','其他科类'].map(v=>[v,v]),p.track||'新高考选科'))+
       fields('成绩状态',select('scoreMode','成绩状态',[['estimate','估分演练'],['official','正式成绩']],p.scoreMode))+'</div></details>'+
-      '<div class="ei-error" role="alert"></div><footer><button type="submit" class="ei-save">保存高考信息</button>'+
+      '</div><div class="ei-actions"><div class="ei-error" role="alert"></div><footer><button type="submit" class="ei-save">保存高考信息</button>'+
       '<button type="submit" class="ei-custom" name="custom">定制方案<small>一键生成专属志愿</small></button>'+
-      '<button type="submit" class="exam-start" aria-label="模拟填报" name="start">模拟填报<small>自选冲稳保院校</small></button></footer></form></dialog>';
+      '<button type="submit" class="exam-start" aria-label="模拟填报" name="start">模拟填报<small>自选冲稳保院校</small></button></footer></div></form></dialog>';
   }
   function currentPlan(store) {
     return store.plans?.[ui.planId] || store.plans?.[store.activeId] || values(store.plans)[0] || null;
@@ -574,7 +574,26 @@
     const store=plansState();
     return !!ui.planId&&JSON.stringify(store.plans?.[ui.planId])===displayedPlan&&store.plans?.[ui.planId]?.id===ui.planId&&(!store.activeId||store.activeId===ui.planId);
   }
-  let disposeConflicts;
+  function keepExamFieldInView(dialog) {
+    const fields=dialog.querySelector('.ei-fields');
+    const observer=new ResizeObserver(()=>{
+      if(!dialog.open || !dialog.isConnected){observer.disconnect();return;}
+      const active=fields.ownerDocument.activeElement;
+      if(!fields.contains(active))return;
+      // Keep the estimate and its reference year together when they fit.
+      const pair=active.closest('.ei-ordinary');
+      const target=pair && pair.offsetHeight<=fields.clientHeight-16?pair:active;
+      const bounds=fields.getBoundingClientRect(),rect=target.getBoundingClientRect();
+      if(rect.height && (rect.top<bounds.top || rect.bottom>bounds.bottom)){
+        target.scrollIntoView({block:'center',inline:'nearest'});
+      }
+    });
+    observer.observe(fields);
+    const stop=()=>observer.disconnect();
+    dialog.addEventListener('close',stop,{once:true});
+    return stop;
+  }
+  let disposeConflicts,stopExamResize;
   function mountConflicts(){
     disposeConflicts?.();
     disposeConflicts=window.GaojiuChoices?.mountAdmissionsConflicts?.(root,{
@@ -587,6 +606,7 @@
     });
   }
   function render() {
+    stopExamResize?.();stopExamResize=null;
     disposeConflicts?.();disposeConflicts=null;
     disposeSheet?.();disposeSheet=null;disposeRecommendations?.();disposeRecommendations=null;
     const route=routeInfo();if(!route.path.startsWith('admissions'))return;
@@ -625,8 +645,10 @@
       profileSources.set(profile,source);
       const dialog=profile.closest('dialog');
       const close=()=>{
-        ui.drafts.delete(formKey(profile));ui.notice='';ui.error=false;
+        // Closing a focused input can synchronously dispatch change. Clear
+        // the abandoned draft after that last event, even on immediate return.
         dialog.close();
+        ui.drafts.delete(formKey(profile));ui.notice='';ui.error=false;
         location.hash='admissions';
       };
       dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -641,6 +663,7 @@
       rank.addEventListener('focus',()=>{if(rank.dataset.autoYear)rank.select()});
       subjectHint(profile);
       dialog.showModal();
+      stopExamResize=keepExamFieldInView(dialog);
       profileConflict(profile);
     }
     root.querySelectorAll('#ad-add-entry input[type=search]').forEach(filterChoices);

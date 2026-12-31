@@ -284,7 +284,7 @@ async function atFooter({picker,row,shot,release,resumed,visible,selected,action
  await shot('done');
 }
 const spanning=[];
-for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-narrow','drag-search',
+for(const method of ['drag-next','drag-prev','shift-next','shift-prev','shift-narrow','drag-clear','drag-search',
  'drag-late-next','shift-late-prev','shift-late-sort','drag-late-switch']){
  const first=method.startsWith('shift')?2024:2025,action='range-span-'+method;
  spanning.push([1280,820,{},'source-return-text-'+first+'-'+action,{origin:'text',first,action}]);
@@ -297,11 +297,22 @@ async function spanCards({picker,row,shot,release,resumed,action}){
  await openSource(row.locator('.md-proof summary'));
  const start=row.locator('.md-proof details p').nth(2),end=last.locator('.rec-subject-original');
  const frame=await pane.boundingBox();
- await start.evaluate(n=>{
-  const p=n.closest('.md-body'),word=new Range(),i=n.textContent.indexOf('00700');
-  word.setStart(n.firstChild,i+2);word.setEnd(n.firstChild,i+3);
-  p.scrollBy({top:word.getBoundingClientRect().top-p.getBoundingClientRect().top-32,behavior:'instant'});
- });
+ // Center both endpoints. A drag within a few pixels of either edge
+ // invokes Chromium's native autoscroll before the real mouseup.
+ const scrolled=await start.evaluate((n,end)=>{
+  function center(p,text,index){
+   const node=p.firstChild,i=node.textContent.indexOf(text);
+   if(i<0)throw Error('missing selection endpoint '+text);
+   const word=new Range();
+   word.setStart(node,i+index);word.setEnd(node,i+index+1);
+   const r=word.getBoundingClientRect();
+   return r.top+r.height/2;
+  }
+  const panel=n.closest('.md-body'),frame=panel.getBoundingClientRect();
+  const middle=(center(n,'00700',2)+center(end,'物理',0))/2;
+  panel.scrollBy({top:middle-frame.top-frame.height/2,behavior:'instant'});
+  return panel.scrollTop;
+ },await end.elementHandle());
  const left=await letter(start,'00700',2),right=await letter(end,'物理');
  const backwards=action.endsWith('prev'),[a,z]=backwards?[right,left]:[left,right];
  if(action.includes('-shift-')){
@@ -314,6 +325,7 @@ async function spanCards({picker,row,shot,release,resumed,action}){
   await mouse.move(z.x,z.y,{steps:10});
   await mouse.up();
  }
+ assert.equal(await pane.evaluate(n=>n.scrollTop),scrolled,'拖选不得触发浏览器边缘自动滚动');
  const selected=await pane.evaluateHandle(n=>{
   const s=getSelection();
   return {a:s.anchorNode,z:s.focusNode,x:s.anchorOffset,y:s.focusOffset,
@@ -369,6 +381,10 @@ async function spanCards({picker,row,shot,release,resumed,action}){
   if(action.endsWith('narrow')){
    // Isolate a selectionchange without the implicit scroll of a navigation key.
    await selected.evaluate(s=>getSelection().setBaseAndExtent(s.a,s.x,s.a,s.x+1));
+  }else if(action.endsWith('clear')){
+   // No click or focus change will nudge a stranded reorder in this case.
+   await selected.evaluate(()=>getSelection().removeAllRanges());
+   assert.equal(await page.evaluate(()=>getSelection().rangeCount),0);
   }else if(action.endsWith('sort')){
    const sort=picker.getByRole('combobox',{name:'排序',exact:true});
    await sort.selectOption('最低位次');
