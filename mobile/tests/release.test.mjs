@@ -93,7 +93,7 @@ test('both entries refresh the exam dialog script and style and keep the reviewe
       assert.throws(()=>checkChoices(invalid,expectedChoices,page),{code:'ERR_ASSERTION'});
     }
   }
-  for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css','438'],
+  for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css',await tag('voluntary.css')],
     ['admissions.js','438'],['admissions.css',await tag('admissions.css')]]){
     const pattern=bundle.endsWith('.css')?/<link rel="stylesheet" href="\.\/([^"]+)"/g:/<script src="\.\/([^"]+)"/g;
     const links=[...index.matchAll(pattern)].map(m=>m[1]).filter(v=>v.split('?')[0]===bundle);

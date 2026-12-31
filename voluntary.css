@@ -92,7 +92,9 @@
 .vs-members{margin-top:15px;border-radius:7px;padding:0 16px;background:#fff9f4}
 .vs-major{gap:15px;padding:14px 0}
 .vs-major+.vs-major{border-top:1px dashed #ebdbce}
-.vs-major-index{color:#9f5f32;font-size:14px;flex:0 0 auto}
+/* This centred label moves with the row height. Anchoring to it scrolls
+   the source toggle out from under the pointer when details expand. */
+.vs-major-index{color:#9f5f32;font-size:14px;flex:0 0 auto;overflow-anchor:none}
 .vs-major-info{flex:1;min-width:0}
 .vs-major-info h4{margin:0 0 5px;font-size:16px}
 .vs-sheet .vs-restrictions{color:#ac4714;margin-bottom:9px}
