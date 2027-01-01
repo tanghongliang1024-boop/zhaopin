@@ -311,6 +311,8 @@ body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
   .vs-sheet .vs-info{margin-bottom:4px}
   .vs-main .vs-row:first-child{padding-top:5px}
   .vs-tip,.vs-warning{padding-block:3px}
+  /* Allow space for the vertical scrollbar on narrow desktop windows. */
+  .vs-tip{padding-inline:4px;gap:4px}
   .vs-warning{margin-top:4px}
 }
 /* A wide phone can have a desktop-style header but only 320px of height. */
@@ -320,7 +322,9 @@ body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
   .vs-tip,.vs-warning{padding-block:4px}
   .vs-warning{margin-top:4px}
   .vs-content{margin-top:4px}
-  .vs-main .vs-row:first-child{padding-top:8px}
+  /* A scrollbar can wrap the adjustment below the admission details. */
+  .vs-sheet .vs-meta{margin:3px 0 5px}
+  .vs-main .vs-row:first-child{padding-top:6px}
 }
 
 /* On short screens the group preference can share the facts row. Give
@@ -333,4 +337,7 @@ body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
   .vs-sheet .vs-school:has(> .vs-facts + .vs-adjust) > .vs-facts{column-gap:12px}
   .vs-sheet .vs-school > .vs-facts:has(+ .vs-adjust) span{min-width:0}
   .vs-sheet .vs-school > .vs-facts + .vs-adjust{font-size:13px;margin:0}
+}
+@media(min-width:761px) and (max-height:500px){
+  .vs-sheet .vs-school > .vs-facts + .vs-adjust{margin-top:2px}
 }

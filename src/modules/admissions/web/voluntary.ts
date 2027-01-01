@@ -523,7 +523,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
           const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
           delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
         }
-        view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+        // Use the actual CSS distance, even when scrolling back up. Rounding
+        // first can leave the sheet more than a pixel from its anchor after
+        // the browser snaps to the display's physical pixels.
+        view.scrollBy({top:delta,behavior:'instant'});
         if(first){
           // The title, capacity and risk figures may share a row. Advancing past
           // one clipped item must not leave its neighbour partly under the tabs.
@@ -576,9 +579,11 @@ export function mount(host:HTMLElement,o:SheetOptions){
           if(view.scrollY!==aligned){
             const now=tabOrigin();
             const layoutShift=now+view.scrollY-(origin+aligned);
-            // A native adjustment tracks the document shift, with at most
-            // one pixel of rounding. Do not absorb an independent scroll.
-            if(Math.abs(layoutShift)<0.5||Math.abs(now-origin)>1){
+            // The browser may keep the tabs at their normal position or
+            // at the sticky edge. In the second case it compensates only
+            // for the part of the shift that would unpin the tabs.
+            const heldAtTop=origin<0&&origin+layoutShift>0&&Math.abs(now)<=1;
+            if(Math.abs(layoutShift)<0.5||(!heldAtTop&&Math.abs(now-origin)>1)){
               stop();return;
             }
           }
