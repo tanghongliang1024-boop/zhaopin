@@ -1,0 +1,87 @@
+name: QA only - Verify offline choice retention during Android update
+on:
+  push:
+    branches: ['codex/retention-778']
+permissions:
+  contents: read
+jobs:
+  device:
+    if: github.repository == 'tanghongliang1024-boop/zhaopin' && github.ref == 'refs/heads/codex/retention-778'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: fc0e923b615d30c6b6b5508cdd949c4391d26af3
+          path: previous
+          persist-credentials: false
+      - name: Check both frozen revisions and restrict changes to instrumentation
+        run: |
+          test "$(git -C previous rev-parse HEAD)" = fc0e923b615d30c6b6b5508cdd949c4391d26af3
+          test "$(git -C previous rev-parse HEAD:dist)" = eb170d0e2ac4d4815af66f13ed9bd532ca1a91e9
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C candidate rev-parse HEAD:dist)" = 1e02117c01067d1bf6e876bd215a56dde61ffbd2
+          python3 - <<'PY'
+          import hashlib, subprocess
+          scope = {
+              b'.github/workflows/verify-retention.yml', b'mobile/tests/retention.sh', b'mobile/tests/retention-proof.mjs',
+              b'mobile/android/app/src/androidTest/assets/retain439.js',
+              b'mobile/android/app/src/androidTest/java/com/gaojiu/career/OfflineJourneyTest.java',
+          }
+          tree = subprocess.check_output(['git','-C','candidate','ls-tree','-zr','HEAD']).split(b'\0')
+          rest = b''.join(line+b'\0' for line in tree if line and line.split(b'\t',1)[1] not in scope)
+          if hashlib.sha256(rest).hexdigest() != 'a8df037e9f85cba4a4a5cc2a010bc7075a01beb7b549edab44570527b0917c20':
+              raise SystemExit('Non-QA files differ from bf39d73fad5d95e2633a46180aed930a19463567')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            previous/mobile/package-lock.json
+            candidate/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build the original 4.1.38 release from its own checkout
+        working-directory: previous/mobile
+        run: |
+          npm ci
+          npm run sync:android
+          npm test
+          cd android
+          ./gradlew :app:assembleRelease
+      - name: Build the 4.1.39 release and separate instrumentation package
+        working-directory: candidate/mobile
+        run: |
+          npm ci
+          npm run sync:android
+          npm test
+          cd android
+          ./gradlew :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Save on 4.1.38, install 4.1.39 in place and verify offline
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          force-avd-creation: true
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          script: bash candidate/mobile/tests/retention.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retention-439-verified
+          path: ${{ runner.temp }}/retention-proof/result.json
+          if-no-files-found: error
+          retention-days: 7
