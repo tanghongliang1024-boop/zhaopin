@@ -1,4 +1,5 @@
 'use strict';
+const withBrowser=require('./voluntary-browser.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {measure}=require('./source-viewports.cjs');
@@ -122,13 +123,13 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
   assert.equal(size.overflow,0);
   assert.deepEqual(await page.evaluate(k=>JSON.parse(window.localStorage.getItem(k)),key),plans);
  }
- try{
+ await withBrowser.checkPage(ctx,page,errors,async()=>{
   page.setDefaultTimeout(site?45000:10000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400)errors.push([new URL(r.url()).pathname,r.status()])});
   await ctx.route('**/*',route=>{
    const req=route.request();
-   if(req.method()!=='GET'||!req.url().startsWith(base)){errors.push('unexpected request');return route.abort()}
+   if(req.method()!=='GET'||!req.url().startsWith(base)){errors.push('unexpected request '+req.method());return route.abort()}
    if(site)return route.continue();
    const file=path.resolve('dist',new URL(req.url()).pathname.slice(1)||'index.html');
    if(!file.startsWith(path.resolve('dist')+path.sep)||!fs.existsSync(file)){errors.push('file');return route.abort()}
@@ -203,12 +204,13 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
   const broken=states.filter(s=>s.size).concat(annual).flatMap(s=>s.size.brokenAmounts);
   assert.deepEqual(broken,[],'each number and its unit must stay together in group and major rows');
   assert.deepEqual(errors,[]);
-  console.log('PASS',name);
- }catch(e){await failure(name,e,states,()=>shot('failed'))}
- finally{
-  if(output)fs.writeFileSync(path.join(output,name+'.json'),JSON.stringify({name,base,states,errors,sweeps}));
-  await ctx.close();
- }
+ },{
+  failure:e=>failure(name,e,states,()=>shot('failed')),
+  record:()=>{
+   if(output)fs.writeFileSync(path.join(output,name+'.json'),JSON.stringify({name,base,states,errors,sweeps}));
+  },
+ });
+ console.log('PASS',name);
 }
 // Change the embedded viewport and the reading position in a single task.
 // The browser delivers resize before the pending scroll event. Never wait for
@@ -227,11 +229,11 @@ async function pendingScroll(browser,width,height,scale,heading=''){
  const page=await ctx.newPage(),errors=[];
  page.setDefaultTimeout(10000);
  page.on('pageerror',error=>errors.push(error.message));
- try{
+ const line=await withBrowser.checkPage(ctx,page,errors,async()=>{
   await page.clock.setFixedTime(new Date('2026-12-31T02:00:00Z'));
   await ctx.route('**/*',route=>{
    const req=route.request();
-   if(req.method()!=='GET'||!req.url().startsWith(base)){errors.push('unexpected request');return route.abort()}
+   if(req.method()!=='GET'||!req.url().startsWith(base)){errors.push('unexpected request '+req.method());return route.abort()}
    if(req.url()===base+'frame.html'){
     return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe name="sheet" width="'+width+
      '" height="'+height+'" src="./index.html#admissions/plans?view=sheet"></iframe>'});
@@ -280,14 +282,13 @@ async function pendingScroll(browser,width,height,scale,heading=''){
     const r=el.getBoundingClientRect();
     return [scrollY,r.top,r.bottom,document.querySelector('.vs-nav').getBoundingClientRect().bottom];
    });
-   console.log('HEADING',width,height,scale,heading,JSON.stringify({steps,final}));
    assert.ok(Math.abs(steps[0][5]-55)<=1&&steps[0][5]>=steps[0][7]&&prior[5]>=prior[7],
     'reader is looking at the heading both before and just after reflow');
    assert.ok(final[1]>=final[3]&&final[2]<=width&&Math.abs(final[0]-prior[4])<=1,
     'rotation must not scroll the visible title behind the tabs');
    assert.deepEqual(await frame.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),book);
    assert.deepEqual(errors,[]);
-   return;
+   return ['HEADING',width,height,scale,heading,JSON.stringify({steps,final})];
   }
   const later=frame.locator('.vs-main .vs-row[data-index="10"]');
   await later.waitFor();
@@ -315,17 +316,22 @@ async function pendingScroll(browser,width,height,scale,heading=''){
   ]);
   assert.ok(steps[0][5]<0,'reading the tenth group before resize');
   const bottom=await first.evaluate(n=>n.getBoundingClientRect().bottom);
-  console.log('RESIZE',width,height,scale,JSON.stringify(steps));
   assert.ok(bottom<0,'pending scroll must not jump back to group one '+JSON.stringify({bottom,steps}));
   assert.deepEqual(await frame.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),book);
   assert.deepEqual(errors,[]);
- }finally{await ctx.close()}
+  return ['RESIZE',width,height,scale,JSON.stringify(steps)];
+ });
+ console.log(...line);
 }
 
 async function sameFrame(browser){
  const failures=[];
  for(const target of [[360,640,2],[390,844,1],[320,301,1],
-  [360,640,1,'pending'],[360,640,2,'pending'],[360,640,1,'settled'],[360,640,2,'settled']]){
+  [360,640,1,'pending'],[360,640,2,'pending'],[360,640,1,'settled'],[360,640,2,'settled'],
+  // Cross the header breakpoint in both directions while reading the tenth
+  // group. A scrollbar move to the title must also survive the reflow.
+  [1024,1120,1],[1041,1040,2],[1040,1041,1],[1120,1024,2],
+  [1041,1040,1,'pending'],[1041,1040,2,'pending'],[1041,1040,1,'settled'],[1041,1040,2,'settled']]){
   try{await pendingScroll(browser,...target)}
   catch(e){console.error('FAIL pending scroll',...target,e.message);failures.push(target)}
  }
@@ -337,11 +343,16 @@ async function run({site,output}={}){
  if(output)fs.mkdirSync(output,{recursive:true});
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined),
   ignoreDefaultArgs:['--hide-scrollbars'],args:['--blink-settings=minimumFontSize=16']});
- try{
+ await withBrowser(browser,async()=>{
   for(const w of [280,320])for(const touch of [false,true])for(const n of [10,44,45])await check(browser,{site,output},w,touch,n);
   for(const id of ['guest','admissions','careers'])for(const touch of [false,true])await check(browser,{site,output},761,touch,10,id);
   if(!site)await sameFrame(browser);
- }finally{await browser.close()}
+  if(!site&&!output)await require('./fixtures/admissions-closing.cjs')(browser,[
+   ['counts',b=>check(b,{},280,false,10)],
+   ['resize',b=>pendingScroll(b,1041,1040,2)],
+   ['heading',b=>pendingScroll(b,1041,1040,1,'pending')],
+  ]);
+ });
 }
 module.exports=run;
 module.exports.sameFrame=sameFrame;

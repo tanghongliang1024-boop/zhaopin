@@ -4,8 +4,62 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
+// A completed page interaction still belongs to its context until close resolves.
+// Deliver faults on the local origin only, after the last UI assertion.
+async function closingChecks(browser){
+  const run=require('./voluntary.cjs');
+  for(const mode of ['close','pageerror','write']){
+    const lines=[],print=console.log;
+    const failure=new Error('Injected context close failure');
+    let closed=false,rejected,triggered=false;
+    const wrapped={
+      async newContext(options){
+        const ctx=await browser.newContext(options);
+        return {
+          newPage:()=>ctx.newPage(),
+          async close(){
+            try{
+              const [page]=ctx.pages();
+              assert.equal(new URL(page.url()).origin,'http://sheet.test');
+              if(mode==='pageerror'){
+                const seen=page.waitForEvent('pageerror',e=>e.message==='Late sheet error');
+                await page.evaluate(()=>{
+                  addEventListener('late-error',()=>{throw new Error('Late sheet error')},{once:true});
+                  dispatchEvent(new Event('late-error'));
+                });
+                await seen;
+              }
+              if(mode==='write'){
+                const blocked=await page.evaluate(()=>
+                  fetch('/test-close',{method:'POST'}).then(()=>false,()=>true));
+                assert.equal(blocked,true);
+              }
+              triggered=true;
+            }finally{
+              await ctx.close();
+              closed=true;
+            }
+            if(mode==='close')throw failure;
+          },
+        };
+      },
+    };
+    try{
+      console.log=(...line)=>lines.push(line);
+      await run(wrapped,1280,820);
+    }catch(e){rejected=e}
+    finally{console.log=print}
+    assert.ok(triggered&&closed,mode);
+    assert.equal(lines.some(args=>args[0]==='PASS'),false,'premature PASS on '+mode);
+    if(mode==='close')assert.equal(rejected,failure);
+    else assert.match(rejected?.message??'',mode==='write'?/POST/:/Late sheet error/);
+    console.log('Rejected sheet closing fault',mode);
+  }
+}
+
 async function lateRequest(browser){
   assert.ok(!process.env.SHEET_SITE&&!process.env.SHEET_EVIDENCE,'local negative control only');
+  await closingChecks(browser);
   const run=require('./voluntary-touch.cjs');
   const logged=[],print=console.log;
   let contexts=0,received,closed=false;
@@ -46,5 +100,5 @@ module.exports=lateRequest;
 if(require.main===module)(async()=>{
   const {chromium}=require('playwright');
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
-  try{await lateRequest(browser)}finally{await browser.close()}
+  await require('./voluntary-browser.cjs')(browser,lateRequest);
 })().catch(error=>{console.error(error);process.exitCode=1});

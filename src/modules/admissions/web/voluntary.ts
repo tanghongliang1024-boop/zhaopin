@@ -523,7 +523,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
           const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
           delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
         }
-        view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+        // Use the actual CSS distance, even when scrolling back up. Rounding
+        // first can leave the sheet more than a pixel from its anchor after
+        // the browser snaps to the display's physical pixels.
+        view.scrollBy({top:delta,behavior:'instant'});
         if(first){
           // The title, capacity and risk figures may share a row. Advancing past
           // one clipped item must not leave its neighbour partly under the tabs.
@@ -534,7 +537,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
           let offset=0;
           for(const {top,bottom} of boxes){
             if(top>=cut+offset-0.5)break;
-            if(bottom>cut+offset+0.5)offset=Math.ceil(bottom-cut);
+            // Adjacent lines can share a fractional edge. Rounding up
+            // here can mark the entire next line as clipped. Let the
+            // browser round once when it applies the final scroll.
+            if(bottom>cut+offset+0.5)offset=bottom-cut;
           }
           if(offset)view.scrollBy({top:offset,behavior:'instant'});
         }
@@ -554,7 +560,12 @@ export function mount(host:HTMLElement,o:SheetOptions){
           host.classList.remove('vs-aligning');
           alignment.abort();
         };
-        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY;
+        // Sticky tabs can stay at y=0 even after the reader has scrolled.
+        // Their normal-flow position is just above the sheet. When the site
+        // header wraps, the browser may keep that position fixed by changing
+        // scrollY before the first resize event.
+        const tabOrigin=()=>host.getBoundingClientRect().top-tabs.getBoundingClientRect().height;
+        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY,origin=tabOrigin();
         const sameViewport=()=>width===view.innerWidth&&height===view.innerHeight;
         const moved=()=>{
           // Scrollbars and assistive navigation may move the page without
@@ -566,11 +577,19 @@ export function mount(host:HTMLElement,o:SheetOptions){
           // The viewport may resize before a pending scroll event. Once
           // the reader has moved, leave their position to the browser.
           if(view.scrollY!==aligned){
-            stop();return;
+            const now=tabOrigin();
+            const layoutShift=now+view.scrollY-(origin+aligned);
+            // The browser may keep the tabs at their normal position or
+            // at the sticky edge. In the second case it compensates only
+            // for the part of the shift that would unpin the tabs.
+            const heldAtTop=origin<0&&origin+layoutShift>0&&Math.abs(now)<=1;
+            if(Math.abs(layoutShift)<0.5||(!heldAtTop&&Math.abs(now-origin)>1)){
+              stop();return;
+            }
           }
           width=view.innerWidth; height=view.innerHeight;
           position();
-          aligned=view.scrollY;
+          aligned=view.scrollY;origin=tabOrigin();
         };
         const signal=alignment.signal;
         lifetime.signal.addEventListener('abort',stop,{once:true,signal});

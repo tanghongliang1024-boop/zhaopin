@@ -2,6 +2,7 @@
 // A narrow browser with a mouse cannot prove a tap. Record the pointer and its target,
 // and use viewport coordinates for the first count so locator scrolling cannot help.
 const {chromium}=require('playwright');
+const withBrowser=require('./voluntary-browser.cjs');
 const watchSheetResources=require('./voluntary-responses.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
@@ -37,15 +38,18 @@ async function rotateTo(page,width,height){
   }finally{await turn.dispose()}
 }
 
-async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1,adjustment='',targetHeight=0){
+async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1,adjustment='',targetHeight=0,viewports=[],options={}){
+  const {hostScale=1,scrollbar=false,checkSteps=false}=options;
   assert.ok(!targetHeight||(!rotate&&targetHeight>0&&targetHeight!==height));
-  const originalHeight=height,resize=rotate||targetHeight>0;
-  const key=[width,height,pointer,entrance].join('-')+(rotate?'-rotate':targetHeight?'-height'+targetHeight:'')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor)+
+  assert.ok(!viewports.length||(!rotate&&!targetHeight&&!remove));
+  const start=[width,height],resize=rotate||targetHeight>0||viewports.length>0;
+  const route=viewports.map(([w,h])=>'-to'+w+'x'+h).join('');
+  const key=(scrollbar?'bar-':'')+(hostScale===1?'':'host'+hostScale+'-')+[width,height,pointer,entrance].join('-')+route+(rotate?'-rotate':targetHeight?'-height'+targetHeight:'')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor)+
     (adjustment==='服从'?'-accept':adjustment==='不服从'?'-decline':'');
   const touch=pointer==='touch',turns=[];
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor,
     serviceWorkers:'block',reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],swipes=[],responses=[];
+  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],waypoints=[],swipes=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{
@@ -108,7 +112,7 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     assert.ok(ids.every(Boolean)&&new Set(ids).size===ids.length,stage);
     return ids;
   };
-  const first=async (stage,filledGroups)=>{
+  const first=async (stage,filledGroups,measureOnly=false)=>{
     const target=btn(row(1),'已填专业1');
     await target.waitFor();
     assert.equal(page.url(),sheetURL);
@@ -116,12 +120,14 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     assert.match(await row(1).innerText(),/武汉大学中外合作.*213/);
     const hit=await target.evaluate(e=>{
       const b=e.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
-      return {xy:[x,y],edges:[b.top,b.bottom],viewport:[innerWidth,innerHeight],
+      const visible=(element,r)=>[r.top+2,(r.top+r.bottom)/2,r.bottom-2].map(v=>
+        element.contains(document.elementFromPoint((r.left+r.right)/2,v)));
+      return {xy:[x,y],edges:[b.top,b.bottom],viewport:[innerWidth,innerHeight],clientWidth:document.documentElement.clientWidth,
         header:document.querySelector('.vs-nav').getBoundingClientRect().bottom,
         sheet:document.querySelector('.vs-sheet').getBoundingClientRect().top,
         bands:['.vs-bar','.vs-labels','.vs-tip','.vs-warning'].map(sel=>{
           const item=document.querySelector(sel),r=item.getBoundingClientRect();
-          return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
+          return {sel,top:r.top,bottom:r.bottom,text:item.textContent,points:visible(item,r)};
         }),
         school:(()=>{
           const box=e.closest('.vs-row-head').querySelector('.vs-school');
@@ -134,12 +140,12 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
         })(),
         capacity:(()=>{
           const counter=document.querySelector('.vs-capacity'),r=counter.getBoundingClientRect();
-          return {text:counter.textContent,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+          return {points:visible(counter,r),text:counter.textContent,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
         })(),
         profile:(()=>{
           const line=document.querySelector('.vs-title p'),rect=line.getBoundingClientRect();
           const bar=document.querySelector('.gj-bottom-nav')?.getBoundingClientRect();
-          return {text:line.innerText,top:rect.top,bottom:rect.bottom,limit:bar?.height?bar.top:innerHeight};
+          return {points:visible(line,rect),text:line.innerText,top:rect.top,bottom:rect.bottom,limit:bar?.height?bar.top:innerHeight};
         })(),
         tools:[...document.querySelectorAll('.vs-switcher label,.vs-actions button,.vs-heading')].map(item=>{
           const r=item.getBoundingClientRect();
@@ -150,9 +156,10 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
           return e.contains(top)?'hit':top?.innerText?.slice(0,12)||'miss';
         })};
     });
-    hits.push({stage,...hit});
+    (measureOnly?waypoints:hits).push({stage,...hit});
     await shot(stage);
     assert.deepEqual(hit.viewport,[width,height]);
+    if(scrollbar)assert.ok(hit.clientWidth>0&&hit.clientWidth<width,'a real scrollbar must take up layout space');
     assert.deepEqual(hit.points,['hit','hit','hit'],stage+' '+JSON.stringify(hit));
     if(height>=640)assert.ok(Math.abs(hit.header-hit.sheet)<=1,'高屏保留顶部摘要 '+JSON.stringify(hit));
     for(const band of hit.bands){
@@ -166,7 +173,8 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     assert.match(hit.bands[2].text,/正式填报/);
     assert.match(hit.bands[3].text,/重要提示.*中外合作/);
     if(width>=560&&height>=320&&filledGroups===1){
-      assert.ok(hit.bands[1].top>=hit.header-0.5,stage+' 横屏应能直接看清冲稳保数字');
+      assert.ok(hit.bands[1].top>=hit.header-0.5,stage+' 横屏应能直接看清冲稳保数字 '+JSON.stringify(hit.bands[1]));
+      assert.deepEqual(hit.bands[1].points,[true,true,true],stage+' 冲稳保不得被遮盖');
       assert.equal(hit.bands[1].text.replace(/\s+/g,''),'冲1组100%稳0组0%保0组0%');
     }
     const summary=hit.profile;
@@ -195,6 +203,8 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
         stage+' 横屏须显示完整计数 '+JSON.stringify({capacity:hit.capacity,header:hit.header}));
       assert.ok(summary.top>=hit.header-0.5&&summary.bottom<=summary.limit,
         stage+' 横屏须显示完整概况 '+JSON.stringify({summary,header:hit.header}));
+      assert.deepEqual(hit.capacity.points,[true,true,true],stage+' 已填计数不得被遮盖');
+      assert.deepEqual(summary.points,[true,true,true],stage+' 高考信息不得被遮盖');
     }
     assert.ok(hit.edges[1]<=summary.limit+0.5,'底部操作不应被导航栏遮住');
     assert.equal(hit.tools.length,8);
@@ -202,6 +212,7 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
       assert.ok(top>=hit.header-0.5||bottom<=hit.header+0.5,
         name+' 不可被吸顶栏截断 '+JSON.stringify({top,bottom,header:hit.header}));
     }
+    if(measureOnly)return;
     await press(target,stage+' 已填专业1',hit.xy);
     assert.equal(page.url(),sheetURL);
     assert.equal(await target.getAttribute('aria-expanded'),'true');
@@ -246,11 +257,19 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     }finally{await events.dispose();await cdp.detach()}
   };
   const turn=async()=>{
-    if(targetHeight)height=turns.length?originalHeight:targetHeight;
-    else [width,height]=[height,width];
-    const event=await rotateTo(page,width,height);
-    assert.deepEqual(event,[width,height,deviceScaleFactor,true]);
-    turns.push(event);
+    const next=turns.length?[start]:viewports.length?viewports:
+      [targetHeight?[width,targetHeight]:[height,width]];
+    for(const [w,h] of next){
+      assert.ok(w!==width||h!==height,'each step must really resize');
+      const event=await rotateTo(page,w,h);
+      assert.deepEqual([event[0],event[1],event[3]],[w,h,true]);
+      // Emulating DPR 1 at host scale 1.25 yields 1.0000000149011612 in Chromium.
+      if(hostScale===1)assert.equal(event[2],deviceScaleFactor);
+      else assert.ok(Math.abs(event[2]-deviceScaleFactor)<1e-6,'emulated DPR');
+      turns.push(event);
+      width=w;height=h;
+      if(checkSteps&&turns.length<viewports.length)await first('step-'+turns.length,1,true);
+    }
   };
   const confirm=async (control,label,title,content,stage)=>{
     const initial=await raw();
@@ -377,18 +396,21 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     }
     await verify(remove?'empty':'current');
   }catch(e){
-    await shot('failure');
+    console.error('FAIL',key,errors,e);
+    await shot('failure').catch(extra=>console.error('Failure screenshot:',extra));
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
-    await ctx.close();
-    await audit.drain();
-    if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,swipes,states,actions,screens,responses,errors},null,2));
+    await withBrowser.finishContext(async()=>{
+      await ctx.close();
+      await audit.drain();
+      if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
+        JSON.stringify({base,hostScale,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,waypoints,swipes,states,actions,screens,responses,errors},null,2));
+    },errors);
   }
-  // Closing the context can surface a late request, a page error or an unread response.
-  // Preserve the raw record first. Only a fully closed, clean visit may report success.
-  assert.deepEqual(errors,[]);
-  assert.equal(turns.length,resize?2:0);
+  if(viewports.length){
+    assert.deepEqual(turns.map(([w,h,,trusted])=>[w,h,trusted]),
+      [...viewports,start].map(([w,h])=>[w,h,true]));
+  }else assert.equal(turns.length,resize?2:0);
   const loads=remove?5:2;
   assert.equal(audit.visit,loads);
   assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
@@ -404,8 +426,86 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
       assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
     }
   }
-  console.log('PASS',key,'trusted actions',actions.length,'direct opens',hits.length,
+  if(checkSteps)assert.equal(waypoints.length,viewports.length-1);
+  console.log(scrollbar?'BAR-SHEET':checkSteps?'CROSS-SHEET':hostScale===1?'PASS':'SCALE-SHEET',key,'trusted actions',actions.length,'direct opens',hits.length,
     'stored states',states.length,'removal',!!remove,base);
+}
+
+// The site header changes height at 1040px. The browser can adjust scrollY
+// before resize, even with no user input. Never click between the two sizes.
+async function viewportChanges(browser){
+  if(out)fs.mkdirSync(out,{recursive:true});
+  for(const [width,height,pointer,entry,scale,choice,targets] of [
+    [1030,360,'mouse','receipt',1,'不服从',[[1041,360],[640,360]]],
+    [1024,768,'touch','nav',2,'不服从',[[1280,820],[640,360]]],
+    [1024,768,'mouse','nav',1,'服从',[[1280,820],[640,360]]],
+    [1040,768,'touch','receipt',1,'服从',[[1041,320]]],
+    [1024,768,'mouse','receipt',1,'不服从',[[1280,320]]],
+    [1041,768,'mouse','nav',1,'不服从',[[1040,320]]],
+    [1280,820,'touch','receipt',2,'服从',[[1024,768],[640,360]]],
+    [1041,768,'touch','nav',1,'',[[1040,768],[1041,768],[568,320]]]
+  ])await run(browser,width,height,pointer,entry,false,false,scale,choice,0,targets);
+}
+
+// Host scaling changes scroll quantization independently of emulated
+// screen DPR. Use sizes with integral physical pixels for each case.
+async function atScale(hostScale,scrollbar,check){
+  assert.ok(!site,'host scaling uses only the local mirror');
+  if(out)fs.mkdirSync(out,{recursive:true});
+  const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined);
+  const browser=await chromium.launch({channel,args:['--force-device-scale-factor='+hostScale],
+    ignoreDefaultArgs:scrollbar?['--hide-scrollbars']:[]});
+  await withBrowser(browser,async()=>{
+    const probe=await browser.newPage({viewport:null});
+    try{assert.equal(await probe.evaluate(()=>devicePixelRatio),hostScale,'actual host scale')}finally{await probe.close()}
+    await check(browser);
+  });
+}
+
+async function hostScales(){
+  for(const hostScale of [1.25,1.5,1.75])await atScale(hostScale,false,async browser=>{
+    for(const [w,h,pointer,entry,choice,targets] of [
+      [1024,768,'touch','nav','',[[1280,820],[640,360]]],
+      [1280,820,'mouse','nav','',[[1024,768],[640,360]]],
+      [764,360,'touch','receipt','服从',[[760,360],[640,360]]],
+      [1040,768,'mouse','receipt','不服从',[[1044,768],[640,320]]]
+    ])await run(browser,w,h,pointer,entry,false,false,1,choice,0,targets,{hostScale});
+  });
+}
+
+// Check each intermediate layout without user input, including the short
+// desktop layout where the sticky tab and its normal position differ.
+async function repeatedWidths(){
+  await atScale(1.25,false,async browser=>{
+    for(const [dpr,entry,choice,extra] of [[1,'nav','',false],[2,'nav','不服从',true],[1,'receipt','服从',true]]){
+      const targets=[[1280,820],[640,360],...(extra?[[820,360]]:[]),[812,360],[1044,360],[1040,360],
+        ...(extra?[[1024,360]]:[]),[640,360]];
+      await run(browser,1024,768,'touch',entry,false,false,dpr,choice,0,targets,{hostScale:1.25,checkSteps:true});
+    }
+  });
+}
+
+async function pinnedTabs(){
+  await atScale(1.75,false,async browser=>{
+    for(const [entry,choice,targets] of [
+      ['nav','服从',[[1280,320],[560,360]]],
+      ['nav','服从',[[1280,320],[640,360]]],
+      ['receipt','不服从',[[1040,320],[1044,320],[640,360]]]
+    ])await run(browser,1024,768,'touch',entry,false,false,1,choice,0,targets,{hostScale:1.75,checkSteps:true});
+  });
+}
+
+async function withScrollbar(){
+  for(const [hostScale,routes] of [
+    [1,[[560,320,'服从','receipt'],[561,320,'不服从','nav'],[568,320,'','receipt'],
+        [640,360,'不服从','nav'],[760,320,'服从','receipt'],[761,320,'不服从','nav']]],
+    [1.25,[[764,320,'不服从','nav'],[764,360,'不服从','receipt'],[560,320,'服从','nav']]],
+    [1.5,[[762,320,'不服从','receipt'],[766,360,'不服从','nav']]]
+  ])await atScale(hostScale,true,async browser=>{
+    for(const [w,h,choice,entry] of routes){
+      await run(browser,w,h,'mouse',entry,false,false,1,choice,0,[],{scrollbar:true,hostScale});
+    }
+  });
 }
 
 async function suite(browser){
@@ -440,10 +540,21 @@ async function suite(browser){
     [560,320,'touch','nav',false,false,1,'服从'],[567,320,'touch','receipt',false,false,1,'不服从'],
     [568,320,'touch','nav',false,false,1,'不服从'],[569,320,'touch','receipt',false,false,1,'不服从']
   ])await run(browser,...args);
+  await viewportChanges(browser);
 }
 module.exports=suite;
 module.exports.rotateTo=rotateTo;
+module.exports.hostScales=async()=>{
+  await hostScales();
+  await repeatedWidths();
+  await pinnedTabs();
+  await withScrollbar();
+};
 if(require.main===module)(async()=>{
+  if(process.argv[2]==='--scales')return hostScales();
+  if(process.argv[2]==='--cross')return repeatedWidths();
+  if(process.argv[2]==='--pinned')return pinnedTabs();
+  if(process.argv[2]==='--scrollbar')return withScrollbar();
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
-  try{await suite(browser)}finally{await browser.close()}
+  await withBrowser(browser,process.argv[2]==='--viewports'?viewportChanges:suite);
 })().catch(e=>{console.error(e);process.exitCode=1});

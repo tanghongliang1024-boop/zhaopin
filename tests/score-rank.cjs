@@ -1,4 +1,5 @@
 'use strict';
+const withBrowser=require('./voluntary-browser.cjs');
 // No account or live writes. Source rows and independent expected values in estimated-rank-429.md.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -110,7 +111,7 @@ async function run(browser,width,height,mode,fallback=false){
     await page.getByRole('link',{name:'修改高考信息',exact:true}).click();
     await form.waitFor();
   };
-  try{
+  await withBrowser.checkPage(context,page,errors,async()=>{
     await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
     await page.goto(base+'#admissions/profile',{waitUntil:'domcontentloaded'});
     await form.waitFor();
@@ -413,13 +414,13 @@ async function run(browser,width,height,mode,fallback=false){
       const each=fallback?['compact','full']:['compact'];
       assert.deepEqual(catalogs,mode==='rollover'?[...each,...each]:each,label);
     }
-    console.log('PASS',site||root,width,height,label,trace.length,'次位次核对',loads.join(','));
-  }catch(e){
-    console.error('FAIL',width,label,e.message,trace.slice(-1));await shot('failure');throw e;
-  }finally{
-    if(evidence)fs.writeFileSync(path.join(evidence,width+'-'+label+'.json'),JSON.stringify({base,width,height,mode,trace,loads,errors,...(fixture?{catalogs,fallback}:{})},null,2));
-    await context.close();
-  }
+  },{
+    failure:e=>{console.error('FAIL',width,label,e.message,trace.slice(-1));return shot('failure')},
+    record:()=>{
+      if(evidence)fs.writeFileSync(path.join(evidence,width+'-'+label+'.json'),JSON.stringify({base,width,height,mode,trace,loads,errors,...(fixture?{catalogs,fallback}:{})},null,2));
+    },
+  });
+  console.log('PASS',site||root,width,height,label,trace.length,'次位次核对',loads.join(','));
 }
 (async()=>{
   const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual'],[320,640,'official']];
@@ -428,7 +429,14 @@ async function run(browser,width,height,mode,fallback=false){
     [1280,820,'missing',true],[1280,820,'rollover',true],[375,812,'future',true]);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
-  try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}
-  finally{await browser.close()}
-  if(failed.length)throw new AggregateError(failed,'对应位次 '+failed.length+' 个场景未通过');
+  await withBrowser(browser,async()=>{
+    for(const args of cases)try{await run(browser,...args)}catch(e){
+      console.error('Rank scenario failed',...args,e.message);
+      failed.push(e);
+    }
+    if(!site&&!evidence)await require('./fixtures/admissions-closing.cjs')(browser,[
+      ['rank',b=>run(b,1280,820,'missing',true)],
+    ]);
+    if(failed.length)throw new AggregateError(failed,'对应位次 '+failed.length+' 个场景未通过');
+  });
 })().catch(err=>{console.error(err);process.exitCode=1});

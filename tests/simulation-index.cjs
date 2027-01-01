@@ -1,4 +1,5 @@
 'use strict';
+const withBrowser=require('./voluntary-browser.cjs');
 // Isolated, static GET requests. Hold the full catalogue off the critical path
 // and exercise the browser's actual fetch integrity check on invalid bytes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -23,7 +24,7 @@ async function switchDetail(browser,mode,width){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
     const req=route.request(),url=req.url();
-    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method '+req.method());return route.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
     if(file===full||file===compact)catalogs.push(file);
     if(file===full){
@@ -32,7 +33,7 @@ async function switchDetail(browser,mode,width){
     }
     return route.fulfill({path:path.join('dist',file)});
   });
-  try{
+  await withBrowser.checkPage(ctx,page,errors,async()=>{
     await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
     if(mode==='plans')await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),profile);
     await Promise.all([page.waitForRequest(base+full),page.goto(base+'#admissions/data?province=湖南&type=rank&year=2026')]);
@@ -58,8 +59,8 @@ async function switchDetail(browser,mode,width){
     }
     assert.deepEqual(catalogs,[full,compact]);
     assert.deepEqual(errors,[]);
-    console.log('PASS switch from held detail, late 503',mode,width);
-  }finally{pending.resolve();await ctx.close()}
+  },{release:()=>pending.resolve()});
+  console.log('PASS switch from held detail, late 503',mode,width);
 }
 
 // The year inferred from the directory must never change because an invalid
@@ -89,7 +90,7 @@ async function corruptFallback(browser,mode,entryMode,detailFirst=false){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
     const req=route.request(),url=req.url();
-    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method '+req.method());return route.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
     if(file==='index.html'&&entry)return route.fulfill({body:entry,contentType:'text/html'});
     if(file.includes('-rank-'))rankFiles.push(file);
@@ -98,7 +99,7 @@ async function corruptFallback(browser,mode,entryMode,detailFirst=false){
     if(!recovered&&file===full)return route.fulfill({json:manifest});
     return route.fulfill({path:path.join('dist',file)});
   });
-  try{
+  await withBrowser.checkPage(ctx,page,errors,async()=>{
     await page.clock.setFixedTime(new Date('2027-01-01T03:00:00Z'));
     if(detailFirst){
       await page.goto(base+'#admissions/data?province=湖南&type=rank&year=2026');
@@ -136,8 +137,8 @@ async function corruptFallback(browser,mode,entryMode,detailFirst=false){
     assert.equal(await original.evaluate(d=>d===document),true);
     assert.deepEqual(rankFiles,['admissions-db/province-43-rank-2026-01.json']);
     assert.deepEqual(errors,[]);
-    console.log('PASS rejected corrupt fallback and recovered',mode,entryMode||'pinned',detailFirst?'detail first':'score first');
-  }finally{await ctx.close()}
+  });
+  console.log('PASS rejected corrupt fallback and recovered',mode,entryMode||'pinned',detailFirst?'detail first':'score first');
 }
 
 // Keep both catalogues genuine. A faulty 200 can have the right shape,
@@ -180,7 +181,7 @@ async function corruptRank(browser,mode,fallback,indexOverride){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
     const req=route.request(),url=req.url();
-    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method '+req.method());return route.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
     if(file===compact||file===full)catalogs.push(file);
     if(file==='index.html'&&entry)return route.fulfill({body:entry,contentType:'text/html'});
@@ -190,7 +191,7 @@ async function corruptRank(browser,mode,fallback,indexOverride){
       body:damaged,contentType:'application/json'});
     return route.fulfill({path:path.join('dist',file)});
   });
-  try{
+  await withBrowser.checkPage(ctx,page,errors,async()=>{
     await page.clock.setFixedTime(new Date('2027-01-01T03:00:00Z'));
     await page.goto(base+'#admissions/profile');
     const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
@@ -223,8 +224,8 @@ async function corruptRank(browser,mode,fallback,indexOverride){
     assert.equal(await initial.evaluate(doc=>doc===document),true,'恢复不应重载原页面');
     await initial.dispose();
     assert.deepEqual(errors,[]);
-    console.log('PASS rank file recovery',mode,indexOverride||(fallback?'full':'compact'));
-  }finally{await ctx.close()}
+  });
+  console.log('PASS rank file recovery',mode,indexOverride||(fallback?'full':'compact'));
 }
 
 async function check(browser,mode,width){
@@ -246,7 +247,7 @@ async function check(browser,mode,width){
   });
   await page.route('**/*',r=>{
     const req=r.request(),url=req.url();
-    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return r.abort()}
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method '+req.method());return r.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
     requests.push(file);
     if(site)return r.continue();
@@ -263,7 +264,7 @@ async function check(browser,mode,width){
     return r.fulfill({path:path.join(width===1280?'.':'dist',file)});
   });
   const calls=f=>requests.filter(s=>s===f).length;
-  try{
+  await withBrowser.checkPage(ctx,page,errors,async()=>{
     await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
     await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),profile);
     const hash=mode==='detail'?'#admissions/data?province=湖南&type=rank&year=2026':'#admissions/plans';
@@ -304,33 +305,40 @@ async function check(browser,mode,width){
     assert.equal(checks.length+(failure?1:0),requests.length);
     assert.equal(calls(full),mode==='detail'||failure?1:0);
     assert.equal(calls(compact),mode==='detail'?0:1);
-    console.log('PASS',base,width,mode,'index',calls(compact),'full',calls(full),'verified',checks.length);
-  }finally{await ctx.close()}
+  },{drain:()=>Promise.all(checks)});
+  console.log('PASS',base,width,mode,'index',calls(compact),'full',calls(full),'verified',checks.length);
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const scenarios=[['normal',1280],['normal',375],['detail',375]];
   if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
   const failed=[];
-  try{
+  await withBrowser(browser,async()=>{
     if(!site)for(const override of ['missing','invalid']){
       try{await corruptRank(browser,'sameSize',override==='invalid',override)}
-      catch(e){console.error('FAIL rank metadata',override,e.message.slice(0,260));failed.push(e)}
+      catch(e){console.error('FAIL rank metadata',override,e.message);failed.push(e)}
     }
     if(!site)for(const viaFull of [false,true])for(const mode of ['503','invalid','wrongYear','empty','missing','sameSize']){
       try{await corruptRank(browser,mode,viaFull)}
-      catch(e){console.error('FAIL rank file',mode,viaFull?'full':'compact',e.message.slice(0,260));failed.push(e)}
+      catch(e){console.error('FAIL rank file',mode,viaFull?'full':'compact',e.message);failed.push(e)}
     }
     if(!site)for(const entry of ['missing','broken'])for(const first of [false,true]){
       try{await corruptFallback(browser,'older',entry,first)}
-      catch(e){console.error('FAIL full integrity',entry,first,e.message.slice(0,600));failed.push(e)}
+      catch(e){console.error('FAIL full integrity',entry,first,e.message);failed.push(e)}
     }
     if(!site)for(const mode of ['type','duplicate','older'])try{await corruptFallback(browser,mode)}
-    catch(e){console.error('FAIL recovery',mode,e.message.slice(0,600));failed.push(e)}
+    catch(e){console.error('FAIL recovery',mode,e.message);failed.push(e)}
     if(!site)for(const args of [['profile',375],['plans',1280]])try{await switchDetail(browser,...args)}
-    catch(e){console.error('FAIL switch',...args,e.message.slice(0,600));failed.push(e)}
+    catch(e){console.error('FAIL switch',...args,e.message);failed.push(e)}
     for(const args of scenarios)try{await check(browser,...args)}
-    catch(e){console.error('FAIL',...args,e.message.slice(0,600));failed.push(e)}
-  }finally{await browser.close()}
-  assert.equal(failed.length,0,'simulation index scenarios');
+    catch(e){console.error('FAIL',...args,e.message);failed.push(e)}
+    if(!site)await require('./fixtures/admissions-closing.cjs')(browser,[
+      ['directory',b=>check(b,'normal',375)],
+      ['closing read',b=>check(b,'normal',1280),true],
+      ['switch',b=>switchDetail(b,'profile',375)],
+      ['fallback',b=>corruptFallback(b,'older')],
+      ['rank file',b=>corruptRank(b,'sameSize',false)],
+    ]);
+    assert.equal(failed.length,0,'simulation index scenarios');
+  });
 })().catch(e=>{console.error(e);process.exitCode=1});
