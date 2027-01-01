@@ -9,14 +9,15 @@
   const safeUrl=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}};
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
-  const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
-  const fullIntegrity=document.currentScript?.dataset?.simulationManifest;
+  const metadata=document.currentScript?.dataset;
+  const simulationIntegrity=metadata?.simulationIndex;
+  const fullIntegrity=metadata?.simulationManifest;
   const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
-  // An entry without a pinned catalogue belongs to a legacy release.
-  // For current entries an ambiguous or missing digest must not turn into
-  // an unchecked fetch, even when the full catalogue is used as fallback.
+  // Only legacy entry pages have no integrity metadata at all. A missing
+  // compact index changes the directory, never the checks on rank files.
+  const legacy=[simulationIntegrity,fullIntegrity,metadata?.rankIntegrity].every(value=>value===undefined);
   const rankPins=new Map();
-  for(const token of (document.currentScript?.dataset?.rankIntegrity||'').split(' ')){
+  for(const token of (metadata?.rankIntegrity||'').split(' ')){
     if(!token)continue;
     const [name,digest]=token.split(':');
     rankPins.set(name,!rankPins.has(name)&&/^[\w-]+\.json:sha256-[A-Za-z0-9+/]{43}=$/.test(token)?digest:null);
@@ -87,7 +88,7 @@
     return Promise.all(files.map(part=>{
       const url=shardUrl(part.file);
       if(!url)throw new Error('省份数据地址无效');
-      const verifyRank=pinned&&part.type==='rank';
+      const verifyRank=!legacy&&part.type==='rank';
       const integrity=verifyRank?rankPins.get(part.file):undefined;
       if(verifyRank&&!integrity)throw new Error('位次文件校验信息缺失或重复');
       const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href+':'+(integrity||'');

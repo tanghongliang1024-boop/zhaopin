@@ -119,7 +119,15 @@ async function corruptFallback(browser,mode){
 
 // Keep both catalogues genuine. A faulty 200 can have the right shape,
 // record count, year and score while still carrying the wrong rank.
-async function corruptRank(browser,mode,fallback){
+async function corruptRank(browser,mode,fallback,indexOverride){
+  let entry;
+  if(indexOverride){
+    const html=read('index.html').toString();
+    entry=html.replace(/ data-simulation-index="[^"]*"/,indexOverride==='missing'?'':' data-simulation-index="sha256-invalid"');
+    assert.notEqual(entry,html);
+    assert.match(entry,/data-rank-integrity="[^"]+"/);
+    assert.match(entry,/data-simulation-manifest="sha256-[^"]+"/);
+  }
   const ctx=await browser.newContext({viewport:{width:fallback?1280:375,height:812},serviceWorkers:'block'});
   const page=await ctx.newPage(),errors=[],catalogs=[],rankFiles=[];
   page.setDefaultTimeout(8000);
@@ -152,6 +160,7 @@ async function corruptRank(browser,mode,fallback){
     if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
     if(file===compact||file===full)catalogs.push(file);
+    if(file==='index.html'&&entry)return route.fulfill({body:entry,contentType:'text/html'});
     if(fallback&&file===compact)return route.fulfill({status:503,body:''});
     if(file.includes('-rank-'))rankFiles.push(file);
     if(file===rankFile&&!healthy)return route.fulfill({status:mode==='503'?503:200,
@@ -186,12 +195,12 @@ async function corruptRank(browser,mode,fallback){
     await score.fill('600');
     await hint.filter({hasText:/2026 年.*18876/}).waitFor();
     assert.equal(await rank.inputValue(),'18876');
-    assert.deepEqual(catalogs,fallback?[compact,full]:[compact]);
+    assert.deepEqual(catalogs,indexOverride?[full]:fallback?[compact,full]:[compact]);
     assert.deepEqual(rankFiles,[rankFile,rankFile]);
     assert.equal(await initial.evaluate(doc=>doc===document),true,'恢复不应重载原页面');
     await initial.dispose();
     assert.deepEqual(errors,[]);
-    console.log('PASS rank file recovery',mode,fallback?'full':'compact');
+    console.log('PASS rank file recovery',mode,indexOverride||(fallback?'full':'compact'));
   }finally{await ctx.close()}
 }
 
@@ -281,6 +290,10 @@ async function check(browser,mode,width){
   if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
   const failed=[];
   try{
+    if(!site)for(const override of ['missing','invalid']){
+      try{await corruptRank(browser,'sameSize',override==='invalid',override)}
+      catch(e){console.error('FAIL rank metadata',override,e.message.slice(0,260));failed.push(e)}
+    }
     if(!site)for(const viaFull of [false,true])for(const mode of ['503','invalid','wrongYear','empty','missing','sameSize']){
       try{await corruptRank(browser,mode,viaFull)}
       catch(e){console.error('FAIL rank file',mode,viaFull?'full':'compact',e.message.slice(0,260));failed.push(e)}

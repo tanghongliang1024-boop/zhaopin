@@ -17,9 +17,10 @@ const response=(data:unknown)=>({ok:true,json:async()=>data});
 type Fetch=(url:URL,options:RequestInit)=>Promise<unknown>;
 const rankDigest='sha256-'+'C'.repeat(43)+'=';
 const rankPins='hn-rank-2026.json:'+rankDigest;
-function loader(fetcher:Fetch,metadata=integrity,rankIntegrity=rankPins) {
+function loader(fetcher:Fetch,metadata=integrity,rankIntegrity=rankPins,
+  dataset:Record<string,string>={simulationIndex:metadata,simulationManifest:manifestIntegrity,rankIntegrity}) {
   const requests:{path:string;options:RequestInit}[]=[];
-  const document={baseURI:'https://fixture.invalid/zhaopin/',currentScript:{dataset:{simulationIndex:metadata,simulationManifest:manifestIntegrity,rankIntegrity}}};
+  const document={baseURI:'https://fixture.invalid/zhaopin/',currentScript:{dataset}};
   const window=loadLegacy('admissions-facts.js',{document,location:{hash:'#admissions/data'},fetch:async (url:URL,options:RequestInit)=>{
     expect(url.origin).toBe('https://fixture.invalid');
     expect(url.pathname.startsWith('/zhaopin/')).toBe(true);
@@ -218,9 +219,23 @@ describe('模拟填报轻量目录与完整清单',()=>{
     expect(await f.rank()).toEqual([]);
     expect(f.paths()).toEqual([indexPath]);
   });
+  it('仅真正无摘要的旧入口可读取未绑定的旧版分片',async()=>{
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(full):shard(u),integrity,rankPins,{});
+    expect((await f.plan()).records).toHaveLength(3);
+    expect(f.paths()).not.toContain(indexPath);
+    expect(f.requests.find(r=>r.path.endsWith('hn-rank-2026.json'))?.options.integrity).toBeUndefined();
+  });
+  it.each([{simulationManifest:manifestIntegrity},{simulationIndex:'broken'},{rankIntegrity:''}])(
+    '部分元数据且缺位次摘要时拒绝无校验读取 %j',async metadata=>{
+      const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(full):shard(u),integrity,rankPins,metadata);
+      await expect(f.plan()).rejects.toThrow('位次文件校验');
+      expect(f.paths()).not.toContain('/admissions-db/hn-rank-2026.json');
+    });
   it.each(['','sha256-abc','https://invalid.example/foreign'])('旧入口或无效内嵌摘要 %s 仍读取完整清单',async tag=>{
-    const f=loader(async()=>response(full),tag);
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(full):shard(u),tag);
     await expect(f.rank()).resolves.toEqual([files[0]]);
     expect(f.paths()).toEqual([fullPath]);
+    expect((await f.plan()).records).toHaveLength(3);
+    expect(f.requests.filter(r=>r.path.endsWith('hn-rank-2026.json')).map(r=>r.options.integrity)).toEqual([rankDigest]);
   });
 });
