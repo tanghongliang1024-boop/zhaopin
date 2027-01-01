@@ -9,9 +9,20 @@
   const safeUrl=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}};
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
-  const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
-  const fullIntegrity=document.currentScript?.dataset?.simulationManifest;
-  const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
+  const metadata=document.currentScript?.dataset;
+  const simulationIntegrity=metadata?.simulationIndex;
+  const fullIntegrity=metadata?.simulationManifest;
+  const validDigest=value=>/^sha256-[A-Za-z0-9+/]{43}=$/.test(value||'');
+  const pinned=validDigest(simulationIntegrity);
+  // Only legacy entry pages have no integrity metadata at all. A missing
+  // compact index changes the directory, never the checks on rank files.
+  const legacy=[simulationIntegrity,fullIntegrity,metadata?.rankIntegrity].every(value=>value===undefined);
+  const rankPins=new Map();
+  for(const token of (metadata?.rankIntegrity||'').split(' ')){
+    if(!token)continue;
+    const [name,digest]=token.split(':');
+    rankPins.set(name,!rankPins.has(name)&&/^[\w-]+\.json:sha256-[A-Za-z0-9+/]{43}=$/.test(token)?digest:null);
+  }
   let manifestPromise,indexPromise,manifestReady=false;
   const provincePromises=new Map();
   const base=new URL('./admissions-db/',document.baseURI);
@@ -29,7 +40,7 @@
   function checkedDirectory(m){
     if(!Array.isArray(m?.provinces)||!m.provinces.length)throw new Error('数据目录格式异常');
     // Older entry pages can use the legacy, single-file province format.
-    if(!pinned)return m;
+    if(legacy)return m;
     const text=s=>typeof s==='string'&&s.trim().length>0;
     const seen=new Set();
     const fileOK=f=>text(f?.file)&&text(f.type)&&Object.hasOwn(types,f.type)&&
@@ -54,6 +65,10 @@
     return m;
   }
   function getManifest(){
+    // Both the details and fallback paths share this cache. An unchecked
+    // directory can omit the latest year even when each older file is valid.
+    if(!legacy&&!validDigest(fullIntegrity))
+      return Promise.reject(new Error('完整目录校验信息异常，请刷新页面后重试。'));
     if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base),fullIntegrity).then(checkedDirectory).then(m=>{
       manifestReady=true;
       return m;
@@ -78,8 +93,11 @@
     return Promise.all(files.map(part=>{
       const url=shardUrl(part.file);
       if(!url)throw new Error('省份数据地址无效');
-      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href;
-      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url).then(payload=>{
+      const verifyRank=!legacy&&part.type==='rank';
+      const integrity=verifyRank?rankPins.get(part.file):undefined;
+      if(verifyRank&&!integrity)throw new Error('位次文件校验信息缺失或重复');
+      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href+':'+(integrity||'');
+      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url,integrity).then(payload=>{
         if(!Array.isArray(payload.records))throw new Error('省份数据格式异常');
         return payload.records;
       }).catch(error=>{provincePromises.delete(key);throw error;}));
