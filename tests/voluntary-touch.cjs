@@ -18,7 +18,7 @@ async function run(browser,width,height,pointer,entrance,remove){
   const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
     serviceWorkers:'block',reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[];
+  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],swipes=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{
@@ -79,7 +79,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.ok(ids.every(Boolean)&&new Set(ids).size===ids.length,stage);
     return ids;
   };
-  const first=async stage=>{
+  const first=async (stage,filledGroups)=>{
     const target=btn(row(1),'已填专业1');
     await target.waitFor();
     assert.equal(page.url(),sheetURL);
@@ -90,6 +90,19 @@ async function run(browser,width,height,pointer,entrance,remove){
       return {xy:[x,y],edges:[b.top,b.bottom],viewport:[innerWidth,innerHeight],
         header:document.querySelector('.vs-nav').getBoundingClientRect().bottom,
         sheet:document.querySelector('.vs-sheet').getBoundingClientRect().top,
+        bands:['.vs-bar','.vs-labels','.vs-tip','.vs-warning'].map(sel=>{
+          const item=document.querySelector(sel),r=item.getBoundingClientRect();
+          return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
+        }),
+        capacity:(()=>{
+          const counter=document.querySelector('.vs-capacity'),r=counter.getBoundingClientRect();
+          return {text:counter.textContent,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+        })(),
+        profile:(()=>{
+          const line=document.querySelector('.vs-title p'),rect=line.getBoundingClientRect();
+          const bar=document.querySelector('.gj-bottom-nav')?.getBoundingClientRect();
+          return {text:line.innerText,top:rect.top,bottom:rect.bottom,limit:bar?.height?bar.top:innerHeight};
+        })(),
         tools:[...document.querySelectorAll('.vs-switcher label,.vs-actions button,.vs-heading')].map(item=>{
           const r=item.getBoundingClientRect();
           return [item.innerText,r.top,r.bottom];
@@ -104,6 +117,33 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.deepEqual(hit.viewport,[width,height]);
     assert.deepEqual(hit.points,['hit','hit','hit'],stage+' '+JSON.stringify(hit));
     if(height>=640)assert.ok(Math.abs(hit.header-hit.sheet)<=1,'高屏保留顶部摘要 '+JSON.stringify(hit));
+    for(const band of hit.bands){
+      assert.ok(band.bottom>band.top,'分布和提示行须实际渲染 '+band.sel);
+      assert.ok(band.top>=hit.header-0.5||band.bottom<=hit.header+0.5,
+        stage+' 分布和提示不可被页签截断 '+JSON.stringify({band,header:hit.header}));
+    }
+    assert.match(hit.bands[1].text,/冲.*稳.*保/);
+    assert.match(hit.bands[2].text,/填报提醒.*分档/);
+    assert.match(hit.bands[3].text,/重要提示.*中外合作/);
+    if(width>=640&&height>=320&&filledGroups===1){
+      assert.ok(hit.bands[1].top>=hit.header-0.5,stage+' 横屏应能直接看清冲稳保数字');
+      assert.equal(hit.bands[1].text.replace(/\s+/g,''),'冲1组100%稳0组0%保0组0%');
+    }
+    const summary=hit.profile;
+    assert.match(summary.text,/湖南.*2026.*600.*18876/);
+    assert.ok(summary.top>=hit.header-0.5||summary.bottom<=hit.header+0.5,
+      stage+' 高考信息概况行不可被吸顶栏截断 '+JSON.stringify({summary,header:hit.header,edges:hit.edges}));
+    assert.equal(hit.capacity.text.replace(/\s+/g,''),filledGroups+'/45已填/可填',stage+' 只计非空的专业组');
+    assert.ok(hit.capacity.left>=0&&hit.capacity.right<=width+0.5,'已填计数不能超出屏幕');
+    assert.ok(hit.capacity.top>=hit.header-0.5||hit.capacity.bottom<=hit.header+0.5,
+      stage+' 已填计数不可被吸顶栏截断 '+JSON.stringify({capacity:hit.capacity,header:hit.header}));
+    if(width>=640&&height>=360){
+      assert.ok(hit.capacity.top>=hit.header-0.5&&hit.capacity.bottom<=summary.limit,
+        stage+' 横屏须显示完整计数 '+JSON.stringify({capacity:hit.capacity,header:hit.header}));
+      assert.ok(summary.top>=hit.header-0.5&&summary.bottom<=summary.limit,
+        stage+' 横屏须显示完整概况 '+JSON.stringify({summary,header:hit.header}));
+    }
+    assert.ok(hit.edges[1]<=summary.limit+0.5,'底部操作不应被导航栏遮住');
     assert.equal(hit.tools.length,8);
     for(const [name,top,bottom] of hit.tools){
       assert.ok(top>=hit.header-0.5||bottom<=hit.header+0.5,
@@ -114,6 +154,42 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.equal(await target.getAttribute('aria-expanded'),'true');
     assert.equal(await row(1).locator('.vs-major').count(),6);
     assert.match(await row(1).locator('.vs-major').first().innerText(),/药学.*中外合作办学.*078/s);
+  };
+  const revealSummary=async()=>{
+    const cdp=await ctx.newCDPSession(page);
+    const events=await page.evaluateHandle(()=>{
+      const state={moved:false,lifted:false,settled:false};
+      for(const [field,type] of [['moved','touchmove'],['lifted','touchend'],['settled','scrollend']]){
+        document.addEventListener(type,e=>{state[field]=e.isTrusted},{once:true,passive:true});
+      }
+      return state;
+    });
+    try{
+      const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,
+        touchPoints:y?[{x:Math.floor(width/2),y}]:[]});
+      await touch('touchStart',78);
+      for(let y=82;y<=182;y+=4)await touch('touchMove',y);
+      await touch('touchEnd');
+      await page.waitForFunction(e=>e.moved&&e.lifted&&e.settled,events);
+      const result=await sheet.evaluate((sheet,e)=>{
+        const header=document.querySelector('.vs-nav').getBoundingClientRect().bottom;
+        const footer=document.querySelector('.gj-bottom-nav').getBoundingClientRect().top;
+        const items=['.vs-title p','.vs-capacity'].map(sel=>{
+          const item=sheet.querySelector(sel),r=item.getBoundingClientRect();
+          return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
+        });
+        return {header,footer,items,events:e};
+      },events);
+      swipes.push(result);
+      await shot('profile-revealed');
+      for(const item of result.items){
+        assert.ok(item.top>=result.header-0.5&&item.bottom<=result.footer+0.5,
+          '下滑须能读完整高考信息和计数 '+JSON.stringify(result));
+      }
+      assert.match(result.items[0].text,/湖南.*600.*18876/);
+      assert.equal(result.items[1].text.replace(/\s+/g,''),'1/45已填/可填');
+      assert.equal(page.url(),sheetURL);
+    }finally{await events.dispose();await cdp.detach()}
   };
   const confirm=async (control,label,title,content,stage)=>{
     const initial=await raw();
@@ -153,10 +229,14 @@ async function run(browser,width,height,pointer,entrance,remove){
     const [original]=await stored('首次保存',one);
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
-    await first('open');
+    await first('open',1);
     await reload('history');
-    await first('reload');
+    await first('reload',1);
     assert.deepEqual(await stored('刷新',one),[original]);
+    if(touch&&width>height&&height<360){
+      await revealSummary();
+      assert.deepEqual(await stored('下滑查看概况',one),[original]);
+    }
     if(remove){
       assert.equal(pointer,'touch');
       await press(btn(row(1),'添加专业').first(),'添加专业');
@@ -174,7 +254,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await btn(row(2),'已填专业1').waitFor();
       const both=[...one,['107',data]];
       assert.deepEqual(await stored('仅删法学',both),[original,ids[2]]);
-      await reload('history');await first('after-major');
+      await reload('history');await first('after-major',2);
       assert.deepEqual(await stored('删专业刷新',both),[original,ids[2]]);
       await press(btn(row(2),'已填专业1'),'复查 107 剩余专业');
       assert.match(await row(2).locator('.vs-major').first().innerText(),/大数据管理与应用/);
@@ -182,7 +262,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await confirm(row(2),'删除志愿2','删除志愿',/删除志愿2的武汉大学.*107组.*已选的 1 个专业/,'group');
       await btn(row(2),'添加').waitFor();
       assert.deepEqual(await stored('删除 107',one),[original]);
-      await reload('current');await first('after-group');
+      await reload('current');await first('after-group',1);
       assert.deepEqual(await stored('删组刷新',one),[original]);
       await btn(row(2),'添加').waitFor();
       await confirm(row(1),'删除专业1','删除专业',/删除志愿1的药学.*中外合作办学/,'last');
@@ -204,7 +284,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     await ctx.close();
     await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
+      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,swipes,states,actions,screens,responses,errors},null,2));
   }
   // Closing the context can surface a late request, a page error or an unread response.
   // Preserve the raw record first. Only a fully closed, clean visit may report success.
@@ -230,11 +310,20 @@ async function run(browser,width,height,pointer,entrance,remove){
 
 async function suite(browser){
   if(out)fs.mkdirSync(out,{recursive:true});
+  const failures=[];
   for(const args of [
     [320,568,'touch','nav',true],[320,640,'touch','receipt',true],[375,812,'touch','nav',true],
     [320,568,'mouse','nav'],[320,568,'touch','receipt'],[320,500,'touch','nav'],
-    [320,622,'touch','nav'],[360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav']
-  ])await run(browser,...args);
+    [320,622,'touch','nav'],[360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav'],
+    [640,360,'touch','receipt'],[640,320,'touch','nav'],[640,350,'touch','receipt'],[568,320,'touch','receipt'],
+    [667,375,'touch','nav'],[740,360,'touch','nav'],[720,340,'touch','receipt'],
+    [640,332,'touch','receipt'],[568,330,'touch','nav'],[740,328,'touch','nav'],
+    [761,360,'touch','nav'],[844,390,'touch','receipt']
+  ]){
+    try{await run(browser,...args)}
+    catch(error){console.error('FAIL',error.message);failures.push(error)}
+  }
+  if(failures.length)throw new AggregateError(failures,'志愿表触摸或概况显示回归失败');
 }
 module.exports=suite;
 if(require.main===module)(async()=>{
