@@ -33,6 +33,21 @@ export async function buildEntryPreviews(dist,check) {
   })+'\n';
   const integrity='sha256-'+createHash('sha256').update(index).digest('base64');
   const fullIntegrity='sha256-'+createHash('sha256').update(manifestText).digest('base64');
+  // Bind the shared rank shards once for both directories. No additional
+  // network request and no changes to the original admissions database.
+  const rankPins=[];
+  const seenRanks=new Set();
+  for(const entry of provinces)for(const {type,file,year,records} of entry.files){
+    if(type!=='rank')continue;
+    if(!/^[\w-]+\.json$/.test(file)||seenRanks.has(file))throw Error('Invalid rank filename '+file);
+    seenRanks.add(file);
+    const bytes=await readFile(path.join(dist,'admissions-db',file));
+    const rows=JSON.parse(bytes).records;
+    if(!Array.isArray(rows)||rows.length!==records||
+       rows.some(r=>r.type!=='rank'||r.year!==year||r.province!==entry.province))
+      throw Error('Rank file does not match directory '+file);
+    rankPins.push(file+':sha256-'+createHash('sha256').update(bytes).digest('base64'));
+  }
   const loaderVersion=createHash('sha256').update(await read('admissions-facts.js')).digest('hex').slice(0,12);
   const examples=(planSchoolExamples||planSchoolNames||[]).slice(0,6);
   const manifest={updatedAt,totals,coverageNote,planByYear,planSchoolExamples:examples,
@@ -48,9 +63,9 @@ export async function buildEntryPreviews(dist,check) {
   const html=await read('index.html');
   let next=html.replace(/admissions-preview\.js\?v=[\w-]+/,'admissions-preview.js?v='+version);
   if(!next.includes('admissions-preview.js?v='+version+'"'))throw Error('Missing preview asset');
-  const loader=/<script src="\.\/admissions-facts\.js\?v=[\w-]+"(?: data-simulation-index="[^"]*")?(?: data-simulation-manifest="[^"]*")?><\/script>/g;
+  const loader=/<script src="\.\/admissions-facts\.js\?v=[\w-]+"(?: data-simulation-index="[^"]*")?(?: data-simulation-manifest="[^"]*")?(?: data-rank-integrity="[^"]*")?><\/script>/g;
   if(html.match(loader)?.length!==1)throw Error('Missing or duplicate admissions loader');
-  next=next.replace(loader,'<script src="./admissions-facts.js?v=439-'+loaderVersion+'" data-simulation-index="'+integrity+'" data-simulation-manifest="'+fullIntegrity+'"></script>');
+  next=next.replace(loader,'<script src="./admissions-facts.js?v=439-'+loaderVersion+'" data-simulation-index="'+integrity+'" data-simulation-manifest="'+fullIntegrity+'" data-rank-integrity="'+rankPins.join(' ')+'"></script>');
   for(const [key,count] of Object.entries(counts)){
     const anchor='<strong data-entry-count="'+key+'">';
     if(next.split(anchor).length!==2)throw Error('Missing or duplicate entry count '+key);

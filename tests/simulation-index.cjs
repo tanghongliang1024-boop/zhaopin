@@ -64,7 +64,15 @@ async function switchDetail(browser,mode,width){
 
 // The year inferred from the directory must never change because an invalid
 // copy made the newest file disappear. Never read an older year in that case.
-async function corruptFallback(browser,mode){
+async function corruptFallback(browser,mode,entryMode,detailFirst=false){
+  let entry;
+  if(entryMode){
+    const html=read('index.html').toString();
+    entry=html.replace(/ data-simulation-manifest="[^"]*"/,entryMode==='missing'?'':' data-simulation-manifest="broken"');
+    assert.notEqual(entry,html);
+    assert.match(entry,/data-simulation-index="sha256-[^"]+"/);
+    assert.match(entry,/data-rank-integrity="[^"]+"/);
+  }
   const ctx=await browser.newContext({viewport:{width:375,height:812},serviceWorkers:'block'});
   const page=await ctx.newPage(),errors=[],catalogs=[],rankFiles=[];
   page.setDefaultTimeout(8000);
@@ -83,10 +91,103 @@ async function corruptFallback(browser,mode){
     const req=route.request(),url=req.url();
     if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
     const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
+    if(file==='index.html'&&entry)return route.fulfill({body:entry,contentType:'text/html'});
     if(file.includes('-rank-'))rankFiles.push(file);
     if(file===compact||file===full)catalogs.push(file);
-    if(!recovered&&file===compact)return route.fulfill({status:503,body:''});
+    if(!recovered&&!detailFirst&&file===compact)return route.fulfill({status:503,body:''});
     if(!recovered&&file===full)return route.fulfill({json:manifest});
+    return route.fulfill({path:path.join('dist',file)});
+  });
+  try{
+    await page.clock.setFixedTime(new Date('2027-01-01T03:00:00Z'));
+    if(detailFirst){
+      await page.goto(base+'#admissions/data?province=湖南&type=rank&year=2026');
+      await page.locator('[data-facts-view] [data-facts-form],[data-facts-view] [role=alert]').first().waitFor();
+    }else await page.goto(base+'#admissions/profile');
+    const original=await page.evaluateHandle(()=>document);
+    if(detailFirst){
+      await page.locator('.ad-nav a[href="#admissions/profile"]').click();
+    }
+    const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
+    await dialog.locator('[name=province]').selectOption('湖南');
+    for(const name of profile.subjects)await dialog.getByRole('checkbox',{name,exact:true}).check();
+    const score=dialog.getByRole('spinbutton',{name:'预估分数'}),rank=dialog.getByRole('spinbutton',{name:'对应位次'});
+    const hint=dialog.locator('.exam-range');
+    await score.fill('600');
+    await hint.filter({hasText:/查询失败|同分位次|未收录对应分数/}).waitFor();
+    if(detailFirst){
+      assert.equal(await rank.inputValue(),'18876');
+      assert.match(await hint.innerText(),/2026 年.*18876/);
+      assert.deepEqual(catalogs,[compact]);
+    }else{
+      assert.equal(await rank.inputValue(),'');
+      assert.match(await hint.innerText(),/查询失败/);
+      assert.deepEqual(catalogs,entry?[compact]:[compact,full]);
+      assert.deepEqual(rankFiles,[]);
+    }
+    recovered=true;
+    await score.fill('601');
+    await hint.filter({hasText:/2026 年.*18383/}).waitFor();
+    assert.equal(await rank.inputValue(),'18383');
+    await score.fill('600');
+    await hint.filter({hasText:/2026 年.*18876/}).waitFor();
+    assert.equal(await rank.inputValue(),'18876');
+    assert.deepEqual(catalogs,detailFirst?[compact]:entry?[compact,compact]:[compact,full,compact]);
+    assert.equal(await original.evaluate(d=>d===document),true);
+    assert.deepEqual(rankFiles,['admissions-db/province-43-rank-2026-01.json']);
+    assert.deepEqual(errors,[]);
+    console.log('PASS rejected corrupt fallback and recovered',mode,entryMode||'pinned',detailFirst?'detail first':'score first');
+  }finally{await ctx.close()}
+}
+
+// Keep both catalogues genuine. A faulty 200 can have the right shape,
+// record count, year and score while still carrying the wrong rank.
+async function corruptRank(browser,mode,fallback,indexOverride){
+  let entry;
+  if(indexOverride){
+    const html=read('index.html').toString();
+    entry=html.replace(/ data-simulation-index="[^"]*"/,indexOverride==='missing'?'':' data-simulation-index="sha256-invalid"');
+    assert.notEqual(entry,html);
+    assert.match(entry,/data-rank-integrity="[^"]+"/);
+    assert.match(entry,/data-simulation-manifest="sha256-[^"]+"/);
+  }
+  const ctx=await browser.newContext({viewport:{width:fallback?1280:375,height:812},serviceWorkers:'block'});
+  const page=await ctx.newPage(),errors=[],catalogs=[],rankFiles=[];
+  page.setDefaultTimeout(8000);
+  const rankFile='admissions-db/province-43-rank-2026-01.json';
+  const source=JSON.parse(read(rankFile)),rows=source.records;
+  const selected=rows.filter(r=>r.category==='物理类'&&r.score===600);
+  assert.equal(selected.length,1);
+  assert.equal(selected[0].cumulative,18876);
+  let damaged;
+  switch(mode){
+    case 'wrongYear': damaged=read('admissions-db/province-43-rank-2025-01.json');break;
+    case 'empty': damaged=JSON.stringify({records:[]});break;
+    case 'missing': damaged=JSON.stringify({records:rows.filter(r=>r!==selected[0])});break;
+    case 'sameSize': {
+      const data=read(rankFile).toString(),marker=JSON.stringify(selected[0]);
+      assert.equal(data.split(marker).length,2);
+      damaged=data.replace(marker,JSON.stringify({...selected[0],cumulative:18875}));
+      assert.equal(Buffer.byteLength(damaged),Buffer.byteLength(data));
+      assert.notEqual(damaged,data);
+      break;
+    }
+    case 'invalid': damaged='not json';break;
+    case '503': damaged='';break;
+    default: throw new Error('unknown mode');
+  }
+  let healthy=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+    const req=route.request(),url=req.url();
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
+    if(file===compact||file===full)catalogs.push(file);
+    if(file==='index.html'&&entry)return route.fulfill({body:entry,contentType:'text/html'});
+    if(fallback&&file===compact)return route.fulfill({status:503,body:''});
+    if(file.includes('-rank-'))rankFiles.push(file);
+    if(file===rankFile&&!healthy)return route.fulfill({status:mode==='503'?503:200,
+      body:damaged,contentType:'application/json'});
     return route.fulfill({path:path.join('dist',file)});
   });
   try{
@@ -97,23 +198,32 @@ async function corruptFallback(browser,mode){
     for(const name of profile.subjects)await dialog.getByRole('checkbox',{name,exact:true}).check();
     const score=dialog.getByRole('spinbutton',{name:'预估分数'}),rank=dialog.getByRole('spinbutton',{name:'对应位次'});
     const hint=dialog.locator('.exam-range');
+    const initial=await page.evaluateHandle(()=>document);
     await score.fill('600');
     await hint.filter({hasText:/查询失败|同分位次|未收录对应分数/}).waitFor();
+    assert.equal(await rank.inputValue(),'','不得回填错误位次');
     assert.match(await hint.innerText(),/查询失败/);
+    assert.deepEqual(rankFiles,[rankFile]);
+    healthy=true;
+    for(const [value,expected] of [['601','18383'],['600','18876'],['606','16047']]){
+      await score.fill(value);
+      await hint.filter({hasText:new RegExp('2026 年.*'+expected)}).waitFor();
+      assert.equal(await rank.inputValue(),expected);
+    }
+    // An intact file only groups values below 100. This is not a failed
+    // lookup and must not trigger retries or invent a rank for 99 points.
+    await score.fill('99');
+    await hint.filter({hasText:/2026 年.*未收录对应分数/}).waitFor();
     assert.equal(await rank.inputValue(),'');
-    assert.deepEqual(catalogs,[compact,full]);
-    assert.deepEqual(rankFiles,[]);
-    recovered=true;
-    await score.fill('601');
-    await hint.filter({hasText:/2026 年.*18383/}).waitFor();
-    assert.equal(await rank.inputValue(),'18383');
     await score.fill('600');
     await hint.filter({hasText:/2026 年.*18876/}).waitFor();
     assert.equal(await rank.inputValue(),'18876');
-    assert.deepEqual(catalogs,[compact,full,compact]);
-    assert.deepEqual(rankFiles,['admissions-db/province-43-rank-2026-01.json']);
+    assert.deepEqual(catalogs,indexOverride?[full]:fallback?[compact,full]:[compact]);
+    assert.deepEqual(rankFiles,[rankFile,rankFile]);
+    assert.equal(await initial.evaluate(doc=>doc===document),true,'恢复不应重载原页面');
+    await initial.dispose();
     assert.deepEqual(errors,[]);
-    console.log('PASS rejected corrupt fallback and recovered',mode);
+    console.log('PASS rank file recovery',mode,indexOverride||(fallback?'full':'compact'));
   }finally{await ctx.close()}
 }
 
@@ -203,6 +313,18 @@ async function check(browser,mode,width){
   if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
   const failed=[];
   try{
+    if(!site)for(const override of ['missing','invalid']){
+      try{await corruptRank(browser,'sameSize',override==='invalid',override)}
+      catch(e){console.error('FAIL rank metadata',override,e.message.slice(0,260));failed.push(e)}
+    }
+    if(!site)for(const viaFull of [false,true])for(const mode of ['503','invalid','wrongYear','empty','missing','sameSize']){
+      try{await corruptRank(browser,mode,viaFull)}
+      catch(e){console.error('FAIL rank file',mode,viaFull?'full':'compact',e.message.slice(0,260));failed.push(e)}
+    }
+    if(!site)for(const entry of ['missing','broken'])for(const first of [false,true]){
+      try{await corruptFallback(browser,'older',entry,first)}
+      catch(e){console.error('FAIL full integrity',entry,first,e.message.slice(0,600));failed.push(e)}
+    }
     if(!site)for(const mode of ['type','duplicate','older'])try{await corruptFallback(browser,mode)}
     catch(e){console.error('FAIL recovery',mode,e.message.slice(0,600));failed.push(e)}
     if(!site)for(const args of [['profile',375],['plans',1280]])try{await switchDetail(browser,...args)}
