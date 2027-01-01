@@ -70,6 +70,7 @@
 .vs-warning{margin-top:10px;padding:8px 14px;color:#ac4d14;border:1px dashed #ffa46c;border-radius:5px;font-size:13px}
 .vs-feedback:not(:empty){width:fit-content;margin:0 0 7px;padding:3px 12px;border-radius:6px;background:#eaf8f0;color:#176342}
 .vs-content{margin-top:8px}
+.vs-sheet.vs-aligning{overflow-anchor:none}
 .vs-row{border-bottom:1px solid var(--vs-line);padding:18px 0}
 .vs-row-head{display:grid;align-items:start;grid-template-columns:64px minmax(0,1fr) auto;gap:14px}
 .vs-index{display:inline-flex;align-items:center;justify-content:center;min-width:61px;color:#e55b02;font-size:14px;background:#fff1e6;border-radius:4px;line-height:26px;padding:0 5px;font-weight:600}
@@ -320,4 +321,16 @@ body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
   .vs-warning{margin-top:4px}
   .vs-content{margin-top:4px}
   .vs-main .vs-row:first-child{padding-top:8px}
+}
+
+/* On short screens the group preference can share the facts row. Give
+   long requirements their own line and keep the detailed history intact. */
+@media(min-width:560px) and (max-height:500px) and (orientation:landscape){
+  .vs-sheet .vs-school:has(> .vs-facts + .vs-adjust){
+    display:flex;align-items:baseline;flex-wrap:wrap;column-gap:14px;
+  }
+  .vs-sheet .vs-school:has(> .vs-facts + .vs-adjust) > :is(h3,.vs-meta){flex-basis:100%}
+  .vs-sheet .vs-school:has(> .vs-facts + .vs-adjust) > .vs-facts{column-gap:12px}
+  .vs-sheet .vs-school > .vs-facts:has(+ .vs-adjust) span{min-width:0}
+  .vs-sheet .vs-school > .vs-facts + .vs-adjust{font-size:13px;margin:0}
 }

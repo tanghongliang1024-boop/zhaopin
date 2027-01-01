@@ -213,8 +213,12 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
 // Change the embedded viewport and the reading position in a single task.
 // The browser delivers resize before the pending scroll event. Never wait for
 // a desired button coordinate or dispatch synthetic visibility events.
-async function pendingScroll(browser,width,height,scale){
+async function pendingScroll(browser,width,height,scale,heading=''){
  const base='http://counts.test/',book=fixture(10);
+ if(heading){
+  const entries=book.plans.a.entries;
+  book.plans.a.entries={e0:{...entries.e2,id:'e0',order:0,sheetPosition:1,adjustment:''}};
+ }
  const ctx=await browser.newContext({viewport:{width:920,height:920},deviceScaleFactor:scale,
   hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',
   storageState:{cookies:[],origins:[{origin:new URL(base).origin,localStorage:[
@@ -241,6 +245,50 @@ async function pendingScroll(browser,width,height,scale){
   assert.ok(frame);
   const first=frame.locator('.vs-main .vs-row[data-index="1"] .vs-expand');
   await first.waitFor();
+  if(heading){
+   const title=frame.locator('.vs-heading');
+   await title.waitFor();
+   assert.match(await first.innerText(),/已填专业1/);
+   const trace=await title.evaluateHandle(async (el,order)=>{
+    const steps=[];
+    const mark=(type,trusted=null)=>{
+     const r=el.getBoundingClientRect();
+     steps.push([type,trusted,innerWidth,innerHeight,scrollY,r.top,r.bottom,
+      document.querySelector('.vs-nav').getBoundingClientRect().bottom]);
+    };
+    const w=innerWidth,h=innerHeight;
+    const done=new Promise(resolve=>window.addEventListener('scrollend',e=>resolve(e.isTrusted),{once:true}));
+    window.addEventListener('resize',e=>mark(e.type,e.isTrusted),{once:true});
+    window.addEventListener('scroll',e=>mark(e.type,e.isTrusted),{once:true});
+    scrollBy({top:el.getBoundingClientRect().top-55,behavior:'instant'});
+    mark('reading');
+    if(order==='settled')mark('scrollend',await done);
+    frameElement.width=String(h);
+    frameElement.height=String(w);
+    mark('resized');
+    return steps;
+   },heading);
+   await frame.waitForFunction(items=>items.some(i=>i[0]==='resize')&&items.some(i=>i[0]==='scroll'),trace);
+   const steps=await trace.jsonValue();
+   await trace.dispose();
+   const initial=[['reading',null,width,height]],end=[['resized',null,height,width],['resize',true,height,width]];
+   const order=heading==='pending'?[...initial,...end,['scroll',true,height,width]]:
+    [...initial,['scroll',true,width,height],['scrollend',true,width,height],...end];
+   assert.deepEqual(steps.map(s=>s.slice(0,4)),order);
+   const prior=steps.find(s=>s[0]==='resized');
+   const final=await title.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return [scrollY,r.top,r.bottom,document.querySelector('.vs-nav').getBoundingClientRect().bottom];
+   });
+   console.log('HEADING',width,height,scale,heading,JSON.stringify({steps,final}));
+   assert.ok(Math.abs(steps[0][5]-55)<=1&&steps[0][5]>=steps[0][7]&&prior[5]>=prior[7],
+    'reader is looking at the heading both before and just after reflow');
+   assert.ok(final[1]>=final[3]&&final[2]<=width&&Math.abs(final[0]-prior[4])<=1,
+    'rotation must not scroll the visible title behind the tabs');
+   assert.deepEqual(await frame.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),book);
+   assert.deepEqual(errors,[]);
+   return;
+  }
   const later=frame.locator('.vs-main .vs-row[data-index="10"]');
   await later.waitFor();
   const trace=await later.evaluateHandle(row=>{
@@ -276,7 +324,8 @@ async function pendingScroll(browser,width,height,scale){
 
 async function sameFrame(browser){
  const failures=[];
- for(const target of [[360,640,2],[390,844,1],[320,301,1]]){
+ for(const target of [[360,640,2],[390,844,1],[320,301,1],
+  [360,640,1,'pending'],[360,640,2,'pending'],[360,640,1,'settled'],[360,640,2,'settled']]){
   try{await pendingScroll(browser,...target)}
   catch(e){console.error('FAIL pending scroll',...target,e.message);failures.push(target)}
  }

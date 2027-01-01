@@ -37,8 +37,11 @@ async function rotateTo(page,width,height){
   }finally{await turn.dispose()}
 }
 
-async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1){
-  const key=[width,height,pointer,entrance].join('-')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor);
+async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1,adjustment='',targetHeight=0){
+  assert.ok(!targetHeight||(!rotate&&targetHeight>0&&targetHeight!==height));
+  const originalHeight=height,resize=rotate||targetHeight>0;
+  const key=[width,height,pointer,entrance].join('-')+(rotate?'-rotate':targetHeight?'-height'+targetHeight:'')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor)+
+    (adjustment==='服从'?'-accept':adjustment==='不服从'?'-decline':'');
   const touch=pointer==='touch',turns=[];
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor,
     serviceWorkers:'block',reducedMotion:'reduce'});
@@ -97,7 +100,9 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     const book=JSON.parse(await raw());
     const list=Object.values(book.plans[book.activeId].entries).filter(Boolean).sort((a,b)=>a.order-b.order);
     const selected=list.map(e=>[e.groupCode,e.planMajor]);
-    states.push({stage,selected});
+    const savedAdjustment=list.find(e=>e.groupCode==='213')?.adjustment||'';
+    states.push({stage,selected,savedAdjustment});
+    if(expected.some(([group])=>group==='213'))assert.equal(savedAdjustment,adjustment,stage+' 保存的专业服从');
     assert.deepEqual(selected,expected,stage);
     const ids=list.map(e=>e.id);
     assert.ok(ids.every(Boolean)&&new Set(ids).size===ids.length,stage);
@@ -118,6 +123,15 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
           const item=document.querySelector(sel),r=item.getBoundingClientRect();
           return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
         }),
+        school:(()=>{
+          const box=e.closest('.vs-row-head').querySelector('.vs-school');
+          return [...box.querySelectorAll('.vs-facts span,.vs-adjust')].map(item=>{
+            const {left,right,top,bottom}=item.getBoundingClientRect();
+            const front=document.elementFromPoint((left+right)/2,(top+bottom)/2);
+            return {choice:item.matches('.vs-adjust'),text:item.textContent,left,right,top,bottom,
+              hit:!!front&&item.contains(front)};
+          });
+        })(),
         capacity:(()=>{
           const counter=document.querySelector('.vs-capacity'),r=counter.getBoundingClientRect();
           return {text:counter.textContent,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
@@ -147,13 +161,28 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
         stage+' 分布和提示不可被页签截断 '+JSON.stringify({band,header:hit.header}));
     }
     assert.match(hit.bands[1].text,/冲.*稳.*保/);
-    assert.match(hit.bands[2].text,/填报提醒.*分档/);
+    assert.match(hit.bands[2].text,/填报提醒.*主表.*专业组.*分档.*演练.*专业限制.*调剂意愿/);
+    assert.match(hit.bands[2].text,/考试院/);
+    assert.match(hit.bands[2].text,/正式填报/);
     assert.match(hit.bands[3].text,/重要提示.*中外合作/);
-    if(width>=640&&height>=320&&filledGroups===1){
+    if(width>=560&&height>=320&&filledGroups===1){
       assert.ok(hit.bands[1].top>=hit.header-0.5,stage+' 横屏应能直接看清冲稳保数字');
       assert.equal(hit.bands[1].text.replace(/\s+/g,''),'冲1组100%稳0组0%保0组0%');
     }
     const summary=hit.profile;
+    const choices=hit.school.filter(c=>c.choice);
+    assert.deepEqual(choices.map(c=>c.text),adjustment?['专业服从：'+adjustment]:[],stage);
+    if(adjustment){
+      const facts=hit.school.filter(c=>!c.choice),choice=choices[0];
+      assert.equal(facts.length,3);
+      for(const item of hit.school){
+        assert.ok(item.left>=0&&item.right<=width+0.5&&item.right>item.left&&item.hit&&
+          item.top>=hit.header-0.5&&item.bottom<=summary.limit+0.5&&item.bottom>item.top,
+          stage+' 院校信息和专业服从须完整可见 '+JSON.stringify(item));
+      }
+      for(const fact of facts)assert.ok(fact.right<=choice.left||choice.right<=fact.left||
+        fact.bottom<=choice.top||choice.bottom<=fact.top,'专业服从不能遮挡招生人数、代码或选科');
+    }
     assert.match(summary.text,/湖南.*2026.*600.*18876/);
     assert.ok(summary.top>=hit.header-0.5||summary.bottom<=hit.header+0.5,
       stage+' 高考信息概况行不可被吸顶栏截断 '+JSON.stringify({summary,header:hit.header,edges:hit.edges}));
@@ -217,7 +246,8 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     }finally{await events.dispose();await cdp.detach()}
   };
   const turn=async()=>{
-    [width,height]=[height,width];
+    if(targetHeight)height=turns.length?originalHeight:targetHeight;
+    else [width,height]=[height,width];
     const event=await rotateTo(page,width,height);
     assert.deepEqual(event,[width,height,deviceScaleFactor,true]);
     turns.push(event);
@@ -252,6 +282,12 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     await press(page.locator('.rec-expand[data-group="213"]'),'可填专业 213');
     const before=await raw();
     await add('药学');
+    const adjust=picker.getByRole('combobox',{name:'专业服从',exact:true});
+    assert.equal(await adjust.inputValue(),'');
+    if(adjustment){
+      await adjust.selectOption({label:adjustment});
+      assert.equal(await adjust.inputValue(),adjustment);
+    }
     assert.equal(await raw(),before,'仅加入不入库');
     await save();
     const saved=page.locator('.rec-saved');
@@ -260,7 +296,7 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     const [original]=await stored('首次保存',one);
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
-    if(rotate){
+    if(resize){
       const initial=btn(row(1),'已填专业1');
       await initial.waitFor();
       assert.equal(page.url(),sheetURL);
@@ -268,15 +304,19 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
       assert.ok(await initial.evaluate(n=>{
         const r=n.getBoundingClientRect();
         return r.bottom<innerHeight&&n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
-      }),'旋转前先确认已进入竖屏志愿表');
-      await shot('portrait');
+      }),'改变视口前确认志愿表已打开且首项可点');
+      await shot(rotate?'portrait':'before-height-change');
       await turn();
     }
     await first('open',1);
     await reload('history');
     await first('reload',1);
     assert.deepEqual(await stored('刷新',one),[original]);
-    if(rotate){
+    if(touch&&width>height&&height<360){
+      await revealSummary();
+      assert.deepEqual(await stored('下滑查看概况',one),[original]);
+    }
+    if(resize){
       // A second rotation must not interrupt a user who scrolled down to other choices.
       const scrolled=await page.evaluateHandle(()=>{
         const state={wheel:false,end:false,start:scrollY};
@@ -295,10 +335,6 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
       assert.equal(page.url(),sheetURL);
       assert.deepEqual(await stored('原页旋转',one),[original]);
       await shot('rotated-while-reading');
-    }
-    if(touch&&width>height&&height<360){
-      await revealSummary();
-      assert.deepEqual(await stored('下滑查看概况',one),[original]);
     }
     if(remove){
       assert.equal(pointer,'touch');
@@ -347,12 +383,12 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     await ctx.close();
     await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,deviceScaleFactor,turns,hits,swipes,states,actions,screens,responses,errors},null,2));
+      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,swipes,states,actions,screens,responses,errors},null,2));
   }
   // Closing the context can surface a late request, a page error or an unread response.
   // Preserve the raw record first. Only a fully closed, clean visit may report success.
   assert.deepEqual(errors,[]);
-  assert.equal(turns.length,rotate?2:0);
+  assert.equal(turns.length,resize?2:0);
   const loads=remove?5:2;
   assert.equal(audit.visit,loads);
   assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
@@ -386,7 +422,23 @@ async function suite(browser){
     [896,320,'touch','nav'],[920,325,'touch','receipt'],[1024,320,'touch','nav'],
     [812,350,'touch','nav'],
     [360,640,'touch','nav',false,true],[390,844,'touch','receipt',false,true],
-    [360,640,'touch','nav',false,true,2],[390,844,'touch','receipt',false,true,2]
+    [360,640,'touch','nav',false,true,2],[390,844,'touch','receipt',false,true,2],
+    [320,568,'touch','receipt',false,true,2],[320,568,'mouse','nav',false,true,1],
+    [320,568,'touch','nav',false,true,1,'不服从'],
+    [640,360,'touch','receipt',false,false,1,'不服从'],[640,360,'touch','nav',false,false,1,'服从'],
+    [360,640,'touch','nav',false,true,2,'不服从'],[360,640,'touch','receipt',false,true,1,'服从'],
+    [640,320,'touch','nav',false,false,1,'不服从'],[640,320,'touch','receipt',false,false,1,'服从'],
+    [760,320,'touch','nav',false,false,1,'不服从'],[761,320,'touch','receipt',false,false,1,'不服从'],
+    [812,360,'touch','nav',false,false,1,'服从'],
+    [640,360,'touch','receipt',false,false,1,'服从',320],
+    [640,360,'touch','nav',false,false,2,'不服从',320],
+    [640,360,'mouse','nav',false,false,1,'',320],
+    [640,320,'touch','nav',false,false,1,'服从',360],
+    [760,360,'touch','receipt',false,false,1,'不服从',320],
+    [761,360,'touch','nav',false,false,1,'不服从',320],
+    [812,390,'touch','receipt',false,false,2,'服从',320],
+    [560,320,'touch','nav',false,false,1,'服从'],[567,320,'touch','receipt',false,false,1,'不服从'],
+    [568,320,'touch','nav',false,false,1,'不服从'],[569,320,'touch','receipt',false,false,1,'不服从']
   ])await run(browser,...args);
 }
 module.exports=suite;

@@ -25,6 +25,8 @@ async function resizeControl(browser){
       assert.deepEqual(size,{width:640,height:360});
       await realSet({width:640,height:400});
       await page.waitForFunction(()=>window.seenTurns.some(([ok,w,h])=>ok&&w===640&&h===400));
+      await realSet({width:600,height:360});
+      await page.waitForFunction(()=>window.seenTurns.some(([ok,w,h])=>ok&&w===600&&h===360));
       await realSet(size);
       await page.waitForFunction(()=>window.seenTurns.some(([ok,w,h])=>ok&&w===640&&h===360));
       await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
@@ -34,7 +36,7 @@ async function resizeControl(browser){
     await assert.rejects(rotateTo(page,640,360),error=>delivered&&error.name==='TimeoutError',
       'a frame, another size and a synthetic resize must not qualify');
     const events=await page.evaluate(()=>window.seenTurns);
-    for(const [trusted,w,h] of [[true,640,400],[true,640,360],[false,640,360]]){
+    for(const [trusted,w,h] of [[true,640,400],[true,600,360],[true,640,360],[false,640,360]]){
       assert.ok(events.some(([ok,x,y])=>ok===trusted&&x===w&&y===h),JSON.stringify(events));
     }
     console.log('Rejected wrong viewport and synthetic resize without a genuine target event');

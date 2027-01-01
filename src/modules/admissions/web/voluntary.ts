@@ -268,7 +268,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     !o.ready?'当前条件可整理意向。模拟推荐限湘鄂赣新高考普通类本科批。':
     !primary.length?'在模拟填报中选择专业，保存后即可在这里核对。':
     !catalog?'暂时无法匹配招生资料，原志愿已保留。请核对高考信息或重试。':
-    '按主表专业组统计，分档仅供演练。请核对专业限制和调剂意愿，正式填报请前往考试院。'));
+    '主表按专业组分档，仅供演练。请核对专业限制和调剂意愿，到考试院正式填报。'));
   summary.append(tip);
   if([...details.values()].some(d=>d?.item.kind==='中外合作办学')){
     const note=el('div','vs-warning');note.append(el('b','','重要提示　'),doc.createTextNode('含中外合作办学专业，请核对学费、授课语言和培养地点。'));summary.append(note);
@@ -546,32 +546,38 @@ export function mount(host:HTMLElement,o:SheetOptions){
       if(first){
         // A rotation can hide the first count. Once the user interacts,
         // keep their reading position instead of returning to the first row.
-        let width=view.innerWidth,aligned=view.scrollY;
+        // Don't let native scroll anchoring move the sheet while we are
+        // still aligning the first count on rotation. Restore it on input.
+        host.classList.add('vs-aligning');
+        const alignment=new AbortController();
         const stop=()=>{
-          view.removeEventListener('resize',resize);
-          view.removeEventListener('scroll',moved);
+          host.classList.remove('vs-aligning');
+          alignment.abort();
         };
+        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY;
+        const sameViewport=()=>width===view.innerWidth&&height===view.innerHeight;
         const moved=()=>{
           // Scrollbars and assistive navigation may move the page without
           // sending a pointer or keyboard event to the document.
-          if(view.innerWidth===width&&view.scrollY!==aligned)stop();
+          if(sameViewport()&&view.scrollY!==aligned)stop();
         };
         const resize=()=>{
-          if(width===view.innerWidth||!first.isConnected)return;
-          // Resize may arrive before a queued scroll. Do not drag the reader
-          // away from the header or back to a group already above the tabs.
-          if(view.scrollY!==aligned&&(view.scrollY===0||
-            first.getBoundingClientRect().bottom<=tabs.getBoundingClientRect().bottom)){
+          if(sameViewport()||!first.isConnected)return;
+          // The viewport may resize before a pending scroll event. Once
+          // the reader has moved, leave their position to the browser.
+          if(view.scrollY!==aligned){
             stop();return;
           }
-          width=view.innerWidth;
+          width=view.innerWidth; height=view.innerHeight;
           position();
           aligned=view.scrollY;
         };
-        view.addEventListener('scroll',moved,{passive:true,signal:lifetime.signal});
-        view.addEventListener('resize',resize,{signal:lifetime.signal});
+        const signal=alignment.signal;
+        lifetime.signal.addEventListener('abort',stop,{once:true,signal});
+        view.addEventListener('scroll',moved,{passive:true,signal});
+        view.addEventListener('resize',resize,{signal});
         for(const event of ['pointerdown','touchstart','wheel','keydown']){
-          doc.addEventListener(event,stop,{capture:true,once:true,passive:true,signal:lifetime.signal});
+          doc.addEventListener(event,stop,{capture:true,once:true,passive:true,signal});
         }
       }
     }
