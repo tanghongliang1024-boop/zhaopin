@@ -965,4 +965,138 @@ public class OfflineJourneyTest {
             file.delete();
         }
     }
+
+    // QA branch only. The asset and helpers below are packaged in the test APK.
+    private String tabletEval(ActivityScenario<MainActivity> screen, String expression) throws Exception {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        screen.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(expression, result::complete));
+        String value = result.get(10, TimeUnit.SECONDS);
+        assertTrue("WebView probe produced no value", value != null && !value.equals("null"));
+        if (value.startsWith("{")) {
+            org.json.JSONObject obj = new org.json.JSONObject(value);
+            if (obj.has("error")) throw new AssertionError(obj.getString("error"));
+        }
+        return value;
+    }
+
+    private org.json.JSONObject tabletInstall(ActivityScenario<MainActivity> screen, String id) throws Exception {
+        try (java.util.Scanner input = new java.util.Scanner(
+                InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("tablet770.js"), "UTF-8")) {
+            assertTrue(tabletEval(screen, input.useDelimiter("\\A").next()).equals("true"));
+        }
+        return new org.json.JSONObject(tabletEval(screen, "__tablet770.configure(" + org.json.JSONObject.quote(id) + ")"));
+    }
+
+    private int tabletPixels(int css, int dpi) {
+        assertTrue("require integral device pixels", css>0 && (dpi==160 || dpi==200) && (css*dpi)%160==0);
+        return css*dpi/160;
+    }
+
+    private void tabletSize(ActivityScenario<MainActivity> screen, JSONArray dimensions, int dpi) throws Exception {
+        int width=dimensions.getInt(0), height=dimensions.getInt(1);
+        int w=tabletPixels(width,dpi), h=tabletPixels(height,dpi);
+        screen.onActivity(a -> {
+            WebView web=a.getBridge().getWebView();
+            assertTrue("Android display density mismatch", web.getResources().getDisplayMetrics().densityDpi==dpi);
+            android.view.ViewGroup.LayoutParams p=web.getLayoutParams();
+            p.width=w;
+            p.height=h;
+            web.setLayoutParams(p);
+        });
+        awaitPage(screen, "innerWidth===" + width + " && innerHeight===" + height + " && devicePixelRatio===" + (dpi/160.0));
+    }
+
+    private void tabletObserve(ActivityScenario<MainActivity> screen, String id, String phase, JSONArray expected,
+                               int dpi, String raw) throws Exception {
+        int w=tabletPixels(expected.getInt(0),dpi), h=tabletPixels(expected.getInt(1),dpi);
+        int[] size=new int[4], device=new int[8], density=new int[1];
+        screen.onActivity(a -> {
+            System.arraycopy(tabletDevice(a),0,device,0,8);
+            WebView web=a.getBridge().getWebView();
+            android.graphics.Rect rect=new android.graphics.Rect();
+            assertTrue("WebView hidden", web.isShown() && web.hasWindowFocus() && web.getGlobalVisibleRect(rect));
+            size[0]=web.getWidth();
+            size[1]=web.getHeight();
+            size[2]=rect.width();
+            size[3]=rect.height();
+            density[0]=web.getResources().getDisplayMetrics().densityDpi;
+        });
+        assertTrue("WebView clipped or wrong native dimensions", size[0]==w && size[1]==h && size[2]==w && size[3]==h);
+        assertTrue("display density changed", density[0]==dpi);
+        String observation=tabletEval(screen, "__tablet770.inspect('" + phase + "'," + raw + ")");
+        checkpoint("tablet770 " + id + " " + phase + " " + new org.json.JSONObject(observation)
+            .put("native",new JSONArray(size)).put("device",new JSONArray(device)).put("dpi",density[0]));
+    }
+
+    private void tabletExpand(ActivityScenario<MainActivity> screen, String id, String raw) throws Exception {
+        String count=".vs-main .vs-row[data-index=\"1\"] .vs-expand";
+        // centerOf(..., false) never scrolls. Keep the injected device coordinate so an
+        // independent parser can recompute it from the earlier pre-touch bounds.
+        float[] point=centerOf(screen,count,false);
+        touch(point);
+        awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row[data-index=\"1\"] .vs-major').length===6");
+        String expanded=tabletEval(screen, "__tablet770.expanded(" + raw + ")");
+        checkpoint("tablet770 " + id + " expand " + new org.json.JSONObject(expanded).put("point",new JSONArray(point)));
+    }
+
+    private int[] tabletDevice(MainActivity activity) {
+        android.graphics.Rect bounds=activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+        WebView web=activity.getBridge().getWebView();
+        int[] p=new int[2];
+        web.getLocationOnScreen(p);
+        return new int[]{bounds.left,bounds.top,bounds.right,bounds.bottom,p[0],p[1],p[0]+web.getWidth(),p[1]+web.getHeight()};
+    }
+
+    @Test public void sheetAcrossBreakpoints() throws Exception {
+        String id=InstrumentationRegistry.getArguments().getString("trial");
+        String proof=InstrumentationRegistry.getArguments().getString("proof");
+        assertTrue("trial required", id!=null && id.matches("[wz][0-3]|z4"));
+        assertTrue("run, attempt and QA commit required", proof!=null && proof.matches("[1-9][0-9]*-[1-9][0-9]*-[a-f0-9]{40}"));
+        int dpi=id.startsWith("z")?200:160;
+        try (ActivityScenario<MainActivity> screen=ActivityScenario.launch(MainActivity.class)) {
+            restoreFixtureAccount(screen);
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent==='我的账号' && window.GaojiuChoices");
+            org.json.JSONObject spec=tabletInstall(screen,id);
+            JSONArray sizes=spec.getJSONArray("sizes");
+            assertTrue(sizes.length()==(id.equals("z4")?9:id.endsWith("2")?4:3));
+            checkpoint("tablet770 " + id + " source " + new org.json.JSONObject()
+                .put("id",id).put("proof",proof).put("dpi",dpi));
+            tabletSize(screen,sizes.getJSONArray(0),dpi);
+            tabletEval(screen, "__tablet770.profile()");
+            awaitPage(screen, "document.querySelector('[data-rec-search]')");
+            tabletEval(screen, "__tablet770.search()");
+            click(screen, "[data-band=\"全部\"]");
+            String open = ".rec-expand[data-group=\"213\"]";
+            awaitPage(screen, "document.querySelector('" + open + "')?.closest('.rec-card')"
+                + "?.querySelector('.score-year[data-level=group]')?.innerText.includes('16047')");
+            tabletEval(screen, "__tablet770.group()");
+            click(screen, open);
+            awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')");
+            tabletEval(screen, "__tablet770.major()");
+            click(screen, ".md-add");
+            awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1'");
+            tabletEval(screen, "__tablet770.draft()");
+            click(screen, ".md-save");
+            awaitPage(screen, "document.querySelector('.rec-saved button')?.innerText==='查看志愿表'");
+            // Raw JSON is retained only in memory across the reload, never logged.
+            String raw = tabletEval(screen, "__tablet770.saved()");
+            assertTrue("missing saved entry", raw.startsWith("\""));
+            touch(centerOf(screen, spec.getString("link"), false));
+            String ready = "document.querySelector('.vs-main .vs-row[data-index=\"1\"] .vs-expand')";
+            awaitPage(screen, ready);
+            tabletObserve(screen,id,"before",sizes.getJSONArray(0),dpi,raw);
+            int last=sizes.length()-1;
+            for (int i=1;i<=last;i++) {
+                assertTrue(tabletEval(screen,"__tablet770.arm(" + i + "," + raw + ")").equals("true"));
+                tabletSize(screen,sizes.getJSONArray(i),dpi);
+                awaitPage(screen,"__tablet770.resized()");
+                tabletObserve(screen,id,i==last?"after":"via"+i,sizes.getJSONArray(i),dpi,raw);
+            }
+            tabletExpand(screen,id,raw);
+            reloadSheet(screen,ready);
+            tabletInstall(screen,id);
+            tabletObserve(screen,id,"reload",sizes.getJSONArray(last),dpi,raw);
+            tabletExpand(screen,id,raw);
+        }
+    }
 }
