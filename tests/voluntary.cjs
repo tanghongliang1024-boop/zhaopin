@@ -220,6 +220,9 @@ async function run(browser,width,height){
   for(const [w,h] of [[1280,820],[375,812],[320,640]])await run(browser,w,h);
   await require('./voluntary-keyboard.cjs')(browser);
   await require('./voluntary-touch.cjs')(browser);
-  if(!site&&!evidence)await require('./voluntary-late-request.cjs')(browser);
+  if(!site&&!evidence){
+    await require('./voluntary-late-request.cjs')(browser);
+    await require('./voluntary-resize.cjs')(browser);
+  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

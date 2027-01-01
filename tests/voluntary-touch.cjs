@@ -14,11 +14,38 @@ const digest=data=>crypto.createHash('sha256').update(data).digest('hex');
 const drug='药学(中外合作办学)',law='法学',data='大数据管理与应用';
 const sheetURL=base+'#admissions/plans?view=sheet';
 
-async function run(browser,width,height,pointer,entrance,remove){
-  const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
-  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
+async function rotateTo(page,width,height){
+  const turn=await page.evaluateHandle(({width,height})=>{
+    const state={document,event:null};
+    const listener=e=>{
+      if(!e.isTrusted||innerWidth!==width||innerHeight!==height)return;
+      state.event=[innerWidth,innerHeight,devicePixelRatio,e.isTrusted];
+      window.removeEventListener('resize',listener);
+    };
+    window.addEventListener('resize',listener);
+    return state;
+  },{width,height});
+  try{
+    await page.setViewportSize({width,height});
+    // The browser can deliver resize several frames later. Only the event
+    // qualifies. Never wait for a button to become visible or to move.
+    const ready=await page.waitForFunction(state=>!!state.event,turn);
+    await ready.dispose();
+    const {same,event}=await turn.evaluate(s=>({same:s.document===document,event:s.event}));
+    assert.equal(same,true);
+    return event;
+  }finally{await turn.dispose()}
+}
+
+async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1,adjustment='',targetHeight=0){
+  assert.ok(!targetHeight||(!rotate&&targetHeight>0&&targetHeight!==height));
+  const originalHeight=height,resize=rotate||targetHeight>0;
+  const key=[width,height,pointer,entrance].join('-')+(rotate?'-rotate':targetHeight?'-height'+targetHeight:'')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor)+
+    (adjustment==='服从'?'-accept':adjustment==='不服从'?'-decline':'');
+  const touch=pointer==='touch',turns=[];
+  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor,
     serviceWorkers:'block',reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],responses=[];
+  const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],swipes=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{
@@ -73,13 +100,15 @@ async function run(browser,width,height,pointer,entrance,remove){
     const book=JSON.parse(await raw());
     const list=Object.values(book.plans[book.activeId].entries).filter(Boolean).sort((a,b)=>a.order-b.order);
     const selected=list.map(e=>[e.groupCode,e.planMajor]);
-    states.push({stage,selected});
+    const savedAdjustment=list.find(e=>e.groupCode==='213')?.adjustment||'';
+    states.push({stage,selected,savedAdjustment});
+    if(expected.some(([group])=>group==='213'))assert.equal(savedAdjustment,adjustment,stage+' 保存的专业服从');
     assert.deepEqual(selected,expected,stage);
     const ids=list.map(e=>e.id);
     assert.ok(ids.every(Boolean)&&new Set(ids).size===ids.length,stage);
     return ids;
   };
-  const first=async stage=>{
+  const first=async (stage,filledGroups)=>{
     const target=btn(row(1),'已填专业1');
     await target.waitFor();
     assert.equal(page.url(),sheetURL);
@@ -90,6 +119,28 @@ async function run(browser,width,height,pointer,entrance,remove){
       return {xy:[x,y],edges:[b.top,b.bottom],viewport:[innerWidth,innerHeight],
         header:document.querySelector('.vs-nav').getBoundingClientRect().bottom,
         sheet:document.querySelector('.vs-sheet').getBoundingClientRect().top,
+        bands:['.vs-bar','.vs-labels','.vs-tip','.vs-warning'].map(sel=>{
+          const item=document.querySelector(sel),r=item.getBoundingClientRect();
+          return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
+        }),
+        school:(()=>{
+          const box=e.closest('.vs-row-head').querySelector('.vs-school');
+          return [...box.querySelectorAll('.vs-facts span,.vs-adjust')].map(item=>{
+            const {left,right,top,bottom}=item.getBoundingClientRect();
+            const front=document.elementFromPoint((left+right)/2,(top+bottom)/2);
+            return {choice:item.matches('.vs-adjust'),text:item.textContent,left,right,top,bottom,
+              hit:!!front&&item.contains(front)};
+          });
+        })(),
+        capacity:(()=>{
+          const counter=document.querySelector('.vs-capacity'),r=counter.getBoundingClientRect();
+          return {text:counter.textContent,top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+        })(),
+        profile:(()=>{
+          const line=document.querySelector('.vs-title p'),rect=line.getBoundingClientRect();
+          const bar=document.querySelector('.gj-bottom-nav')?.getBoundingClientRect();
+          return {text:line.innerText,top:rect.top,bottom:rect.bottom,limit:bar?.height?bar.top:innerHeight};
+        })(),
         tools:[...document.querySelectorAll('.vs-switcher label,.vs-actions button,.vs-heading')].map(item=>{
           const r=item.getBoundingClientRect();
           return [item.innerText,r.top,r.bottom];
@@ -104,6 +155,48 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.deepEqual(hit.viewport,[width,height]);
     assert.deepEqual(hit.points,['hit','hit','hit'],stage+' '+JSON.stringify(hit));
     if(height>=640)assert.ok(Math.abs(hit.header-hit.sheet)<=1,'高屏保留顶部摘要 '+JSON.stringify(hit));
+    for(const band of hit.bands){
+      assert.ok(band.bottom>band.top,'分布和提示行须实际渲染 '+band.sel);
+      assert.ok(band.top>=hit.header-0.5||band.bottom<=hit.header+0.5,
+        stage+' 分布和提示不可被页签截断 '+JSON.stringify({band,header:hit.header}));
+    }
+    assert.match(hit.bands[1].text,/冲.*稳.*保/);
+    assert.match(hit.bands[2].text,/填报提醒.*主表.*专业组.*分档.*演练.*专业限制.*调剂意愿/);
+    assert.match(hit.bands[2].text,/考试院/);
+    assert.match(hit.bands[2].text,/正式填报/);
+    assert.match(hit.bands[3].text,/重要提示.*中外合作/);
+    if(width>=560&&height>=320&&filledGroups===1){
+      assert.ok(hit.bands[1].top>=hit.header-0.5,stage+' 横屏应能直接看清冲稳保数字');
+      assert.equal(hit.bands[1].text.replace(/\s+/g,''),'冲1组100%稳0组0%保0组0%');
+    }
+    const summary=hit.profile;
+    const choices=hit.school.filter(c=>c.choice);
+    assert.deepEqual(choices.map(c=>c.text),adjustment?['专业服从：'+adjustment]:[],stage);
+    if(adjustment){
+      const facts=hit.school.filter(c=>!c.choice),choice=choices[0];
+      assert.equal(facts.length,3);
+      for(const item of hit.school){
+        assert.ok(item.left>=0&&item.right<=width+0.5&&item.right>item.left&&item.hit&&
+          item.top>=hit.header-0.5&&item.bottom<=summary.limit+0.5&&item.bottom>item.top,
+          stage+' 院校信息和专业服从须完整可见 '+JSON.stringify(item));
+      }
+      for(const fact of facts)assert.ok(fact.right<=choice.left||choice.right<=fact.left||
+        fact.bottom<=choice.top||choice.bottom<=fact.top,'专业服从不能遮挡招生人数、代码或选科');
+    }
+    assert.match(summary.text,/湖南.*2026.*600.*18876/);
+    assert.ok(summary.top>=hit.header-0.5||summary.bottom<=hit.header+0.5,
+      stage+' 高考信息概况行不可被吸顶栏截断 '+JSON.stringify({summary,header:hit.header,edges:hit.edges}));
+    assert.equal(hit.capacity.text.replace(/\s+/g,''),filledGroups+'/45已填/可填',stage+' 只计非空的专业组');
+    assert.ok(hit.capacity.left>=0&&hit.capacity.right<=width+0.5,'已填计数不能超出屏幕');
+    assert.ok(hit.capacity.top>=hit.header-0.5||hit.capacity.bottom<=hit.header+0.5,
+      stage+' 已填计数不可被吸顶栏截断 '+JSON.stringify({capacity:hit.capacity,header:hit.header}));
+    if(width>=640&&height>=360){
+      assert.ok(hit.capacity.top>=hit.header-0.5&&hit.capacity.bottom<=summary.limit,
+        stage+' 横屏须显示完整计数 '+JSON.stringify({capacity:hit.capacity,header:hit.header}));
+      assert.ok(summary.top>=hit.header-0.5&&summary.bottom<=summary.limit,
+        stage+' 横屏须显示完整概况 '+JSON.stringify({summary,header:hit.header}));
+    }
+    assert.ok(hit.edges[1]<=summary.limit+0.5,'底部操作不应被导航栏遮住');
     assert.equal(hit.tools.length,8);
     for(const [name,top,bottom] of hit.tools){
       assert.ok(top>=hit.header-0.5||bottom<=hit.header+0.5,
@@ -114,6 +207,50 @@ async function run(browser,width,height,pointer,entrance,remove){
     assert.equal(await target.getAttribute('aria-expanded'),'true');
     assert.equal(await row(1).locator('.vs-major').count(),6);
     assert.match(await row(1).locator('.vs-major').first().innerText(),/药学.*中外合作办学.*078/s);
+  };
+  const revealSummary=async()=>{
+    const cdp=await ctx.newCDPSession(page);
+    const events=await page.evaluateHandle(()=>{
+      const state={moved:false,lifted:false,settled:false};
+      for(const [field,type] of [['moved','touchmove'],['lifted','touchend'],['settled','scrollend']]){
+        document.addEventListener(type,e=>{state[field]=e.isTrusted},{once:true,passive:true});
+      }
+      return state;
+    });
+    try{
+      const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,
+        touchPoints:y?[{x:Math.floor(width/2),y}]:[]});
+      await touch('touchStart',78);
+      for(let y=82;y<=182;y+=4)await touch('touchMove',y);
+      await touch('touchEnd');
+      await page.waitForFunction(e=>e.moved&&e.lifted&&e.settled,events);
+      const result=await sheet.evaluate((sheet,e)=>{
+        const header=document.querySelector('.vs-nav').getBoundingClientRect().bottom;
+        const bar=document.querySelector('.gj-bottom-nav')?.getBoundingClientRect();
+        const footer=bar?.height?bar.top:innerHeight;
+        const items=['.vs-title p','.vs-capacity'].map(sel=>{
+          const item=sheet.querySelector(sel),r=item.getBoundingClientRect();
+          return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
+        });
+        return {header,footer,items,events:e};
+      },events);
+      swipes.push(result);
+      await shot('profile-revealed');
+      for(const item of result.items){
+        assert.ok(item.top>=result.header-0.5&&item.bottom<=result.footer+0.5,
+          '下滑须能读完整高考信息和计数 '+JSON.stringify(result));
+      }
+      assert.match(result.items[0].text,/湖南.*600.*18876/);
+      assert.equal(result.items[1].text.replace(/\s+/g,''),'1/45已填/可填');
+      assert.equal(page.url(),sheetURL);
+    }finally{await events.dispose();await cdp.detach()}
+  };
+  const turn=async()=>{
+    if(targetHeight)height=turns.length?originalHeight:targetHeight;
+    else [width,height]=[height,width];
+    const event=await rotateTo(page,width,height);
+    assert.deepEqual(event,[width,height,deviceScaleFactor,true]);
+    turns.push(event);
   };
   const confirm=async (control,label,title,content,stage)=>{
     const initial=await raw();
@@ -145,6 +282,12 @@ async function run(browser,width,height,pointer,entrance,remove){
     await press(page.locator('.rec-expand[data-group="213"]'),'可填专业 213');
     const before=await raw();
     await add('药学');
+    const adjust=picker.getByRole('combobox',{name:'专业服从',exact:true});
+    assert.equal(await adjust.inputValue(),'');
+    if(adjustment){
+      await adjust.selectOption({label:adjustment});
+      assert.equal(await adjust.inputValue(),adjustment);
+    }
     assert.equal(await raw(),before,'仅加入不入库');
     await save();
     const saved=page.locator('.rec-saved');
@@ -153,10 +296,46 @@ async function run(browser,width,height,pointer,entrance,remove){
     const [original]=await stored('首次保存',one);
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
-    await first('open');
+    if(resize){
+      const initial=btn(row(1),'已填专业1');
+      await initial.waitFor();
+      assert.equal(page.url(),sheetURL);
+      assert.equal(await initial.getAttribute('aria-expanded'),'false');
+      assert.ok(await initial.evaluate(n=>{
+        const r=n.getBoundingClientRect();
+        return r.bottom<innerHeight&&n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      }),'改变视口前确认志愿表已打开且首项可点');
+      await shot(rotate?'portrait':'before-height-change');
+      await turn();
+    }
+    await first('open',1);
     await reload('history');
-    await first('reload');
+    await first('reload',1);
     assert.deepEqual(await stored('刷新',one),[original]);
+    if(touch&&width>height&&height<360){
+      await revealSummary();
+      assert.deepEqual(await stored('下滑查看概况',one),[original]);
+    }
+    if(resize){
+      // A second rotation must not interrupt a user who scrolled down to other choices.
+      const scrolled=await page.evaluateHandle(()=>{
+        const state={wheel:false,end:false,start:scrollY};
+        document.addEventListener('wheel',e=>{state.wheel=e.isTrusted},{once:true,passive:true});
+        document.addEventListener('scrollend',e=>{if(state.wheel)state.end=e.isTrusted},{passive:true});
+        return state;
+      });
+      await page.mouse.move(width/2,height/2);
+      await page.mouse.wheel(0,1200);
+      await page.waitForFunction(s=>s.wheel&&s.end&&scrollY>s.start+500,scrolled);
+      await scrolled.dispose();
+      await turn();
+      const firstCount=btn(row(1),'已填专业1');
+      assert.ok(await firstCount.evaluate(n=>n.getBoundingClientRect().bottom<0),'旋转不得打断用户翻阅后续志愿');
+      assert.equal(await firstCount.getAttribute('aria-expanded'),'true');
+      assert.equal(page.url(),sheetURL);
+      assert.deepEqual(await stored('原页旋转',one),[original]);
+      await shot('rotated-while-reading');
+    }
     if(remove){
       assert.equal(pointer,'touch');
       await press(btn(row(1),'添加专业').first(),'添加专业');
@@ -174,7 +353,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await btn(row(2),'已填专业1').waitFor();
       const both=[...one,['107',data]];
       assert.deepEqual(await stored('仅删法学',both),[original,ids[2]]);
-      await reload('history');await first('after-major');
+      await reload('history');await first('after-major',2);
       assert.deepEqual(await stored('删专业刷新',both),[original,ids[2]]);
       await press(btn(row(2),'已填专业1'),'复查 107 剩余专业');
       assert.match(await row(2).locator('.vs-major').first().innerText(),/大数据管理与应用/);
@@ -182,7 +361,7 @@ async function run(browser,width,height,pointer,entrance,remove){
       await confirm(row(2),'删除志愿2','删除志愿',/删除志愿2的武汉大学.*107组.*已选的 1 个专业/,'group');
       await btn(row(2),'添加').waitFor();
       assert.deepEqual(await stored('删除 107',one),[original]);
-      await reload('current');await first('after-group');
+      await reload('current');await first('after-group',1);
       assert.deepEqual(await stored('删组刷新',one),[original]);
       await btn(row(2),'添加').waitFor();
       await confirm(row(1),'删除专业1','删除专业',/删除志愿1的药学.*中外合作办学/,'last');
@@ -204,11 +383,12 @@ async function run(browser,width,height,pointer,entrance,remove){
     await ctx.close();
     await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,states,actions,screens,responses,errors},null,2));
+      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,swipes,states,actions,screens,responses,errors},null,2));
   }
   // Closing the context can surface a late request, a page error or an unread response.
   // Preserve the raw record first. Only a fully closed, clean visit may report success.
   assert.deepEqual(errors,[]);
+  assert.equal(turns.length,resize?2:0);
   const loads=remove?5:2;
   assert.equal(audit.visit,loads);
   assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
@@ -233,10 +413,36 @@ async function suite(browser){
   for(const args of [
     [320,568,'touch','nav',true],[320,640,'touch','receipt',true],[375,812,'touch','nav',true],
     [320,568,'mouse','nav'],[320,568,'touch','receipt'],[320,500,'touch','nav'],
-    [320,622,'touch','nav'],[360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav']
+    [320,622,'touch','nav'],[360,540,'touch','nav'],[360,600,'touch','nav'],[375,600,'touch','nav'],[640,360,'touch','nav'],
+    [640,360,'touch','receipt'],[640,320,'touch','nav'],[640,350,'touch','receipt'],[568,320,'touch','receipt'],
+    [667,375,'touch','nav'],[740,360,'touch','nav'],[720,340,'touch','receipt'],
+    [640,332,'touch','receipt'],[568,330,'touch','nav'],[740,328,'touch','nav'],
+    [761,360,'touch','nav'],[844,390,'touch','receipt'],
+    [760,320,'touch','receipt'],[761,320,'touch','nav'],[812,320,'touch','receipt'],
+    [896,320,'touch','nav'],[920,325,'touch','receipt'],[1024,320,'touch','nav'],
+    [812,350,'touch','nav'],
+    [360,640,'touch','nav',false,true],[390,844,'touch','receipt',false,true],
+    [360,640,'touch','nav',false,true,2],[390,844,'touch','receipt',false,true,2],
+    [320,568,'touch','receipt',false,true,2],[320,568,'mouse','nav',false,true,1],
+    [320,568,'touch','nav',false,true,1,'不服从'],
+    [640,360,'touch','receipt',false,false,1,'不服从'],[640,360,'touch','nav',false,false,1,'服从'],
+    [360,640,'touch','nav',false,true,2,'不服从'],[360,640,'touch','receipt',false,true,1,'服从'],
+    [640,320,'touch','nav',false,false,1,'不服从'],[640,320,'touch','receipt',false,false,1,'服从'],
+    [760,320,'touch','nav',false,false,1,'不服从'],[761,320,'touch','receipt',false,false,1,'不服从'],
+    [812,360,'touch','nav',false,false,1,'服从'],
+    [640,360,'touch','receipt',false,false,1,'服从',320],
+    [640,360,'touch','nav',false,false,2,'不服从',320],
+    [640,360,'mouse','nav',false,false,1,'',320],
+    [640,320,'touch','nav',false,false,1,'服从',360],
+    [760,360,'touch','receipt',false,false,1,'不服从',320],
+    [761,360,'touch','nav',false,false,1,'不服从',320],
+    [812,390,'touch','receipt',false,false,2,'服从',320],
+    [560,320,'touch','nav',false,false,1,'服从'],[567,320,'touch','receipt',false,false,1,'不服从'],
+    [568,320,'touch','nav',false,false,1,'不服从'],[569,320,'touch','receipt',false,false,1,'不服从']
   ])await run(browser,...args);
 }
 module.exports=suite;
+module.exports.rotateTo=rotateTo;
 if(require.main===module)(async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{await suite(browser)}finally{await browser.close()}

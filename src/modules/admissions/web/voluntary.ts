@@ -248,8 +248,8 @@ export function mount(host:HTMLElement,o:SheetOptions){
     rename.disabled=!o.compatible;
     heading.append(rename);
   }
-  const titleArea=el('div','vs-title');
-  titleArea.append(heading,el('p','',profile));info.append(titleArea);
+  const titleArea=el('div','vs-title'),profileLine=el('p','',profile);
+  titleArea.append(heading,profileLine);info.append(titleArea);
   const total=el('div','vs-capacity');
   total.append(el('b','',String(primary.length)),el('span','',fixed?' / '+fixed.primary:' 组'),el('small','',fixed?'已填 / 可填':'已填志愿'));
   const risk=el('div','vs-risk'),bar=el('div','vs-bar'),labels=el('div','vs-labels');
@@ -268,7 +268,7 @@ export function mount(host:HTMLElement,o:SheetOptions){
     !o.ready?'当前条件可整理意向。模拟推荐限湘鄂赣新高考普通类本科批。':
     !primary.length?'在模拟填报中选择专业，保存后即可在这里核对。':
     !catalog?'暂时无法匹配招生资料，原志愿已保留。请核对高考信息或重试。':
-    '按主表专业组统计，分档仅供演练。请核对专业限制和调剂意愿，正式填报请前往考试院。'));
+    '主表按专业组分档，仅供演练。请核对专业限制和调剂意愿，到考试院正式填报。'));
   summary.append(tip);
   if([...details.values()].some(d=>d?.item.kind==='中外合作办学')){
     const note=el('div','vs-warning');note.append(el('b','','重要提示　'),doc.createTextNode('含中外合作办学专业，请核对学费、授课语言和培养地点。'));summary.append(note);
@@ -512,27 +512,74 @@ export function mount(host:HTMLElement,o:SheetOptions){
   else{
     // Scrolling the count itself would also move Tab's starting point past the controls.
     const tabs=host.previousElementSibling,view=doc.defaultView;
-    tabs?.scrollIntoView({block:'start',behavior:'instant'});
     if(view&&tabs){
-      const edge=tabs.getBoundingClientRect().bottom;
-      // Sticky tabs may already be at the top while the old list is scrolled far down.
-      let delta=host.getBoundingClientRect().top-edge;
       const first=body.querySelector('.vs-main .vs-row[data-index="1"] .vs-expand');
+      const position=()=>{
+        tabs.scrollIntoView({block:'start',behavior:'instant'});
+        const edge=tabs.getBoundingClientRect().bottom;
+        // Sticky tabs may already be at the top while the old list is scrolled far down.
+        let delta=host.getBoundingClientRect().top-edge;
+        if(first){
+          const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
+          delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
+        }
+        view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+        if(first){
+          // The title, capacity and risk figures may share a row. Advancing past
+          // one clipped item must not leave its neighbour partly under the tabs.
+          const cut=tabs.getBoundingClientRect().bottom;
+          const rows=[switcher,actions,heading,profileLine,total,bar,labels,
+            ...summary.querySelectorAll('.vs-tip,.vs-warning,.vs-hint')];
+          const boxes=rows.map(el=>el.getBoundingClientRect()).sort((a,b)=>a.top-b.top);
+          let offset=0;
+          for(const {top,bottom} of boxes){
+            if(top>=cut+offset-0.5)break;
+            if(bottom>cut+offset+0.5)offset=Math.ceil(bottom-cut);
+          }
+          if(offset)view.scrollBy({top:offset,behavior:'instant'});
+        }
+        // Keep the established reverse keyboard path from row actions in short landscape views.
+        if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
+          ?.scrollIntoView({block:'nearest',behavior:'instant'});
+      };
+      position();
       if(first){
-        const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
-        delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
+        // A rotation can hide the first count. Once the user interacts,
+        // keep their reading position instead of returning to the first row.
+        // Don't let native scroll anchoring move the sheet while we are
+        // still aligning the first count on rotation. Restore it on input.
+        host.classList.add('vs-aligning');
+        const alignment=new AbortController();
+        const stop=()=>{
+          host.classList.remove('vs-aligning');
+          alignment.abort();
+        };
+        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY;
+        const sameViewport=()=>width===view.innerWidth&&height===view.innerHeight;
+        const moved=()=>{
+          // Scrollbars and assistive navigation may move the page without
+          // sending a pointer or keyboard event to the document.
+          if(sameViewport()&&view.scrollY!==aligned)stop();
+        };
+        const resize=()=>{
+          if(sameViewport()||!first.isConnected)return;
+          // The viewport may resize before a pending scroll event. Once
+          // the reader has moved, leave their position to the browser.
+          if(view.scrollY!==aligned){
+            stop();return;
+          }
+          width=view.innerWidth; height=view.innerHeight;
+          position();
+          aligned=view.scrollY;
+        };
+        const signal=alignment.signal;
+        lifetime.signal.addEventListener('abort',stop,{once:true,signal});
+        view.addEventListener('scroll',moved,{passive:true,signal});
+        view.addEventListener('resize',resize,{signal});
+        for(const event of ['pointerdown','touchstart','wheel','keydown']){
+          doc.addEventListener(event,stop,{capture:true,once:true,passive:true,signal});
+        }
       }
-      view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
-      if(first){
-        // Check the final position. Fractional text heights can put a control one pixel under the tabs.
-        const cut=tabs.getBoundingClientRect().bottom;
-        const clipped=[switcher,actions,heading].map(el=>el.getBoundingClientRect())
-          .find(rect=>rect.top<cut-0.5&&rect.bottom>cut+0.5);
-        if(clipped)view.scrollBy({top:Math.ceil(clipped.bottom-cut),behavior:'instant'});
-      }
-      // Keep the established reverse keyboard path from row actions in short landscape views.
-      if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
-        ?.scrollIntoView({block:'nearest',behavior:'instant'});
     }
   }
   function dispose(){
