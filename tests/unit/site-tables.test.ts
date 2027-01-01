@@ -45,8 +45,8 @@ describe('同版网页与压缩表读取入口',()=>{
      const source=readFileSync('dist/'+page+'.html','utf8');
      const output=siteTablePage(source,page);
      const version=page==='index'?'439-'+createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12):'20261227-special';
-     expect(output).toContain(file+'?v='+version+'-table1"');
-     expect(output.replace('-table1"','"')).toBe(source);
+     expect(output).toContain(file+'?v='+version+'-table2"');
+     expect(output.replace('-table2"','"')).toBe(source);
      if(page==='index'){
        const {version}=JSON.parse(readFileSync('dist/admissions-db/manifest.json','utf8'));
        expect(output).toContain('major-query.js?v='+version+'"');
@@ -54,8 +54,8 @@ describe('同版网页与压缩表读取入口',()=>{
    });
    it(page+' 保留新版标记且拒绝缺省、歧义和重复转换',()=>{
      const script='<script src="./'+file+'?v=r2.1-new"></script>';
-     expect(siteTablePage(script,page)).toBe(script.replace('r2.1-new','r2.1-new-table1'));
-     for(const bad of ['',script+script,script.replace('?v=r2.1-new',''),script.replace('new','new-table1')])
+     expect(siteTablePage(script,page)).toBe(script.replace('r2.1-new','r2.1-new-table2'));
+     for(const bad of ['',script+script,script.replace('?v=r2.1-new',''),script.replace('new','new-table1'),script.replace('new','new-table2')])
        expect(()=>siteTablePage(bad,page)).toThrow();
    });
  }
