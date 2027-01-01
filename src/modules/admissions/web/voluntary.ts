@@ -546,13 +546,29 @@ export function mount(host:HTMLElement,o:SheetOptions){
       if(first){
         // A rotation can hide the first count. Once the user interacts,
         // keep their reading position instead of returning to the first row.
-        let width=view.innerWidth;
+        let width=view.innerWidth,aligned=view.scrollY;
+        const stop=()=>{
+          view.removeEventListener('resize',resize);
+          view.removeEventListener('scroll',moved);
+        };
+        const moved=()=>{
+          // Scrollbars and assistive navigation may move the page without
+          // sending a pointer or keyboard event to the document.
+          if(view.innerWidth===width&&view.scrollY!==aligned)stop();
+        };
         const resize=()=>{
           if(width===view.innerWidth||!first.isConnected)return;
+          // Resize may arrive before a queued scroll. Do not drag the reader
+          // away from the header or back to a group already above the tabs.
+          if(view.scrollY!==aligned&&(view.scrollY===0||
+            first.getBoundingClientRect().bottom<=tabs.getBoundingClientRect().bottom)){
+            stop();return;
+          }
           width=view.innerWidth;
           position();
+          aligned=view.scrollY;
         };
-        const stop=()=>view.removeEventListener('resize',resize);
+        view.addEventListener('scroll',moved,{passive:true,signal:lifetime.signal});
         view.addEventListener('resize',resize,{signal:lifetime.signal});
         for(const event of ['pointerdown','touchstart','wheel','keydown']){
           doc.addEventListener(event,stop,{capture:true,once:true,passive:true,signal:lifetime.signal});

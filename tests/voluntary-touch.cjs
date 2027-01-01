@@ -14,9 +14,33 @@ const digest=data=>crypto.createHash('sha256').update(data).digest('hex');
 const drug='药学(中外合作办学)',law='法学',data='大数据管理与应用';
 const sheetURL=base+'#admissions/plans?view=sheet';
 
-async function run(browser,width,height,pointer,entrance,remove,rotate=false){
-  const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
-  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
+async function rotateTo(page,width,height){
+  const turn=await page.evaluateHandle(({width,height})=>{
+    const state={document,event:null};
+    const listener=e=>{
+      if(!e.isTrusted||innerWidth!==width||innerHeight!==height)return;
+      state.event=[innerWidth,innerHeight,devicePixelRatio,e.isTrusted];
+      window.removeEventListener('resize',listener);
+    };
+    window.addEventListener('resize',listener);
+    return state;
+  },{width,height});
+  try{
+    await page.setViewportSize({width,height});
+    // The browser can deliver resize several frames later. Only the event
+    // qualifies. Never wait for a button to become visible or to move.
+    const ready=await page.waitForFunction(state=>!!state.event,turn);
+    await ready.dispose();
+    const {same,event}=await turn.evaluate(s=>({same:s.document===document,event:s.event}));
+    assert.equal(same,true);
+    return event;
+  }finally{await turn.dispose()}
+}
+
+async function run(browser,width,height,pointer,entrance,remove,rotate=false,deviceScaleFactor=1){
+  const key=[width,height,pointer,entrance].join('-')+(deviceScaleFactor===1?'':'-dpr'+deviceScaleFactor);
+  const touch=pointer==='touch',turns=[];
+  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor,
     serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await ctx.newPage(),errors=[],actions=[],screens=[],states=[],hits=[],swipes=[],responses=[];
   page.setDefaultTimeout(site?45000:9000);
@@ -193,11 +217,10 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false){
     }finally{await events.dispose();await cdp.detach()}
   };
   const turn=async()=>{
-    await page.evaluate(()=>{window.rotationCheck=true});
     [width,height]=[height,width];
-    await page.setViewportSize({width,height});
-    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
-    assert.equal(await page.evaluate(()=>window.rotationCheck),true);
+    const event=await rotateTo(page,width,height);
+    assert.deepEqual(event,[width,height,deviceScaleFactor,true]);
+    turns.push(event);
   };
   const confirm=async (control,label,title,content,stage)=>{
     const initial=await raw();
@@ -324,11 +347,12 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false){
     await ctx.close();
     await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,hits,swipes,states,actions,screens,responses,errors},null,2));
+      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,deviceScaleFactor,turns,hits,swipes,states,actions,screens,responses,errors},null,2));
   }
   // Closing the context can surface a late request, a page error or an unread response.
   // Preserve the raw record first. Only a fully closed, clean visit may report success.
   assert.deepEqual(errors,[]);
+  assert.equal(turns.length,rotate?2:0);
   const loads=remove?5:2;
   assert.equal(audit.visit,loads);
   assert.ok(responses.every(r=>r.visit>=1&&r.visit<=loads&&r.sha256));
@@ -361,10 +385,12 @@ async function suite(browser){
     [760,320,'touch','receipt'],[761,320,'touch','nav'],[812,320,'touch','receipt'],
     [896,320,'touch','nav'],[920,325,'touch','receipt'],[1024,320,'touch','nav'],
     [812,350,'touch','nav'],
-    [360,640,'touch','nav',false,true],[390,844,'touch','receipt',false,true]
+    [360,640,'touch','nav',false,true],[390,844,'touch','receipt',false,true],
+    [360,640,'touch','nav',false,true,2],[390,844,'touch','receipt',false,true,2]
   ])await run(browser,...args);
 }
 module.exports=suite;
+module.exports.rotateTo=rotateTo;
 if(require.main===module)(async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   try{await suite(browser)}finally{await browser.close()}

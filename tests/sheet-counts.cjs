@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {measure}=require('./source-viewports.cjs');
+const {rotateTo}=require('./voluntary-touch.cjs');
 const failure=require('./report-admissions-failure.cjs');
 const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',
  subjects:['物理','化学','生物'],score:'400',rank:'221240',scoreMode:'estimate'};
@@ -61,7 +62,7 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
    519,520,521,539,540,541,640,739,740,741,759,760,...Array.from({length:20},(_,i)=>761+i),
    800,820,879,899,900,901,960,999,1000,1001,1040,1041,1180,1280,1440,width];
   for(const w of widths){
-   await page.setViewportSize({width:w,height});
+   if(page.viewportSize().width!==w)assert.deepEqual(await rotateTo(page,w,height),[w,height,1,true]);
    const check=await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>{
     const root=document.documentElement;
     const controls=[...document.querySelectorAll('.topinner .brand,.topinner .gj-global-nav a,.topinner .usernav button')]
@@ -71,7 +72,7 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
      return {label:n.id||n.textContent.trim(),left:r.left,right:r.right,top:r.top,bottom:r.bottom,
       hit:[x,r.left+2,r.right-2].every(at=>n.contains(document.elementFromPoint(at,y)))};
     });
-    done({client:root.clientWidth,scroll:root.scrollWidth,items});
+    done({client:root.clientWidth,scroll:root.scrollWidth,scrollY,items});
    })));
    sweeps.push({stage,w,...check});
   }
@@ -79,7 +80,8 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
  function checkSweep(){
   assert.equal(sweeps.length,width!==280&&count===10?132:0);
   const issues=[];
-  for(const {stage,w,client,scroll,items} of sweeps){
+  for(const {stage,w,client,scroll,scrollY,items} of sweeps){
+   if(scrollY!==0)issues.push([stage,w,'returned to header',scrollY]);
    const middle=identity==='admissions'?['院校专业','志愿方案']:identity==='careers'?['找岗位','我的投递']:['高考志愿','招聘就业'];
    const brand=identity==='guest'?'高就':identity==='admissions'?'高就 · 高考志愿':'高就 · 招聘就业';
    const links=w<=760?[]:['首页',...middle,'生涯规划','成长规划','毕业选岗','我的'];
@@ -175,6 +177,29 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
    states[2].annual=annual;
    assert.deepEqual(await page.evaluate(k=>JSON.parse(window.localStorage.getItem(k)),key),plans);
   }
+  if(width===320&&count===44){
+   // A scrollbar or an accessibility action can move the viewport without a
+   // pointer/key event on the sheet. Do not reset that reading position.
+   const later=sheet.locator('.vs-main .vs-row[data-index="10"]');
+   const moved=await later.evaluateHandle(n=>{
+    const state={ended:false};
+    document.addEventListener('scrollend',e=>{state.ended=e.isTrusted},{once:true});
+    n.scrollIntoView({block:'start',behavior:'instant'});
+    return state;
+   });
+   try{await page.waitForFunction(s=>s.ended,moved)}finally{await moved.dispose()}
+   const readPosition=()=>sheet.locator('.vs-main .vs-row[data-index="1"]').evaluate(n=>({
+    firstBottom:n.getBoundingClientRect().bottom,scrollY
+   }));
+   const before=await readPosition();
+   assert.ok(before.firstBottom<0&&before.scrollY>height,'reading beyond the first group');
+   const turn=await rotateTo(page,height,width);
+   const after=await readPosition();
+   states[2].reading={before,turn,after};
+   assert.deepEqual(turn,[height,width,1,true]);
+   assert.ok(after.firstBottom<0&&after.scrollY>width,'resize must not return the reader to the first group');
+   assert.deepEqual(await page.evaluate(k=>JSON.parse(window.localStorage.getItem(k)),key),plans);
+  }
   const broken=states.filter(s=>s.size).concat(annual).flatMap(s=>s.size.brokenAmounts);
   assert.deepEqual(broken,[],'each number and its unit must stay together in group and major rows');
   assert.deepEqual(errors,[]);
@@ -185,6 +210,79 @@ async function check(browser,{site,output},width,touch,count,identity='guest'){
   await ctx.close();
  }
 }
+// Change the embedded viewport and the reading position in a single task.
+// The browser delivers resize before the pending scroll event. Never wait for
+// a desired button coordinate or dispatch synthetic visibility events.
+async function pendingScroll(browser,width,height,scale){
+ const base='http://counts.test/',book=fixture(10);
+ const ctx=await browser.newContext({viewport:{width:920,height:920},deviceScaleFactor:scale,
+  hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce',
+  storageState:{cookies:[],origins:[{origin:new URL(base).origin,localStorage:[
+   {name:'gaojiu:admissions-profile:1',value:JSON.stringify(profile)},{name:key,value:JSON.stringify(book)}
+  ]}]}});
+ const page=await ctx.newPage(),errors=[];
+ page.setDefaultTimeout(10000);
+ page.on('pageerror',error=>errors.push(error.message));
+ try{
+  await page.clock.setFixedTime(new Date('2026-12-31T02:00:00Z'));
+  await ctx.route('**/*',route=>{
+   const req=route.request();
+   if(req.method()!=='GET'||!req.url().startsWith(base)){errors.push('unexpected request');return route.abort()}
+   if(req.url()===base+'frame.html'){
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe name="sheet" width="'+width+
+     '" height="'+height+'" src="./index.html#admissions/plans?view=sheet"></iframe>'});
+   }
+   const file=path.resolve('dist',new URL(req.url()).pathname.slice(1));
+   if(!file.startsWith(path.resolve('dist')+path.sep)||!fs.existsSync(file)){errors.push('unexpected file');return route.abort()}
+   return route.fulfill({path:file});
+  });
+  await page.goto(base+'frame.html');
+  const frame=page.frame({name:'sheet'});
+  assert.ok(frame);
+  const first=frame.locator('.vs-main .vs-row[data-index="1"] .vs-expand');
+  await first.waitFor();
+  const later=frame.locator('.vs-main .vs-row[data-index="10"]');
+  await later.waitFor();
+  const trace=await later.evaluateHandle(row=>{
+   const opening=document.querySelector('.vs-main .vs-row[data-index="1"] .vs-expand');
+   const steps=[];
+   const mark=e=>steps.push([e.type,e.isTrusted,innerWidth,innerHeight,scrollY,
+    opening.getBoundingClientRect().bottom,row.getBoundingClientRect().top]);
+   window.addEventListener('resize',mark,{once:true});
+   window.addEventListener('scroll',mark,{once:true});
+   const w=innerWidth,h=innerHeight;
+   row.scrollIntoView({behavior:'instant',block:'center'});
+   steps.push(['reading',null,w,h,scrollY,opening.getBoundingClientRect().bottom,row.getBoundingClientRect().top]);
+   frameElement.width=String(h);
+   frameElement.height=String(w);
+   // Resolve the new inner viewport now, before the queued scroll is processed.
+   steps.push(['resized',null,innerWidth,innerHeight,scrollY,opening.getBoundingClientRect().bottom,row.getBoundingClientRect().top]);
+   return steps;
+  });
+  await frame.waitForFunction(s=>s.length===4,trace);
+  const steps=await trace.jsonValue();
+  await trace.dispose();
+  assert.deepEqual(steps.map(s=>s.slice(0,4)),[
+   ['reading',null,width,height],['resized',null,height,width],['resize',true,height,width],['scroll',true,height,width]
+  ]);
+  assert.ok(steps[0][5]<0,'reading the tenth group before resize');
+  const bottom=await first.evaluate(n=>n.getBoundingClientRect().bottom);
+  console.log('RESIZE',width,height,scale,JSON.stringify(steps));
+  assert.ok(bottom<0,'pending scroll must not jump back to group one '+JSON.stringify({bottom,steps}));
+  assert.deepEqual(await frame.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),book);
+  assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
+}
+
+async function sameFrame(browser){
+ const failures=[];
+ for(const target of [[360,640,2],[390,844,1],[320,301,1]]){
+  try{await pendingScroll(browser,...target)}
+  catch(e){console.error('FAIL pending scroll',...target,e.message);failures.push(target)}
+ }
+ assert.deepEqual(failures,[],'reading position across same-frame resizes');
+}
+
 async function run({site,output}={}){
  if(site)assert(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
  if(output)fs.mkdirSync(output,{recursive:true});
@@ -193,8 +291,10 @@ async function run({site,output}={}){
  try{
   for(const w of [280,320])for(const touch of [false,true])for(const n of [10,44,45])await check(browser,{site,output},w,touch,n);
   for(const id of ['guest','admissions','careers'])for(const touch of [false,true])await check(browser,{site,output},761,touch,10,id);
+  if(!site)await sameFrame(browser);
  }finally{await browser.close()}
 }
 module.exports=run;
+module.exports.sameFrame=sameFrame;
 if(require.main===module)run({site:process.env.COUNT_SITE,output:process.env.COUNT_EVIDENCE})
  .catch(e=>{console.error(e);process.exitCode=1});
