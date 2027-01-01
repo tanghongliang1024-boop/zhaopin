@@ -40,7 +40,7 @@ function blobHash(bytes){
 }
 async function publishFiles(folder){
   assert.match(folder,/^[a-zA-Z0-9_-]+$/);
-  const {encodeTable,decodeTable,siteTablePage}=await import('./site-tables.ts');
+  const {encodeSiteShard,decodeTable,siteTablePage}=await import('./site-tables.ts');
   const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
   const files=git('ls-tree','-rz','HEAD','--','dist').split('\0').filter(Boolean);
   assert.ok(files.length>0);
@@ -48,7 +48,7 @@ async function publishFiles(folder){
   await mkdir('.test-artifacts',{recursive:true});
   await mkdir(base); // refuse to overwrite an existing output
   const manifest=JSON.parse(await readFile('dist/admissions-db/manifest.json','utf8'));
-  const shards=new Set(manifest.provinces.flatMap(p=>p.files.map(f=>'dist/admissions-db/'+f.file)));
+  const shards=new Map(manifest.provinces.flatMap(p=>p.files.map(f=>['dist/admissions-db/'+f.file,f])));
   let rows=0,size=0;
   for(const item of files){
     const [meta,name]=item.split('\t');
@@ -57,9 +57,13 @@ async function publishFiles(folder){
     let bytes=await readFile(name);
     if(blobHash(bytes)!==id)bytes=Buffer.from(bytes.toString('utf8').replaceAll('\r\n','\n'));
     assert.equal(blobHash(bytes),id,name+' differs from HEAD');
-    if(shards.delete(name)){
+    if(shards.has(name)){
+      const {type,records}=shards.get(name);
+      shards.delete(name);
       const source=JSON.parse(bytes);
-      const packed=JSON.stringify(encodeTable(source))+'\n';
+      assert.equal(source.records.length,records,name);
+      const packed=encodeSiteShard(bytes.toString('utf8'),type);
+      if(type==='rank')assert.ok(bytes.equals(Buffer.from(packed)),name+' changed pinned rank bytes');
       assert.equal(JSON.stringify(decodeTable(JSON.parse(packed))),JSON.stringify(source),name);
       bytes=Buffer.from(packed);
       rows+=source.records.length;
