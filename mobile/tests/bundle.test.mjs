@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const root = new URL('../../', import.meta.url);
@@ -24,6 +25,17 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
       assert.ok(dest.equals(src), path);
     }
   }
+});
+
+test('Android loads the pinned simulation index without dropping the full data directory', async () => {
+  const file = 'admissions-db/simulation-index.json';
+  assert.ok(tracked.includes('dist/'+file));
+  const page = await bundledText('index.html');
+  const content = await readFile(new URL(file,bundle));
+  const integrity = 'sha256-'+createHash('sha256').update(content).digest('base64');
+  const tag = createHash('sha256').update(await readFile(new URL('admissions-facts.js',bundle))).digest('hex').slice(0,12);
+  assert.ok(page.includes('<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="'+integrity+'">'));
+  assert.equal(JSON.parse(content).version,(await bundledJson('admissions-db/manifest.json')).version);
 });
 
 test('the admissions entry loads the major query and matching coverage index offline', async () => {

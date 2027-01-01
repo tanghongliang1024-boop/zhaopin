@@ -9,11 +9,12 @@
   const safeUrl=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}};
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
-  let manifestPromise;
+  const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
+  let manifestPromise,indexPromise;
   const provincePromises=new Map();
   const base=new URL('./admissions-db/',document.baseURI);
-  async function fetchJson(url){
-    const response=await fetch(url,{cache:'no-cache'});
+  async function fetchJson(url,integrity){
+    const response=await fetch(url,integrity?{cache:'no-cache',integrity}:{cache:'no-cache'});
     if(!response.ok)throw new Error('数据文件暂时无法读取（'+response.status+'）');
     return response.json();
   }
@@ -23,6 +24,20 @@
       return m;
     }).catch(error=>{manifestPromise=null;throw error;});
     return manifestPromise;
+  }
+  // Scores and choices only need the shard directory and source links. Keep
+  // the full manifest for attachment pages, mixed releases and failed reads.
+  function simulationManifest(){
+    if(indexPromise)return indexPromise;
+    if(manifestPromise||!/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||''))return getManifest();
+    const url=new URL('simulation-index.json',base);
+    url.searchParams.set('v',simulationIntegrity.slice(7,23));
+    indexPromise=fetchJson(url,simulationIntegrity).then(m=>{
+      if(!m?.version||!Array.isArray(m.provinces)||!m.provinces.length||!Array.isArray(m.sources)||!m.sources.length)
+        throw new Error('模拟填报目录格式异常');
+      return m;
+    }).catch(getManifest).catch(error=>{indexPromise=null;throw error;});
+    return indexPromise;
   }
   function loadProvince(entry,manifest,state={}){
     const fileType=state.type==='quota'?'admission':state.type;
@@ -373,11 +388,11 @@
     load();
   }
   async function rankFiles(province){
-    const manifest=await getManifest();
+    const manifest=await simulationManifest();
     return manifest.provinces.find(entry=>entry.province===province)?.files?.filter(file=>file.type==='rank')||[];
   }
   async function recommendationData(province,year,typesToLoad=['plan','admission','rank']){
-    const manifest=await getManifest();
+    const manifest=await simulationManifest();
     const entry=manifest.provinces.find(e=>e.province===province);
     const groups=await Promise.all(typesToLoad.map(type=>
       loadProvince(entry,manifest,{type,year:String(year)})));

@@ -218,8 +218,9 @@ async function run(browser,width,height,pointer,entrance,remove){
       assert.equal(files.filter(f=>f===name).length,1,key+' navigation '+i+' '+name);
     }
     // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
+    assert.ok(!files.includes('admissions-db/manifest.json'),key+' unexpected full manifest '+i);
+    assert.equal(files.includes('admissions-db/simulation-index.json'),!remove||i<loads,key+' catalog scope '+i);
     if(!remove||i<loads){
-      assert.ok(files.includes('admissions-db/manifest.json'),key+' manifest '+i);
       assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
     }
   }

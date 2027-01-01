@@ -6,14 +6,30 @@ const {chromium}=require('playwright');
 const site=process.env.RANK_SITE;
 if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
 const base=site||'http://rank.test/',evidence=process.env.RANK_EVIDENCE;
-async function run(browser,width,height,mode){
+function testDirectory(root,mode,fallback){
+  if(site||!['missing','rollover','future'].includes(mode))return;
+  const file=fallback?'manifest.json':'simulation-index.json';
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'admissions-db',file)));
+  if(mode==='missing'){
+    const hb=manifest.provinces.find(p=>p.province==='湖北');
+    hb.files=hb.files.filter(f=>f.type!=='rank');
+    if(fallback){hb.yearsByType.rank=[];hb.counts.rank=0}
+  }else{
+    manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
+  }
+  const body=JSON.stringify(manifest);
+  return {body,integrity:'sha256-'+require('node:crypto').createHash('sha256').update(body).digest('base64')};
+}
+async function run(browser,width,height,mode,fallback=false){
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[],trace=[],loads=[];
   const root=width===1280?'.':'dist';
+  const fixture=testDirectory(root,mode,fallback),catalogs=[];
+  const label=mode+(fallback?'-full':'');
   const shot=async name=>{
     if(!evidence)return;
     fs.mkdirSync(evidence,{recursive:true});
-    await page.screenshot({path:path.join(evidence,width+'-'+mode+'-'+name+'.png')});
+    await page.screenshot({path:path.join(evidence,width+'-'+label+'-'+name+'.png')});
   };
   page.setDefaultTimeout(site?45000:8000);
   page.on('pageerror',e=>errors.push(e.message));
@@ -26,15 +42,20 @@ async function run(browser,width,height,mode){
     if(u.pathname.includes('-rank-'))loads.push(path.basename(u.pathname));
     if(site)return r.continue();
     const file=path.join(root,u.pathname.slice(1)||'index.html');
-    if(mode==='missing'&&u.pathname.endsWith('/admissions-db/manifest.json')){
-      const manifest=JSON.parse(fs.readFileSync(file)),hb=manifest.provinces.find(p=>p.province==='湖北');
-      hb.files=hb.files.filter(f=>f.type!=='rank');hb.yearsByType.rank=[];hb.counts.rank=0;
-      return r.fulfill({json:manifest});
-    }
-    if(['rollover','future'].includes(mode)&&u.pathname.endsWith('/admissions-db/manifest.json')){
-      const manifest=JSON.parse(fs.readFileSync(file));
-      manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
-      return r.fulfill({json:manifest});
+    if(fixture){
+      if(file===path.join(root,'index.html')&&!fallback){
+        const html=fs.readFileSync(file,'utf8').replace(/data-simulation-index="[^"]+"/,'data-simulation-index="'+fixture.integrity+'"');
+        return r.fulfill({body:html,contentType:'text/html'});
+      }
+      if(u.pathname.endsWith('/admissions-db/simulation-index.json')){
+        catalogs.push('compact');
+        if(fallback)return r.abort('failed');
+        return r.fulfill({body:fixture.body,contentType:'application/json'});
+      }
+      if(u.pathname.endsWith('/admissions-db/manifest.json')){
+        catalogs.push('full');
+        if(fallback)return r.fulfill({body:fixture.body,contentType:'application/json'});
+      }
     }
     if(['rollover','future'].includes(mode)&&u.pathname.endsWith('/synthetic-rank-2027.json')){
       return r.fulfill({json:{records:[{type:'rank',year:2027,province:'湖南',category:'物理类',batch:'普通高考',score:600,count:100,cumulative:17200}]}});
@@ -382,18 +403,23 @@ async function run(browser,width,height,mode){
       assert.ok(loads.includes('province-43-rank-2026-01.json')&&loads.includes('province-36-rank-2026-01.json'));
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',site||root,width,height,mode,trace.length,'次位次核对',loads.join(','));
+    if(fixture){
+      const each=fallback?['compact','full']:['compact'];
+      assert.deepEqual(catalogs,mode==='rollover'?[...each,...each]:each,label);
+    }
+    console.log('PASS',site||root,width,height,label,trace.length,'次位次核对',loads.join(','));
   }catch(e){
-    console.error('FAIL',width,mode,e.message,trace.slice(-1));await shot('failure');throw e;
+    console.error('FAIL',width,label,e.message,trace.slice(-1));await shot('failure');throw e;
   }finally{
-    if(evidence)fs.writeFileSync(path.join(evidence,width+'-'+mode+'.json'),JSON.stringify({base,width,height,mode,trace,loads,errors},null,2));
+    if(evidence)fs.writeFileSync(path.join(evidence,width+'-'+label+'.json'),JSON.stringify({base,width,height,mode,trace,loads,errors,...(fixture?{catalogs,fallback}:{})},null,2));
     await context.close();
   }
 }
 (async()=>{
   const cases=[[1280,820,'lookup'],[375,812,'lookup'],[320,640,'lookup'],[375,812,'manual'],[320,640,'official']];
   if(!site)cases.push([1280,820,'missing'],[1280,820,'legacy'],[375,812,'interleave'],[1280,820,'rollover'],[375,812,'integrity'],[1280,820,'cold'],[320,640,'empty'],
-    [375,812,'future'],[320,640,'yearGuard'],[1280,820,'badYear'],[375,812,'lateYear']);
+    [375,812,'future'],[320,640,'yearGuard'],[1280,820,'badYear'],[375,812,'lateYear'],
+    [1280,820,'missing',true],[1280,820,'rollover',true],[375,812,'future',true]);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
   const failed=[];
   try{for(const args of cases)try{await run(browser,...args)}catch(e){failed.push(e)}}

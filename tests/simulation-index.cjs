@@ -1,0 +1,106 @@
+'use strict';
+// Isolated, static GET requests. Hold the full catalogue off the critical path
+// and exercise the browser's actual fetch integrity check on invalid bytes.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+const {chromium}=require('playwright');
+const site=process.env.SIMULATION_INDEX_SITE;
+if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
+const base=site||'https://simulation.test/zhaopin/';
+const compact='admissions-db/simulation-index.json',full='admissions-db/manifest.json';
+const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',
+  subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
+const read=file=>fs.readFileSync(path.join('dist',file));
+const history=require('./voluntary-responses.cjs').requiredFiles(JSON.parse(read(full)),'history');
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+async function check(browser,mode,width){
+  const ctx=await browser.newContext({viewport:{width,height:820},hasTouch:width<760,serviceWorkers:'block',reducedMotion:'reduce'});
+  const page=await ctx.newPage(),requests=[],errors=[],checks=[];
+  const failure=['missing','stale','tampered'].includes(mode);
+  page.setDefaultTimeout(site?45000:8000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',req=>{
+    const file=req.url().slice(base.length).split(/[?#]/)[0]||'index.html';
+    if(failure&&file===compact)return;
+    checks.push((async()=>{
+      const r=await req.response();
+      assert.ok(r,file+' missing response');
+      assert.equal(r.status(),200,file);
+      assert.equal(r.fromServiceWorker(),false);
+      assert.equal(sha(await r.body()),sha(read(file)),file);
+    })().catch(e=>errors.push(e.message)));
+  });
+  await page.route('**/*',r=>{
+    const req=r.request(),url=req.url();
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return r.abort()}
+    const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
+    requests.push(file);
+    if(site)return r.continue();
+    if(file===compact&&failure){
+      if(mode==='missing')return r.fulfill({status:404,body:''});
+      // Both bodies are valid JSON. One changes only whitespace. The other
+      // removes the current province and is unusable if accepted as genuine.
+      const body=read(file);
+      if(mode==='tampered')return r.fulfill({body:Buffer.concat([body,Buffer.from(' ')]),contentType:'application/json'});
+      const stale=JSON.parse(body);
+      stale.provinces=stale.provinces.filter(p=>p.province!=='湖南');
+      return r.fulfill({json:stale});
+    }
+    return r.fulfill({path:path.join(width===1280?'.':'dist',file)});
+  });
+  const calls=f=>requests.filter(s=>s===f).length;
+  try{
+    await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
+    await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),profile);
+    const hash=mode==='detail'?'#admissions/data?province=湖南&type=rank&year=2026':'#admissions/plans';
+    await page.goto(base+hash,{waitUntil:'domcontentloaded'});
+    if(mode==='detail'){
+      await page.getByText('查询结果',{exact:false}).first().waitFor();
+      assert.ok(requests.includes('admissions-db/province-43-rank-2026-01.json'));
+    }else{
+      const field=page.locator('[data-rec-search]');
+      await field.waitFor();
+      const elapsed=await page.evaluate(()=>Math.round(performance.now()));
+      console.log('SEARCH',mode,width,elapsed,'ms');
+      assert.equal(calls(compact),1,'simulation directory');
+      assert.equal(calls(full),failure?1:0,'full catalogue request');
+      await field.fill('武汉大学');
+      await page.locator('[data-band="全部"]').click();
+      const button=page.locator('.rec-expand[data-group="213"]');
+      assert.equal(await button.innerText(),'可填专业(1)');
+      const card=page.locator('.rec-card').filter({has:button});
+      assert.match((await card.innerText()).replace(/\s/g,''),/最低分606分最低位次16047名比我位次靠前2829名等效分606分等效分差高6分/);
+      await button.click();
+      const picker=page.getByRole('dialog',{name:'可填专业'});
+      await btn(picker.locator('.md-card').filter({hasText:'药学'}),'加入志愿表').click();
+      await btn(picker,'专业1').waitFor();
+      assert.equal(await page.evaluate(()=>GaojiuChoices.getItem('gaojiu:admissions-plans:1')),null);
+      await btn(picker,'保存志愿').click();
+      await picker.waitFor({state:'detached'});
+      await btn(page.locator('.vs-nav'),'志愿表(1)').click();
+      const row=page.locator('.vs-main .vs-row[data-index="1"]');
+      await btn(row,'已填专业1').click();
+      assert.match(await row.locator('.vs-major').first().innerText(),/药学.*中外合作办学.*专业代码\s*078/s);
+      // The UI must initiate the history requests itself.
+      for(const file of history)assert.equal(calls(file),1,file);
+    }
+    await Promise.all(checks);
+    assert.deepEqual(errors,[]);
+    assert.equal(checks.length+(failure?1:0),requests.length);
+    assert.equal(calls(full),mode==='detail'||failure?1:0);
+    assert.equal(calls(compact),mode==='detail'?0:1);
+    console.log('PASS',base,width,mode,'index',calls(compact),'full',calls(full),'verified',checks.length);
+  }finally{await ctx.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
+  const scenarios=[['normal',1280],['normal',375],['detail',375]];
+  if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
+  const failed=[];
+  try{
+    for(const args of scenarios)try{await check(browser,...args)}
+    catch(e){console.error('FAIL',...args,e.message.slice(0,600));failed.push(e)}
+  }finally{await browser.close()}
+  assert.equal(failed.length,0,'simulation index scenarios');
+})().catch(e=>{console.error(e);process.exitCode=1});
