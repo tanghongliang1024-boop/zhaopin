@@ -28,3 +28,23 @@ module.exports.finishContext=async function finishContext(close,errors,attempts=
   const message=events();
   if(message)throw new Error(message);
 };
+
+// The action, closing events and final evidence all belong to the same visit.
+// Keep the first error even if a later cleanup or write also fails.
+module.exports.checkPage=async function checkPage(ctx,page,errors,run,{failure,release,drain,record}={}){
+  const problems=[];
+  const attempt=async step=>{
+    try{return await step()}catch(error){problems.push(error)}
+  };
+  const result=await attempt(run);
+  if(problems.length&&failure)await attempt(()=>failure(problems[0]));
+  page.on('request',req=>errors.push('request during close '+req.method()+' '+new URL(req.url()).pathname));
+  if(release)await attempt(release);
+  await attempt(()=>ctx.close());
+  if(drain)await attempt(drain);
+  if(record)await attempt(record);
+  if(errors.length)problems.push(new Error('Page events '+JSON.stringify(errors)));
+  if(problems.length===1)throw problems[0];
+  if(problems.length>1)throw new AggregateError(problems,problems.map(e=>e?.message??String(e)).join('\n'));
+  return result;
+};
