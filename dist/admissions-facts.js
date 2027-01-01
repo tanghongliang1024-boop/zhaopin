@@ -10,6 +10,7 @@
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
   const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
+  const fullIntegrity=document.currentScript?.dataset?.simulationManifest;
   const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
   let manifestPromise,indexPromise,manifestReady=false;
   const provincePromises=new Map();
@@ -31,12 +32,21 @@
     if(!pinned)return m;
     const text=s=>typeof s==='string'&&s.trim().length>0;
     const seen=new Set();
-    const fileOK=f=>text(f?.file)&&shardUrl(f.file)&&Object.hasOwn(types,f.type)&&
+    const fileOK=f=>text(f?.file)&&text(f.type)&&Object.hasOwn(types,f.type)&&
       Number.isInteger(f.year)&&f.year>0&&Number.isSafeInteger(f.records)&&f.records>=0;
     const entryOK=p=>{
       if(!text(p?.province)||seen.has(p.province))return false;
       seen.add(p.province);
-      return Array.isArray(p.files)&&p.files.every(fileOK);
+      if(!Array.isArray(p.files))return false;
+      const paths=new Set(),counts=new Map();
+      for(const file of p.files){
+        if(!fileOK(file))return false;
+        const path=shardUrl(file.file)?.pathname;
+        if(!path||paths.has(path))return false;
+        paths.add(path);
+        counts.set(file.type,(counts.get(file.type)??0)+file.records);
+      }
+      return p.counts===undefined||Object.keys(types).every(type=>(p.counts?.[type]??0)===(counts.get(type)??0));
     };
     if(!text(m.version)||!m.provinces.every(entryOK)||!m.provinces.some(p=>p.files.length)||
        !Array.isArray(m.sources)||!m.sources.length||!m.sources.every(s=>text(s?.id)&&text(s.title)&&text(s.url)))
@@ -44,7 +54,7 @@
     return m;
   }
   function getManifest(){
-    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base)).then(checkedDirectory).then(m=>{
+    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base),fullIntegrity).then(checkedDirectory).then(m=>{
       manifestReady=true;
       return m;
     }).catch(error=>{manifestPromise=null;throw error;});

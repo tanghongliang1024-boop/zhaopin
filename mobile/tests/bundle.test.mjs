@@ -32,9 +32,10 @@ test('Android loads the pinned simulation index without dropping the full data d
   assert.ok(tracked.includes('dist/'+file));
   const page = await bundledText('index.html');
   const content = await readFile(new URL(file,bundle));
+  const full = 'sha256-'+createHash('sha256').update(await readFile(new URL('admissions-db/manifest.json',bundle))).digest('base64');
   const integrity = 'sha256-'+createHash('sha256').update(content).digest('base64');
   const tag = createHash('sha256').update(await readFile(new URL('admissions-facts.js',bundle))).digest('hex').slice(0,12);
-  assert.ok(page.includes('<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="'+integrity+'">'));
+  assert.ok(page.includes('<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="'+integrity+'" data-simulation-manifest="'+full+'">'));
   assert.equal(JSON.parse(content).version,(await bundledJson('admissions-db/manifest.json')).version);
 });
 

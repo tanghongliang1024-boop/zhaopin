@@ -2,6 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {loadLegacy,deferred} from './legacy-harness';
 
 const integrity='sha256-'+'A'.repeat(43)+'=';
+const manifestIntegrity='sha256-'+'B'.repeat(43)+'=';
 const files=[
   {file:'hn-rank-2026.json',type:'rank',year:2026,records:1},
   {file:'hn-plan-2026.json',type:'plan',year:2026,records:1},
@@ -16,7 +17,7 @@ const response=(data:unknown)=>({ok:true,json:async()=>data});
 type Fetch=(url:URL,options:RequestInit)=>Promise<unknown>;
 function loader(fetcher:Fetch,metadata=integrity) {
   const requests:{path:string;options:RequestInit}[]=[];
-  const document={baseURI:'https://fixture.invalid/zhaopin/',currentScript:{dataset:{simulationIndex:metadata}}};
+  const document={baseURI:'https://fixture.invalid/zhaopin/',currentScript:{dataset:{simulationIndex:metadata,simulationManifest:manifestIntegrity}}};
   const window=loadLegacy('admissions-facts.js',{document,location:{hash:'#admissions/data'},fetch:async (url:URL,options:RequestInit)=>{
     expect(url.origin).toBe('https://fixture.invalid');
     expect(url.pathname.startsWith('/zhaopin/')).toBe(true);
@@ -68,6 +69,7 @@ describe('模拟填报轻量目录与完整清单',()=>{
     expect(a).toEqual([files[0]]);
     expect(b.sources).toEqual(full.sources);
     expect(f.paths().slice(0,2)).toEqual([indexPath,fullPath]);
+    expect(f.requests[1]!.options).toMatchObject({cache:'no-cache',integrity:manifestIntegrity});
     await f.rank();
     expect(f.paths()).toHaveLength(5);
   });
@@ -132,6 +134,11 @@ describe('模拟填报轻量目录与完整清单',()=>{
     expect(f.paths().filter(p=>[indexPath,fullPath].includes(p))).toEqual([fullPath,indexPath]);
   });
   const invalid=[
+    {provinces:[{province:'湖南',files:[{...files[0],type:['rank']}]}]},
+    {provinces:[{province:'湖南',files:[...files,files[0]]}]},
+    {provinces:[{province:'湖南',files:[...files,{...files[0],file:'./hn-rank-2026.json'}]}]},
+    {provinces:[{province:'湖南',counts:{rank:1},files:[]},{province:'湖北',files}]},
+    {provinces:[{province:'湖南',counts:{rank:2,plan:1,admission:1},files}]},
     {provinces:[]},{provinces:[null]},{provinces:[{province:'湖南',files:[]}]},
     {provinces:[{province:'湖南',files:{}}]},{provinces:[{province:'湖南',files:[null]}]},
     {provinces:[{province:'湖南',files:[{file:'',type:'rank',year:2026}]}]},
@@ -169,6 +176,13 @@ describe('模拟填报轻量目录与完整清单',()=>{
     expect(await f.rank()).toEqual([files[0]]);
     expect(await f.detail()).toContain('真实招生数据');
     expect(f.paths()).toEqual([fullPath,indexPath,fullPath]);
+  });
+  it('完整清单合法记录某省暂无资料，保留其他生源地的位次表',async()=>{
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?
+      response({...full,provinces:[{province:'湖南',files:[],counts:{rank:0}},{province:'湖北',files}]}):{ok:false,status:503});
+    expect(await f.rank()).toEqual([]);
+    expect(await f.rank()).toEqual([]);
+    expect(f.paths()).toEqual([indexPath,fullPath]);
   });
   it('没有位次表的省份保留空结果，不能用其他省或年度补齐',async()=>{
     const f=loader(async()=>response({...current,provinces:[{province:'湖南',files:files.slice(1)},{province:'湖北',files}]}));

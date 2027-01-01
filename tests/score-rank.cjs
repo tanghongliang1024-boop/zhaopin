@@ -15,7 +15,9 @@ function testDirectory(root,mode,fallback){
     hb.files=hb.files.filter(f=>f.type!=='rank');
     if(fallback){hb.yearsByType.rank=[];hb.counts.rank=0}
   }else{
-    manifest.provinces.find(p=>p.province==='湖南').files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
+    const hn=manifest.provinces.find(p=>p.province==='湖南');
+    hn.files.push({type:'rank',year:2027,records:1,file:'synthetic-rank-2027.json'});
+    if(fallback){hn.counts.rank++;hn.yearsByType.rank.unshift(2027)}
   }
   const body=JSON.stringify(manifest);
   return {body,integrity:'sha256-'+require('node:crypto').createHash('sha256').update(body).digest('base64')};
@@ -43,8 +45,9 @@ async function run(browser,width,height,mode,fallback=false){
     if(site)return r.continue();
     const file=path.join(root,u.pathname.slice(1)||'index.html');
     if(fixture){
-      if(file===path.join(root,'index.html')&&!fallback){
-        const html=fs.readFileSync(file,'utf8').replace(/data-simulation-index="[^"]+"/,'data-simulation-index="'+fixture.integrity+'"');
+      if(file===path.join(root,'index.html')){
+        const attr=fallback?'data-simulation-manifest':'data-simulation-index';
+        const html=fs.readFileSync(file,'utf8').replace(new RegExp(attr+'="[^"]+"'),attr+'="'+fixture.integrity+'"');
         return r.fulfill({body:html,contentType:'text/html'});
       }
       if(u.pathname.endsWith('/simulation-index.json')){

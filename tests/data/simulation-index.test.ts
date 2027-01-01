@@ -36,10 +36,11 @@ describe('模拟填报在两个发布目录中的轻量索引',()=>{
   it('两个部署入口固定索引字节摘要，脚本变化也刷新缓存',()=>{
     const page=read('index.html').toString();
     const sum=createHash('sha256').update(read(file)).digest('base64');
+    const originalSum=createHash('sha256').update(original).digest('base64');
     const tag=createHash('sha256').update(read('admissions-facts.js')).digest('hex').slice(0,12);
     const scripts=page.match(/<script [^>]*admissions-facts\.js[^>]*>/g);
-    expect(scripts).toEqual(['<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="sha256-'+sum+'">']);
-    for(const path of ['index.html',file,'admissions-facts.js']){
+    expect(scripts).toEqual(['<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="sha256-'+sum+'" data-simulation-manifest="sha256-'+originalSum+'">']);
+    for(const path of ['index.html',file,'admissions-facts.js','admissions-db/manifest.json']){
       expect(readFileSync(path).equals(read(path)),path).toBe(true);
     }
     const files=JSON.parse(readFileSync('scripts/build/public-mirror-files.json','utf8'));

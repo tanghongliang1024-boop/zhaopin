@@ -62,6 +62,61 @@ async function switchDetail(browser,mode,width){
   }finally{pending.resolve();await ctx.close()}
 }
 
+// The year inferred from the directory must never change because an invalid
+// copy made the newest file disappear. Never read an older year in that case.
+async function corruptFallback(browser,mode){
+  const ctx=await browser.newContext({viewport:{width:375,height:812},serviceWorkers:'block'});
+  const page=await ctx.newPage(),errors=[],catalogs=[],rankFiles=[];
+  page.setDefaultTimeout(8000);
+  const manifest=JSON.parse(read(full)),hn=manifest.provinces.find(p=>p.province==='湖南');
+  const part=hn.files.find(f=>f.type==='rank'&&f.year===2026);
+  if(mode==='type')part.type=['rank'];
+  else if(mode==='duplicate')hn.files.push(part);
+  else{
+    hn.files=hn.files.filter(f=>f!==part);
+    hn.counts.rank-=part.records;
+    hn.yearsByType.rank=hn.yearsByType.rank.filter(y=>y!==2026);
+  }
+  let recovered=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+    const req=route.request(),url=req.url();
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
+    if(file.includes('-rank-'))rankFiles.push(file);
+    if(file===compact||file===full)catalogs.push(file);
+    if(!recovered&&file===compact)return route.fulfill({status:503,body:''});
+    if(!recovered&&file===full)return route.fulfill({json:manifest});
+    return route.fulfill({path:path.join('dist',file)});
+  });
+  try{
+    await page.clock.setFixedTime(new Date('2027-01-01T03:00:00Z'));
+    await page.goto(base+'#admissions/profile');
+    const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
+    await dialog.locator('[name=province]').selectOption('湖南');
+    for(const name of profile.subjects)await dialog.getByRole('checkbox',{name,exact:true}).check();
+    const score=dialog.getByRole('spinbutton',{name:'预估分数'}),rank=dialog.getByRole('spinbutton',{name:'对应位次'});
+    const hint=dialog.locator('.exam-range');
+    await score.fill('600');
+    await hint.filter({hasText:/查询失败|同分位次|未收录对应分数/}).waitFor();
+    assert.match(await hint.innerText(),/查询失败/);
+    assert.equal(await rank.inputValue(),'');
+    assert.deepEqual(catalogs,[compact,full]);
+    assert.deepEqual(rankFiles,[]);
+    recovered=true;
+    await score.fill('601');
+    await hint.filter({hasText:/2026 年.*18383/}).waitFor();
+    assert.equal(await rank.inputValue(),'18383');
+    await score.fill('600');
+    await hint.filter({hasText:/2026 年.*18876/}).waitFor();
+    assert.equal(await rank.inputValue(),'18876');
+    assert.deepEqual(catalogs,[compact,full,compact]);
+    assert.deepEqual(rankFiles,['admissions-db/province-43-rank-2026-01.json']);
+    assert.deepEqual(errors,[]);
+    console.log('PASS rejected corrupt fallback and recovered',mode);
+  }finally{await ctx.close()}
+}
+
 async function check(browser,mode,width){
   const ctx=await browser.newContext({viewport:{width,height:820},hasTouch:width<760,serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await ctx.newPage(),requests=[],errors=[],checks=[];
@@ -148,6 +203,8 @@ async function check(browser,mode,width){
   if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
   const failed=[];
   try{
+    if(!site)for(const mode of ['type','duplicate','older'])try{await corruptFallback(browser,mode)}
+    catch(e){console.error('FAIL recovery',mode,e.message.slice(0,600));failed.push(e)}
     if(!site)for(const args of [['profile',375],['plans',1280]])try{await switchDetail(browser,...args)}
     catch(e){console.error('FAIL switch',...args,e.message.slice(0,600));failed.push(e)}
     for(const args of scenarios)try{await check(browser,...args)}
