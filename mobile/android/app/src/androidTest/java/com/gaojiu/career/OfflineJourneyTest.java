@@ -965,4 +965,224 @@ public class OfflineJourneyTest {
             file.delete();
         }
     }
+
+    // QA branch only. The asset and helpers below are packaged in the test APK.
+    private String rotationEval(ActivityScenario<MainActivity> screen, String expression) throws Exception {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        screen.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(expression, result::complete));
+        String value = result.get(10, TimeUnit.SECONDS);
+        assertTrue("WebView probe produced no value", value != null && !value.equals("null"));
+        if (value.startsWith("{")) {
+            org.json.JSONObject obj = new org.json.JSONObject(value);
+            if (obj.has("error")) throw new AssertionError(obj.getString("error"));
+        }
+        return value;
+    }
+
+    private org.json.JSONObject rotationInstall(ActivityScenario<MainActivity> screen, String id) throws Exception {
+        try (java.util.Scanner input = new java.util.Scanner(
+                InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("native750.js"), "UTF-8")) {
+            assertTrue(rotationEval(screen, input.useDelimiter("\\A").next()).equals("true"));
+        }
+        return new org.json.JSONObject(rotationEval(screen, "__native750.configure(" + org.json.JSONObject.quote(id) + ")"));
+    }
+
+    private void rotationSize(ActivityScenario<MainActivity> screen, JSONArray dimensions) throws Exception {
+        int width = dimensions.getInt(0), height = dimensions.getInt(1);
+        screen.onActivity(a -> {
+            WebView web = a.getBridge().getWebView();
+            android.view.ViewGroup.LayoutParams p = web.getLayoutParams();
+            p.width = width;
+            p.height = height;
+            web.setLayoutParams(p);
+        });
+        awaitPage(screen, "innerWidth===" + width + " && innerHeight===" + height + " && devicePixelRatio===1");
+    }
+
+    private void rotationObserve(ActivityScenario<MainActivity> screen, String id, String phase,
+                                 JSONArray expected, String raw, org.json.JSONObject chooser) throws Exception {
+        int w = expected.getInt(0), h = expected.getInt(1);
+        int[] size = new int[4], device = new int[8];
+        screen.onActivity(a -> {
+            System.arraycopy(rotationDevice(a),0,device,0,8);
+            WebView web = a.getBridge().getWebView();
+            android.graphics.Rect rect = new android.graphics.Rect();
+            assertTrue("WebView not visible", web.isShown() && web.hasWindowFocus() && web.getGlobalVisibleRect(rect));
+            size[0] = web.getWidth();
+            size[1] = web.getHeight();
+            size[2] = rect.width();
+            size[3] = rect.height();
+        });
+        assertTrue("native WebView clipped or wrong size", size[0]==w && size[1]==h && size[2]==w && size[3]==h);
+        String observation = rotationEval(screen, "__native750.inspect('" + phase + "'," + raw + ")");
+        checkpoint("native750 " + id + " " + phase + " " + new org.json.JSONObject(observation)
+            .put("native", new JSONArray(size)).put("device", new JSONArray(device)).put("chooser", chooser));
+    }
+
+    private void rotationExpand(ActivityScenario<MainActivity> screen, String id, String raw) throws Exception {
+        String count = ".vs-main .vs-row[data-index=\"1\"] .vs-expand";
+        // The same native MotionEvent helper as the original suite. No locator, scroll or retry.
+        touch(centerOf(screen, count, false));
+        awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row[data-index=\"1\"] .vs-major').length===6");
+        checkpoint("native750 " + id + " expand " + rotationEval(screen, "__native750.expanded(" + raw + ")"));
+    }
+
+    // All measurements below run on the same UI frame. CSS positions are WebView-local;
+    // Android's native chooser may legitimately open outside that WebView, on the same display.
+    private int[] rotationDevice(MainActivity activity) {
+        android.graphics.Rect screen = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+        WebView web = activity.getBridge().getWebView();
+        int[] p = new int[2];
+        web.getLocationOnScreen(p);
+        return new int[]{screen.left, screen.top, screen.right, screen.bottom,
+                         p[0], p[1], p[0]+web.getWidth(), p[1]+web.getHeight()};
+    }
+
+    private org.json.JSONObject rotationSelect(ActivityScenario<MainActivity> screen, String choice) throws Exception {
+        org.json.JSONObject out = new org.json.JSONObject();
+        java.util.concurrent.atomic.AtomicReference<String> last = new java.util.concurrent.atomic.AtomicReference<>("not-shown");
+        java.util.concurrent.atomic.AtomicReference<MainActivity> owner = new java.util.concurrent.atomic.AtomicReference<>();
+        screen.onActivity(owner::set);
+        CompletableFuture<org.json.JSONObject[]> settled = new CompletableFuture<>();
+        try {
+            out.put("before", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(true)")));
+            touch(centerOf(screen, ".md-adjust select", false));
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(choice))
+                .inRoot(org.hamcrest.CoreMatchers.anyOf(androidx.test.espresso.matcher.RootMatchers.isDialog(),
+                            androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()))
+                .check((item, missing) -> {
+                    if (missing != null) throw missing;
+                    item.postOnAnimation(new Runnable() {
+                        int count;
+                        final org.json.JSONObject[] frames = new org.json.JSONObject[3];
+                        public void run() {
+                            if (settled.isDone()) return;
+                            try {
+                                MainActivity activity = owner.get();
+                                WebView web = activity.getBridge().getWebView();
+                                android.view.View host = activity.getWindow().getDecorView(), window = item.getRootView();
+                                android.view.WindowManager.LayoutParams app = activity.getWindow().getAttributes();
+                                android.view.ViewGroup.LayoutParams params = window.getLayoutParams();
+                                if (!(params instanceof android.view.WindowManager.LayoutParams)) {
+                                    throw new AssertionError("native root has no WindowManager.LayoutParams");
+                                }
+                                android.view.WindowManager.LayoutParams panel = (android.view.WindowManager.LayoutParams)params;
+                                int[] device = rotationDevice(activity), p = new int[2], q = new int[2];
+                                item.getLocationOnScreen(p);
+                                window.getLocationOnScreen(q);
+                                int[] box = {p[0], p[1], p[0]+item.getWidth(), p[1]+item.getHeight(),
+                                             q[0], q[1], q[0]+window.getWidth(), q[1]+window.getHeight()};
+                                android.graphics.Rect clip = new android.graphics.Rect();
+                                boolean hostFocus = host.hasWindowFocus(), webFocus = web.hasWindowFocus();
+                                boolean layerFocus = window.hasWindowFocus(), itemFocus = item.hasWindowFocus();
+                                boolean attached = window!=host && item.isAttachedToWindow() && window.isAttachedToWindow()
+                                    && web.isAttachedToWindow() && host.isAttachedToWindow() && web.getRootView()==host
+                                    && item.getWindowToken()==window.getWindowToken()
+                                    && window.getWindowToken()!=null && window.getWindowToken()!=host.getWindowToken();
+                                boolean visible = host.isShown() && window.isShown() && item.isShown() && web.isShown()
+                                    && item.getLocalVisibleRect(clip) && clip.width()==item.getWidth()
+                                    && clip.height()==item.getHeight() && item.getWidth()>0 && item.getHeight()>0;
+                                boolean enabled = item.isEnabled() && web.isEnabled() && window.isEnabled();
+                                int word = 0;
+                                if (item instanceof android.widget.TextView) {
+                                    CharSequence value = ((android.widget.TextView)item).getText();
+                                    word = "服从".contentEquals(value)?1:"不服从".contentEquals(value)?2:0;
+                                }
+                                int noFocus = android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+                                int noTouch = android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                                boolean panelType = panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
+                                    || panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL;
+                                boolean dialogType = panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION
+                                    || panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+                                boolean appType = app.type==android.view.WindowManager.LayoutParams.TYPE_BASE_APPLICATION
+                                    || app.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION;
+                                // A non-focusable application popup leaves the underlying Activity focused.
+                                // A focusable dialog or panel must own focus itself.
+                                boolean legalFocus = (panel.flags & noFocus)!=0
+                                    ? panelType && hostFocus && webFocus && !layerFocus && !itemFocus
+                                    : (dialogType || panelType) && layerFocus && itemFocus && !hostFocus && !webFocus;
+                                boolean canTouch = (panel.flags & noTouch)==0 && (app.flags & (noFocus|noTouch))==0;
+                                boolean inScreen = box[0]>=box[4] && box[1]>=box[5] && box[2]<=box[6] && box[3]<=box[7]
+                                    && box[4]>=device[0] && box[5]>=device[1] && box[6]<=device[2] && box[7]<=device[3]
+                                    && device[4]>=device[0] && device[5]>=device[1] && device[6]<=device[2] && device[7]<=device[3];
+                                org.json.JSONObject sample = new org.json.JSONObject().put("device",new JSONArray(device))
+                                    .put("box",new JSONArray(box)).put("host",new JSONArray().put(app.type).put(app.flags).put(hostFocus))
+                                    .put("layer",new JSONArray().put(panel.type).put(panel.flags).put(layerFocus))
+                                    .put("itemFocus",itemFocus).put("webFocus",webFocus).put("attached",attached)
+                                    .put("visible",visible).put("enabled",enabled).put("word",word);
+                                boolean ready = appType && legalFocus && canTouch && attached && visible && enabled && inScreen
+                                    && word==("服从".equals(choice)?1:2);
+                                last.set(sample.toString());
+                                if (!ready || (count>0 && !frames[count-1].toString().equals(last.get()))) count=0;
+                                if (ready) frames[count++]=sample;
+                                if (count==3) settled.complete(frames);
+                                else item.postOnAnimation(this);
+                            } catch (Exception | AssertionError error) {
+                                settled.completeExceptionally(error);
+                            }
+                        }
+                    });
+                });
+            org.json.JSONObject[] positions = settled.get(5, TimeUnit.SECONDS);
+            JSONArray frames = new JSONArray();
+            for (org.json.JSONObject p : positions) frames.put(p);
+            JSONArray r = positions[2].getJSONArray("box");
+            float[] tap = {(r.getInt(0)+r.getInt(2))/2f, (r.getInt(1)+r.getInt(3))/2f};
+            out.put("frames",frames).put("tap",new JSONArray(tap));
+            touch(tap);
+            awaitPage(screen, "document.querySelector('.md-adjust select')?.value===" + org.json.JSONObject.quote(choice));
+            out.put("after", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(false)")));
+            return out;
+        } catch (Exception | AssertionError ex) {
+            settled.cancel(false);
+            out.put("after", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(false)")));
+            throw new AssertionError("native choice failed " + last.get() + " " + out, ex);
+        }
+    }
+
+    @Test public void sheetRespectsViewport() throws Exception {
+        String id = InstrumentationRegistry.getArguments().getString("trial");
+        assertTrue("trial required", id != null && id.matches("[pdu][012]|e[0123]"));
+        try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            restoreFixtureAccount(screen);
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent==='我的账号' && window.GaojiuChoices");
+            org.json.JSONObject spec = rotationInstall(screen, id);
+            JSONArray from = spec.getJSONArray("from"), to = spec.getJSONArray("to");
+            String choice = spec.getString("choice");
+            rotationSize(screen, from);
+            rotationEval(screen, "__native750.profile()");
+            awaitPage(screen, "document.querySelector('[data-rec-search]')");
+            rotationEval(screen, "__native750.search()");
+            click(screen, "[data-band=\"全部\"]");
+            String open = ".rec-expand[data-group=\"213\"]";
+            awaitPage(screen, "document.querySelector('" + open + "')?.closest('.rec-card')"
+                + "?.querySelector('.score-year[data-level=group]')?.innerText.includes('16047')");
+            rotationEval(screen, "__native750.group()");
+            click(screen, open);
+            awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')");
+            rotationEval(screen, "__native750.major()");
+            click(screen, ".md-add");
+            awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1'");
+            org.json.JSONObject chooser = choice.isEmpty() ? null : rotationSelect(screen, choice);
+            rotationEval(screen, "__native750.draft()");
+            click(screen, ".md-save");
+            awaitPage(screen, "document.querySelector('.rec-saved button')?.innerText==='查看志愿表'");
+            // Raw JSON is retained only in memory across the reload, never logged.
+            String raw = rotationEval(screen, "__native750.saved()");
+            assertTrue("missing saved entry", raw.startsWith("\""));
+            touch(centerOf(screen, spec.getString("link"), false));
+            String ready = "document.querySelector('.vs-main .vs-row[data-index=\"1\"] .vs-expand')";
+            awaitPage(screen, ready);
+            rotationObserve(screen, id, "before", from, raw, chooser);
+            assertTrue(rotationEval(screen, "__native750.arm()").equals("true"));
+            rotationSize(screen, to);
+            awaitPage(screen, "__native750.resized()");
+            rotationObserve(screen, id, "after", to, raw, null);
+            rotationExpand(screen, id, raw);
+            reloadSheet(screen, ready);
+            rotationInstall(screen, id);
+            rotationObserve(screen, id, "reload", to, raw, null);
+            rotationExpand(screen, id, raw);
+        }
+    }
 }

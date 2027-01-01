@@ -1,0 +1,78 @@
+name: QA only - 4.1.39 Android WebView layout
+on:
+  push:
+    branches: ['codex/rotation-778']
+permissions:
+  contents: read
+jobs:
+  device:
+    if: github.repository == 'tanghongliang1024-boop/zhaopin' && github.ref == 'refs/heads/codex/rotation-778'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require exact release sources outside the five QA files
+        run: |
+          test "$(git rev-parse HEAD:dist)" = 1e02117c01067d1bf6e876bd215a56dde61ffbd2
+          python3 - <<'PY'
+          import hashlib, subprocess
+          allow = {
+              b'.github/workflows/verify-rotation.yml', b'mobile/tests/rotation.sh', b'mobile/tests/rotation-proof.mjs',
+              b'mobile/android/app/src/androidTest/assets/native750.js',
+              b'mobile/android/app/src/androidTest/java/com/gaojiu/career/OfflineJourneyTest.java',
+          }
+          records = subprocess.check_output(['git', 'ls-tree', '-zr', 'HEAD']).split(b'\0')
+          rest = b''.join(r+b'\0' for r in records if r and r.split(b'\t', 1)[1] not in allow)
+          if hashlib.sha256(rest).hexdigest() != 'a8df037e9f85cba4a4a5cc2a010bc7075a01beb7b549edab44570527b0917c20':
+              raise SystemExit('Outside QA scope or baseline differs from bf39d73')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Prepare V4 and compare packaged resources
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run sync:android
+          npm test
+      - name: Build release and instrumentation
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise the release APK offline
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          force-avd-creation: true
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          # Exercise WebView on Mesa instead of the runner's deprecated
+          # swiftshader_indirect default after repeated emulator disconnects.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          script: bash mobile/tests/rotation.sh
+      - name: Diagnose emulator termination
+        if: failure()
+        run: |
+          df -h / | tail -1
+          grep '^oom_kill ' /proc/vmstat
+          sudo dmesg | awk 'tolower($0) ~ /qemu|emulator/ && tolower($0) ~ /segfault|trap|general protection|killed process/ {n++} END {print "Emulator kernel faults:", n+0}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native750-webview-proof
+          path: ${{ runner.temp }}/rotation-proof/
+          if-no-files-found: warn
+          retention-days: 7
