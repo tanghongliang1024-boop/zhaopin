@@ -312,3 +312,12 @@ body:has(#admissionsApp:not([hidden]) .vs-nav) .topinner{flex-wrap:wrap}
   .vs-tip,.vs-warning{padding-block:3px}
   .vs-warning{margin-top:4px}
 }
+/* A wide phone can have a desktop-style header but only 320px of height. */
+@media(min-width:761px) and (max-height:400px){
+  .vs-sheet .vs-info{margin:6px 0;gap:14px}
+  .vs-sheet .vs-title p{font-size:13px;line-height:1.45}
+  .vs-tip,.vs-warning{padding-block:4px}
+  .vs-warning{margin-top:4px}
+  .vs-content{margin-top:4px}
+  .vs-main .vs-row:first-child{padding-top:8px}
+}

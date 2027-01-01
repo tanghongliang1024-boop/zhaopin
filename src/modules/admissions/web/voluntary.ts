@@ -512,34 +512,52 @@ export function mount(host:HTMLElement,o:SheetOptions){
   else{
     // Scrolling the count itself would also move Tab's starting point past the controls.
     const tabs=host.previousElementSibling,view=doc.defaultView;
-    tabs?.scrollIntoView({block:'start',behavior:'instant'});
     if(view&&tabs){
-      const edge=tabs.getBoundingClientRect().bottom;
-      // Sticky tabs may already be at the top while the old list is scrolled far down.
-      let delta=host.getBoundingClientRect().top-edge;
       const first=body.querySelector('.vs-main .vs-row[data-index="1"] .vs-expand');
-      if(first){
-        const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
-        delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
-      }
-      view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
-      if(first){
-        // The title, capacity and risk figures may share a row. Advancing past
-        // one clipped item must not leave its neighbour partly under the tabs.
-        const cut=tabs.getBoundingClientRect().bottom;
-        const rows=[switcher,actions,heading,profileLine,total,bar,labels,
-          ...summary.querySelectorAll('.vs-tip,.vs-warning,.vs-hint')];
-        const boxes=rows.map(el=>el.getBoundingClientRect()).sort((a,b)=>a.top-b.top);
-        let offset=0;
-        for(const {top,bottom} of boxes){
-          if(top>=cut+offset-0.5)break;
-          if(bottom>cut+offset+0.5)offset=Math.ceil(bottom-cut);
+      const position=()=>{
+        tabs.scrollIntoView({block:'start',behavior:'instant'});
+        const edge=tabs.getBoundingClientRect().bottom;
+        // Sticky tabs may already be at the top while the old list is scrolled far down.
+        let delta=host.getBoundingClientRect().top-edge;
+        if(first){
+          const gap=parseFloat(view.getComputedStyle(first).scrollMarginBottom)||0;
+          delta=Math.max(delta,first.getBoundingClientRect().bottom+gap-view.innerHeight);
         }
-        if(offset)view.scrollBy({top:offset,behavior:'instant'});
+        view.scrollBy({top:Math.ceil(delta),behavior:'instant'});
+        if(first){
+          // The title, capacity and risk figures may share a row. Advancing past
+          // one clipped item must not leave its neighbour partly under the tabs.
+          const cut=tabs.getBoundingClientRect().bottom;
+          const rows=[switcher,actions,heading,profileLine,total,bar,labels,
+            ...summary.querySelectorAll('.vs-tip,.vs-warning,.vs-hint')];
+          const boxes=rows.map(el=>el.getBoundingClientRect()).sort((a,b)=>a.top-b.top);
+          let offset=0;
+          for(const {top,bottom} of boxes){
+            if(top>=cut+offset-0.5)break;
+            if(bottom>cut+offset+0.5)offset=Math.ceil(bottom-cut);
+          }
+          if(offset)view.scrollBy({top:offset,behavior:'instant'});
+        }
+        // Keep the established reverse keyboard path from row actions in short landscape views.
+        if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
+          ?.scrollIntoView({block:'nearest',behavior:'instant'});
+      };
+      position();
+      if(first){
+        // A rotation can hide the first count. Once the user interacts,
+        // keep their reading position instead of returning to the first row.
+        let width=view.innerWidth;
+        const resize=()=>{
+          if(width===view.innerWidth||!first.isConnected)return;
+          width=view.innerWidth;
+          position();
+        };
+        const stop=()=>view.removeEventListener('resize',resize);
+        view.addEventListener('resize',resize,{signal:lifetime.signal});
+        for(const event of ['pointerdown','touchstart','wheel','keydown']){
+          doc.addEventListener(event,stop,{capture:true,once:true,passive:true,signal:lifetime.signal});
+        }
       }
-      // Keep the established reverse keyboard path from row actions in short landscape views.
-      if(first&&view.innerHeight<500)first.closest('.vs-tail')?.querySelector('.vs-row-tools button')
-        ?.scrollIntoView({block:'nearest',behavior:'instant'});
     }
   }
   function dispose(){

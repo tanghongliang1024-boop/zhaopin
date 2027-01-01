@@ -14,7 +14,7 @@ const digest=data=>crypto.createHash('sha256').update(data).digest('hex');
 const drug='药学(中外合作办学)',law='法学',data='大数据管理与应用';
 const sheetURL=base+'#admissions/plans?view=sheet';
 
-async function run(browser,width,height,pointer,entrance,remove){
+async function run(browser,width,height,pointer,entrance,remove,rotate=false){
   const key=[width,height,pointer,entrance].join('-'),touch=pointer==='touch';
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
     serviceWorkers:'block',reducedMotion:'reduce'});
@@ -173,7 +173,8 @@ async function run(browser,width,height,pointer,entrance,remove){
       await page.waitForFunction(e=>e.moved&&e.lifted&&e.settled,events);
       const result=await sheet.evaluate((sheet,e)=>{
         const header=document.querySelector('.vs-nav').getBoundingClientRect().bottom;
-        const footer=document.querySelector('.gj-bottom-nav').getBoundingClientRect().top;
+        const bar=document.querySelector('.gj-bottom-nav')?.getBoundingClientRect();
+        const footer=bar?.height?bar.top:innerHeight;
         const items=['.vs-title p','.vs-capacity'].map(sel=>{
           const item=sheet.querySelector(sel),r=item.getBoundingClientRect();
           return {sel,top:r.top,bottom:r.bottom,text:item.textContent};
@@ -190,6 +191,13 @@ async function run(browser,width,height,pointer,entrance,remove){
       assert.equal(result.items[1].text.replace(/\s+/g,''),'1/45已填/可填');
       assert.equal(page.url(),sheetURL);
     }finally{await events.dispose();await cdp.detach()}
+  };
+  const turn=async()=>{
+    await page.evaluate(()=>{window.rotationCheck=true});
+    [width,height]=[height,width];
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    assert.equal(await page.evaluate(()=>window.rotationCheck),true);
   };
   const confirm=async (control,label,title,content,stage)=>{
     const initial=await raw();
@@ -229,10 +237,42 @@ async function run(browser,width,height,pointer,entrance,remove){
     const [original]=await stored('首次保存',one);
     if(entrance==='receipt')await press(btn(saved,'查看志愿表'),'查看志愿表');
     else await press(btn(nav,'志愿表(1)'),'志愿表(1)');
+    if(rotate){
+      const initial=btn(row(1),'已填专业1');
+      await initial.waitFor();
+      assert.equal(page.url(),sheetURL);
+      assert.equal(await initial.getAttribute('aria-expanded'),'false');
+      assert.ok(await initial.evaluate(n=>{
+        const r=n.getBoundingClientRect();
+        return r.bottom<innerHeight&&n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      }),'旋转前先确认已进入竖屏志愿表');
+      await shot('portrait');
+      await turn();
+    }
     await first('open',1);
     await reload('history');
     await first('reload',1);
     assert.deepEqual(await stored('刷新',one),[original]);
+    if(rotate){
+      // A second rotation must not interrupt a user who scrolled down to other choices.
+      const scrolled=await page.evaluateHandle(()=>{
+        const state={wheel:false,end:false,start:scrollY};
+        document.addEventListener('wheel',e=>{state.wheel=e.isTrusted},{once:true,passive:true});
+        document.addEventListener('scrollend',e=>{if(state.wheel)state.end=e.isTrusted},{passive:true});
+        return state;
+      });
+      await page.mouse.move(width/2,height/2);
+      await page.mouse.wheel(0,1200);
+      await page.waitForFunction(s=>s.wheel&&s.end&&scrollY>s.start+500,scrolled);
+      await scrolled.dispose();
+      await turn();
+      const firstCount=btn(row(1),'已填专业1');
+      assert.ok(await firstCount.evaluate(n=>n.getBoundingClientRect().bottom<0),'旋转不得打断用户翻阅后续志愿');
+      assert.equal(await firstCount.getAttribute('aria-expanded'),'true');
+      assert.equal(page.url(),sheetURL);
+      assert.deepEqual(await stored('原页旋转',one),[original]);
+      await shot('rotated-while-reading');
+    }
     if(touch&&width>height&&height<360){
       await revealSummary();
       assert.deepEqual(await stored('下滑查看概况',one),[original]);
@@ -284,7 +324,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     await ctx.close();
     await audit.drain();
     if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,hits,swipes,states,actions,screens,responses,errors},null,2));
+      JSON.stringify({base,width,height,pointer,entrance,remove:!!remove,rotate,hits,swipes,states,actions,screens,responses,errors},null,2));
   }
   // Closing the context can surface a late request, a page error or an unread response.
   // Preserve the raw record first. Only a fully closed, clean visit may report success.
@@ -310,7 +350,6 @@ async function run(browser,width,height,pointer,entrance,remove){
 
 async function suite(browser){
   if(out)fs.mkdirSync(out,{recursive:true});
-  const failures=[];
   for(const args of [
     [320,568,'touch','nav',true],[320,640,'touch','receipt',true],[375,812,'touch','nav',true],
     [320,568,'mouse','nav'],[320,568,'touch','receipt'],[320,500,'touch','nav'],
@@ -318,12 +357,12 @@ async function suite(browser){
     [640,360,'touch','receipt'],[640,320,'touch','nav'],[640,350,'touch','receipt'],[568,320,'touch','receipt'],
     [667,375,'touch','nav'],[740,360,'touch','nav'],[720,340,'touch','receipt'],
     [640,332,'touch','receipt'],[568,330,'touch','nav'],[740,328,'touch','nav'],
-    [761,360,'touch','nav'],[844,390,'touch','receipt']
-  ]){
-    try{await run(browser,...args)}
-    catch(error){console.error('FAIL',error.message);failures.push(error)}
-  }
-  if(failures.length)throw new AggregateError(failures,'志愿表触摸或概况显示回归失败');
+    [761,360,'touch','nav'],[844,390,'touch','receipt'],
+    [760,320,'touch','receipt'],[761,320,'touch','nav'],[812,320,'touch','receipt'],
+    [896,320,'touch','nav'],[920,325,'touch','receipt'],[1024,320,'touch','nav'],
+    [812,350,'touch','nav'],
+    [360,640,'touch','nav',false,true],[390,844,'touch','receipt',false,true]
+  ])await run(browser,...args);
 }
 module.exports=suite;
 if(require.main===module)(async()=>{
