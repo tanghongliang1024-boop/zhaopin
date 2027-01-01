@@ -10,7 +10,8 @@
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
   const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
-  let manifestPromise,indexPromise;
+  const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
+  let manifestPromise,indexPromise,manifestReady=false;
   const provincePromises=new Map();
   const base=new URL('./admissions-db/',document.baseURI);
   async function fetchJson(url,integrity){
@@ -18,9 +19,33 @@
     if(!response.ok)throw new Error('数据文件暂时无法读取（'+response.status+'）');
     return response.json();
   }
+  function shardUrl(file){
+    try{
+      const url=new URL(file.replace(/^\.?\/?admissions-db\//,''),base);
+      if(url.origin===base.origin&&url.pathname.startsWith(base.pathname)&&url.pathname!==base.pathname)return url;
+    }catch{/* An invalid file cannot be loaded. */}
+  }
+  function checkedDirectory(m){
+    if(!Array.isArray(m?.provinces)||!m.provinces.length)throw new Error('数据目录格式异常');
+    // Older entry pages can use the legacy, single-file province format.
+    if(!pinned)return m;
+    const text=s=>typeof s==='string'&&s.trim().length>0;
+    const seen=new Set();
+    const fileOK=f=>text(f?.file)&&shardUrl(f.file)&&Object.hasOwn(types,f.type)&&
+      Number.isInteger(f.year)&&f.year>0&&Number.isSafeInteger(f.records)&&f.records>=0;
+    const entryOK=p=>{
+      if(!text(p?.province)||seen.has(p.province))return false;
+      seen.add(p.province);
+      return Array.isArray(p.files)&&p.files.every(fileOK);
+    };
+    if(!text(m.version)||!m.provinces.every(entryOK)||!m.provinces.some(p=>p.files.length)||
+       !Array.isArray(m.sources)||!m.sources.length||!m.sources.every(s=>text(s?.id)&&text(s.title)&&text(s.url)))
+      throw new Error('数据目录格式异常');
+    return m;
+  }
   function getManifest(){
-    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base)).then(m=>{
-      if(!m||!Array.isArray(m.provinces))throw new Error('数据目录格式异常');
+    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base)).then(checkedDirectory).then(m=>{
+      manifestReady=true;
       return m;
     }).catch(error=>{manifestPromise=null;throw error;});
     return manifestPromise;
@@ -29,22 +54,20 @@
   // the full manifest for attachment pages, mixed releases and failed reads.
   function simulationManifest(){
     if(indexPromise)return indexPromise;
-    if(manifestPromise||!/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||''))return getManifest();
-    const url=new URL('simulation-index.json',base);
+    // A pending details request must never block a new score or plan lookup.
+    if(manifestReady||!pinned)return getManifest();
+    const url=new URL('../simulation-index.json',base);
     url.searchParams.set('v',simulationIntegrity.slice(7,23));
-    indexPromise=fetchJson(url,simulationIntegrity).then(m=>{
-      if(!m?.version||!Array.isArray(m.provinces)||!m.provinces.length||!Array.isArray(m.sources)||!m.sources.length)
-        throw new Error('模拟填报目录格式异常');
-      return m;
-    }).catch(getManifest).catch(error=>{indexPromise=null;throw error;});
+    indexPromise=fetchJson(url,simulationIntegrity).then(checkedDirectory)
+      .catch(getManifest).catch(error=>{indexPromise=null;throw error;});
     return indexPromise;
   }
   function loadProvince(entry,manifest,state={}){
     const fileType=state.type==='quota'?'admission':state.type;
     const files=Array.isArray(entry?.files)?entry.files.filter(f=>(!fileType||f.type===fileType)&&(!state.year||String(f.year)===state.year)):entry?.file?[{file:entry.file}]:[];
     return Promise.all(files.map(part=>{
-      const file=String(part.file),url=new URL(file.replace(/^\.?\/?admissions-db\//,''),base);
-      if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))throw new Error('省份数据地址无效');
+      const url=shardUrl(part.file);
+      if(!url)throw new Error('省份数据地址无效');
       const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href;
       if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url).then(payload=>{
         if(!Array.isArray(payload.records))throw new Error('省份数据格式异常');

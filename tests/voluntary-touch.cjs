@@ -219,7 +219,7 @@ async function run(browser,width,height,pointer,entrance,remove){
     }
     // The final empty sheet is drawn without a catalog. Each populated view needs its own plan.
     assert.ok(!files.includes('admissions-db/manifest.json'),key+' unexpected full manifest '+i);
-    assert.equal(files.includes('admissions-db/simulation-index.json'),!remove||i<loads,key+' catalog scope '+i);
+    assert.equal(files.includes('simulation-index.json'),!remove||i<loads,key+' catalog scope '+i);
     if(!remove||i<loads){
       assert.ok(files.some(f=>f.startsWith('admissions-db/province-43-plan-2026-')),key+' plan '+i);
     }

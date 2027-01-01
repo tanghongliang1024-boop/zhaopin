@@ -28,7 +28,7 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
 });
 
 test('Android loads the pinned simulation index without dropping the full data directory', async () => {
-  const file = 'admissions-db/simulation-index.json';
+  const file = 'simulation-index.json';
   assert.ok(tracked.includes('dist/'+file));
   const page = await bundledText('index.html');
   const content = await readFile(new URL(file,bundle));

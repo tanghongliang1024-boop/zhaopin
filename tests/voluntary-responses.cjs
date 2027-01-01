@@ -11,7 +11,7 @@ function requiredFiles(manifest,scope){
   assert.ok(scope==='current'||scope==='history','unknown scope '+scope);
   const province=manifest.provinces.find(p=>p.province==='湖南');
   assert.ok(province,'湖南');
-  files.push('admissions-db/simulation-index.json');
+  files.push('simulation-index.json');
   for(const year of scope==='history'?[2026,2025,2024]:[2026]){
     for(const type of ['plan','admission','rank']){
       const shards=province.files.filter(f=>f.year===year&&f.type===type);

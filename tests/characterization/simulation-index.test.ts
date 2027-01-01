@@ -10,14 +10,14 @@ const files=[
 const source={id:'aa',title:'测试来源',url:'https://example.org/test'};
 const current={version:'trial-1',provinces:[{province:'湖南',files}],sources:[source]};
 const full={...current,sources:[{...source,notes:'large source note'}]};
-const indexPath='/admissions-db/simulation-index.json';
+const indexPath='/simulation-index.json';
 const fullPath='/admissions-db/manifest.json';
 const response=(data:unknown)=>({ok:true,json:async()=>data});
 type Fetch=(url:URL,options:RequestInit)=>Promise<unknown>;
 function loader(fetcher:Fetch,metadata=integrity) {
   const requests:{path:string;options:RequestInit}[]=[];
   const document={baseURI:'https://fixture.invalid/zhaopin/',currentScript:{dataset:{simulationIndex:metadata}}};
-  const window=loadLegacy('admissions-facts.js',{document,fetch:async (url:URL,options:RequestInit)=>{
+  const window=loadLegacy('admissions-facts.js',{document,location:{hash:'#admissions/data'},fetch:async (url:URL,options:RequestInit)=>{
     expect(url.origin).toBe('https://fixture.invalid');
     expect(url.pathname.startsWith('/zhaopin/')).toBe(true);
     requests.push({path:url.pathname.slice(8),options});
@@ -26,7 +26,13 @@ function loader(fetcher:Fetch,metadata=integrity) {
   const api=window.GaojiuAdmissionsFacts;
   const rank=()=>api.rankFiles('湖南') as Promise<typeof files>;
   const plan=()=>api.recommendationData('湖南','2026') as Promise<{records:{id:string}[];sources:typeof current.sources;version:string}>;
-  return {requests,rank,plan,paths:()=>requests.map(x=>x.path)};
+  const detail=()=>{
+    const rendered=deferred<string>();
+    const host={isConnected:true,addEventListener:()=>{},set innerHTML(value:string){rendered.resolve(value)}};
+    api.mountSummary({querySelector:()=>host});
+    return rendered.promise;
+  };
+  return {requests,rank,plan,detail,paths:()=>requests.map(x=>x.path)};
 }
 const shard=(url:URL)=>response({records:[{id:url.pathname.split('/').at(-1)}]});
 
@@ -87,6 +93,88 @@ describe('模拟填报轻量目录与完整清单',()=>{
     await expect(f.plan()).rejects.toThrow('503');retry=true;
     expect((await f.plan()).records).toHaveLength(3);
     expect(f.paths()).toEqual([indexPath,'/admissions-db/hn-plan-2026.json','/admissions-db/hn-admission-2026.json','/admissions-db/hn-rank-2026.json','/admissions-db/hn-admission-2026.json']);
+  });
+  it.each(['rank','plan'] as const)('详情仍在等待时 %s 优先从轻量目录出结果，不受稍后详情 503 影响',async action=>{
+    const pending=deferred<unknown>();
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?pending.promise:
+      u.pathname.endsWith('/simulation-index.json')?response(current):shard(u));
+    const late=f.detail();
+    const task=f[action]();
+    expect(f.paths()).toEqual([fullPath,indexPath]);
+    await task;
+    pending.resolve({ok:false,status:503});
+    expect(await late).toContain('503');
+    expect(await f.rank()).toEqual([files[0]]);
+    expect((await f.plan()).sources).toEqual(current.sources);
+    expect(f.paths().filter(p=>[indexPath,fullPath].includes(p))).toEqual([fullPath,indexPath]);
+  });
+  it('完整目录已经解析时直接复用，保留完整来源',async()=>{
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(full):shard(u));
+    expect(await f.detail()).toContain('真实招生数据');
+    expect(await f.rank()).toEqual([files[0]]);
+    expect((await f.plan()).sources).toEqual(full.sources);
+    expect(f.paths().filter(p=>[indexPath,fullPath].includes(p))).toEqual([fullPath]);
+  });
+  it('两个并发查询的轻量目录失效时共用已在途的完整请求',async()=>{
+    const pending=deferred<unknown>(),started=deferred<void>();
+    const f=loader(async u=>{
+      if(u.pathname.endsWith('/manifest.json'))return pending.promise;
+      if(u.pathname.endsWith('/simulation-index.json'))return {ok:true,json:()=>{started.resolve();return null}};
+      return shard(u);
+    });
+    const detail=f.detail(),rank=f.rank(),plan=f.plan();
+    expect(f.paths()).toEqual([fullPath,indexPath]);
+    await started.promise;
+    pending.resolve(response(full));
+    expect(await detail).toContain('真实招生数据');
+    expect(await rank).toEqual([files[0]]);
+    expect((await plan).sources).toEqual(full.sources);
+    expect(f.paths().filter(p=>[indexPath,fullPath].includes(p))).toEqual([fullPath,indexPath]);
+  });
+  const invalid=[
+    {provinces:[]},{provinces:[null]},{provinces:[{province:'湖南',files:[]}]},
+    {provinces:[{province:'湖南',files:{}}]},{provinces:[{province:'湖南',files:[null]}]},
+    {provinces:[{province:'湖南',files:[{file:'',type:'rank',year:2026}]}]},
+    {provinces:[{province:'湖南',files:[{file:'x',year:2026}]}]},
+    {provinces:[{province:'湖南',files:[{file:'x',type:'rank',year:'bad'}]}]},
+    {provinces:[{province:'',files}]},{provinces:[...current.provinces,...current.provinces]},
+    {sources:[null]},{sources:undefined},{sources:[]},{sources:[{...source,url:''}]},
+    {version:undefined},{version:' '},{provinces:[{province:'湖南',files:[{...files[0],type:'unexpected'}]}]},
+    {provinces:[{province:'湖南',files:[{...files[0],records:'1'}]}]},
+    {provinces:[{province:'湖南',files:[{...files[0],year:'2026'}]}]},
+    {provinces:[{province:'湖南',files:[{...files[0],year:0}]}]},
+    {provinces:[{province:'湖南',files:[{...files[0],file:'../outside.json'}]}]}
+  ];
+  it.each(invalid)('主目录损坏时回退到可用的完整目录 %#',async invalid=>{
+    const f=loader(async u=>response(u.pathname.endsWith('/manifest.json')?full:{...current,...invalid}));
+    await expect(f.rank()).resolves.toEqual([files[0]]);
+    expect(f.paths()).toEqual([indexPath,fullPath]);
+  });
+  it.each(invalid)('完整目录也损坏时报告错误，恢复后可重新查位次 %#',async invalid=>{
+    let ready=false;
+    const f=loader(async u=>{
+      if(u.pathname.endsWith('/manifest.json'))return response({...full,...invalid});
+      return ready?response(current):{ok:false,status:503};
+    });
+    await expect(f.rank()).rejects.toThrow('目录格式异常');
+    ready=true;
+    await expect(f.rank()).resolves.toEqual([files[0]]);
+    expect(f.paths()).toEqual([indexPath,fullPath,indexPath]);
+  });
+  it('详情缓存先遇到损坏的完整清单不会污染之后的查位次，重试详情也会重新加载',async()=>{
+    let ready=false;
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(ready?full:{...full,provinces:[null]}):response(current));
+    expect(await f.detail()).toContain('目录格式异常');
+    ready=true;
+    expect(await f.rank()).toEqual([files[0]]);
+    expect(await f.detail()).toContain('真实招生数据');
+    expect(f.paths()).toEqual([fullPath,indexPath,fullPath]);
+  });
+  it('没有位次表的省份保留空结果，不能用其他省或年度补齐',async()=>{
+    const f=loader(async()=>response({...current,provinces:[{province:'湖南',files:files.slice(1)},{province:'湖北',files}]}));
+    expect(await f.rank()).toEqual([]);
+    expect(await f.rank()).toEqual([]);
+    expect(f.paths()).toEqual([indexPath]);
   });
   it.each(['','sha256-abc','https://invalid.example/foreign'])('旧入口或无效内嵌摘要 %s 仍读取完整清单',async tag=>{
     const f=loader(async()=>response(full),tag);

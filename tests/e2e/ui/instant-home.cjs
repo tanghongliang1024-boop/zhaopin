@@ -8,7 +8,7 @@ const {gzipSync} = require('node:zlib');
 const root = path.resolve(process.env.SITE_ROOT || '.');
 const base = 'https://home.example.test/zhaopin/';
 const board = ['jobs.js','positions.js','workbook.js','job-snapshot-client.js','updates.js','app.js'];
-const catalogue = ['admissions-data.js','major-query.js','school-profile.js','admissions-db/manifest.json','admissions-db/simulation-index.json'];
+const catalogue = ['admissions-data.js','major-query.js','school-profile.js','admissions-db/manifest.json','simulation-index.json'];
 const cold = [...board, ...catalogue, 'paper-catalog.js','growth.js','admissions.js','admissions-preview.js'];
 let browser;
 before(async () => {

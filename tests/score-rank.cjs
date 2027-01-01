@@ -8,8 +8,8 @@ if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-b
 const base=site||'http://rank.test/',evidence=process.env.RANK_EVIDENCE;
 function testDirectory(root,mode,fallback){
   if(site||!['missing','rollover','future'].includes(mode))return;
-  const file=fallback?'manifest.json':'simulation-index.json';
-  const manifest=JSON.parse(fs.readFileSync(path.join(root,'admissions-db',file)));
+  const file=fallback?'admissions-db/manifest.json':'simulation-index.json';
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,file)));
   if(mode==='missing'){
     const hb=manifest.provinces.find(p=>p.province==='湖北');
     hb.files=hb.files.filter(f=>f.type!=='rank');
@@ -47,7 +47,7 @@ async function run(browser,width,height,mode,fallback=false){
         const html=fs.readFileSync(file,'utf8').replace(/data-simulation-index="[^"]+"/,'data-simulation-index="'+fixture.integrity+'"');
         return r.fulfill({body:html,contentType:'text/html'});
       }
-      if(u.pathname.endsWith('/admissions-db/simulation-index.json')){
+      if(u.pathname.endsWith('/simulation-index.json')){
         catalogs.push('compact');
         if(fallback)return r.abort('failed');
         return r.fulfill({body:fixture.body,contentType:'application/json'});

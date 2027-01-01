@@ -1,9 +1,9 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {describe,expect,it} from 'vitest';
 
-const file='admissions-db/simulation-index.json';
+const file='simulation-index.json';
 const read=(path:string)=>readFileSync('dist/'+path);
 const original=read('admissions-db/manifest.json');
 const manifest: {
@@ -42,6 +42,9 @@ describe('模拟填报在两个发布目录中的轻量索引',()=>{
     for(const path of ['index.html',file,'admissions-facts.js']){
       expect(readFileSync(path).equals(read(path)),path).toBe(true);
     }
-    expect(JSON.parse(readFileSync('scripts/build/public-mirror-files.json','utf8'))).toContain(file);
+    const files=JSON.parse(readFileSync('scripts/build/public-mirror-files.json','utf8'));
+    expect(files).toContain(file);
+    expect(files).not.toContain('admissions-db/'+file);
+    for(const prefix of ['','dist/'])expect(existsSync(prefix+'admissions-db/'+file)).toBe(false);
   });
 });

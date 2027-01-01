@@ -24,7 +24,7 @@ export async function buildEntryPreviews(dist,check) {
     =JSON.parse(await read('admissions-db/manifest.json'));
   // Only the recommendation and score readers use this projection. They
   // follow source links but never render the national attachment catalogue.
-  const indexFile='admissions-db/simulation-index.json';
+  const indexFile='simulation-index.json';
   const index=JSON.stringify({
     version:catalogueVersion,
     provinces:provinces.map(({province,files})=>({province,files})),

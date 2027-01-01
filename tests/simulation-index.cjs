@@ -7,13 +7,61 @@ const {chromium}=require('playwright');
 const site=process.env.SIMULATION_INDEX_SITE;
 if(site)assert.ok(['https://139.199.78.12/zhaopin/','https://tanghongliang1024-boop.github.io/zhaopin/'].includes(site));
 const base=site||'https://simulation.test/zhaopin/';
-const compact='admissions-db/simulation-index.json',full='admissions-db/manifest.json';
+const compact='simulation-index.json',full='admissions-db/manifest.json';
 const profile={province:'湖南',year:'2026',batch:'本科批',examType:'普通类',track:'新高考选科',
   subjects:['物理','化学','生物'],score:'600',rank:'18876',scoreMode:'estimate'};
 const read=file=>fs.readFileSync(path.join('dist',file));
 const history=require('./voluntary-responses.cjs').requiredFiles(JSON.parse(read(full)),'history');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+// A previous tab must not make a new lookup wait for its full directory.
+// Keep the response pending until the new page has already shown a result.
+async function switchDetail(browser,mode,width){
+  const ctx=await browser.newContext({viewport:{width,height:812},serviceWorkers:'block'});
+  const page=await ctx.newPage(),pending=Promise.withResolvers(),errors=[],catalogs=[];
+  page.setDefaultTimeout(8000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=req.url();
+    if(!url.startsWith(base)||req.method()!=='GET'){errors.push('unexpected destination or method');return route.abort()}
+    const file=url.slice(base.length).split(/[?#]/)[0]||'index.html';
+    if(file===full||file===compact)catalogs.push(file);
+    if(file===full){
+      await pending.promise;
+      return route.fulfill({status:503,body:''});
+    }
+    return route.fulfill({path:path.join('dist',file)});
+  });
+  try{
+    await page.clock.setFixedTime(new Date('2026-12-29T02:00:00Z'));
+    if(mode==='plans')await page.addInitScript(p=>localStorage.setItem('gaojiu:admissions-profile:1',JSON.stringify(p)),profile);
+    await Promise.all([page.waitForRequest(base+full),page.goto(base+'#admissions/data?province=湖南&type=rank&year=2026')]);
+    await page.locator('.ad-nav a[href="#admissions/'+mode+'"]').click();
+    const dialog=page.getByRole('dialog',{name:'请填写您的高考信息'});
+    if(mode==='profile'){
+      await dialog.locator('[name=province]').selectOption('湖南');
+      for(const name of profile.subjects)await dialog.getByRole('checkbox',{name,exact:true}).check();
+      await dialog.getByRole('spinbutton',{name:'预估分数'}).fill('600');
+    }
+    const result=mode==='plans'?page.locator('[data-rec-search]'):dialog.locator('.exam-range').filter({hasText:/2026 年.*18876/});
+    await result.waitFor();
+    assert.deepEqual(catalogs,[full,compact]);
+    const response=page.waitForResponse(base+full);
+    pending.resolve();
+    assert.equal((await response).status(),503);
+    if(mode==='plans'){
+      await result.fill('武汉大学');
+      await page.locator('[data-band="全部"]').click();
+      assert.equal(await page.locator('.rec-expand[data-group="213"]').innerText(),'可填专业(1)');
+    }else{
+      assert.equal(await dialog.getByRole('spinbutton',{name:'对应位次'}).inputValue(),'18876');
+    }
+    assert.deepEqual(catalogs,[full,compact]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS switch from held detail, late 503',mode,width);
+  }finally{pending.resolve();await ctx.close()}
+}
+
 async function check(browser,mode,width){
   const ctx=await browser.newContext({viewport:{width,height:820},hasTouch:width<760,serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await ctx.newPage(),requests=[],errors=[],checks=[];
@@ -63,6 +111,7 @@ async function check(browser,mode,width){
       await field.waitFor();
       const elapsed=await page.evaluate(()=>Math.round(performance.now()));
       console.log('SEARCH',mode,width,elapsed,'ms');
+      assert.ok(elapsed<=45000,'search must be visible within 45s from navigation');
       assert.equal(calls(compact),1,'simulation directory');
       assert.equal(calls(full),failure?1:0,'full catalogue request');
       await field.fill('武汉大学');
@@ -99,6 +148,8 @@ async function check(browser,mode,width){
   if(!site)scenarios.push(['missing',375],['tampered',1280],['stale',375]);
   const failed=[];
   try{
+    if(!site)for(const args of [['profile',375],['plans',1280]])try{await switchDetail(browser,...args)}
+    catch(e){console.error('FAIL switch',...args,e.message.slice(0,600));failed.push(e)}
     for(const args of scenarios)try{await check(browser,...args)}
     catch(e){console.error('FAIL',...args,e.message.slice(0,600));failed.push(e)}
   }finally{await browser.close()}

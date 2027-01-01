@@ -166,7 +166,7 @@ describe('每次查看志愿表所需的静态文件',()=>{
       '2026-rule','2025-plan','2025-admission','2025-rank','2024-plan','2024-admission','2024-rank','2023-plan'].map(files)}
   ]};
   const core=['index.html','voluntary.js','voluntary.css','simulation.js','admissions.js'];
-  const current=[...core,'admissions-db/simulation-index.json','admissions-db/2026-plan-1.json',
+  const current=[...core,'simulation-index.json','admissions-db/2026-plan-1.json',
     'admissions-db/2026-plan-2.json','admissions-db/2026-rank.json','admissions-db/2026-admission.json'];
   const full=[...current,...['2025-plan','2025-admission','2025-rank','2024-plan','2024-admission','2024-rank']
     .map(f=>'admissions-db/'+f+'.json')];
