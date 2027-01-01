@@ -325,7 +325,11 @@ async function pendingScroll(browser,width,height,scale,heading=''){
 async function sameFrame(browser){
  const failures=[];
  for(const target of [[360,640,2],[390,844,1],[320,301,1],
-  [360,640,1,'pending'],[360,640,2,'pending'],[360,640,1,'settled'],[360,640,2,'settled']]){
+  [360,640,1,'pending'],[360,640,2,'pending'],[360,640,1,'settled'],[360,640,2,'settled'],
+  // Cross the header breakpoint in both directions while reading the tenth
+  // group. A scrollbar move to the title must also survive the reflow.
+  [1024,1120,1],[1041,1040,2],[1040,1041,1],[1120,1024,2],
+  [1041,1040,1,'pending'],[1041,1040,2,'pending'],[1041,1040,1,'settled'],[1041,1040,2,'settled']]){
   try{await pendingScroll(browser,...target)}
   catch(e){console.error('FAIL pending scroll',...target,e.message);failures.push(target)}
  }

@@ -225,4 +225,5 @@ async function run(browser,width,height){
     await require('./voluntary-resize.cjs')(browser);
   }
  }finally{await browser.close()}
+ if(!site&&!evidence)await require('./voluntary-touch.cjs').hostScales();
 })().catch(e=>{console.error(e);process.exitCode=1});

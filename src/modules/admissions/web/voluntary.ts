@@ -534,7 +534,10 @@ export function mount(host:HTMLElement,o:SheetOptions){
           let offset=0;
           for(const {top,bottom} of boxes){
             if(top>=cut+offset-0.5)break;
-            if(bottom>cut+offset+0.5)offset=Math.ceil(bottom-cut);
+            // Adjacent lines can share a fractional edge. Rounding up
+            // here can mark the entire next line as clipped. Let the
+            // browser round once when it applies the final scroll.
+            if(bottom>cut+offset+0.5)offset=bottom-cut;
           }
           if(offset)view.scrollBy({top:offset,behavior:'instant'});
         }
@@ -554,7 +557,12 @@ export function mount(host:HTMLElement,o:SheetOptions){
           host.classList.remove('vs-aligning');
           alignment.abort();
         };
-        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY;
+        // Sticky tabs can stay at y=0 even after the reader has scrolled.
+        // Their normal-flow position is just above the sheet. When the site
+        // header wraps, the browser may keep that position fixed by changing
+        // scrollY before the first resize event.
+        const tabOrigin=()=>host.getBoundingClientRect().top-tabs.getBoundingClientRect().height;
+        let width=view.innerWidth,height=view.innerHeight,aligned=view.scrollY,origin=tabOrigin();
         const sameViewport=()=>width===view.innerWidth&&height===view.innerHeight;
         const moved=()=>{
           // Scrollbars and assistive navigation may move the page without
@@ -566,11 +574,17 @@ export function mount(host:HTMLElement,o:SheetOptions){
           // The viewport may resize before a pending scroll event. Once
           // the reader has moved, leave their position to the browser.
           if(view.scrollY!==aligned){
-            stop();return;
+            const now=tabOrigin();
+            const layoutShift=now+view.scrollY-(origin+aligned);
+            // A native adjustment tracks the document shift, with at most
+            // one pixel of rounding. Do not absorb an independent scroll.
+            if(Math.abs(layoutShift)<0.5||Math.abs(now-origin)>1){
+              stop();return;
+            }
           }
           width=view.innerWidth; height=view.innerHeight;
           position();
-          aligned=view.scrollY;
+          aligned=view.scrollY;origin=tabOrigin();
         };
         const signal=alignment.signal;
         lifetime.signal.addEventListener('abort',stop,{once:true,signal});
