@@ -12,7 +12,8 @@
   const metadata=document.currentScript?.dataset;
   const simulationIntegrity=metadata?.simulationIndex;
   const fullIntegrity=metadata?.simulationManifest;
-  const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
+  const validDigest=value=>/^sha256-[A-Za-z0-9+/]{43}=$/.test(value||'');
+  const pinned=validDigest(simulationIntegrity);
   // Only legacy entry pages have no integrity metadata at all. A missing
   // compact index changes the directory, never the checks on rank files.
   const legacy=[simulationIntegrity,fullIntegrity,metadata?.rankIntegrity].every(value=>value===undefined);
@@ -39,7 +40,7 @@
   function checkedDirectory(m){
     if(!Array.isArray(m?.provinces)||!m.provinces.length)throw new Error('数据目录格式异常');
     // Older entry pages can use the legacy, single-file province format.
-    if(!pinned)return m;
+    if(legacy)return m;
     const text=s=>typeof s==='string'&&s.trim().length>0;
     const seen=new Set();
     const fileOK=f=>text(f?.file)&&text(f.type)&&Object.hasOwn(types,f.type)&&
@@ -64,6 +65,10 @@
     return m;
   }
   function getManifest(){
+    // Both the details and fallback paths share this cache. An unchecked
+    // directory can omit the latest year even when each older file is valid.
+    if(!legacy&&!validDigest(fullIntegrity))
+      return Promise.reject(new Error('完整目录校验信息异常，请刷新页面后重试。'));
     if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base),fullIntegrity).then(checkedDirectory).then(m=>{
       manifestReady=true;
       return m;

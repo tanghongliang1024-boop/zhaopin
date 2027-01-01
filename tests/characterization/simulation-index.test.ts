@@ -225,7 +225,49 @@ describe('模拟填报轻量目录与完整清单',()=>{
     expect(f.paths()).not.toContain(indexPath);
     expect(f.requests.find(r=>r.path.endsWith('hn-rank-2026.json'))?.options.integrity).toBeUndefined();
   });
-  it.each([{simulationManifest:manifestIntegrity},{simulationIndex:'broken'},{rankIntegrity:''}])(
+  // Even an internally consistent previous year can be stale. The rank
+  // digest for that year would match, so reject the directory before fetch.
+  const noFullPin:Record<string,string>[]=[
+    {simulationIndex:integrity,rankIntegrity:rankPins},
+    {simulationIndex:integrity,simulationManifest:'',rankIntegrity:rankPins},
+    {simulationIndex:integrity,simulationManifest:'broken',rankIntegrity:rankPins},
+    {simulationIndex:integrity,simulationManifest:manifestIntegrity+' invalid',rankIntegrity:rankPins},
+    {simulationIndex:integrity,simulationManifest:'sha256-'+'A'.repeat(42)+'=',rankIntegrity:rankPins}
+  ];
+  const older={...full,provinces:[{province:'湖南',files:[{...files[0],year:2025,file:'hn-rank-2025.json'}]}]};
+  it.each(noFullPin)('完整目录摘要缺失或错误时禁止无校验回退，恢复后仅使用轻量目录 %#',async dataset=>{
+    let healthy=false;
+    const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(older):
+      healthy?response(current):{ok:false,status:503},integrity,rankPins,dataset);
+    await expect(f.rank()).rejects.toThrow('完整目录校验');
+    expect(f.paths()).toEqual([indexPath]);
+    healthy=true;
+    await expect(f.rank()).resolves.toEqual([files[0]]);
+    expect(f.paths()).toEqual([indexPath,indexPath]);
+  });
+  it.each(noFullPin)('先打开详情但无法验证完整目录时不污染正常的轻量目录 %#',async dataset=>{
+    const f=loader(async u=>response(u.pathname.endsWith('/manifest.json')?older:current),integrity,rankPins,dataset);
+    expect(await f.detail()).toContain('完整目录校验');
+    expect(f.paths()).toEqual([]);
+    expect(await f.rank()).toEqual([files[0]]);
+    expect(await f.detail()).toContain('完整目录校验');
+    expect(f.paths()).toEqual([indexPath]);
+  });
+  it.each([{simulationIndex:'broken'},{rankIntegrity:''},{rankIntegrity:rankPins},{simulationManifest:''}])(
+    '只剩部分入口标记且两个目录均无有效摘要时拒绝读取 %j',async dataset=>{
+      const f=loader(async()=>response(full),integrity,rankPins,dataset);
+      await expect(f.rank()).rejects.toThrow('完整目录校验');
+      await expect(f.plan()).rejects.toThrow('完整目录校验');
+      expect(f.paths()).toEqual([]);
+    });
+  it.each(['','broken'])('缺轻量标记 %s 的新版入口仍需校验完整目录的结构',async tag=>{
+    const f=loader(async()=>response({...full,provinces:[{province:'湖南',file:'legacy.json'}]}),tag);
+    await expect(f.rank()).rejects.toThrow('目录格式异常');
+    expect(f.paths()).toEqual([fullPath]);
+    expect(f.requests[0]?.options.integrity).toEqual(manifestIntegrity);
+  });
+  it.each([{simulationManifest:manifestIntegrity},{simulationIndex:'broken',simulationManifest:manifestIntegrity},
+    {rankIntegrity:'',simulationManifest:manifestIntegrity}])(
     '部分元数据且缺位次摘要时拒绝无校验读取 %j',async metadata=>{
       const f=loader(async u=>u.pathname.endsWith('/manifest.json')?response(full):shard(u),integrity,rankPins,metadata);
       await expect(f.plan()).rejects.toThrow('位次文件校验');
