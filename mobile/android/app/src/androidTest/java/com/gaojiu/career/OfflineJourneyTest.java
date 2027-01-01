@@ -965,4 +965,233 @@ public class OfflineJourneyTest {
             file.delete();
         }
     }
+
+    // QA branch only. The asset and helpers below are packaged in the test APK.
+    private String retentionEval(ActivityScenario<MainActivity> screen, String expression) throws Exception {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        screen.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(expression, result::complete));
+        String value = result.get(10, TimeUnit.SECONDS);
+        assertTrue("WebView probe produced no value", value != null && !value.equals("null"));
+        if (value.startsWith("{")) {
+            org.json.JSONObject obj = new org.json.JSONObject(value);
+            if (obj.has("error")) throw new AssertionError(obj.getString("error"));
+        }
+        return value;
+    }
+
+    // All measurements below run on the same UI frame. CSS positions are WebView-local;
+    // Android's native chooser may legitimately open outside that WebView, on the same display.
+    private int[] retentionDevice(MainActivity activity) {
+        android.graphics.Rect screen = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+        WebView web = activity.getBridge().getWebView();
+        int[] p = new int[2];
+        web.getLocationOnScreen(p);
+        return new int[]{screen.left, screen.top, screen.right, screen.bottom,
+                         p[0], p[1], p[0]+web.getWidth(), p[1]+web.getHeight()};
+    }
+
+    private org.json.JSONObject retentionSelect(ActivityScenario<MainActivity> screen, String choice) throws Exception {
+        org.json.JSONObject out = new org.json.JSONObject();
+        java.util.concurrent.atomic.AtomicReference<String> last = new java.util.concurrent.atomic.AtomicReference<>("not-shown");
+        java.util.concurrent.atomic.AtomicReference<MainActivity> owner = new java.util.concurrent.atomic.AtomicReference<>();
+        screen.onActivity(owner::set);
+        CompletableFuture<org.json.JSONObject[]> settled = new CompletableFuture<>();
+        try {
+            out.put("before", new org.json.JSONObject(retentionEval(screen, "__retain439.choiceSample(true)")));
+            touch(centerOf(screen, ".md-adjust select", false));
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(choice))
+                .inRoot(org.hamcrest.CoreMatchers.anyOf(androidx.test.espresso.matcher.RootMatchers.isDialog(),
+                            androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()))
+                .check((item, missing) -> {
+                    if (missing != null) throw missing;
+                    item.postOnAnimation(new Runnable() {
+                        int count;
+                        final org.json.JSONObject[] frames = new org.json.JSONObject[3];
+                        public void run() {
+                            if (settled.isDone()) return;
+                            try {
+                                MainActivity activity = owner.get();
+                                WebView web = activity.getBridge().getWebView();
+                                android.view.View host = activity.getWindow().getDecorView(), window = item.getRootView();
+                                android.view.WindowManager.LayoutParams app = activity.getWindow().getAttributes();
+                                android.view.ViewGroup.LayoutParams params = window.getLayoutParams();
+                                if (!(params instanceof android.view.WindowManager.LayoutParams)) {
+                                    throw new AssertionError("native root has no WindowManager.LayoutParams");
+                                }
+                                android.view.WindowManager.LayoutParams panel = (android.view.WindowManager.LayoutParams)params;
+                                int[] device = retentionDevice(activity), p = new int[2], q = new int[2];
+                                item.getLocationOnScreen(p);
+                                window.getLocationOnScreen(q);
+                                int[] box = {p[0], p[1], p[0]+item.getWidth(), p[1]+item.getHeight(),
+                                             q[0], q[1], q[0]+window.getWidth(), q[1]+window.getHeight()};
+                                android.graphics.Rect clip = new android.graphics.Rect();
+                                boolean hostFocus = host.hasWindowFocus(), webFocus = web.hasWindowFocus();
+                                boolean layerFocus = window.hasWindowFocus(), itemFocus = item.hasWindowFocus();
+                                boolean attached = window!=host && item.isAttachedToWindow() && window.isAttachedToWindow()
+                                    && web.isAttachedToWindow() && host.isAttachedToWindow() && web.getRootView()==host
+                                    && item.getWindowToken()==window.getWindowToken()
+                                    && window.getWindowToken()!=null && window.getWindowToken()!=host.getWindowToken();
+                                boolean visible = host.isShown() && window.isShown() && item.isShown() && web.isShown()
+                                    && item.getLocalVisibleRect(clip) && clip.width()==item.getWidth()
+                                    && clip.height()==item.getHeight() && item.getWidth()>0 && item.getHeight()>0;
+                                boolean enabled = item.isEnabled() && web.isEnabled() && window.isEnabled();
+                                int word = 0;
+                                if (item instanceof android.widget.TextView) {
+                                    CharSequence value = ((android.widget.TextView)item).getText();
+                                    word = "服从".contentEquals(value)?1:"不服从".contentEquals(value)?2:0;
+                                }
+                                int noFocus = android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+                                int noTouch = android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                                boolean panelType = panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
+                                    || panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL;
+                                boolean dialogType = panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION
+                                    || panel.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+                                boolean appType = app.type==android.view.WindowManager.LayoutParams.TYPE_BASE_APPLICATION
+                                    || app.type==android.view.WindowManager.LayoutParams.TYPE_APPLICATION;
+                                // A non-focusable application popup leaves the underlying Activity focused.
+                                // A focusable dialog or panel must own focus itself.
+                                boolean legalFocus = (panel.flags & noFocus)!=0
+                                    ? panelType && hostFocus && webFocus && !layerFocus && !itemFocus
+                                    : (dialogType || panelType) && layerFocus && itemFocus && !hostFocus && !webFocus;
+                                boolean canTouch = (panel.flags & noTouch)==0 && (app.flags & (noFocus|noTouch))==0;
+                                boolean inScreen = box[0]>=box[4] && box[1]>=box[5] && box[2]<=box[6] && box[3]<=box[7]
+                                    && box[4]>=device[0] && box[5]>=device[1] && box[6]<=device[2] && box[7]<=device[3]
+                                    && device[4]>=device[0] && device[5]>=device[1] && device[6]<=device[2] && device[7]<=device[3];
+                                org.json.JSONObject sample = new org.json.JSONObject().put("device",new JSONArray(device))
+                                    .put("box",new JSONArray(box)).put("host",new JSONArray().put(app.type).put(app.flags).put(hostFocus))
+                                    .put("layer",new JSONArray().put(panel.type).put(panel.flags).put(layerFocus))
+                                    .put("itemFocus",itemFocus).put("webFocus",webFocus).put("attached",attached)
+                                    .put("visible",visible).put("enabled",enabled).put("word",word);
+                                boolean ready = appType && legalFocus && canTouch && attached && visible && enabled && inScreen
+                                    && word==("服从".equals(choice)?1:2);
+                                last.set(sample.toString());
+                                if (!ready || (count>0 && !frames[count-1].toString().equals(last.get()))) count=0;
+                                if (ready) frames[count++]=sample;
+                                if (count==3) settled.complete(frames);
+                                else item.postOnAnimation(this);
+                            } catch (Exception | AssertionError error) {
+                                settled.completeExceptionally(error);
+                            }
+                        }
+                    });
+                });
+            org.json.JSONObject[] positions = settled.get(5, TimeUnit.SECONDS);
+            JSONArray frames = new JSONArray();
+            for (org.json.JSONObject p : positions) frames.put(p);
+            JSONArray r = positions[2].getJSONArray("box");
+            float[] tap = {(r.getInt(0)+r.getInt(2))/2f, (r.getInt(1)+r.getInt(3))/2f};
+            out.put("frames",frames).put("tap",new JSONArray(tap));
+            touch(tap);
+            awaitPage(screen, "document.querySelector('.md-adjust select')?.value===" + org.json.JSONObject.quote(choice));
+            out.put("after", new org.json.JSONObject(retentionEval(screen, "__retain439.choiceSample(false)")));
+            return out;
+        } catch (Exception | AssertionError ex) {
+            settled.cancel(false);
+            out.put("after", new org.json.JSONObject(retentionEval(screen, "__retain439.choiceSample(false)")));
+            throw new AssertionError("native choice failed " + last.get() + " " + out, ex);
+        }
+    }
+
+    private String retentionOwner(ActivityScenario<MainActivity> screen) throws Exception {
+        // Verify the same fixture at both public account boundaries. Only its digest is reported.
+        String encoded = retentionEval(screen, "(()=>{const id=GaojiuChoices.status().owner;"
+            + "return id && id===GaojiuAccount.user()?.id?id:null})()");
+        String owner = new JSONArray("[" + encoded + "]").getString(0);
+        assertTrue("wrong fixture owner", "00000000-0000-4000-8000-000000000001".equals(owner));
+        byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(owner.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        StringBuilder digest = new StringBuilder();
+        for (byte b:bytes) digest.append(String.format(java.util.Locale.ROOT,"%02x",b & 255));
+        return digest.toString();
+    }
+
+    private void retentionSnapshot(ActivityScenario<MainActivity> screen, String prefix,
+                                   String stage, org.json.JSONObject chooser) throws Exception {
+        String owner = retentionOwner(screen);
+        retentionEval(screen, "__retain439.capture('" + stage + "')");
+        awaitPage(screen, "__retain439.ready()");
+        org.json.JSONObject snapshot = new org.json.JSONObject(retentionEval(screen, "__retain439.take()"));
+        assertTrue("owner changed during read", owner.equals(retentionOwner(screen)));
+        snapshot.put("owner",owner);
+        if (chooser != null) snapshot.put("chooser", chooser);
+        checkpoint(prefix + stage + " " + snapshot);
+    }
+
+    @Test public void retainsSavedChoice() throws Exception {
+        android.os.Bundle args = InstrumentationRegistry.getArguments();
+        String phase = args.getString("phase"), nonce = args.getString("challenge");
+        assertTrue("invalid phase", "old".equals(phase) || "new".equals(phase));
+        assertTrue("invalid challenge", nonce != null && nonce.matches("[0-9a-f]{32}"));
+        String prefix = "retain439 " + phase + " " + nonce + " ";
+        boolean previous = "old".equals(phase);
+        android.content.Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.content.pm.PackageInfo pkg = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+        assertTrue("unexpected release package", pkg.packageName.equals("com.gaojiu.career")
+            && pkg.getLongVersionCode()==(previous?40:41) && pkg.versionName.equals(previous?"4.1.38":"4.1.39"));
+        try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            // Each process obtains a fresh offline session for the same synthetic owner.
+            // Only the OLD phase may prepare a profile or save a choice.
+            restoreFixtureAccount(screen);
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent==='我的账号' && window.GaojiuChoices"
+                + " && GaojiuChoices.status().owner==='00000000-0000-4000-8000-000000000001'");
+            checkpoint(prefix + "app " + new org.json.JSONObject().put("name",pkg.packageName)
+                .put("version",pkg.versionName).put("code",pkg.getLongVersionCode())
+                .put("installed",pkg.firstInstallTime).put("updated",pkg.lastUpdateTime)
+                .put("uid",app.getApplicationInfo().uid));
+            try (java.util.Scanner input = new java.util.Scanner(
+                    InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("retain439.js"), "UTF-8")) {
+                assertTrue(retentionEval(screen, input.useDelimiter("\\A").next()).equals("true"));
+            }
+            retentionEval(screen, "__retain439.init('" + phase + "')");
+            org.json.JSONObject chooser = null;
+            if (previous) {
+                retentionEval(screen, "__retain439.seed()");
+                awaitPage(screen, "document.querySelector('[data-rec-search]')");
+                retentionEval(screen, "__retain439.search()");
+                click(screen, "[data-band=\"全部\"]");
+                String open = ".rec-expand[data-group=\"213\"]";
+                awaitPage(screen, "document.querySelector('" + open + "')?.closest('.rec-card')"
+                    + "?.querySelector('.score-year[data-level=group]')?.innerText.includes('16047')");
+                retentionEval(screen, "__retain439.group()");
+                click(screen, open);
+                awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')");
+                retentionEval(screen, "__retain439.picker()");
+                click(screen, ".md-add");
+                awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1'");
+                chooser = retentionSelect(screen, "服从");
+                retentionEval(screen, "__retain439.draft()");
+                click(screen, ".md-save");
+                awaitPage(screen, "document.querySelector('.rec-saved button')?.innerText==='查看志愿表'");
+            }
+            // The candidate's first observation precedes any navigation to the admissions pages.
+            retentionSnapshot(screen, prefix, "start", chooser);
+            if (!previous) retentionEval(screen, "__retain439.reopen()");
+            String nav = ".vs-nav button:nth-child(3)";
+            awaitPage(screen, "document.querySelector('" + nav + "')?.textContent==='志愿表(1)'");
+            retentionEval(screen, "__retain439.tab()");
+            touch(centerOf(screen, nav, false));
+            String count = ".vs-main .vs-row[data-index=\"1\"] .vs-expand";
+            awaitPage(screen, "document.querySelector('" + count + "')");
+            int[] device = new int[8];
+            screen.onActivity(a -> {
+                WebView web = a.getBridge().getWebView();
+                android.graphics.Rect rect = new android.graphics.Rect();
+                assertTrue("WebView clipped or unfocused", web.isShown() && web.hasWindowFocus()
+                    && web.getGlobalVisibleRect(rect) && rect.width()==web.getWidth() && rect.height()==web.getHeight());
+                System.arraycopy(retentionDevice(a),0,device,0,8);
+            });
+            checkpoint(prefix + "first " + new org.json.JSONObject(retentionEval(screen, "__retain439.first()"))
+                    .put("device",new JSONArray(device)));
+            touch(centerOf(screen, count, false));
+            awaitPage(screen, "document.querySelectorAll('.vs-main .vs-major').length===6");
+            retentionEval(screen, "__retain439.opened()");
+            click(screen, ".vs-switcher label:nth-child(2) input");
+            awaitPage(screen, "document.querySelector('.vs-school .vs-year')?.innerText.includes('16047')");
+            checkpoint(prefix + "details " + retentionEval(screen, "__retain439.details()"));
+            click(screen, ".vs-switcher label:nth-child(3) input");
+            awaitPage(screen, "document.querySelector('.vs-main tbody tr')?.cells[12]?.innerText.replace(/\\s/g,'').includes('—/—')");
+            checkpoint(prefix + "grid " + retentionEval(screen, "__retain439.grid()"));
+            retentionSnapshot(screen, prefix, "end", null);
+        }
+    }
 }
