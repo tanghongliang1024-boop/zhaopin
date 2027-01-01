@@ -232,11 +232,8 @@ async function run(browser,width,height){
  }
  finally{
   release?.();
-  await ctx.close();
+  await withBrowser.finishContext(()=>ctx.close(),errors,attempts);
  }
- // Page listeners remain active throughout close. Reject late events before PASS.
- assert.deepEqual(errors,[]);
- assert.deepEqual(attempts.filter(([m])=>m!=='GET'&&m!=='HEAD'),[]);
  console.log('PASS',base,width,height,'加入→保存→志愿表，45+10/6，3 视图，历史，组及组内移动，刷新编辑删除返回');
 }
 module.exports=run;

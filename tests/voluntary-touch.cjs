@@ -400,14 +400,13 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     await shot('failure').catch(extra=>console.error('Failure screenshot:',extra));
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
-    await ctx.close();
-    await audit.drain();
-    if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
-      JSON.stringify({base,hostScale,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,waypoints,swipes,states,actions,screens,responses,errors},null,2));
+    await withBrowser.finishContext(async()=>{
+      await ctx.close();
+      await audit.drain();
+      if(out)fs.writeFileSync(path.join(out,'sheet-'+key+'.json'),
+        JSON.stringify({base,hostScale,width,height,pointer,entrance,remove:!!remove,rotate,targetHeight,deviceScaleFactor,adjustment,turns,hits,waypoints,swipes,states,actions,screens,responses,errors},null,2));
+    },errors);
   }
-  // Closing the context can surface a late request, a page error or an unread response.
-  // Preserve the raw record first. Only a fully closed, clean visit may report success.
-  assert.deepEqual(errors,[]);
   if(viewports.length){
     assert.deepEqual(turns.map(([w,h,,trusted])=>[w,h,trusted]),
       [...viewports,start].map(([w,h])=>[w,h,true]));

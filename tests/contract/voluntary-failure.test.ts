@@ -33,6 +33,19 @@ for(const [command,screen] of [
       expect(errors).toContain('browser shutdown failed');
       expect(errors).not.toMatch(/capture attempt|context closed/);
     },20000);
+    it.each(['late','late-close'])('同时保留动作、关闭中页面异常、被阻止的写请求与清理错误 %s',mode=>{
+      const errors=failedRun(command,mode);
+      expect(errors).toContain('first navigation failed');
+      expect(errors).toContain('capture attempt '+screen);
+      expect(errors.match(/capture attempt /g)).toHaveLength(1);
+      expect(errors).toContain('unable to save evidence');
+      expect(errors.match(/late request blocked/g)).toHaveLength(1);
+      expect(errors.match(/context closed/g)).toHaveLength(1);
+      expect(errors.includes('context cleanup failed')).toBe(mode==='late-close');
+      expect(errors).toContain('browser shutdown failed');
+      expect(errors).toContain('injected late page error');
+      expect(errors).toContain('PATCH');
+    },20000);
     it.each([
       // Navigation always fails. Exercise every combination of secondary errors.
       ['action',false,false,false],

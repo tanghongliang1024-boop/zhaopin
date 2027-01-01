@@ -10,3 +10,21 @@ module.exports=async function withBrowser(browser,run){
   }
   await browser.close();
 };
+
+// Events can arrive during close, including when close itself rejects. Keep
+// them together: throwing on the first list alone can hide the second one.
+module.exports.finishContext=async function finishContext(close,errors,attempts=[]){
+  const events=()=>{
+    const writes=attempts.filter(([method])=>method!=='GET'&&method!=='HEAD');
+    return errors.length||writes.length?'Sheet events '+JSON.stringify({errors,writes}):'';
+  };
+  try{
+    await close();
+  }catch(error){
+    const message=events();
+    if(message)console.error(message);
+    throw error;
+  }
+  const message=events();
+  if(message)throw new Error(message);
+};
