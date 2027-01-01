@@ -395,7 +395,8 @@ async function run(browser,width,height,pointer,entrance,remove,rotate=false,dev
     }
     await verify(remove?'empty':'current');
   }catch(e){
-    await shot('failure');
+    console.error('FAIL',key,errors,e);
+    await shot('failure').catch(extra=>console.error('Failure screenshot:',extra));
     throw new Error(key+' '+e.message,{cause:e});
   }finally{
     await ctx.close();
