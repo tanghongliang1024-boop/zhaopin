@@ -12,6 +12,15 @@
   const simulationIntegrity=document.currentScript?.dataset?.simulationIndex;
   const fullIntegrity=document.currentScript?.dataset?.simulationManifest;
   const pinned=/^sha256-[A-Za-z0-9+/]{43}=$/.test(simulationIntegrity||'');
+  // An entry without a pinned catalogue belongs to a legacy release.
+  // For current entries an ambiguous or missing digest must not turn into
+  // an unchecked fetch, even when the full catalogue is used as fallback.
+  const rankPins=new Map();
+  for(const token of (document.currentScript?.dataset?.rankIntegrity||'').split(' ')){
+    if(!token)continue;
+    const [name,digest]=token.split(':');
+    rankPins.set(name,!rankPins.has(name)&&/^[\w-]+\.json:sha256-[A-Za-z0-9+/]{43}=$/.test(token)?digest:null);
+  }
   let manifestPromise,indexPromise,manifestReady=false;
   const provincePromises=new Map();
   const base=new URL('./admissions-db/',document.baseURI);
@@ -78,8 +87,11 @@
     return Promise.all(files.map(part=>{
       const url=shardUrl(part.file);
       if(!url)throw new Error('省份数据地址无效');
-      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href;
-      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url).then(payload=>{
+      const verifyRank=pinned&&part.type==='rank';
+      const integrity=verifyRank?rankPins.get(part.file):undefined;
+      if(verifyRank&&!integrity)throw new Error('位次文件校验信息缺失或重复');
+      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href+':'+(integrity||'');
+      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url,integrity).then(payload=>{
         if(!Array.isArray(payload.records))throw new Error('省份数据格式异常');
         return payload.records;
       }).catch(error=>{provincePromises.delete(key);throw error;}));
