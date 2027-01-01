@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Isolated push-only CI run on a fresh API 35 emulator. No real devices.
+[[ "$GITHUB_ACTIONS" == true && "$GITHUB_REF" == refs/heads/codex/rotation-439 ]]
+[[ "$GITHUB_REPOSITORY" == tanghongliang1024-boop/zhaopin ]]
+[[ "$(adb get-serialno)" =~ ^emulator-[0-9]+$ ]]
+[[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]
+outputs=mobile/android/app/build/outputs/apk
+signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+candidate="$RUNNER_TEMP/gaojiu-test.apk"
+# Both APKs need the same certificate for instrumentation of a release build.
+keystore="$RUNNER_TEMP/device-test.p12"
+keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$keystore" -storepass android \
+    -alias device-test -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Ephemeral Android CI'
+test_apk="$RUNNER_TEMP/gaojiu-instrumentation.apk"
+sign_args=(--ks "$keystore" --ks-key-alias device-test --ks-pass pass:android)
+"$signer" sign "${sign_args[@]}" --out "$candidate" "$outputs/release/app-release-unsigned.apk"
+"$signer" sign "${sign_args[@]}" --out "$test_apk" "$outputs/androidTest/debug/app-debug-androidTest.apk"
+# Never change connectivity or test app state on an existing installation or a physical device.
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+packages=$(adb shell pm list packages com.gaojiu.career)
+if grep -Eq '^package:com\.gaojiu\.career(\.test)?[[:space:]]*$' <<< "$packages"; then
+    echo 'Use a clean disposable test emulator.' >&2
+    exit 1
+fi
+adb shell cmd connectivity airplane-mode enable
+adb shell svc wifi disable
+adb shell svc data disable
+[[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+adb install "$candidate"
+adb install "$test_apk"
+
+# Keep the emulator physically upright. Change only the app WebView's LayoutParams in the test.
+trap 'adb shell wm size reset; adb shell wm density reset' EXIT
+adb shell wm size 760x1024
+adb shell wm density 160
+evidence="$RUNNER_TEMP/rotation-proof"
+mkdir "$evidence"
+{
+    date --iso-8601=seconds
+    echo "QA $GITHUB_SHA"
+    echo 'app baseline 15f792a3c64436436b3dd0c9922033f543375c3a'
+    echo "dist $(git rev-parse HEAD:dist)"
+    sha256sum "$outputs/release/app-release-unsigned.apk"
+    adb shell getprop ro.build.version.sdk
+    adb shell wm size
+    adb shell wm density
+    adb shell dumpsys webviewupdate | grep -F 'Current WebView package'
+} | tee "$evidence/build.txt"
+
+failed=0
+for id in p0 p1 p2 d0 d1 d2 u0 u1 u2 e0 e1 e2 e3; do
+    echo "Starting $id"
+    [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+    [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+    [[ "$(adb shell pm clear com.gaojiu.career | tr -d '\r')" == Success ]]
+    report="$RUNNER_TEMP/native750-$id.txt"
+    if ! adb shell am instrument -w -r -e trial "$id" \
+        -e class com.gaojiu.career.OfflineJourneyTest#sheetRespectsViewport \
+        com.gaojiu.career.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"; then
+        failed=1
+    fi
+    if ! node mobile/tests/rotation-proof.mjs "$id" "$report" "$evidence/$id.json"; then
+        echo "::error::Android WebView $id failed"
+        failed=1
+    fi
+done
+[[ "$failed" == 0 ]]
+[[ "$(find "$evidence" -name '*.json' | wc -l)" -eq 13 ]]

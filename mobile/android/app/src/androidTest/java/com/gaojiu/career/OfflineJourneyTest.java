@@ -965,4 +965,117 @@ public class OfflineJourneyTest {
             file.delete();
         }
     }
+
+    // QA branch only. The asset and helpers below are packaged in the test APK.
+    private String rotationEval(ActivityScenario<MainActivity> screen, String expression) throws Exception {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        screen.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(expression, result::complete));
+        String value = result.get(10, TimeUnit.SECONDS);
+        assertTrue("WebView probe produced no value", value != null && !value.equals("null"));
+        if (value.startsWith("{")) {
+            org.json.JSONObject obj = new org.json.JSONObject(value);
+            if (obj.has("error")) throw new AssertionError(obj.getString("error"));
+        }
+        return value;
+    }
+
+    private org.json.JSONObject rotationInstall(ActivityScenario<MainActivity> screen, String id) throws Exception {
+        try (java.util.Scanner input = new java.util.Scanner(
+                InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("native750.js"), "UTF-8")) {
+            assertTrue(rotationEval(screen, input.useDelimiter("\\A").next()).equals("true"));
+        }
+        return new org.json.JSONObject(rotationEval(screen, "__native750.configure(" + org.json.JSONObject.quote(id) + ")"));
+    }
+
+    private void rotationSize(ActivityScenario<MainActivity> screen, JSONArray dimensions) throws Exception {
+        int width = dimensions.getInt(0), height = dimensions.getInt(1);
+        screen.onActivity(a -> {
+            WebView web = a.getBridge().getWebView();
+            android.view.ViewGroup.LayoutParams p = web.getLayoutParams();
+            p.width = width;
+            p.height = height;
+            web.setLayoutParams(p);
+        });
+        awaitPage(screen, "innerWidth===" + width + " && innerHeight===" + height + " && devicePixelRatio===1");
+    }
+
+    private void rotationObserve(ActivityScenario<MainActivity> screen, String id, String phase,
+                                 JSONArray expected, String raw) throws Exception {
+        int w = expected.getInt(0), h = expected.getInt(1);
+        int[] size = new int[4];
+        screen.onActivity(a -> {
+            WebView web = a.getBridge().getWebView();
+            android.graphics.Rect rect = new android.graphics.Rect();
+            assertTrue("WebView not visible", web.isShown() && web.hasWindowFocus() && web.getGlobalVisibleRect(rect));
+            size[0] = web.getWidth();
+            size[1] = web.getHeight();
+            size[2] = rect.width();
+            size[3] = rect.height();
+        });
+        assertTrue("native WebView clipped or wrong size", size[0]==w && size[1]==h && size[2]==w && size[3]==h);
+        String observation = rotationEval(screen, "__native750.inspect('" + phase + "'," + raw + ")");
+        checkpoint("native750 " + id + " " + phase + " " + new org.json.JSONObject(observation)
+            .put("native", new JSONArray(size)));
+    }
+
+    private void rotationExpand(ActivityScenario<MainActivity> screen, String id, String raw) throws Exception {
+        String count = ".vs-main .vs-row[data-index=\"1\"] .vs-expand";
+        // The same native MotionEvent helper as the original suite. No locator, scroll or retry.
+        touch(centerOf(screen, count, false));
+        awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row[data-index=\"1\"] .vs-major').length===6");
+        checkpoint("native750 " + id + " expand " + rotationEval(screen, "__native750.expanded(" + raw + ")"));
+    }
+
+    @Test public void sheetRespectsViewport() throws Exception {
+        String id = InstrumentationRegistry.getArguments().getString("trial");
+        assertTrue("trial required", id != null && id.matches("[pdu][012]|e[0123]"));
+        try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+            restoreFixtureAccount(screen);
+            awaitPage(screen, "document.querySelector('#accountEntry')?.textContent==='我的账号' && window.GaojiuChoices");
+            org.json.JSONObject spec = rotationInstall(screen, id);
+            JSONArray from = spec.getJSONArray("from"), to = spec.getJSONArray("to");
+            String choice = spec.getString("choice");
+            rotationSize(screen, from);
+            rotationEval(screen, "__native750.profile()");
+            awaitPage(screen, "document.querySelector('[data-rec-search]')");
+            rotationEval(screen, "__native750.search()");
+            click(screen, "[data-band=\"全部\"]");
+            String open = ".rec-expand[data-group=\"213\"]";
+            awaitPage(screen, "document.querySelector('" + open + "')?.closest('.rec-card')"
+                + "?.querySelector('.score-year[data-level=group]')?.innerText.includes('16047')");
+            rotationEval(screen, "__native750.group()");
+            click(screen, open);
+            awaitPage(screen, "document.querySelector('dialog.md-picker[open] .md-add')");
+            rotationEval(screen, "__native750.major()");
+            click(screen, ".md-add");
+            awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1'");
+            if (!choice.isEmpty()) {
+                click(screen, ".md-adjust select");
+                androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(choice))
+                    .inRoot(org.hamcrest.CoreMatchers.anyOf(androidx.test.espresso.matcher.RootMatchers.isDialog(),
+                                androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()))
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+                awaitPage(screen, "document.querySelector('.md-adjust select')?.value===" + org.json.JSONObject.quote(choice));
+            }
+            rotationEval(screen, "__native750.draft()");
+            click(screen, ".md-save");
+            awaitPage(screen, "document.querySelector('.rec-saved button')?.innerText==='查看志愿表'");
+            // Raw JSON is retained only in memory across the reload, never logged.
+            String raw = rotationEval(screen, "__native750.saved()");
+            assertTrue("missing saved entry", raw.startsWith("\""));
+            touch(centerOf(screen, spec.getString("link"), false));
+            String ready = "document.querySelector('.vs-main .vs-row[data-index=\"1\"] .vs-expand')";
+            awaitPage(screen, ready);
+            rotationObserve(screen, id, "before", from, raw);
+            assertTrue(rotationEval(screen, "__native750.arm()").equals("true"));
+            rotationSize(screen, to);
+            awaitPage(screen, "__native750.resized()");
+            rotationObserve(screen, id, "after", to, raw);
+            rotationExpand(screen, id, raw);
+            reloadSheet(screen, ready);
+            rotationInstall(screen, id);
+            rotationObserve(screen, id, "reload", to, raw);
+            rotationExpand(screen, id, raw);
+        }
+    }
 }
