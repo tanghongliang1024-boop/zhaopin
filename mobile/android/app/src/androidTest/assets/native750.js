@@ -84,7 +84,23 @@
     if(!before) watch(count);
     return result;
   }
+  let selection;
+  const selectionEvents=[];
   const api = {
+    choiceSample(begin) {
+      const current=$('.md-adjust select');
+      if(begin){
+        check(!selection && current, 'missing or repeated native chooser');
+        selection=current;
+        for(const type of ['input','change'])selection.addEventListener(type,e=>{
+          selectionEvents.push([type,e.isTrusted,selection.selectedIndex]);
+        },{capture:true});
+      }
+      const r=current?.getBoundingClientRect();
+      return {same:!!current && current===selection && current.isConnected,visible:!!current?.getClientRects().length,
+        index:current?.selectedIndex ?? -1,options:current?[...current.options].map(o=>['','服从','不服从'].includes(o.value)?o.value:'other'):[],
+        rect:r?[r.left,r.top,r.right,r.bottom]:[],events:selectionEvents};
+    },
     configure(id) {
       check(/^(?:[pdu][012]|e[0123])$/.test(id),'unknown case');
       const n=Number(id[1]),edge=[560,567,568,569][n];

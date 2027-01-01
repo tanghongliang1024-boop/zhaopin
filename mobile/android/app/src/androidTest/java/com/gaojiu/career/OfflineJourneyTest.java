@@ -1000,7 +1000,7 @@ public class OfflineJourneyTest {
     }
 
     private void rotationObserve(ActivityScenario<MainActivity> screen, String id, String phase,
-                                 JSONArray expected, String raw) throws Exception {
+                                 JSONArray expected, String raw, org.json.JSONObject chooser) throws Exception {
         int w = expected.getInt(0), h = expected.getInt(1);
         int[] size = new int[4];
         screen.onActivity(a -> {
@@ -1015,7 +1015,7 @@ public class OfflineJourneyTest {
         assertTrue("native WebView clipped or wrong size", size[0]==w && size[1]==h && size[2]==w && size[3]==h);
         String observation = rotationEval(screen, "__native750.inspect('" + phase + "'," + raw + ")");
         checkpoint("native750 " + id + " " + phase + " " + new org.json.JSONObject(observation)
-            .put("native", new JSONArray(size)));
+            .put("native", new JSONArray(size)).put("chooser", chooser));
     }
 
     private void rotationExpand(ActivityScenario<MainActivity> screen, String id, String raw) throws Exception {
@@ -1024,6 +1024,61 @@ public class OfflineJourneyTest {
         touch(centerOf(screen, count, false));
         awaitPage(screen, "document.querySelectorAll('.vs-main .vs-row[data-index=\"1\"] .vs-major').length===6");
         checkpoint("native750 " + id + " expand " + rotationEval(screen, "__native750.expanded(" + raw + ")"));
+    }
+
+    // Start one real chooser, use the center of its actual native row after three stable frames.
+    private org.json.JSONObject rotationSelect(ActivityScenario<MainActivity> screen, String choice) throws Exception {
+        org.json.JSONObject out = new org.json.JSONObject();
+        java.util.concurrent.atomic.AtomicReference<String> last = new java.util.concurrent.atomic.AtomicReference<>("not-shown");
+        try {
+            out.put("before", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(true)")));
+            click(screen, ".md-adjust select");
+            CompletableFuture<int[][]> settled = new CompletableFuture<>();
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(choice))
+                .inRoot(org.hamcrest.CoreMatchers.anyOf(androidx.test.espresso.matcher.RootMatchers.isDialog(),
+                            androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()))
+                .check((item, missing) -> {
+                    if (missing != null) throw missing;
+                    item.postOnAnimation(new Runnable() {
+                        int count;
+                        final int[][] positions = new int[3][];
+                        public void run() {
+                            if (settled.isDone()) return;
+                            android.view.View window = item.getRootView();
+                            int[] p = new int[2], q = new int[2];
+                            item.getLocationOnScreen(p);
+                            window.getLocationOnScreen(q);
+                            int[] box = {p[0], p[1], p[0]+item.getWidth(), p[1]+item.getHeight(),
+                                         q[0], q[1], q[0]+window.getWidth(), q[1]+window.getHeight()};
+                            android.graphics.Rect visible = new android.graphics.Rect();
+                            boolean focus = item.hasWindowFocus();
+                            boolean ready = focus && item.isAttachedToWindow() && item.isShown() && item.isEnabled()
+                                && item instanceof android.widget.TextView
+                                && choice.contentEquals(((android.widget.TextView)item).getText())
+                                && item.getLocalVisibleRect(visible) && visible.width()==item.getWidth()
+                                && visible.height()==item.getHeight() && item.getWidth()>0 && item.getHeight()>0
+                                && box[0]>=box[4] && box[1]>=box[5] && box[2]<=box[6] && box[3]<=box[7];
+                            last.set("focus="+focus+" ready="+ready+" rect="+java.util.Arrays.toString(box));
+                            if (!ready || (count>0 && !java.util.Arrays.equals(positions[count-1], box))) count=0;
+                            if (ready) positions[count++]=box;
+                            if (count==3) settled.complete(positions);
+                            else item.postOnAnimation(this);
+                        }
+                    });
+                });
+            int[][] positions = settled.get(5, TimeUnit.SECONDS);
+            JSONArray frames = new JSONArray();
+            for (int[] p : positions) frames.put(new JSONArray(p));
+            out.put("frames", frames).put("focus", true);
+            int[] p = positions[2];
+            touch(new float[]{(p[0]+p[2])/2f, (p[1]+p[3])/2f});
+            awaitPage(screen, "document.querySelector('.md-adjust select')?.value===" + org.json.JSONObject.quote(choice));
+            out.put("after", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(false)")));
+            return out;
+        } catch (Exception | AssertionError ex) {
+            out.put("after", new org.json.JSONObject(rotationEval(screen, "__native750.choiceSample(false)")));
+            throw new AssertionError("native choice failed " + last.get() + " " + out, ex);
+        }
     }
 
     @Test public void sheetRespectsViewport() throws Exception {
@@ -1049,14 +1104,7 @@ public class OfflineJourneyTest {
             rotationEval(screen, "__native750.major()");
             click(screen, ".md-add");
             awaitPage(screen, "document.querySelector('.md-add')?.innerText==='专业1'");
-            if (!choice.isEmpty()) {
-                click(screen, ".md-adjust select");
-                androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(choice))
-                    .inRoot(org.hamcrest.CoreMatchers.anyOf(androidx.test.espresso.matcher.RootMatchers.isDialog(),
-                                androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()))
-                    .perform(androidx.test.espresso.action.ViewActions.click());
-                awaitPage(screen, "document.querySelector('.md-adjust select')?.value===" + org.json.JSONObject.quote(choice));
-            }
+            org.json.JSONObject chooser = choice.isEmpty() ? null : rotationSelect(screen, choice);
             rotationEval(screen, "__native750.draft()");
             click(screen, ".md-save");
             awaitPage(screen, "document.querySelector('.rec-saved button')?.innerText==='查看志愿表'");
@@ -1066,15 +1114,15 @@ public class OfflineJourneyTest {
             touch(centerOf(screen, spec.getString("link"), false));
             String ready = "document.querySelector('.vs-main .vs-row[data-index=\"1\"] .vs-expand')";
             awaitPage(screen, ready);
-            rotationObserve(screen, id, "before", from, raw);
+            rotationObserve(screen, id, "before", from, raw, chooser);
             assertTrue(rotationEval(screen, "__native750.arm()").equals("true"));
             rotationSize(screen, to);
             awaitPage(screen, "__native750.resized()");
-            rotationObserve(screen, id, "after", to, raw);
+            rotationObserve(screen, id, "after", to, raw, null);
             rotationExpand(screen, id, raw);
             reloadSheet(screen, ready);
             rotationInstall(screen, id);
-            rotationObserve(screen, id, "reload", to, raw);
+            rotationObserve(screen, id, "reload", to, raw, null);
             rotationExpand(screen, id, raw);
         }
     }
