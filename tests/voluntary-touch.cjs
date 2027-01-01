@@ -2,6 +2,7 @@
 // A narrow browser with a mouse cannot prove a tap. Record the pointer and its target,
 // and use viewport coordinates for the first count so locator scrolling cannot help.
 const {chromium}=require('playwright');
+const withBrowser=require('./voluntary-browser.cjs');
 const watchSheetResources=require('./voluntary-responses.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
@@ -455,11 +456,11 @@ async function atScale(hostScale,scrollbar,check){
   const channel=process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined);
   const browser=await chromium.launch({channel,args:['--force-device-scale-factor='+hostScale],
     ignoreDefaultArgs:scrollbar?['--hide-scrollbars']:[]});
-  try{
+  await withBrowser(browser,async()=>{
     const probe=await browser.newPage({viewport:null});
     try{assert.equal(await probe.evaluate(()=>devicePixelRatio),hostScale,'actual host scale')}finally{await probe.close()}
     await check(browser);
-  }finally{await browser.close()}
+  });
 }
 
 async function hostScales(){
@@ -556,5 +557,5 @@ if(require.main===module)(async()=>{
   if(process.argv[2]==='--pinned')return pinnedTabs();
   if(process.argv[2]==='--scrollbar')return withScrollbar();
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
-  try{await (process.argv[2]==='--viewports'?viewportChanges:suite)(browser)}finally{await browser.close()}
+  await withBrowser(browser,process.argv[2]==='--viewports'?viewportChanges:suite);
 })().catch(e=>{console.error(e);process.exitCode=1});
