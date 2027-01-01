@@ -1,4 +1,5 @@
 'use strict';
+const withBrowser=require('./voluntary-browser.cjs');
 // Walk from the saved receipt. Scroll and focus must come from the app or real keys.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -47,7 +48,7 @@ async function check(browser,width,height,hr){
   for(let i=0;i<max;i++)if(await stop(action)===name)return;
   assert.fail(key+' 没有到达 '+name+' '+JSON.stringify(stops.map(s=>s.name)));
  }
- try{
+ await withBrowser.checkPage(ctx,page,errors,async()=>{
   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});
   await require('./recommendation-controls.cjs').priority(page,'专业');
   const name=hr?'人工智能（兴海领军班）':'机器人工程';
@@ -94,21 +95,23 @@ async function check(browser,width,height,hr){
   await reach('详细模式',12,'Shift+Tab');
   assert.deepEqual(errors,[]);
   assert.deepEqual(blocked,[],key+' 焦点被遮挡 '+JSON.stringify(blocked));
-  console.log('CHECK',key,stops.length,'正反向键盘、展开和编辑返回',base);
- }finally{
+ },{record:()=>{
   if(out){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'keys-'+key+'.json'),JSON.stringify({stops,blocked,errors},null,2))}
-  await ctx.close();
- }
+ }});
+ console.log('CHECK',key,stops.length,'正反向键盘、展开和编辑返回',base);
 }
 async function keyboard(browser){
  const failures=[];
  for(const [w,h,hr] of [[375,667,false],[375,667,true],[320,568,false],[640,360,true],[1280,820,false]]){
   try{await check(browser,w,h,hr)}catch(error){console.error('FAIL',w,h,hr,error.stack);failures.push([w,h,hr,error.message.slice(0,150)])}
  }
+ if(!site&&!out)await require('./fixtures/admissions-closing.cjs')(browser,[
+  ['keyboard',b=>check(b,375,667,false)],
+ ]);
  assert.deepEqual(failures,[],'志愿表焦点回归失败 '+JSON.stringify(failures));
 }
 module.exports=keyboard;
 if(require.main===module)(async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
- try{await keyboard(browser)}finally{await browser.close()}
+ await withBrowser(browser,keyboard);
 })().catch(e=>{console.error(e);process.exitCode=1});

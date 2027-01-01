@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {encodeTable,decodeTable,siteTablePage} from '../../scripts/release/site-tables';
 
 describe('Sites admissions transport',()=>{
@@ -43,8 +44,9 @@ describe('同版网页与压缩表读取入口',()=>{
    it(page+' 在真实 HTML 只修改对应读取脚本的缓存标记',()=>{
      const source=readFileSync('dist/'+page+'.html','utf8');
      const output=siteTablePage(source,page);
-     expect(output).toContain(file+'?v='+(page==='index'?'429':'20261227-special')+'-table1"');
-     expect(output.replace('-table1"','"')).toBe(source);
+     const version=page==='index'?'439-'+createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12):'20261227-special';
+     expect(output).toContain(file+'?v='+version+'-table2"');
+     expect(output.replace('-table2"','"')).toBe(source);
      if(page==='index'){
        const {version}=JSON.parse(readFileSync('dist/admissions-db/manifest.json','utf8'));
        expect(output).toContain('major-query.js?v='+version+'"');
@@ -52,8 +54,8 @@ describe('同版网页与压缩表读取入口',()=>{
    });
    it(page+' 保留新版标记且拒绝缺省、歧义和重复转换',()=>{
      const script='<script src="./'+file+'?v=r2.1-new"></script>';
-     expect(siteTablePage(script,page)).toBe(script.replace('r2.1-new','r2.1-new-table1'));
-     for(const bad of ['',script+script,script.replace('?v=r2.1-new',''),script.replace('new','new-table1')])
+     expect(siteTablePage(script,page)).toBe(script.replace('r2.1-new','r2.1-new-table2'));
+     for(const bad of ['',script+script,script.replace('?v=r2.1-new',''),script.replace('new','new-table1'),script.replace('new','new-table2')])
        expect(()=>siteTablePage(bad,page)).toThrow();
    });
  }

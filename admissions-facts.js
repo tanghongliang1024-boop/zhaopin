@@ -9,29 +9,95 @@
   const safeUrl=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}};
   const external=(url,label)=>safeUrl(url)?'<a href="'+esc(safeUrl(url))+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
   const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
-  let manifestPromise;
+  const metadata=document.currentScript?.dataset;
+  const simulationIntegrity=metadata?.simulationIndex;
+  const fullIntegrity=metadata?.simulationManifest;
+  const validDigest=value=>/^sha256-[A-Za-z0-9+/]{43}=$/.test(value||'');
+  const pinned=validDigest(simulationIntegrity);
+  // Only legacy entry pages have no integrity metadata at all. A missing
+  // compact index changes the directory, never the checks on rank files.
+  const legacy=[simulationIntegrity,fullIntegrity,metadata?.rankIntegrity].every(value=>value===undefined);
+  const rankPins=new Map();
+  for(const token of (metadata?.rankIntegrity||'').split(' ')){
+    if(!token)continue;
+    const [name,digest]=token.split(':');
+    rankPins.set(name,!rankPins.has(name)&&/^[\w-]+\.json:sha256-[A-Za-z0-9+/]{43}=$/.test(token)?digest:null);
+  }
+  let manifestPromise,indexPromise,manifestReady=false;
   const provincePromises=new Map();
   const base=new URL('./admissions-db/',document.baseURI);
-  async function fetchJson(url){
-    const response=await fetch(url,{cache:'no-cache'});
+  async function fetchJson(url,integrity){
+    const response=await fetch(url,integrity?{cache:'no-cache',integrity}:{cache:'no-cache'});
     if(!response.ok)throw new Error('数据文件暂时无法读取（'+response.status+'）');
     return response.json();
   }
+  function shardUrl(file){
+    try{
+      const url=new URL(file.replace(/^\.?\/?admissions-db\//,''),base);
+      if(url.origin===base.origin&&url.pathname.startsWith(base.pathname)&&url.pathname!==base.pathname)return url;
+    }catch{/* An invalid file cannot be loaded. */}
+  }
+  function checkedDirectory(m){
+    if(!Array.isArray(m?.provinces)||!m.provinces.length)throw new Error('数据目录格式异常');
+    // Older entry pages can use the legacy, single-file province format.
+    if(legacy)return m;
+    const text=s=>typeof s==='string'&&s.trim().length>0;
+    const seen=new Set();
+    const fileOK=f=>text(f?.file)&&text(f.type)&&Object.hasOwn(types,f.type)&&
+      Number.isInteger(f.year)&&f.year>0&&Number.isSafeInteger(f.records)&&f.records>=0;
+    const entryOK=p=>{
+      if(!text(p?.province)||seen.has(p.province))return false;
+      seen.add(p.province);
+      if(!Array.isArray(p.files))return false;
+      const paths=new Set(),counts=new Map();
+      for(const file of p.files){
+        if(!fileOK(file))return false;
+        const path=shardUrl(file.file)?.pathname;
+        if(!path||paths.has(path))return false;
+        paths.add(path);
+        counts.set(file.type,(counts.get(file.type)??0)+file.records);
+      }
+      return p.counts===undefined||Object.keys(types).every(type=>(p.counts?.[type]??0)===(counts.get(type)??0));
+    };
+    if(!text(m.version)||!m.provinces.every(entryOK)||!m.provinces.some(p=>p.files.length)||
+       !Array.isArray(m.sources)||!m.sources.length||!m.sources.every(s=>text(s?.id)&&text(s.title)&&text(s.url)))
+      throw new Error('数据目录格式异常');
+    return m;
+  }
   function getManifest(){
-    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base)).then(m=>{
-      if(!m||!Array.isArray(m.provinces))throw new Error('数据目录格式异常');
+    // Both the details and fallback paths share this cache. An unchecked
+    // directory can omit the latest year even when each older file is valid.
+    if(!legacy&&!validDigest(fullIntegrity))
+      return Promise.reject(new Error('完整目录校验信息异常，请刷新页面后重试。'));
+    if(!manifestPromise)manifestPromise=fetchJson(new URL('manifest.json',base),fullIntegrity).then(checkedDirectory).then(m=>{
+      manifestReady=true;
       return m;
     }).catch(error=>{manifestPromise=null;throw error;});
     return manifestPromise;
+  }
+  // Scores and choices only need the shard directory and source links. Keep
+  // the full manifest for attachment pages, mixed releases and failed reads.
+  function simulationManifest(){
+    if(indexPromise)return indexPromise;
+    // A pending details request must never block a new score or plan lookup.
+    if(manifestReady||!pinned)return getManifest();
+    const url=new URL('../simulation-index.json',base);
+    url.searchParams.set('v',simulationIntegrity.slice(7,23));
+    indexPromise=fetchJson(url,simulationIntegrity).then(checkedDirectory)
+      .catch(getManifest).catch(error=>{indexPromise=null;throw error;});
+    return indexPromise;
   }
   function loadProvince(entry,manifest,state={}){
     const fileType=state.type==='quota'?'admission':state.type;
     const files=Array.isArray(entry?.files)?entry.files.filter(f=>(!fileType||f.type===fileType)&&(!state.year||String(f.year)===state.year)):entry?.file?[{file:entry.file}]:[];
     return Promise.all(files.map(part=>{
-      const file=String(part.file),url=new URL(file.replace(/^\.?\/?admissions-db\//,''),base);
-      if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))throw new Error('省份数据地址无效');
-      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href;
-      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url).then(payload=>{
+      const url=shardUrl(part.file);
+      if(!url)throw new Error('省份数据地址无效');
+      const verifyRank=!legacy&&part.type==='rank';
+      const integrity=verifyRank?rankPins.get(part.file):undefined;
+      if(verifyRank&&!integrity)throw new Error('位次文件校验信息缺失或重复');
+      const key=String(manifest.version||manifest.updatedAt||'')+':'+url.href+':'+(integrity||'');
+      if(!provincePromises.has(key))provincePromises.set(key,fetchJson(url,integrity).then(payload=>{
         if(!Array.isArray(payload.records))throw new Error('省份数据格式异常');
         return payload.records;
       }).catch(error=>{provincePromises.delete(key);throw error;}));
@@ -373,11 +439,11 @@
     load();
   }
   async function rankFiles(province){
-    const manifest=await getManifest();
+    const manifest=await simulationManifest();
     return manifest.provinces.find(entry=>entry.province===province)?.files?.filter(file=>file.type==='rank')||[];
   }
   async function recommendationData(province,year,typesToLoad=['plan','admission','rank']){
-    const manifest=await getManifest();
+    const manifest=await simulationManifest();
     const entry=manifest.provinces.find(e=>e.province===province);
     const groups=await Promise.all(typesToLoad.map(type=>
       loadProvince(entry,manifest,{type,year:String(year)})));

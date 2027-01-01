@@ -57,6 +57,12 @@
 /dist/admissions-preview.js text eol=lf
 /admissions-facts.js text eol=lf
 /dist/admissions-facts.js text eol=lf
+/simulation-index.json text eol=lf
+/dist/simulation-index.json text eol=lf
+/admissions-db/manifest.json text eol=lf
+/dist/admissions-db/manifest.json text eol=lf
+/admissions-db/*-rank-*.json text eol=lf
+/dist/admissions-db/*-rank-*.json text eol=lf
 /career-tools.js text eol=lf
 /dist/career-tools.js text eol=lf
 /tool-profile.js text eol=lf

@@ -1,6 +1,7 @@
 'use strict';
 // Actions documented in docs/testing/voluntary-flow-427.md. Fresh synthetic guest, no production APIs.
 const {chromium}=require('playwright');
+const withBrowser=require('./voluntary-browser.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const evidence=process.env.SHEET_EVIDENCE;
@@ -67,7 +68,19 @@ async function run(browser,width,height){
  const pickMode=async text=>{await sheet.getByRole('radio',{name:text}).check();assert.ok(await sheet.getByRole('radio',{name:text}).isChecked())};
  try{
   await page.goto(base+'#admissions/plans',{waitUntil:'domcontentloaded'});await field.waitFor();
-  await enter('213');await shot('01-picker');
+  await enter('213');
+  // For the two deliberate out-of-order cases the other year stays blocked
+  // until the law row test below. All captures use the completed pharmacy result.
+  if(!heldYear){
+    const history=dialog.locator('.md-history > span[aria-live="polite"]');
+    await history.filter({hasText:/^同省同科类.*无确切记录显示/}).waitFor();
+    const drug=dialog.locator('.md-card').filter({hasText:'药学'});
+    assert.deepEqual(await drug.locator('.md-await').allInnerTexts(),
+      ['2025 年暂无可核资料','2024 年暂无可核资料']);
+    const facts=drug.locator('.md-year[data-level="major"][data-year="2026"] span b');
+    assert.deepEqual(await facts.allTextContents(),['2人','—','—','—','—','—']);
+  }
+  await shot('01-picker');
   assert.ok(await btn(dialog,'保存志愿').isDisabled());
   await add('药学');await btn(dialog,'专业1').waitFor();
   assert.deepEqual(await stored(),[],'加入尚未保存');await shot('02-pick');
@@ -210,16 +223,30 @@ async function run(browser,width,height){
   assert.equal(await btn(nav,'志愿表(1)').count(),1);
   await checkWidth();await shot('10-return');
   assert.deepEqual(errors,[]);assert.deepEqual(attempts.filter(([m])=>m!=='GET'&&m!=='HEAD'),[]);
-  console.log('PASS',base,width,height,'加入→保存→志愿表，45+10/6，3 视图，历史，组及组内移动，刷新编辑删除返回');
- }catch(e){await shot('failed');console.error('FAIL',width,errors,e.stack);process.exitCode=1}
- finally{release?.();await ctx.close()}
+ }catch(e){
+  // A stalled browser can also reject the screenshot or context close.
+  // Record the action first and stop before starting another scenario.
+  console.error('FAIL',width,errors,e);
+  await shot('failed').catch(extra=>console.error('Failure screenshot:',extra));
+  throw e;
+ }
+ finally{
+  release?.();
+  await withBrowser.finishContext(()=>ctx.close(),errors,attempts);
+ }
+ console.log('PASS',base,width,height,'加入→保存→志愿表，45+10/6，3 视图，历史，组及组内移动，刷新编辑删除返回');
 }
-(async()=>{
+module.exports=run;
+if(require.main===module)(async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(process.platform==='win32'?'chrome':undefined)});
- try{
+ await withBrowser(browser,async()=>{
   for(const [w,h] of [[1280,820],[375,812],[320,640]])await run(browser,w,h);
   await require('./voluntary-keyboard.cjs')(browser);
   await require('./voluntary-touch.cjs')(browser);
-  if(!site&&!evidence)await require('./voluntary-late-request.cjs')(browser);
- }finally{await browser.close()}
+  if(!site&&!evidence){
+    await require('./voluntary-late-request.cjs')(browser);
+    await require('./voluntary-resize.cjs')(browser);
+  }
+ });
+ if(!site&&!evidence)await require('./voluntary-touch.cjs').hostScales();
 })().catch(e=>{console.error(e);process.exitCode=1});

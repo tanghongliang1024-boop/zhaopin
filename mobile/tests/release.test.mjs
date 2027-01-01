@@ -7,7 +7,7 @@ import { parse } from 'parse5';
 const root = new URL('../../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 
-test('the distributed package upgrades the public 4.1.37 APK and matches its download page', async () => {
+test('the distributed package upgrades the public 4.1.38 APK and matches its download page', async () => {
   const gradle = await read('mobile/android/app/build.gradle');
   const version = JSON.parse(await read('mobile/package.json')).version;
   const lock = JSON.parse(await read('mobile/package-lock.json'));
@@ -15,8 +15,8 @@ test('the distributed package upgrades the public 4.1.37 APK and matches its dow
   const releases = 'https://github.com/tanghongliang1024-boop/zhaopin/releases';
 
   assert.match(gradle, /^\s*applicationId "com\.gaojiu\.career"$/m);
-  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 40, 'versionCode 40 upgrades 4.1.37 (code 39)');
-  assert.equal(version, '4.1.38');
+  assert.equal(Number(gradle.match(/^\s*versionCode (\d+)$/m)?.[1]), 41, 'versionCode 41 upgrades 4.1.38 (code 40)');
+  assert.equal(version, '4.1.39');
   assert.equal(gradle.match(/^\s*versionName "([^"]+)"$/m)?.[1], version);
   assert.equal(await read('dist/android.html'), landing);
   assert.doesNotMatch(landing,/档案推荐|高考档案/);
@@ -31,7 +31,7 @@ test('the distributed package upgrades the public 4.1.37 APK and matches its dow
   assert.match(landing,/可填专业.*加入志愿表.*保存志愿.*志愿表/);
   assert.match(landing,/精简.*详细.*表格/);
   assert.match(landing,/选科要求.*首选物理.*再选不限.*查看计划与来源.*原文/);
-  assert.match(await read('mobile/README.md'),/4\.1\.38.*versionCode 40.*4\.1\.37/);
+  assert.match(await read('mobile/README.md'),/4\.1\.39.*versionCode 41.*4\.1\.38/);
   assert.match(landing,/表格模式.*学费.*左右滑动.*各年/);
   assert.match(landing,/已填专业.*删除专业.*删除志愿/);
   assert.match(landing,/最低分.*最低位次.*比我位次.*等效分.*等效分差/);
@@ -77,7 +77,7 @@ test('both entries refresh the exam dialog script and style and keep the reviewe
   const index=await read('index.html');
   assert.equal(await read('dist/index.html'),index);
   // Hash the actual published LF bytes, including when the Windows checkout uses CRLF.
-  const tag=async name=>'438-'+createHash('sha256').update((await read('dist/'+name)).replaceAll('\r\n','\n')).digest('hex').slice(0,12);
+  const tag=async name=>(name.startsWith('voluntary.')?'439-':'438-')+createHash('sha256').update((await read('dist/'+name)).replaceAll('\r\n','\n')).digest('hex').slice(0,12);
   const expectedChoices='choices.js?v='+await tag('choices.js');
   assert.equal(await read('choices.js'),await read('dist/choices.js'));
   for(const page of ['index.html','graduate.html']){
@@ -93,7 +93,7 @@ test('both entries refresh the exam dialog script and style and keep the reviewe
       assert.throws(()=>checkChoices(invalid,expectedChoices,page),{code:'ERR_ASSERTION'});
     }
   }
-  for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js','438'],['voluntary.css',await tag('voluntary.css')],
+  for(const [bundle,version] of [['simulation.js',await tag('simulation.js')],['voluntary.js',await tag('voluntary.js')],['voluntary.css',await tag('voluntary.css')],
     ['admissions.js','438'],['admissions.css',await tag('admissions.css')]]){
     const pattern=bundle.endsWith('.css')?/<link rel="stylesheet" href="\.\/([^"]+)"/g:/<script src="\.\/([^"]+)"/g;
     const links=[...index.matchAll(pattern)].map(m=>m[1]).filter(v=>v.split('?')[0]===bundle);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const root = new URL('../../', import.meta.url);
@@ -24,6 +25,24 @@ test('Android contains all tracked V4 assets and the three enhanced entry points
       assert.ok(dest.equals(src), path);
     }
   }
+});
+
+test('Android loads the pinned simulation index without dropping the full data directory', async () => {
+  const file = 'simulation-index.json';
+  assert.ok(tracked.includes('dist/'+file));
+  const page = await bundledText('index.html');
+  const content = await readFile(new URL(file,bundle));
+  const full = 'sha256-'+createHash('sha256').update(await readFile(new URL('admissions-db/manifest.json',bundle))).digest('base64');
+  const integrity = 'sha256-'+createHash('sha256').update(content).digest('base64');
+  const tag = createHash('sha256').update(await readFile(new URL('admissions-facts.js',bundle))).digest('hex').slice(0,12);
+  const ranks=JSON.parse(content).provinces.flatMap(p=>p.files).filter(f=>f.type==='rank');
+  assert.ok(ranks.length>0);
+  const pins=await Promise.all(ranks.map(async ({file})=>{
+    const bytes=await readFile(new URL('admissions-db/'+file,bundle));
+    return file+':sha256-'+createHash('sha256').update(bytes).digest('base64');
+  }));
+  assert.ok(page.includes('<script src="./admissions-facts.js?v=439-'+tag+'" data-simulation-index="'+integrity+'" data-simulation-manifest="'+full+'" data-rank-integrity="'+pins.join(' ')+'">'));
+  assert.equal(JSON.parse(content).version,(await bundledJson('admissions-db/manifest.json')).version);
 });
 
 test('the admissions entry loads the major query and matching coverage index offline', async () => {
