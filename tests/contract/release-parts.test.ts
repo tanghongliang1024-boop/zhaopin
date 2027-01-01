@@ -58,7 +58,12 @@ describe('release checks for simulated admissions',()=>{
    const complete=run({full}),app=run({full,part:'application'}),ui=run({full,part:'interactions'});
    expect(complete.status).toBe(0);expect(complete.passed).toBe(true);
    expect(complete.outputs).toEqual([]);
-   expect(complete.commands).toHaveLength(full?53:52);
+   expect(complete.commands).toHaveLength(full?54:53);
+   const rank=app.commands.indexOf('tests/score-rank.cjs');
+   expect(rank).toBeGreaterThanOrEqual(0);
+   expect(app.commands.slice(rank,rank+3)).toEqual([
+    'tests/score-rank.cjs','tests/simulation-index.cjs','tests/rank-entry.cjs',
+   ]);
    expect(new Set(complete.commands).size).toBe(complete.commands.length);
    expect(ui.commands).toEqual([...staticCommands,...(full?['tests/result-pages.cjs --deep']:[])]);
    expect(app.commands).toEqual(complete.commands.filter(c=>!ui.commands.includes(c)));
@@ -78,7 +83,8 @@ describe('release checks for simulated admissions',()=>{
   }
  });
  it('keeps the failing command, stops that process and issues no success record',()=>{
-  for(const [part,fail] of [['interactions','tests/result-press.cjs'],['application','scripts/test/architecture.mjs']]as const){
+  for(const [part,fail] of [['interactions','tests/result-press.cjs'],['application','scripts/test/architecture.mjs'],
+   ['application','tests/simulation-index.cjs']]as const){
    const result=run({part,fail});expect(result.status).toBe(1);
    expect(result.commands.at(-1)).toBe(fail);expect(result.outputs).toEqual([]);expect(result.passed).toBe(false);
   }
