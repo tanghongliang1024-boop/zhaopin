@@ -6,7 +6,8 @@ it('requires a newly sourced snapshot to carry its own independently reviewed ba
   expect(verifySnapshot('20261227-hn-425','78a5adee42e858ce713f0a15693c59548afa3485f7b3488ead1dbe7ce3a16394')).toMatch(/未核验/);
   expect(verifySnapshot('20261229-hb-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/未核验/);
   expect(verifySnapshot('20261229-xeg-430','c824b4056be40ccb3e9511c907355686181a5459c1563cf08befc5c811c171c8')).toMatch(/未核验/);
-  expect(verifySnapshot('20270102-hb-hn-183','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
+  expect(verifySnapshot('20270102-hb-hn-183','73cf7511ddd4635de03e7a09966b37b5c6b3f712ebce4a1a0a8bec4ab5ae6af5')).toMatch(/未核验/);
+  expect(verifySnapshot('20270102-hnjxhb-307','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -32,7 +33,8 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      const history=report.metrics.version==='20270102-hb-hn-183';
+      const official=report.metrics.version==='20270102-hnjxhb-307';
+      const history=official||report.metrics.version==='20270102-hb-hn-183';
       const regional=history||report.metrics.version==='20261229-xeg-430';
       const hubeiRank=regional||report.metrics.version==='20261229-hb-430';
       const six=hubeiRank||report.metrics.version==='20261227-hn-425';
@@ -40,7 +42,8 @@ describe('admission release acceptance',()=>{
         // 4.1.14 had 409141 plans and 127665 results. The 454 new Zhuhai rows
         // are searchable from BNU, but are a separate intake for reconciliation.
         // Original school plans, JMU results, 32 primary tables, four Hubei image tables.
-        const plans=six?25008+72+172:0, results=six?37+125933+6529:0;
+        const supplement=official?68+46+28+151+14:0;
+        const plans=six?25008+72+172+supplement:0, results=six?37+125933+6529:0;
         const unresolved=six?6799:0;
         // The 12 Zhuhai plans and their 12 scores retain separate campus identity.
         const campus=history?12:0;
@@ -72,17 +75,17 @@ describe('admission release acceptance',()=>{
         // Compare the old gaps at constant scope. New official filings uncover additional gaps.
         const missing=screen.queue.filter(c=>!c.plans);
         const fresh=missing.filter(c=>c.unmatched.every(r=>/^(?:hn|hb|jx|gd|gx|gz)-202[45]-[uv](?:-[hp])?$/.test(r.sourceId)));
-        // The two Hunan schools now have professional results as well as filings,
-        // but there is still no official plan in either of those two cells.
-        const mixed=history?2:0;
-        expect(fresh).toHaveLength(16952-mixed);
-        for(const [p,n24,n25] of [['湖南',1628,1660-mixed],['湖北',1442,1499],['江西',1736,0],
+        // LZU previously had both major results and filings. Six more cells only had filings.
+        // An added row removes an empty cell but does not certify complete coverage.
+        const mixed=history?2:0, added=official?1:0;
+        expect(fresh).toHaveLength(16952-mixed-6*added);
+        for(const [p,n24,n25] of [['湖南',1628-added,1660-mixed],['湖北',1442-2*added,1499-added],['江西',1736-2*added,0],
           ['广东',1405,1473],['广西',1671,732],['贵州',1866,1840]] as const){
           expect(fresh.filter(c=>c.province===p&&c.year===2024)).toHaveLength(n24);
           expect(fresh.filter(c=>c.province===p&&c.year===2025)).toHaveLength(n25);
         }
-        expect(missing.length-fresh.length).toBe(11246-315-246-1-5+mixed);
-        expect(screen.summary.resultsWithoutPlan).toBe(11246-315-246-1-5+16952);
+        expect(missing.length-fresh.length).toBe(11246-315-246-1-5+mixed-added);
+        expect(screen.summary.resultsWithoutPlan).toBe(11246-315-246-1-5+16952-7*added);
       }else expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
       if(!['20261214-official-10','20261214-official-11','20261214-official-12'].includes(report.metrics.version)){

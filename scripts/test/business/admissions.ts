@@ -21,8 +21,8 @@ const expectedProvinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑
 // Reconcile source corrections and update the inventory together with their new version.
 // 旧版见 docs/testing/Android-4.1.15.md，本次增量见 docs/testing/六生源地2024-2025招生补录.md。
 // 4.1.30 adds Hubei 2024–26 and Jiangxi 2024–25 ranks, see score-metrics-430.md.
-// Three campus tables, see docs/testing/history-20270102.md.
-const snapshot={version:'20270102-hb-hn-183',sha256:'73cf7511ddd4635de03e7a09966b37b5c6b3f712ebce4a1a0a8bec4ab5ae6af5'};
+// Official plan tables, see docs/testing/official-plans-20270102.md.
+const snapshot={version:'20270102-hnjxhb-307',sha256:'287672e884564ef52a2eebb9441570b638380a9210894fb8f73445386142905b'};
 
 export function inspectShard(province:string, file:Shard, rows:AdmissionRecord[], sources:Set<string>, ids:Set<string>):string[]{
   const issues:string[]=[];
