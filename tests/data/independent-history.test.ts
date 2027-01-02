@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {schoolNameFilter} from '../../src/modules/admissions/domain/school-query';
 import {majorYear} from '../../src/modules/admissions/domain/score-metrics';
@@ -26,12 +27,15 @@ it('限查询的历史原表不得抵消已核定的跨年参考，也不能自�
 
 it('只供查询的优师计划不能让推荐器认定资格，历史记录也不能被跨年冒用',()=>{
   const src=[{id:'synthetic',url:'https://example.org/table'}];
-  const historical:AdmissionRecord&{queryOnly:boolean}={...sample,type:'admission',minScore:619,queryOnly:true};
+  const historical:AdmissionRecord&{queryOnly:boolean}={...sample,type:'admission',minScore:619,minRank:3210,subjectRequirements:'不限',queryOnly:true};
   const input={province:'湖北',year:2024,subjectGroup:'物理类',subjects:['物理','化学','生物'],majorQuery:'英语',studentRank:null};
   expect(makeAdmissionOptions(input,[{...historical,type:'plan',educationLevel:'普通本科',subjectRequirements:'不限'}],src)).toHaveLength(0);
   const active={...historical,type:'plan',queryOnly:false,year:2026,id:'next',educationLevel:'普通本科'};
   const old=makeAdmissionOptions({...input,year:2026},[active],src);
   expect(old).toHaveLength(1);
+  expect(old[0]?.history).toEqual([]);
+  const known=makeAdmissionOptions({...input,year:2026},[active,{...historical,queryOnly:false}],src);
+  expect(known[0]?.history).toMatchObject([{year:2024,referenceRank:3210}]);
   expect(makeAdmissionOptions({...input,year:2026},[active,historical],src)).toEqual(old);
 });
 
@@ -62,13 +66,12 @@ it('湖南原表逐校保留，录取人数和专业组原文不作计划或省�
   expect([...nw,...lz].filter(r=>r.planCount!=null||r.groupCode!=null||r.minRank!=null)).toHaveLength(0);
 });
 
-it('各校 2026 年实际历史分与仅有既有存档时逐项相等，61 个未核项继续待核',()=>{
+it('各校 2026 年实际历史分与仅有既有存档时逐项相等，湖南 61 和湖北 40 个未核项继续待核',()=>{
   for(const [province,year,school,existing,expectedPlans] of [
-    ['湖南',2025,'西北农林科技大学',19,44],['湖南',2025,'兰州大学',18,54],['湖北',2024,'北京师范大学',14,0],['湖北',2024,campus,0,0]
+    ['湖南',2025,'西北农林科技大学',19,44],['湖南',2025,'兰州大学',18,54],['湖北',2024,'北京师范大学',14,34],['湖北',2024,campus,0,20]
   ] as const){
     const plans=files(province,2026).filter(r=>r.schoolName===school&&r.type==='plan'&&r.level==='major');
-    expect(plans.length).toBeGreaterThan(0);
-    if(expectedPlans)expect(plans).toHaveLength(expectedPlans);
+    expect(plans).toHaveLength(expectedPlans);
     const references=collegeObservations(plans).records(year);
     const records=[...(year===2025?hn:hb),...references].filter(r=>r.schoolName===school);
     const before=records.filter(r=>!('queryOnly' in r&&r.queryOnly));
@@ -99,6 +102,15 @@ it('限定四个校方来源，逐记录固定专业、类别、人数与分数�
   expect(rows).toHaveLength(183);
   expect(new Set(rows.map(r=>r.id)).size).toBe(183);
   expect(rows.every(r=>r.queryOnly===true&&r.sourceLocator&&r.level==='major')).toBe(true);
+  // Independently reconciled against the BNU PDF and the two Hunan school exports.
+  for(const [file,hash] of [
+    ['province-42-plan-2024-08.json','6fdab7d436dfb2552158bcf205214ba7fa0a2dac5e0ae155f2a5f000fb011e17'],
+    ['province-42-admission-2024-09.json','4ad496b140ade0163373c626072526b363f0e5ff5a5ebd1ad8c9effd7e48a0f4'],
+    ['province-43-admission-2025-10.json','1f8e0ab1d6f4524bd686d02a30edba58613c46f8a60a73df0122a5d452a9f9c6']
+  ] as const){
+    const bytes=readFileSync('dist/admissions-db/'+file,'utf8').replaceAll('\r\n','\n');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash);
+  }
   for(const id of ids){
     const src=manifest.sources.filter((s:{id:string})=>s.id===id);
     expect(src).toHaveLength(1);
