@@ -1,5 +1,5 @@
-// GitHub Pages currently publishes the repository root. dist remains the
-// maintained static source/output; root is a checked deployment mirror only.
+// dist contains the maintained static release. The root copy remains a verified
+// local mirror. Synchronizing files here does not deploy a hosting service.
 import {readdir,readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';

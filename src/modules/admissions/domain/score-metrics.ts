@@ -98,7 +98,7 @@ export function teachingSite(p:Fact){
 // In that case show the observed score with a qualification, never a seat count
 // borrowed from a different campus or degree programme.
 function changeOfPlan(plan:Fact,year:number,history:Fact[]){
-  const prior=history.filter(r=>r.type==='plan'&&r.level==='major'&&r.year===year&&
+  const prior=history.filter(r=>!r.queryOnly&&r.type==='plan'&&r.level==='major'&&r.year===year&&
     r.schoolName===plan.schoolName&&r.province===plan.province&&r.category===plan.category&&
     r.majorName===plan.majorName&&sameType(plan,r)&&planDirection(r)===planDirection(plan)&&
     (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode));
@@ -123,7 +123,7 @@ export function majorRecords(records:readonly Fact[],plan:Fact,year:number){
   if(year>plan.year||!plan.schoolName||!plan.majorName)return [];
   const whu=whuReference(records,plan,year);
   if(whu)return [whu.p,whu.s];
-  const rows=records.filter(r=>(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
+  const rows=records.filter(r=>!r.queryOnly&&(r.type==='plan'||r.type==='admission')&&r.level==='major'&&r.year===year&&
     (!r.referencePlanId||r.referencePlanId===plan.id)&&r.province===plan.province&&
     r.category===plan.category&&r.schoolName===plan.schoolName&&sameType(plan,r)&&
     (!r.schoolCode||!plan.schoolCode||r.schoolCode===plan.schoolCode)&&sameBatch(plan,r)&&

@@ -5,7 +5,8 @@ it('requires a newly sourced snapshot to carry its own independently reviewed ba
   expect(verifySnapshot('20261223-android-415','976475c51f229d30fee9b2d5d18fa720ad4f571af6c2a570394b5a94f469b9b7')).toMatch(/未核验/);
   expect(verifySnapshot('20261227-hn-425','78a5adee42e858ce713f0a15693c59548afa3485f7b3488ead1dbe7ce3a16394')).toMatch(/未核验/);
   expect(verifySnapshot('20261229-hb-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/未核验/);
-  expect(verifySnapshot('20261229-xeg-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
+  expect(verifySnapshot('20261229-xeg-430','c824b4056be40ccb3e9511c907355686181a5459c1563cf08befc5c811c171c8')).toMatch(/未核验/);
+  expect(verifySnapshot('20270102-hb-hn-183','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -31,7 +32,8 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      const regional=report.metrics.version==='20261229-xeg-430';
+      const history=report.metrics.version==='20270102-hb-hn-183';
+      const regional=history||report.metrics.version==='20261229-xeg-430';
       const hubeiRank=regional||report.metrics.version==='20261229-hb-430';
       const six=hubeiRank||report.metrics.version==='20261227-hn-425';
       if(six||report.metrics.version==='20261223-android-415'){
@@ -40,10 +42,13 @@ describe('admission release acceptance',()=>{
         // Original school plans, JMU results, 32 primary tables, four Hubei image tables.
         const plans=six?25008+72+172:0, results=six?37+125933+6529:0;
         const unresolved=six?6799:0;
-        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans,admission:127665+6117+results,rank:six?12006+3387+(hubeiRank?553+526:0)+(regional?1064+1311+1146+1137:0):12006});
+        // The 12 Zhuhai plans and their 12 scores retain separate campus identity.
+        const campus=history?12:0;
+        const linked=history?62+68+29:0;
+        expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans+campus,admission:127665+6117+results+linked+campus,rank:six?12006+3387+(hubeiRank?553+526:0)+(regional?1064+1311+1146+1137:0):12006});
         expect(screen.summary).toMatchObject({
-          mappedPlans:402978+1950-454+plans,unlinkedPlans:6163+454,
-          mappedAdmissions:115438+6117+8380+results-unresolved,unlinkedAdmissions:12227-8380+unresolved,nonMajorPlans:0
+          mappedPlans:402978+1950-454+plans,unlinkedPlans:6163+454+campus,
+          mappedAdmissions:115438+6117+8380+results-unresolved+linked,unlinkedAdmissions:12227-8380+unresolved+campus,nonMajorPlans:0
         });
         expect(screen.unlinked.filter(r=>r.sourceId==='national-nx2025'&&r.schoolCode==='6513').map(r=>r.groupCode).sort())
           .toEqual(['0A1','502','5A3']);
@@ -67,13 +72,16 @@ describe('admission release acceptance',()=>{
         // Compare the old gaps at constant scope. New official filings uncover additional gaps.
         const missing=screen.queue.filter(c=>!c.plans);
         const fresh=missing.filter(c=>c.unmatched.every(r=>/^(?:hn|hb|jx|gd|gx|gz)-202[45]-[uv](?:-[hp])?$/.test(r.sourceId)));
-        expect(fresh).toHaveLength(16952);
-        for(const [p,n24,n25] of [['湖南',1628,1660],['湖北',1442,1499],['江西',1736,0],
+        // The two Hunan schools now have professional results as well as filings,
+        // but there is still no official plan in either of those two cells.
+        const mixed=history?2:0;
+        expect(fresh).toHaveLength(16952-mixed);
+        for(const [p,n24,n25] of [['湖南',1628,1660-mixed],['湖北',1442,1499],['江西',1736,0],
           ['广东',1405,1473],['广西',1671,732],['贵州',1866,1840]] as const){
           expect(fresh.filter(c=>c.province===p&&c.year===2024)).toHaveLength(n24);
           expect(fresh.filter(c=>c.province===p&&c.year===2025)).toHaveLength(n25);
         }
-        expect(missing.length-fresh.length).toBe(11246-315-246-1-5);
+        expect(missing.length-fresh.length).toBe(11246-315-246-1-5+mixed);
         expect(screen.summary.resultsWithoutPlan).toBe(11246-315-246-1-5+16952);
       }else expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);

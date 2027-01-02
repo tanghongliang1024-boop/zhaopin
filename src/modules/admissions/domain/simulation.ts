@@ -37,6 +37,8 @@ export type Candidate = {
   province: string; year: string; subjects: string[]; track: string; score?: string; rank?: string;
 };
 export type Fact = {
+  // An original table can be searchable before comparisons or eligibility are verified.
+  queryOnly?: boolean;
   province: string; year: number; category: string; type: string; batch?: string;
   schoolName?: string; educationLevel?: string; majorName?: string; subjectRequirements?: string; admissionType?: string;
   level?: string; planCount?: number; groupCode?: string; schoolCode?: string; round?: string;
@@ -144,7 +146,7 @@ export function scopedPlan(plan:Fact,lines:Fact[]){
 export function recommend(p: Candidate, rows: Fact[]) {
   const valid = grouped(p.province,p.track) && Array.isArray(p.subjects) && !subjectError(p.province,p.track,p.subjects);
   const category = valid ? (p.subjects.includes('物理')?'物理类':'历史类') : '';
-  const scoped = rows.filter(row => valid && row.province===p.province && String(row.year)===p.year && row.category===category);
+  const scoped = rows.filter(row => valid && !row.queryOnly && row.province===p.province && String(row.year)===p.year && row.category===category);
   const scoreInput = p.score ? Number(p.score) : null;
   const rankInput = p.rank ? Number(p.rank) : null;
   const {row,range,points}=rankMatch(scoped,scoreInput,rankInput);
@@ -242,7 +244,7 @@ export function specialPlans(rows:Fact[],line:Fact){
     ||line.round!=='第一次投档'||!line.groupCode||!line.schoolName)return [];
   const type=['国家专项','高校专项'].find(t=>line.groupName===`第${line.groupCode}组(${t})`);
   if(!type)return [];
-  return rows.filter(r=>r.type==='plan'&&r.level==='major'&&r.year===line.year&&r.province===line.province
+  return rows.filter(r=>!r.queryOnly&&r.type==='plan'&&r.level==='major'&&r.year===line.year&&r.province===line.province
     &&r.category===line.category&&r.schoolName===line.schoolName&&r.groupCode===line.groupCode
     &&(r.batch===line.batch||r.batch==='本科批（普通）')&&r.admissionType===type+'计划'&&r.majorName&&Number.isInteger(r.planCount)&&r.planCount!>0);
 }

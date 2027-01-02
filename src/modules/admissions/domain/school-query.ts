@@ -113,6 +113,13 @@ function earlyMatch(raw:string,key:string,school:DirectoryEntry|undefined,standa
 // 列表限校方分省表和核对过的三地考试院表头，保留原始招生单位及专项。
 const campusSources:Readonly<Record<string,readonly string[]>>=bnuCampus2026;
 function isBnuZhuhai(raw:string,row:Origin){
+  // The 2024 Hubei PDF has separate tables for the two campuses. This is
+  // strictly a lookup alias, never a common school code or a plan linkage.
+  if(row.year===2024&&row.province==='湖北'&&row.level==='major'&&row.schoolCode==null&&
+    raw==='北京师范大学(珠海校区)'){
+    return (row.type==='plan'&&row.sourceId==='bnu-zhuhai-2024-42-plan')||
+      (row.type==='admission'&&row.sourceId==='bnu-hb-2024-major');
+  }
   if(row.type!=='plan'||row.year!==2026||!row.province||!row.sourceId||
     !Object.hasOwn(campusSources,row.sourceId))return false;
   const [province,...names]=campusSources[row.sourceId]!;
