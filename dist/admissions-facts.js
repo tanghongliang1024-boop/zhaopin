@@ -447,7 +447,7 @@
     const entry=manifest.provinces.find(e=>e.province===province);
     const groups=await Promise.all(typesToLoad.map(type=>
       loadProvince(entry,manifest,{type,year:String(year)})));
-    return {records:groups.flat(),version:manifest.version,sources:manifest.sources};
+    return {records:groups.flat().filter(row=>!row.queryOnly),version:manifest.version,sources:manifest.sources};
   }
   window.GaojiuAdmissionsFacts={rankFiles,recommendationData,shell,mount,summaryShell,mountSummary,linkFor};
 })();

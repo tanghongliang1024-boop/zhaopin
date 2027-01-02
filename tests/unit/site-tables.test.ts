@@ -44,7 +44,7 @@ describe('同版网页与压缩表读取入口',()=>{
    it(page+' 在真实 HTML 只修改对应读取脚本的缓存标记',()=>{
      const source=readFileSync('dist/'+page+'.html','utf8');
      const output=siteTablePage(source,page);
-     const version=page==='index'?'439-'+createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12):'20261227-special';
+     const version=(page==='index'?'439-':'20270102-')+createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12);
      expect(output).toContain(file+'?v='+version+'-table2"');
      expect(output.replace('-table2"','"')).toBe(source);
      if(page==='index'){
