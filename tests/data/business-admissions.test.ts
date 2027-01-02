@@ -7,7 +7,8 @@ it('requires a newly sourced snapshot to carry its own independently reviewed ba
   expect(verifySnapshot('20261229-hb-430','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/未核验/);
   expect(verifySnapshot('20261229-xeg-430','c824b4056be40ccb3e9511c907355686181a5459c1563cf08befc5c811c171c8')).toMatch(/未核验/);
   expect(verifySnapshot('20270102-hb-hn-183','73cf7511ddd4635de03e7a09966b37b5c6b3f712ebce4a1a0a8bec4ab5ae6af5')).toMatch(/未核验/);
-  expect(verifySnapshot('20270102-hnjxhb-307','616582b53328571633d87c8e326b2eaef08bb2c8fbd7796b0497d83d5c5ee7c9')).toMatch(/已改变/);
+  expect(verifySnapshot('20270102-hnjxhb-307','287672e884564ef52a2eebb9441570b638380a9210894fb8f73445386142905b')).toMatch(/未核验/);
+  expect(verifySnapshot('20270102-hnjxhb-scores1101','287672e884564ef52a2eebb9441570b638380a9210894fb8f73445386142905b')).toMatch(/已改变/);
 });
 import {auditAdmissions, inspectShard} from '../../scripts/test/business/admissions';
 import type {AdmissionRecord} from '../../src/modules/journey-match-v4/domain/admissions';
@@ -33,7 +34,8 @@ describe('admission release acceptance',()=>{
     expect(screen.summary.mappedAdmissions+screen.summary.unlinkedAdmissions).toBe(report.metrics.rowsByType.admission);
     if(report.metrics.version!=='20261213-official-9'){
       expect(screen.summary.referenceGaps).toBe(0);
-      const official=report.metrics.version==='20270102-hnjxhb-307';
+      const scores=report.metrics.version==='20270102-hnjxhb-scores1101';
+      const official=scores||report.metrics.version==='20270102-hnjxhb-307';
       const history=official||report.metrics.version==='20270102-hb-hn-183';
       const regional=history||report.metrics.version==='20261229-xeg-430';
       const hubeiRank=regional||report.metrics.version==='20261229-hb-430';
@@ -47,7 +49,7 @@ describe('admission release acceptance',()=>{
         const unresolved=six?6799:0;
         // The 12 Zhuhai plans and their 12 scores retain separate campus identity.
         const campus=history?12:0;
-        const linked=history?62+68+29:0;
+        const linked=(history?62+68+29:0)+(scores?137+168+124+158+236+278:0);
         expect(report.metrics.rowsByType).toMatchObject({plan:409141+1950+plans+campus,admission:127665+6117+results+linked+campus,rank:six?12006+3387+(hubeiRank?553+526:0)+(regional?1064+1311+1146+1137:0):12006});
         expect(screen.summary).toMatchObject({
           mappedPlans:402978+1950-454+plans,unlinkedPlans:6163+454+campus,
@@ -77,14 +79,14 @@ describe('admission release acceptance',()=>{
         const fresh=missing.filter(c=>c.unmatched.every(r=>/^(?:hn|hb|jx|gd|gx|gz)-202[45]-[uv](?:-[hp])?$/.test(r.sourceId)));
         // LZU previously had both major results and filings. Six more cells only had filings.
         // An added row removes an empty cell but does not certify complete coverage.
-        const mixed=history?2:0, added=official?1:0;
-        expect(fresh).toHaveLength(16952-mixed-6*added);
-        for(const [p,n24,n25] of [['湖南',1628-added,1660-mixed],['湖北',1442-2*added,1499-added],['江西',1736-2*added,0],
+        const mixed=history?2:0, added=official?1:0, newScores=scores?1:0;
+        expect(fresh).toHaveLength(16952-mixed-6*added-9*newScores);
+        for(const [p,n24,n25] of [['湖南',1628-added-2*newScores,1660-mixed-2*newScores],['湖北',1442-2*added-2*newScores,1499-added-newScores],['江西',1736-2*added-2*newScores,0],
           ['广东',1405,1473],['广西',1671,732],['贵州',1866,1840]] as const){
           expect(fresh.filter(c=>c.province===p&&c.year===2024)).toHaveLength(n24);
           expect(fresh.filter(c=>c.province===p&&c.year===2025)).toHaveLength(n25);
         }
-        expect(missing.length-fresh.length).toBe(11246-315-246-1-5+mixed-added);
+        expect(missing.length-fresh.length).toBe(11246-315-246-1-5+mixed-added+9*newScores);
         expect(screen.summary.resultsWithoutPlan).toBe(11246-315-246-1-5+16952-7*added);
       }else expect(screen.summary.resultsWithoutPlan).toBeLessThan(11723);
       expect(screen.summary.blocked).toBe(true);
